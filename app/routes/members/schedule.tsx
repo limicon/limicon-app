@@ -7,16 +7,17 @@ import { RsvpButton } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
 import { CocreationBadge, SeriesBadge } from "~/components/series-badge";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
-import { ThemeLabel } from "~/components/theme-label";
+import { TypeLabel, TypeLabels } from "~/components/type-label";
 import { MonthView, ThreeDayView } from "~/components/schedule-calendar";
 import { servicesContext } from "~/context";
 import { LAYOUTS, defaultDate, monthStart, parseDate, parseLayout, viewDays, viewRange, type ScheduleLayout } from "~/lib/calendar";
 import { dayHeading, dayKey, timeRange, zoneAbbreviation, zoneName } from "~/lib/format-time";
+import { getScheduleLayout, saveScheduleLayout } from "~/lib/schedule-layout.server";
 import { listScheduledSessions, scheduleVersion, type ScheduledSession } from "~/lib/schedule.server";
 import { publishDraft } from "~/lib/session-actions.server";
 import { listHostedSessions, type HostedSession } from "~/lib/sessions.server";
 import { SESSION_TYPES, THEMES } from "~/lib/session-form";
-import { themeColor } from "~/lib/themes";
+import { sessionColor } from "~/lib/type-colors";
 import { getViewerZone, setOwnTimeZone } from "~/lib/viewer-zone.server";
 import { isValidTimeZone, timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/schedule";
@@ -36,29 +37,37 @@ const VIEWS: { value: ScheduleView; label: string }[] = [
 /** What the schedule shows, rather than how it's searched and filtered: clearing filters keeps these. */
 const KEPT_PARAMS = ["view", "layout", "date"];
 
-function clearHref(params: URLSearchParams) {
-  const kept = new URLSearchParams([...params].filter(([key]) => KEPT_PARAMS.includes(key)));
-  const query = kept.toString();
+/** The schedule's address with only `KEPT_PARAMS`, after applying `change`. */
+function keptHref(params: URLSearchParams, change: (next: URLSearchParams) => void = () => {}) {
+  const next = new URLSearchParams([...params].filter(([key]) => KEPT_PARAMS.includes(key)));
+  change(next);
+  const query = next.toString();
   return `/members/schedule${query ? `?${query}` : ""}`;
 }
 
 const primaryButton = "rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]";
 
-const typeLabel = (value: string) => SESSION_TYPES.find((type) => type.value === value)?.label ?? value;
-
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
   const db = services.db();
-  const viewerZone = await getViewerZone(db, services.viewer!.userId, request.headers.get("Cookie"));
+  const userId = services.viewer!.userId;
+  const [viewerZone, savedLayout] = await Promise.all([
+    getViewerZone(db, userId, request.headers.get("Cookie")),
+    getScheduleLayout(db, userId),
+  ]);
 
   const params = new URL(request.url).searchParams;
   const theme = params.get("theme");
   const sessionType = params.get("type");
   const view: ScheduleView = params.get("view") === "mine" ? "mine" : params.get("view") === "hosting" ? "hosting" : "all";
   const now = new Date();
-  // The 3 Day and Monthly views (CAL-1) show the days around `date` instead of upcoming or past sessions.
-  const layout = parseLayout(params.get("layout"));
+  // The 3 Day and Monthly views (CAL-1) show the days around `date` instead of upcoming or past
+  // sessions. An address without a layout opens the one the member last picked, and an address
+  // with one becomes their pick, so the schedule opens on it on every visit.
+  const asked = params.get("layout");
+  const layout = asked ? parseLayout(asked) : (savedLayout ?? "list");
+  if (asked && layout !== savedLayout) await saveScheduleLayout(db, userId, layout);
   const today = dayKey(now, viewerZone.zone);
   const picked = parseDate(params.get("date")) ?? defaultDate(today, edition?.firstDay ?? null);
   const date = layout === "month" ? monthStart(picked) : picked;
@@ -146,7 +155,8 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
         <Drafts drafts={drafts} zone={zone} problems={actionData?.problems ? { sessionId: actionData.sessionId, problems: actionData.problems } : null} />
       )}
       <TimeZoneLine zone={zone} now={now} timeZones={timeZones} />
-      <Filters filters={filters} />
+      {/* Keyed by the view and layout, so switching either closes the filters again. */}
+      <Filters key={`${filters.view}-${filters.layout}`} filters={filters} />
       <Legend />
 
       {filters.layout === "3day" ? (
@@ -262,7 +272,7 @@ function SessionCard({ session, zone, canRsvp, hosting }: { session: ScheduledSe
       aria-labelledby={`session-${session.id}`}
       className="group relative flex overflow-hidden rounded-lg border border-[#C9DADC] bg-white transition-colors hover:border-[#15383F] hover:bg-[#F7FAFA] has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3] dark:hover:bg-[#162826] dark:has-[a[data-card]:focus-visible]:outline-[#8CC7D3]"
     >
-      <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: themeColor(session.theme) }} />
+      <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
       <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />
       <div className="grid min-w-0 flex-1 gap-1 p-4 pl-3 sm:grid-cols-[9rem_1fr_auto] sm:items-start sm:gap-4 sm:pl-4">
         <span className="font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
@@ -277,10 +287,10 @@ function SessionCard({ session, zone, canRsvp, hosting }: { session: ScheduledSe
             </Link>
           </h3>
           <p className="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm">
-            <ThemeLabel theme={session.theme} />
+            <TypeLabels types={session.sessionTypes} />
             <CocreationBadge cocreation={session.cocreation} />
             <SeriesBadge recurring={session.recurring} />
-            <span>{session.sessionTypes.map(typeLabel).join(", ")}</span>
+            {session.theme && <span>Theme: {session.theme}</span>}
             {session.city && <span>In person, {session.city}</span>}
           </p>
           {session.hosts.length > 0 && <p className="text-sm">With {session.hosts.join(", ")}</p>}
@@ -356,16 +366,17 @@ function About({ session }: { session: ScheduledSession }) {
   );
 }
 
-/** Switches between every session, the viewer's RSVPs (CAL-7) and the sessions they host, keeping search and filters. */
+/**
+ * Switches between every session, the viewer's RSVPs (CAL-7) and the sessions they host. Switching
+ * clears the search and filters.
+ */
 function ScheduleToggle({ view }: { view: ScheduleView }) {
   const [params] = useSearchParams();
-  const href = (target: ScheduleView) => {
-    const next = new URLSearchParams(params);
-    if (target === "all") next.delete("view");
-    else next.set("view", target);
-    const query = next.toString();
-    return `/members/schedule${query ? `?${query}` : ""}`;
-  };
+  const href = (target: ScheduleView) =>
+    keptHref(params, (next) => {
+      if (target === "all") next.delete("view");
+      else next.set("view", target);
+    });
   const tab = (active: boolean) =>
     `flex items-center justify-center rounded-md px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
@@ -379,18 +390,17 @@ function ScheduleToggle({ view }: { view: ScheduleView }) {
   );
 }
 
-/** Switches between the list, 3 Day and Monthly layouts (CAL-1), keeping the schedule, search and filters. */
+/**
+ * Switches between the list, 3 Day and Monthly layouts (CAL-1), keeping the schedule and clearing
+ * the search and filters. The link always names the layout, so the loader saves it as the member's pick.
+ */
 function LayoutTabs({ layout }: { layout: ScheduleLayout }) {
   const [params] = useSearchParams();
-  const href = (target: ScheduleLayout) => {
-    const next = new URLSearchParams(params);
-    if (target === "list") {
-      next.delete("layout");
-      next.delete("date");
-    } else next.set("layout", target);
-    const query = next.toString();
-    return `/members/schedule${query ? `?${query}` : ""}`;
-  };
+  const href = (target: ScheduleLayout) =>
+    keptHref(params, (next) => {
+      next.set("layout", target);
+      if (target === "list") next.delete("date");
+    });
   const tab = (active: boolean) =>
     `flex items-center justify-center rounded-md px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
@@ -426,84 +436,90 @@ function TimeZoneLine({ zone, now, timeZones }: { zone: string; now: Date; timeZ
   );
 }
 
+/**
+ * Search and filters, closed until the member opens them so the schedule comes first. They stay
+ * open while any are applied.
+ */
 function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
   const [params] = useSearchParams();
   const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
   const label = "mb-1 block text-sm font-medium";
+  const applied = [filters.keyword, filters.theme, filters.sessionType, filters.past, filters.cocreationOnly].filter(Boolean).length;
   return (
-    <Form
-      method="get"
-      role="search"
-      className="mt-6 grid gap-4 rounded-lg border border-[#C9DADC] bg-white p-4 dark:border-[#24363B] dark:bg-[#12201F]"
-      // Dropdowns and the checkbox apply as soon as they change; the search waits for Enter or the button.
-      onChange={(event) => {
-        const target = event.target as unknown as HTMLInputElement;
-        if (target.tagName === "SELECT" || target.type === "checkbox") submit(event.currentTarget);
-      }}
-    >
-      {filters.view !== "all" && <input type="hidden" name="view" value={filters.view} />}
-      {filters.layout !== "list" && (
-        <>
-          <input type="hidden" name="layout" value={filters.layout} />
-          <input type="hidden" name="date" value={filters.date} />
-        </>
-      )}
-      <div>
-        <label htmlFor="q" className={label}>Search</label>
-        <div className="flex gap-2">
-          <input id="q" name="q" type="search" defaultValue={filters.keyword ?? ""} placeholder="Title, host or description" className={`${field} min-w-0 flex-1`} />
-          <button type="submit" className={`${primaryButton} shrink-0`}>Search</button>
-        </div>
-      </div>
-      <div className={`grid gap-4 ${filters.layout === "list" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+    <details open={applied > 0} className="group mt-4 rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
+        Search and filters
+        {applied > 0 && <span className="text-sm font-normal">({applied} applied)</span>}
+      </summary>
+      <Form
+        method="get"
+        role="search"
+        className="grid gap-4 border-t border-[#C9DADC] p-4 dark:border-[#24363B]"
+        // Dropdowns and the checkbox apply as soon as they change; the search waits for Enter or the button.
+        onChange={(event) => {
+          const target = event.target as unknown as HTMLInputElement;
+          if (target.tagName === "SELECT" || target.type === "checkbox") submit(event.currentTarget);
+        }}
+      >
+        {filters.view !== "all" && <input type="hidden" name="view" value={filters.view} />}
+        <input type="hidden" name="layout" value={filters.layout} />
+        {filters.layout !== "list" && <input type="hidden" name="date" value={filters.date} />}
         <div>
-          <label htmlFor="theme" className={label}>Theme</label>
-          <select id="theme" name="theme" defaultValue={filters.theme ?? ""} className={field}>
-            <option value="">All themes</option>
-            {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
-          </select>
+          <label htmlFor="q" className={label}>Search</label>
+          <div className="flex gap-2">
+            <input id="q" name="q" type="search" defaultValue={filters.keyword ?? ""} placeholder="Title, host or description" className={`${field} min-w-0 flex-1`} />
+            <button type="submit" className={`${primaryButton} shrink-0`}>Search</button>
+          </div>
         </div>
-        <div>
-          <label htmlFor="type" className={label}>Session type</label>
-          <select id="type" name="type" defaultValue={filters.sessionType ?? ""} className={field}>
-            <option value="">All types</option>
-            {SESSION_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-          </select>
-        </div>
-        {/* The calendar layouts pick their days with their own Previous and Next. */}
-        {filters.layout === "list" && (
+        <div className={`grid gap-4 ${filters.layout === "list" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           <div>
-            <label htmlFor="when" className={label}>When</label>
-            <select id="when" name="when" defaultValue={filters.past ? "past" : ""} className={field}>
-              <option value="">Upcoming</option>
-              <option value="past">Past</option>
+            <label htmlFor="theme" className={label}>Theme</label>
+            <select id="theme" name="theme" defaultValue={filters.theme ?? ""} className={field}>
+              <option value="">All themes</option>
+              {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
             </select>
           </div>
+          <div>
+            <label htmlFor="type" className={label}>Session type</label>
+            <select id="type" name="type" defaultValue={filters.sessionType ?? ""} className={field}>
+              <option value="">All types</option>
+              {SESSION_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+            </select>
+          </div>
+          {/* The calendar layouts pick their days with their own Previous and Next. */}
+          {filters.layout === "list" && (
+            <div>
+              <label htmlFor="when" className={label}>When</label>
+              <select id="when" name="when" defaultValue={filters.past ? "past" : ""} className={field}>
+                <option value="">Upcoming</option>
+                <option value="past">Past</option>
+              </select>
+            </div>
+          )}
+        </div>
+        <label className="flex items-center gap-2 justify-self-start">
+          <input type="checkbox" name="cocreation" value="1" defaultChecked={filters.cocreationOnly} className="size-4" />
+          Only co-creation meetings
+        </label>
+        {[...params.keys()].some((key) => !KEPT_PARAMS.includes(key)) && (
+          <Link to={keptHref(params)} className="justify-self-start text-sm underline">
+            Clear search and filters
+          </Link>
         )}
-      </div>
-      <label className="flex items-center gap-2 justify-self-start">
-        <input type="checkbox" name="cocreation" value="1" defaultChecked={filters.cocreationOnly} className="size-4" />
-        Only co-creation meetings
-      </label>
-      {[...params.keys()].some((key) => !KEPT_PARAMS.includes(key)) && (
-        <Link to={clearHref(params)} className="justify-self-start text-sm underline">
-          Clear search and filters
-        </Link>
-      )}
-    </Form>
+      </Form>
+    </details>
   );
 }
 
+/** What the colors mean: one per session type, in a compact row. */
 function Legend() {
   return (
-    <details className="mt-4" open>
-      <summary className="cursor-pointer text-sm font-medium">Theme colors</summary>
-      <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        {THEMES.map((theme) => (
-          <li key={theme}><ThemeLabel theme={theme} /></li>
-        ))}
-      </ul>
-    </details>
+    <ul aria-label="Session type colors" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {SESSION_TYPES.map((type) => (
+        <li key={type.value}><TypeLabel type={type.value} /></li>
+      ))}
+    </ul>
   );
 }

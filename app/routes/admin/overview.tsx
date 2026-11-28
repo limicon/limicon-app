@@ -4,6 +4,7 @@ import { card, formatWhen, PageHeading } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { formatDollars } from "~/lib/admin-forms";
 import { getOverview, type IncompleteOrder, type Overview, type OverviewTotals, type RecentBuyer } from "~/lib/admin.server";
+import { scheduleLayoutCounts, type LayoutCounts } from "~/lib/schedule-layout.server";
 import type { Route } from "./+types/overview";
 
 export function meta({}: Route.MetaArgs) {
@@ -13,8 +14,12 @@ export function meta({}: Route.MetaArgs) {
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
-  if (!edition) return { year: null, overview: null, canSeeOrders: false };
-  const [overview, privileges] = await Promise.all([getOverview(services.db(), edition.id), services.privileges()]);
+  if (!edition) return { year: null, overview: null, canSeeOrders: false, layouts: null };
+  const [overview, privileges, layouts] = await Promise.all([
+    getOverview(services.db(), edition.id),
+    services.privileges(),
+    scheduleLayoutCounts(services.db()),
+  ]);
   // Money and buyers' names need the `orders` privilege; every admin sees the counts.
   const canSeeOrders = privileges.has("orders");
   if (!canSeeOrders) {
@@ -23,12 +28,12 @@ export async function loader({ context }: Route.LoaderArgs) {
     overview.totals.revenueCents = 0;
     overview.thisWeek.revenueCents = 0;
   }
-  return { year: edition.year, overview, canSeeOrders };
+  return { year: edition.year, overview, canSeeOrders, layouts };
 }
 
 /** The console's front page: how registration and hosting are going for the current edition. */
 export default function AdminOverview({ loaderData }: Route.ComponentProps) {
-  const { overview, year, canSeeOrders } = loaderData;
+  const { overview, year, canSeeOrders, layouts } = loaderData;
   if (!overview) {
     return (
       <PageHeading title="Overview">
@@ -77,6 +82,8 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
           <Stat label="Hosts" value={overview.sessions.hosts} />
         </dl>
       </section>
+
+      {layouts && <ScheduleLayouts counts={layouts} />}
     </>
   );
 }
@@ -180,6 +187,21 @@ function BuyerList({ buyers }: { buyers: RecentBuyer[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Which schedule layout members open on: the one each last picked (CAL-1). */
+function ScheduleLayouts({ counts }: { counts: LayoutCounts }) {
+  return (
+    <section aria-labelledby="layouts-heading" className="mt-10">
+      <h2 id="layouts-heading" className="text-xl font-semibold">Schedule views</h2>
+      <p className="mt-1 text-sm">How many members have each layout as their default: the one they last picked on the schedule.</p>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+        <Stat label="List" value={counts.list} detail={`Plus ${counts.unpicked} who haven't picked, and see List`} />
+        <Stat label="3 Day" value={counts["3day"]} />
+        <Stat label="Monthly" value={counts.month} />
+      </dl>
+    </section>
   );
 }
 

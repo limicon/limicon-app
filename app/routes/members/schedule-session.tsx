@@ -2,7 +2,7 @@ import { data, Link } from "react-router";
 
 import { RichText } from "~/components/rich-text";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
-import { ThemeLabel } from "~/components/theme-label";
+import { TypeLabels } from "~/components/type-label";
 import { servicesContext } from "~/context";
 import { fullTimeRange, zoneName } from "~/lib/format-time";
 import { RsvpButton } from "~/components/rsvp-button";
@@ -11,8 +11,8 @@ import { CocreationBadge, SeriesBadge } from "~/components/series-badge";
 import { cancelRsvp, getRsvpSummary, rsvp } from "~/lib/rsvps.server";
 import { getSessionDetails, scheduleVersion } from "~/lib/schedule.server";
 import { listOtherDates } from "~/lib/sessions.server";
-import { EXPERIENCE, RECORDING_AUDIENCES, SESSION_TYPES } from "~/lib/session-form";
-import { themeColor } from "~/lib/themes";
+import { EXPERIENCE, RECORDING_AUDIENCES } from "~/lib/session-form";
+import { sessionColor } from "~/lib/type-colors";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/schedule-session";
 
@@ -77,7 +77,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         <Link to="/members/schedule" className="underline">Back to the schedule</Link>
       </p>
       <div className="mt-4 flex gap-4">
-        <span aria-hidden="true" className="w-1.5 shrink-0 rounded-full" style={{ background: themeColor(session.theme) }} />
+        <span aria-hidden="true" className="w-1.5 shrink-0 rounded-full" style={{ background: sessionColor(session) }} />
         <SessionPhoto session={session} className="size-24 sm:size-40" />
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold break-words sm:text-3xl">{session.title}</h1>
@@ -89,10 +89,10 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
           )}
           {session.hosts.length > 0 && <p className="mt-2">With {session.hosts.join(", ")}</p>}
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 items-center">
-            <ThemeLabel theme={session.theme} />
+            <TypeLabels types={session.sessionTypes} />
             <CocreationBadge cocreation={session.cocreation} />
             <SeriesBadge recurring={session.recurring} />
-            <span>{session.sessionTypes.map((type) => label(SESSION_TYPES, type)).join(", ")}</span>
+            {session.theme && <span>Theme: {session.theme}</span>}
           </p>
         </div>
       </div>

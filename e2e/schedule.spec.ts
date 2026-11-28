@@ -34,15 +34,18 @@ test("members browse, search and open sessions in their own time zone, and see n
   await page.goto("/members/schedule");
   // The page learns the browser's zone on its first visit.
   await expect(page.getByText("Times are shown in Europe/London")).toBeVisible();
-  await expect(page.getByRole("group").filter({ hasText: "Theme colors" })).toContainText("Consciousness Exploration");
+  await expect(page.getByRole("list", { name: "Session type colors" })).toContainText("Dialog/Inquiry");
 
-  // Search by host name.
+  // Search and filters start closed, so the schedule comes first. Search by host name.
+  const filters = page.getByRole("group").filter({ hasText: "Search and filters" });
+  await expect(page.getByLabel("Search")).toBeHidden();
+  await page.getByText("Search and filters").click();
   await page.getByLabel("Search").fill(`lovelace-${run}`);
   await page.getByRole("button", { name: "Search" }).click();
   const thresholds = page.getByRole("article", { name: `Thresholds ${run}` });
   await expect(thresholds).toContainText("4:00");
   await expect(thresholds).toContainText("5:30 PM");
-  await expect(thresholds).toContainText("Personal Growth and Inner Work");
+  await expect(thresholds).toContainText("Theme: Personal Growth and Inner Work");
   await expect(thresholds).toContainText(`With Ada Lovelace-${run}`);
   await expect(page.getByRole("heading", { name: "Wednesday, March 17" })).toBeVisible();
 
@@ -50,6 +53,8 @@ test("members browse, search and open sessions in their own time zone, and see n
   await page.getByLabel("Theme", { exact: true }).selectOption("Play, Games and Experimentation");
   await expect(page.getByRole("article", { name: `Games ${run}` })).toBeVisible();
   await expect(thresholds).toHaveCount(0);
+  // Filters stay open while applied, and say how many.
+  await expect(filters).toContainText("(2 applied)");
 
   // A session's page shows the link, and the host's own time beside the viewer's.
   await page.goto(`/members/schedule/${id}`);
@@ -104,9 +109,10 @@ test("members RSVP in one click and find those sessions, and their own, on My Sc
   await expect(hosting.getByText("Going · You're hosting")).toBeVisible();
   await expect(hosting.getByRole("button")).toHaveCount(0);
 
-  // My Schedule keeps the search, and shows the session RSVPed to and the one hosted.
+  // My Schedule clears the search, and shows the session RSVPed to and the one hosted.
   await page.getByRole("link", { name: "My Schedule" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "My Schedule" })).toBeVisible();
+  await expect(page).not.toHaveURL(/q=/);
   await expect(page.getByRole("article", { name: `Going ${run}` })).toBeVisible();
   await expect(page.getByRole("article", { name: `Hosting ${run}` })).toBeVisible();
   await expect(page.getByRole("article", { name: `Not going ${run}` })).toHaveCount(0);
@@ -133,13 +139,15 @@ test("members switch between the list, 3 Day and Monthly views, and move through
   const id = await session(`Thresholds ${run}`, "2027-03-17T16:00:00Z", 90);
   await session(`Overlap ${run}`, "2027-03-17T16:30:00Z");
   await session(`Games ${run}`, "2027-03-18T16:00:00Z");
+  await session(`Late ${run}`, "2027-03-31T16:00:00Z");
 
   await page.goto(`/members/schedule?q=${run}`);
   await expect(page.getByRole("link", { name: "List", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // 3 Day keeps the search and remembers the layout and days in the URL.
+  // Switching layout clears the search, and keeps the layout and days in the URL.
   await page.getByRole("link", { name: "3 Day" }).click();
   await expect(page).toHaveURL(/layout=3day/);
+  await expect(page).not.toHaveURL(/q=/);
   await page.goto(`/members/schedule?q=${run}&layout=3day&date=2027-03-16`);
   await expect(page.getByRole("heading", { name: "March 16 – 18, 2027" })).toBeVisible();
   const wednesday = page.getByRole("list", { name: /Wednesday, Mar 17/ });
@@ -155,6 +163,10 @@ test("members switch between the list, 3 Day and Monthly views, and move through
   // Monthly opens on the same month; hovering a date lists its sessions with links.
   await page.getByRole("link", { name: "Monthly" }).click();
   await expect(page).toHaveURL(/layout=month&date=2027-03-16/);
+  // The schedule now opens on Monthly, the member's last pick. Other tests' sessions share the
+  // month, so search again.
+  await page.goto(`/members/schedule?q=${run}&date=2027-03-16`);
+  await expect(page.getByRole("link", { name: "Monthly" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "March 2027" })).toBeVisible();
   const date = page.getByRole("button", { name: "Wednesday, March 17, 2 sessions" });
   await date.hover();
@@ -175,6 +187,18 @@ test("members switch between the list, 3 Day and Monthly views, and move through
   await expect(page).toHaveURL(`/members/schedule/${id}`);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "March 2027" })).toBeVisible();
+
+  // A date at the bottom of the window opens its pop-up above it, so it fits without scrolling.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const late = page.getByRole("button", { name: "Wednesday, March 31, 1 session" });
+  await late.evaluate((element) => element.scrollIntoView({ block: "end" }));
+  await late.hover();
+  const latePopup = page.getByRole("dialog", { name: /Wednesday, March 31/ });
+  await expect(latePopup.getByRole("link", { name: `Late ${run}` })).toBeVisible();
+  const box = (await latePopup.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(720);
+  await page.mouse.move(0, 0);
 
   // A session published while the month is open appears without a reload (CAL-4).
   await session(`Arrived later ${run}`, "2027-03-19T16:00:00Z");

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-11-28 | Lauren (with Opus 5.5) | Schedule colored by session type, and remembers each member's layout
+
+The schedule colors sessions by type instead of theme; theme stays a filter. Search and filters start closed, and switching layout or schedule clears them. `profiles.schedule_layout` keeps each member's last layout as their default, counted on the admin Overview. Monthly pop-ups open above dates near the window's bottom.
+
 ## 2026-11-25 | James (with Opus 5.5) | Local Supabase ports moved up by 50
 
 The local Supabase now runs on 54370–54379 (API 54371, database 54372), to avoid conflicting with defaults. After pulling, run `npm run db:stop` then `npm run db:start`, and set `SUPABASE_URL` in `.dev.vars` to `http://127.0.0.1:54371`.

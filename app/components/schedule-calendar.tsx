@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import { ThemeLabel } from "~/components/theme-label";
+import { TypeLabels } from "~/components/type-label";
 import {
   addDays,
   addMonths,
@@ -16,7 +16,7 @@ import {
 } from "~/lib/calendar";
 import { dayHeading, dayKey, timeRange } from "~/lib/format-time";
 import type { ScheduledSession } from "~/lib/schedule.server";
-import { themeColor } from "~/lib/themes";
+import { sessionColor } from "~/lib/type-colors";
 import { instantToZoned } from "~/lib/zoned-time";
 
 type Props = { sessions: ScheduledSession[]; zone: string; date: string; today: string };
@@ -156,7 +156,7 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
                         to={sessionHref(block.item)}
                         title={block.item.title}
                         className="flex h-full flex-col overflow-hidden rounded border border-l-4 border-[#C9DADC] bg-[#F7FAFA] px-1.5 py-1 text-xs leading-tight hover:border-[#15383F] hover:bg-white focus-visible:outline-2 focus-visible:outline-[#15383F] sm:text-sm dark:border-[#2C4248] dark:bg-[#0F1C1E] dark:hover:border-[#8CC7D3] dark:hover:bg-[#162826] dark:focus-visible:outline-[#8CC7D3]"
-                        style={{ borderLeftColor: themeColor(block.item.theme) }}
+                        style={{ borderLeftColor: sessionColor(block.item) }}
                       >
                         <span className="font-semibold break-words">{block.item.title}</span>
                         <span className="tabular-nums">{timeRange(block.item.startsAt, block.item.endsAt, zone)}</span>
@@ -218,7 +218,7 @@ function MoreSessions({ day, overflow, zone, style }: { day: string; overflow: D
           heading={`More on ${dayHeading(day)}`}
           sessions={overflow.items}
           zone={zone}
-          position="sm:top-full sm:right-0"
+          position="sm:right-0"
           onClose={close}
           onDismiss={() => setOpen(false)}
         />
@@ -373,7 +373,7 @@ function DateBox({
         {/* Phones show how many; wider screens show the first few titles. */}
         <span className="flex flex-wrap items-center gap-0.5 sm:hidden">
           {sessions.slice(0, 3).map((session) => (
-            <span key={session.id} className="inline-block size-2 rounded-full" style={{ background: themeColor(session.theme) }} />
+            <span key={session.id} className="inline-block size-2 rounded-full" style={{ background: sessionColor(session) }} />
           ))}
           <span className="text-xs font-semibold">{sessions.length}</span>
         </span>
@@ -382,7 +382,7 @@ function DateBox({
             <span
               key={session.id}
               className="truncate rounded border-l-4 bg-[#F4F7F7] px-1 text-xs dark:bg-[#0F1C1E]"
-              style={{ borderLeftColor: themeColor(session.theme) }}
+              style={{ borderLeftColor: sessionColor(session) }}
             >
               {session.title}
             </span>
@@ -396,7 +396,7 @@ function DateBox({
           heading={heading}
           sessions={sessions}
           zone={zone}
-          position={`sm:top-full ${alignRight ? "sm:right-0" : "sm:left-0"}`}
+          position={alignRight ? "sm:right-0" : "sm:left-0"}
           onClose={close}
           onDismiss={() => onClose(false)}
         />
@@ -407,8 +407,9 @@ function DateBox({
 
 /**
  * A pop-up listing sessions with their times and links to their pages. On phones it sits over a
- * dimmed page, and tapping outside it dismisses it; on wider screens it hangs from its trigger at
- * `position`. Its X calls `onClose`, which should return focus to the trigger.
+ * dimmed page, and tapping outside it dismisses it. On wider screens it hangs below its trigger,
+ * lined up by `position`, or above it when the window has more room there, so it opens without
+ * scrolling. Its X calls `onClose`, which should return focus to the trigger.
  */
 function SessionsPopup({
   id,
@@ -427,14 +428,30 @@ function SessionsPopup({
   onClose: () => void;
   onDismiss: () => void;
 }) {
+  const popup = useRef<HTMLDivElement>(null);
+  // Where the pop-up fits in the window, measured before the browser paints it.
+  const [fit, setFit] = useState<{ above: boolean; maxHeight?: number }>({ above: false });
+  useLayoutEffect(() => {
+    const trigger = popup.current?.parentElement;
+    if (!popup.current || !trigger || !window.matchMedia("(min-width: 40rem)").matches) return;
+    const box = trigger.getBoundingClientRect();
+    const MARGIN = 8;
+    const below = window.innerHeight - box.bottom - MARGIN;
+    const above = box.top - MARGIN;
+    const flip = popup.current.offsetHeight > below && above > below;
+    const room = flip ? above : below;
+    setFit({ above: flip, maxHeight: popup.current.offsetHeight > room ? Math.max(room, 160) : undefined });
+  }, []);
   return (
     <>
       <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/40 sm:hidden" onClick={onDismiss} />
       <div
+        ref={popup}
         id={id}
         role="dialog"
         aria-labelledby={`${id}-heading`}
-        className={`fixed inset-x-4 top-24 z-50 max-h-[70vh] overflow-auto rounded-lg border border-[#C9DADC] bg-white p-4 text-left shadow-xl sm:absolute sm:inset-x-auto sm:w-80 sm:max-h-96 dark:border-[#3A5359] dark:bg-[#12201F] ${position}`}
+        className={`fixed inset-x-4 top-24 z-50 max-h-[70vh] overflow-auto rounded-lg border border-[#C9DADC] bg-white p-4 text-left shadow-xl sm:absolute sm:inset-x-auto sm:w-80 sm:max-h-96 dark:border-[#3A5359] dark:bg-[#12201F] ${fit.above ? "sm:top-auto sm:bottom-full" : "sm:top-full"} ${position}`}
+        style={fit.maxHeight ? { maxHeight: fit.maxHeight } : undefined}
       >
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -452,13 +469,13 @@ function SessionsPopup({
         </div>
         <ul className="mt-3 grid gap-3">
           {sessions.map((session) => (
-            <li key={session.id} className="border-l-4 pl-2" style={{ borderLeftColor: themeColor(session.theme) }}>
+            <li key={session.id} className="border-l-4 pl-2" style={{ borderLeftColor: sessionColor(session) }}>
               <span className="block text-sm font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
               <Link to={sessionHref(session)} className="font-semibold underline">
                 {session.title}
               </Link>
-              <span className="block text-xs">
-                <ThemeLabel theme={session.theme} />
+              <span className="flex flex-wrap gap-x-3 text-xs">
+                <TypeLabels types={session.sessionTypes} />
               </span>
             </li>
           ))}
