@@ -6,6 +6,8 @@ const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
 test("a visitor who chooses Members is told a ticket is needed", async ({ page }) => {
   await page.goto("/");
+  // Before React takes over, the link opens the Members-only page instead of the pop-up.
+  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
   await mainMenu(page).getByRole("link", { name: "Members" }).click();
 
   const dialog = page.getByRole("dialog", { name: "The Members area is for ticket holders" });

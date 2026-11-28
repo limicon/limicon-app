@@ -38,7 +38,7 @@ test("a session shows the logo, then its host's picture, then its own photo", as
   const refused = await page.request.post("/upload/photo", { multipart: { file: fake } });
   expect(refused.status()).toBe(400);
   expect(await refused.json()).toMatchObject({ error: expect.stringContaining("isn't the image its name says") });
-  await page.goto("/account");
+  await page.goto("/members/profile");
   await choose("Upload a picture", fake);
   const cropper = page.getByRole("dialog", { name: "Place your photo" });
   await expect(cropper.getByRole("alert")).toContainText("can't open that photo");
@@ -50,9 +50,9 @@ test("a session shows the logo, then its host's picture, then its own photo", as
   await cropper.getByRole("checkbox", { name: /Fit the whole photo/ }).check();
   await expect(cropper.getByLabel("Zoom")).toBeDisabled();
   await cropper.getByRole("button", { name: "Use this photo" }).click();
-  await expect(page.getByRole("img", { name: `Ada Lovelace-${run}'s profile picture` })).toBeVisible();
-  await page.getByRole("button", { name: "Save picture" }).click();
-  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(page.getByRole("img", { name: "Your profile picture" })).toBeVisible();
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page).toHaveURL(/\/members\/people\//);
   await page.goto(`/members/schedule?q=${run}`);
   await expect(card().getByRole("img", { name: `Ada Lovelace-${run}, the host` })).toBeVisible();
 

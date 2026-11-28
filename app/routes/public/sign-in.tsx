@@ -1,6 +1,7 @@
 import { data, Form, redirect, useNavigation } from "react-router";
 
 import { servicesContext } from "~/context";
+import { landingPath } from "~/lib/membership";
 import { normalizeEmail } from "~/lib/validation";
 import type { Route } from "./+types/sign-in";
 
@@ -8,9 +9,9 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Sign in · Limicon" }];
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
-  const { viewer, settings } = context.get(servicesContext);
-  if (viewer) throw redirect("/account");
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const { viewer, settings, membership } = context.get(servicesContext);
+  if (viewer) throw redirect(landingPath((await membership()).status));
   return {
     googleEnabled: settings.googleSignInEnabled,
     linkFailed: new URL(request.url).searchParams.has("error"),

@@ -1,12 +1,11 @@
 import { type RouteConfig, index, layout, prefix, route } from "@react-router/dev/routes";
 
 export default [
-  // The public website: pages admins build, the account and registration pages, and one Members
-  // link in its menu.
+  // The public website: pages admins build, sign-in and registration, and one Members link in
+  // its menu.
   layout("routes/public/layout.tsx", [
     index("routes/public/home.tsx"),
     route("sign-in", "routes/public/sign-in.tsx"),
-    route("account", "routes/public/account.tsx"),
     route("tickets", "routes/public/tickets.tsx"),
     route("members-only", "routes/public/members-only.tsx"),
     route("faq", "routes/public/faq.tsx"),

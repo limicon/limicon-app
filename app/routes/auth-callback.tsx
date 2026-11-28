@@ -1,18 +1,24 @@
 import { redirect } from "react-router";
 
 import { servicesContext } from "~/context";
+import { landingPath } from "~/lib/membership";
+import { getMembership } from "~/lib/membership.server";
 import type { Route } from "./+types/auth-callback";
 
 /**
  * Where Google and email sign-in links return. Trades the one-time code for a session, which
- * the root middleware writes into cookies.
+ * the root middleware writes into cookies, then sends members into the Members area and
+ * everyone else to registration.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const code = new URL(request.url).searchParams.get("code");
   if (!code) throw redirect("/sign-in?error=link");
 
-  const { error } = await context.get(servicesContext).supabase.auth.exchangeCodeForSession(code);
+  const services = context.get(servicesContext);
+  const { data, error } = await services.supabase.auth.exchangeCodeForSession(code);
   if (error) throw redirect("/sign-in?error=link");
 
-  throw redirect("/account");
+  // The request began signed out, so look up the new session's membership directly.
+  const { status } = await getMembership(services.db(), data.user.id);
+  throw redirect(landingPath(status));
 }

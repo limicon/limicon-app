@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Link, NavLink, Outlet } from "react-router";
+import { Form, Link, NavLink, Outlet } from "react-router";
 
 import { MembersMessage } from "~/components/members-message";
 import { servicesContext } from "~/context";
@@ -33,9 +33,11 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
             FAQ
           </NavLink>
           <MembersLink membership={membership} />
-          <NavLink to={signedIn ? "/account" : "/sign-in"} className="font-medium">
-            {signedIn ? "Your account" : "Sign in"}
-          </NavLink>
+          {!signedIn && (
+            <NavLink to="/sign-in" className="font-medium">
+              Sign in
+            </NavLink>
+          )}
           {membership.isAdmin && <AdminButton />}
         </nav>
       </header>
@@ -66,7 +68,7 @@ function SiteFooter({ signedIn, menuPages }: { signedIn: boolean; menuPages: { s
     ...menuPages.map((p) => ({ to: `/${p.slug}`, label: p.label })),
     { to: "/faq", label: "FAQ" },
     { to: "/members", label: "Members" },
-    signedIn ? { to: "/account", label: "Your account" } : { to: "/sign-in", label: "Sign in" },
+    ...(signedIn ? [] : [{ to: "/sign-in", label: "Sign in" }]),
     { to: "/privacy", label: "Privacy Policy" },
     { to: "/conduct", label: "Code of Conduct" },
   ];
@@ -81,6 +83,14 @@ function SiteFooter({ signedIn, menuPages }: { signedIn: boolean; menuPages: { s
               </Link>
             </li>
           ))}
+          {/* Members also sign out from their picture menu; this serves people without a ticket. */}
+          {signedIn && (
+            <li>
+              <Form method="post" action="/sign-out">
+                <button type="submit" className="hover:underline">Sign out</button>
+              </Form>
+            </li>
+          )}
         </ul>
         <p className="mt-4 opacity-70">
           Questions? <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>

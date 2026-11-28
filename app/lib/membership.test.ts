@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 
-import { membershipStatus } from "./membership";
+import { landingPath, membershipStatus } from "./membership";
+
+test("sign-in lands members in the Members area and everyone else on registration", () => {
+  expect(landingPath("member")).toBe("/members");
+  expect(landingPath("needs-ticket")).toBe("/tickets");
+  expect(landingPath("deactivated")).toBe("/tickets");
+});
 
 describe("membershipStatus", () => {
   test("a visitor is signed out, whatever else is true", () => {

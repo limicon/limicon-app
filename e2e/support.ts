@@ -15,7 +15,8 @@ export async function signIn(page: Page, request: APIRequestContext, email: stri
   // browsers start at once on a small machine, which crowds the default 5s.
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 15_000 });
   await page.goto(await signInLink(request, email));
-  await expect(page).toHaveURL("/account");
+  // Sign-in lands members in the Members area and everyone else on registration.
+  await expect(page).toHaveURL(/\/(members|tickets)$/);
 }
 
 /** Waits for the sign-in email to `email` to reach Mailpit, and returns the link in it. */
