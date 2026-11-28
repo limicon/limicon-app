@@ -20,7 +20,11 @@ export type CommunityComment = {
   mentions: Mention[];
   createdAt: Date;
   editedAt: Date | null;
+  /** What an edited comment said before, newest first, each with when it was written. */
+  versions: CommentVersion[];
 };
+
+export type CommentVersion = { body: string; mentions: Mention[]; writtenAt: Date };
 
 /** A top-level comment with its replies, oldest first. */
 export type CommentThread = CommunityComment & { replies: CommunityComment[] };
@@ -45,10 +49,19 @@ export type CommunityPost = {
 const personName = (alias: string) =>
   `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), 'A member')`;
 
-export type RawComment = Omit<CommunityComment, "createdAt" | "editedAt"> & { createdAt: string; editedAt: string | null };
+export type RawComment = Omit<CommunityComment, "createdAt" | "editedAt" | "versions"> & {
+  createdAt: string;
+  editedAt: string | null;
+  versions?: { body: string; mentions: Mention[]; writtenAt: string }[];
+};
 
 export function threads(raw: RawComment[]): CommentThread[] {
-  const comments = raw.map((c) => ({ ...c, createdAt: new Date(c.createdAt), editedAt: c.editedAt ? new Date(c.editedAt) : null }));
+  const comments = raw.map((c) => ({
+    ...c,
+    createdAt: new Date(c.createdAt),
+    editedAt: c.editedAt ? new Date(c.editedAt) : null,
+    versions: (c.versions ?? []).map((v) => ({ ...v, writtenAt: new Date(v.writtenAt) })),
+  }));
   const top = comments.filter((c) => !c.parentId).map((c) => ({ ...c, replies: [] as CommunityComment[] }));
   const byId = new Map(top.map((c) => [c.id, c]));
   for (const reply of comments.filter((c) => c.parentId)) byId.get(reply.parentId!)?.replies.push(reply);
@@ -76,7 +89,11 @@ export async function listCommunityPosts(
              select json_agg(json_build_object(
                'id', c.id, 'parentId', c.parent_id, 'authorId', c.author_id, 'authorName', ${sql.unsafe(personName("ca"))},
                'authorAvatarKey', ca.avatar_key, 'authorIsAdmin', ${sql.unsafe(holdsAdminRole("ca"))}, 'body', c.body, 'mentions', c.mentions,
-               'createdAt', c.created_at, 'editedAt', c.edited_at
+               'createdAt', c.created_at, 'editedAt', c.edited_at,
+               'versions', coalesce((
+                 select json_agg(json_build_object('body', v.body, 'mentions', v.mentions, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
+                 from public.community_comment_versions v where v.comment_id = c.id
+               ), '[]')
              ) order by c.created_at)
              from public.community_comments c join public.profiles ca on ca.id = c.author_id
              where c.post_id = p.id
@@ -286,12 +303,17 @@ export async function addCommunityComment(
 export async function editCommunityComment(sql: Db, args: { commentId: string; userId: string; body: string; mentions?: Mention[] }): Promise<boolean> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
-    const [current] = await tx<{ body: string; mentions: Mention[]; postId: string }[]>`
-      select body, mentions, post_id as "postId" from public.community_comments
+    const [current] = await tx<{ body: string; mentions: Mention[]; postId: string; writtenAt: Date }[]>`
+      select body, mentions, post_id as "postId", coalesce(edited_at, created_at) as "writtenAt" from public.community_comments
       where id = ${args.commentId} and author_id = ${args.userId} for update
     `;
     if (!current) return false;
     if (current.body === args.body) return true;
+    // Keeps the text being replaced, so members can see each earlier version and when it was written.
+    await tx`
+      insert into public.community_comment_versions (comment_id, body, mentions, written_at)
+      values (${args.commentId}, ${current.body}, ${tx.json(current.mentions)}, ${current.writtenAt})
+    `;
     await tx`update public.community_comments set body = ${args.body}, mentions = ${tx.json(mentions)}, edited_at = now() where id = ${args.commentId}`;
     await notify(tx as unknown as Db, { actorId: args.userId, postId: current.postId, commentId: args.commentId, mentions: added(current.mentions, mentions) });
     return true;

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import type { ProfileEdit } from "./profile-form";
-import { getProfileForEdit, getProfileView, listDirectory, listPopularKeywords, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
+import { getProfileForEdit, getProfileView, listDirectory, listMatchCandidates, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
 import { addComment, createPost } from "./updates.server";
 import { connectTestDb } from "./test-db";
@@ -80,7 +80,10 @@ describe("profiles", () => {
       expect(ids(await listDirectory(tx, { keyword: "analytical engine" }))).toEqual([ada.id]);
       expect(ids(await listDirectory(tx, { query: "hop" }))).toEqual([grace.id]);
       expect(ids(await listDirectory(tx, { query: "100%" }))).toEqual([]);
-      expect((await listPopularKeywords(tx, 500)).find((k) => k.key === "maths")?.count).toBeGreaterThanOrEqual(2);
+
+      const candidates = await listMatchCandidates(tx, ada.id);
+      expect(candidates.some((c) => c.id === ada.id || c.id === hidden.id)).toBe(false);
+      expect(candidates.find((c) => c.id === grace.id)).toMatchObject({ name: "Grace Hopper", skills: ["maths"], interests: [], projects: [] });
     });
   });
 

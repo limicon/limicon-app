@@ -23,6 +23,8 @@ export type RequestServices = {
     scheduleCalendarId: string | null;
     /** Whether RSVPing sends a Google Calendar invite: the calendar sync is fully set up. */
     calendarInvites: boolean;
+    /** The Claude API key for matching members to a search (app/lib/member-match.server.ts), once set. */
+    anthropicApiKey: string | null;
     /** Stripe's secret key for Checkout (app/lib/stripe.server.ts), once set; ticket sales wait for it. */
     stripeSecretKey: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */

@@ -13,7 +13,11 @@ The page checks each of these in its action; `app/lib/community.server.ts` touch
 
 ## Posts
 
-Posts are plain text up to 5,000 characters, with line breaks kept, and an optional photo uploaded through `/upload/photo`. Comments are plain text up to 2,000 characters. Edited posts and comments say "edited". The feed shows 30 posts at a time, with **Older posts** below. A post's time links to that post alone (`?post=<id>`), which is where profiles' Recent activity points.
+Posts are plain text up to 5,000 characters, with line breaks kept, and an optional photo uploaded through `/upload/photo`. Comments are plain text up to 2,000 characters. Edited posts say "edited".
+
+## Edits
+
+An edited comment says "edited" with the date and time of its latest edit. Choosing that shows every earlier version under the comment, newest first, each with when it was written. Saving an edit stores the text it replaces in `community_comment_versions`, with its `written_at`: when the comment was posted, or when it was last edited. Deleting a comment deletes its versions. Comments edited before versions were kept show only "edited" and the date. The feed shows 30 posts at a time, with **Older posts** below. A post's time links to that post alone (`?post=<id>`), which is where profiles' Recent activity points.
 
 ## Replies
 
@@ -42,7 +46,7 @@ The search bar (`?q=`) finds posts whose text, comments or author's name contain
 
 ## All members
 
-**View all members** opens `/members/people`, everyone A to Z by first name, with a search bar for names and skill, interest or project keywords. docs/feature-profiles.md covers it and the profiles it links to.
+**View all members** opens `/members/people`, everyone A to Z by first name, under one search bar where members describe who they're looking for and AI lists the best matches. docs/feature-profiles.md covers it (Finding members) and the profiles it links to.
 
 ## The profile menu
 

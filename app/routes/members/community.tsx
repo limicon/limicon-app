@@ -418,6 +418,7 @@ function CommentBox({ postId, viewer, parent, onSent }: {
 
 function Comment({ comment, viewer, onReply }: { comment: CommunityComment; viewer: Viewer; onReply: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [showVersions, setShowVersions] = useState(false);
   const edit = useFetcher<Outcome>();
   const remove = useFetcher<Outcome>();
   const mine = comment.authorId === viewer.userId;
@@ -435,7 +436,25 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
           <p className="text-sm">
             <Link to={`/members/people/${comment.authorId}`} className="font-semibold hover:underline">{comment.authorName}</Link>
             {comment.authorIsAdmin && <AdminTag />}
-            <span className="opacity-75"> · {when(comment.createdAt, viewer.zone)}{comment.editedAt && " · edited"}</span>
+            <span className="opacity-75"> · {when(comment.createdAt, viewer.zone)}</span>
+            {comment.editedAt && (
+              <>
+                <span className="opacity-75"> · </span>
+                {comment.versions.length > 0 ? (
+                  <button
+                    type="button"
+                    className="underline-offset-2 opacity-75 hover:underline hover:opacity-100"
+                    aria-expanded={showVersions}
+                    aria-controls={`versions-${comment.id}`}
+                    onClick={() => setShowVersions((open) => !open)}
+                  >
+                    edited {when(comment.editedAt, viewer.zone)} {showVersions ? "▴" : "▾"}
+                  </button>
+                ) : (
+                  <span className="opacity-75">edited {when(comment.editedAt, viewer.zone)}</span>
+                )}
+              </>
+            )}
           </p>
           {editing ? (
             <edit.Form method="post" className="mt-2 grid gap-2">
@@ -451,6 +470,21 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
             </edit.Form>
           ) : (
             <MentionText body={comment.body} mentions={comment.mentions} className="whitespace-pre-line break-words" />
+          )}
+          {showVersions && comment.versions.length > 0 && (
+            <section id={`versions-${comment.id}`} aria-label="Earlier versions" className="mt-2 border-t border-[#15383F]/20 pt-2 dark:border-white/20">
+              <p className="text-sm font-semibold">
+                {comment.versions.length === 1 ? "Earlier version" : `Earlier versions (${comment.versions.length}), newest first`}
+              </p>
+              <ol className="mt-1 grid gap-2">
+                {comment.versions.map((version, index) => (
+                  <li key={index} className="border-l-2 border-[#15383F]/30 pl-3 dark:border-white/30">
+                    <p className="text-xs opacity-75">Written {when(version.writtenAt, viewer.zone)}</p>
+                    <MentionText body={version.body} mentions={version.mentions} className="whitespace-pre-line break-words text-sm" />
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
         </div>
         {!editing && (

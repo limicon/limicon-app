@@ -60,6 +60,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       googleSignInEnabled: env.GOOGLE_SIGN_IN_ENABLED === "true",
       scheduleCalendarId: (env as unknown as Record<string, string | undefined>).GOOGLE_CALENDAR_ID?.trim() || null,
       calendarInvites: googleCalendarConfig(env as unknown as Record<string, unknown>) !== null,
+      anthropicApiKey: (env as unknown as Record<string, string | undefined>).ANTHROPIC_API_KEY?.trim() || null,
       stripeSecretKey: (env as unknown as Record<string, string | undefined>).STRIPE_SECRET_KEY?.trim() || null,
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
     },

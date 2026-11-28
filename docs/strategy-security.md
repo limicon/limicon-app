@@ -27,6 +27,7 @@ The repository is public: no secret goes in it, or in `wrangler.jsonc` `vars`.
 | Database password | Supabase, and Hyperdrive's `limicon-db` configuration | All data, past row-level security | [`config-supabase.md`](config-supabase.md) → Changing the database password |
 | Google sign-in client secret | Supabase's Google provider settings, and developers' `supabase/.env` for local Google sign-in | Acting as the sign-in client | [`config-googlecloud.md`](config-googlecloud.md) |
 | Calendar client ID, secret and team@'s refresh token | Worker secrets | Reading and changing all of team@'s calendars | `npm run calendar:connect`; revoking the app under team@'s Google Account stops it ([`config-googlecloud.md`](config-googlecloud.md)) |
+| Claude API key (`ANTHROPIC_API_KEY`) | Worker secrets | Spending Limicon's Claude API credit. Member matching sends Anthropic listed members' profiles, never emails or links (docs/feature-profiles.md → Finding members) | The Claude Console's API keys page, then `npx wrangler secret put ANTHROPIC_API_KEY` |
 | Supabase secret API keys | Supabase | Everything, through the Data API, which is off. The app doesn't use them | Supabase's API key settings |
 | Postmark Sign-in stream SMTP token *(planned)* | Supabase's SMTP settings | Sending through that one stream | [`config-postmark.md`](config-postmark.md) |
 | Postmark server token, webhook password *(planned)* | Worker secrets | Sending on every stream; calling the app's webhook | [`config-postmark.md`](config-postmark.md) |
@@ -55,6 +56,7 @@ Most pressing first.
 - **The calendar grant covers all of team@'s calendars.** A narrower scope, such as `calendar.app.created`, might cover what the sync needs; unconfirmed.
 - **The production Google sign-in secret sits on developers' machines** for local Google sign-in. A separate development client would keep it off them.
 - **The calendar refresh token expires after six months unused.** The sync calls Google only when something is queued, so a quiet off-season could break it until `calendar:connect` runs again.
+- **Member searches aren't rate limited.** Each one is a Claude API call paid by Limicon, so a member could run up the bill. A spend limit on the Claude Console key caps it.
 - **Postmark doesn't sign webhooks.** The plan is a password in the webhook's address, checked by the Worker.
 
 ## When adding something

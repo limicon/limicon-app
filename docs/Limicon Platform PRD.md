@@ -108,6 +108,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 | Hosting | Cloudflare Workers, with the placement hint `aws:us-east-1` so the app runs next to the database |
 | Payments | Limicon's existing Stripe account, Stripe Checkout in USD. The statement descriptor stays "Transdisciplinary Lead East York". |
 | Email | Postmark, for both transactional and marketing email, in separate message streams. Sent from team@limicon.org on the limicon.org domain, which Limicon controls |
+| AI | The Claude API (Anthropic), called from server code, for matching members to a search on All members |
 | App install | PWA |
 
 [`selection-frontend.md`](selection-frontend.md), [`selection-hosting.md`](selection-hosting.md), [`selection-database.md`](selection-database.md) and [`selection-email.md`](selection-email.md) compare the options in detail.

@@ -18,6 +18,10 @@ Users now holds orders and ticket holders, with active member and alumni filters
 
 The public site has no account page or "Your account" button: members edit their name and picture on Edit profile and the rest in Settings. After signing in, members go to `/members` and everyone else to `/tickets` (`landingPath` in `app/lib/membership.ts`). Browser tests wait for `html[data-hydrated]` before clicking JavaScript controls.
 
+## 2026-11-28 | Lauren (with Opus 5.5) | AI member matching on All members; comment edit history
+
+All members drops its keyword list for one search bar: members describe who they want and Claude ranks listed members' profiles with a percentage and a reason. Needs the `ANTHROPIC_API_KEY` Worker secret; without it, word search. Community comments keep each earlier version, dated, in `community_comment_versions`.
+
 ## 2026-11-28 | Lauren (with Opus 5.5) | Schedule colored by session type, and remembers each member's layout
 
 The schedule colors sessions by type instead of theme; theme stays a filter. Search and filters start closed, and switching layout or schedule clears them. `profiles.schedule_layout` keeps each member's last layout as their default, counted on the admin Overview. Monthly pop-ups open above dates near the window's bottom.

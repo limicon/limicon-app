@@ -247,15 +247,35 @@ export async function listDirectory(sql: Db, filter: { keyword?: string | null; 
   `;
 }
 
-/** Skills and interests members share, most used first, with how many members list each. */
-export async function listPopularKeywords(sql: Db, limit = 40): Promise<{ keyword: string; key: string; count: number }[]> {
-  return sql<{ keyword: string; key: string; count: number }[]>`
-    select min(k.keyword) as keyword, k.key, count(distinct k.profile_id)::int as count
-    from public.profile_keywords k
-    join public.profiles p on p.id = k.profile_id
-    where p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
-    group by k.key
-    order by count desc, k.key
-    limit ${limit}
+/** What the member matcher reads about one member: everything their profile shows but email and links. */
+export type MatchCandidate = {
+  id: string;
+  name: string;
+  avatarKey: string | null;
+  headline: string | null;
+  bio: string | null;
+  location: string | null;
+  businessName: string | null;
+  titles: string[];
+  skills: string[];
+  interests: string[];
+  projects: ProfileProject[];
+};
+
+/**
+ * Current members who show in the directory, other than the one searching, for the member matcher
+ * (app/lib/member-match.server.ts). Ordered by id so the prompt prefix stays the same between searches.
+ */
+export async function listMatchCandidates(sql: Db, viewerId: string): Promise<MatchCandidate[]> {
+  return sql<MatchCandidate[]>`
+    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
+           p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
+           coalesce((select array_agg(k.keyword order by k.position) from public.profile_keywords k where k.profile_id = p.id and k.kind = 'skill'), '{}') as skills,
+           coalesce((select array_agg(k.keyword order by k.position) from public.profile_keywords k where k.profile_id = p.id and k.kind = 'interest'), '{}') as interests,
+           coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description) order by pr.position)
+                     from public.profile_projects pr where pr.profile_id = p.id), '[]') as projects
+    from public.profiles p
+    where p.show_in_directory and p.id <> ${viewerId} and ${sql.unsafe(isCurrentMember("p"))}
+    order by p.id
   `;
 }

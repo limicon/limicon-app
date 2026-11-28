@@ -6,7 +6,8 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 
 | Address | What it is |
 | --- | --- |
-| `/members/people` | All members, A to Z by first name, from Community's **View all members**: search by name or keyword, the skills and interests members share, and everyone who lists themselves |
+| `/members/people` | All members, A to Z by first name, from Community's **View all members**, under one **Find people** search bar |
+| `/members/people?q=…` | The members who best fit a search, matched by AI ([Finding members](#finding-members)) |
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
@@ -18,13 +19,21 @@ The picture menu at the top right of every Members page (docs/feature-community.
 
 From the top:
 
-- **Picture, name, headline, titles and business, location.** Titles (up to five) show joined with "·", followed by "at" and the business name when there is one. The business name is optional and hidden when blank. Members without a picture show their initials. Members add a picture in the editor, or on the account page: the photo cropper opens with a dotted circle to zoom and place it in, or Fit the whole photo, and an 800 × 800 JPEG uploads ([`feature-sessions.md`](feature-sessions.md), Photos). Sessions without a photo of their own show their creating host's picture on the schedule.
+- **Picture, name, headline, titles and business, location.** Titles (up to five) show joined with "·", followed by "at" and the business name when there is one. The business name is optional and hidden when blank. Members without a picture show their initials. Members add a picture in the editor: the photo cropper opens with a dotted circle to zoom and place it in, or Fit the whole photo, and an 800 × 800 JPEG uploads ([`feature-sessions.md`](feature-sessions.md), Photos). Sessions without a photo of their own show their creating host's picture on the schedule.
 - **Buttons.** Message, when the member allows messages (disabled until messaging is built, PRD MSG-1); Email, only when the member ticked "Show my email address on my profile" (off by default); Visit website, for their first link set to Website. On their own profile, members see Edit your profile instead of Message.
 - **Link icons.** Up to ten links, each with its platform's icon. Members pick the platform from a list and type an address, @handle or username; "Website (full URL)" takes any address and shows a globe. `app/lib/profile-links.ts` holds the platforms and turns what was typed into an https address, refusing addresses on another site for a named platform and anything that isn't http(s). The icons are Font Awesome Free paths copied into `app/lib/icons.ts`.
 - **Bio.** The member's own words about themselves, up to 1,000 words of plain text, shown in paragraphs where they left a blank line. The editor counts words as they type. The headline is the short bio of PRD PRO-1 and this is its extended bio. Hidden when blank.
 - **Skills and interests.** Typed freely; Enter or a comma makes each one a chip. They're stored with a lower-cased `key`, so "Permaculture" and "permaculture" are one keyword. Each chip opens All members filtered to that keyword.
 - **Projects.** Up to five, each with a few comma-separated keywords (shown as chips that also filter All members) and a description.
 - **Recent activity.** The member's ten latest posts and comments in Community and on Updates, linking to the post.
+
+## Finding members
+
+All members opens with one long **Find people** search bar and no list of keywords, which would grow too long to read. Members describe who or what they're looking for in their own words ("someone in the Midwest who is working on regenerative farming") or as a few keywords. The page then lists up to 20 members who fit, best match first, each with their picture, name, headline and location, a percentage match, and a sentence or two on why they fit. Members scoring under 20% are left out.
+
+`app/lib/member-match.server.ts` sends Claude (Opus 5.5, low effort, structured output) every listed member's profile except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100.
+
+Matching needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails, the search lists members whose name, headline or keywords contain the words, and says why.
 
 ## Privacy choices
 

@@ -6,6 +6,7 @@ import {
   createCommunityPost,
   deleteCommunityComment,
   deleteCommunityPost,
+  editCommunityComment,
   editCommunityPost,
   findMentionable,
   listCommunityPosts,
@@ -164,6 +165,29 @@ describe("community", () => {
         { place: "community", kind: "comment", postId, postTitle: "Hello, everyone", excerpt: "And welcome" },
         { place: "community", kind: "post", postId, excerpt: null },
       ]);
+    });
+  });
+
+  test("editing a comment keeps each earlier version with when it was written", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const grace = await account(tx, "Grace");
+      const postId = await post(tx, ada, "Hello");
+      const commentId = (await addCommunityComment(tx, { postId, userId: grace, body: "First" }))!;
+      await tx`update public.community_comments set created_at = now() - interval '2 hours' where id = ${commentId}`;
+
+      expect(await editCommunityComment(tx, { commentId, userId: ada, body: "Not hers" })).toBe(false);
+      expect(await editCommunityComment(tx, { commentId, userId: grace, body: "First" })).toBe(true);
+      await editCommunityComment(tx, { commentId, userId: grace, body: "Second" });
+      await tx`update public.community_comments set edited_at = now() - interval '1 hour' where id = ${commentId}`;
+      await editCommunityComment(tx, { commentId, userId: grace, body: "Third" });
+
+      const comment = (await listCommunityPosts(tx, ada, { postId }))[0]!.comments[0];
+      expect(comment!.body).toBe("Third");
+      expect(comment!.versions.map((v) => v.body)).toEqual(["Second", "First"]);
+      const [created] = await tx<{ at: Date }[]>`select now() - interval '2 hours' as at`;
+      expect(comment!.versions[1]!.writtenAt).toEqual(created!.at);
+      expect(comment!.versions[0]!.writtenAt.getTime()).toBe(created!.at.getTime() + 60 * 60 * 1000);
     });
   });
 });
