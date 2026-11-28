@@ -78,3 +78,4 @@ Each entry names the work that calls for reading the doc.
 - Never read `.env.prod` or other files holding live secrets, even through a redacting pipe. Ask whether a key is set, or run the script that loads the file.
 - Smoke-test a script only in a safe mode: `--dry-run`, a cleared credential variable (`API_TOKEN= node …`), or a deliberately bad target. A loaded credential turns a destructive default into a real prod write.
 - Run prod data operations one command at a time: state what it writes, wait for an explicit go-ahead, inspect the result before the next step. After a safety block, only an explicit "run it" authorizes a retry.
+- A push or merge to `main` that passes CI migrates the hosted database and deploys ([`docs/process-deploy.md`](docs/process-deploy.md)), so it needs the same go-ahead as any prod write.

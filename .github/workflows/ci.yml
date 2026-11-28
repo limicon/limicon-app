@@ -102,7 +102,7 @@ jobs:
           retention-days: 14
 
   # Each push to main that passes both test jobs goes live: its migrations first, then the Worker,
-  # so the schema and the code that needs it change together (docs/config-cloudflare.md).
+  # so the schema and the code that needs it change together (docs/process-deploy.md).
   deploy:
     name: Migrate and deploy
     needs: [check, e2e]
@@ -117,11 +117,27 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Built before the migrations, so the old code meets the new schema only for the upload. No
+      # secret is in reach of the build's dependency code.
+      - run: npm run build
+      # A newer commit on main has its own run, which deploys it. Skipping here also stops a re-run
+      # of an older run from putting older code live.
+      - id: latest
+        name: Check this commit is still main's latest
+        run: |
+          git fetch --depth=1 origin main
+          if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved past this commit; its own run deploys it."
+          fi
       # Applies only migrations the hosted database hasn't recorded, so a re-run after a failed
       # deploy is safe.
-      - run: npx supabase db push --remote="$SUPABASE_DB_URL" --yes
+      - if: ${{ steps.latest.outputs.latest == 'true' }}
+        run: npx supabase db push --remote="$SUPABASE_DB_URL" --yes
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      - run: npm run deploy
+      - if: ${{ steps.latest.outputs.latest == 'true' }}
+        run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

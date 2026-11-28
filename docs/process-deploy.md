@@ -4,13 +4,22 @@ How changes reach the hosted app. [`config-cloudflare.md`](config-cloudflare.md)
 
 ## Automatic deploys
 
-Every push to `main` that passes CI goes live. The CI workflow's **Migrate and deploy** job runs after the test jobs pass: it applies the commit's new migrations to the hosted database with `supabase db push`, then runs `npm run deploy`. Migrations aren't yet required to work with the code already live, so the schema and the code that needs it go out together, seconds apart.
+Every push to `main` that passes CI goes live. The CI workflow's **Migrate and deploy** job runs after the test jobs pass: it builds the app, applies the commit's new migrations to the hosted database with `supabase db push`, then uploads the build with `wrangler deploy`. Migrations aren't yet required to work with the code already live, so the schema and the code that needs it go out together, seconds apart.
 
-CI runs for `main` go one at a time, in push order. A newer push replaces a run still waiting, and its deploy applies the skipped commits' migrations too.
+CI runs for `main` go one at a time, in push order. A newer push replaces a run still waiting, and its deploy applies the skipped commits' migrations too. A run whose commit is no longer `main`'s latest skips its migrations and deploy, since the newer commit's run deploys it.
 
-- **A failed deploy.** When the migrations applied but the deploy failed, the old code is serving the new schema. Fix the cause and re-run the job: `db push` skips migrations already applied. Re-run only the latest `main` run, since a deploy replaces the whole Worker.
+### Migration dates
+
+`db push` won't apply a migration dated earlier than the newest one the hosted database has recorded. Before merging a pull request that adds a migration, update the branch from `main`. If `main` now has a newer migration, rename yours with a later timestamp, check it still works on top of the newer one, and run the tests again.
+
+If an out-of-order migration reaches `main` anyway, its deploy fails at `db push`, before anything changes. Commit the migration renamed with a new timestamp; the next run applies it.
+
+### When things go wrong
+
+- **A failed deploy.** When the migrations applied but the deploy failed, the old code is serving the new schema. Fix the cause and re-run the job: `db push` skips migrations already applied. Re-run only the latest `main` run: an older run's deploy skips, and re-running it while a newer run waits cancels the newer one.
 - **Rolling back.** `npx wrangler rollback` restores earlier code but not the earlier schema, so after a migration that breaks the old code, fix forward with a new commit.
-- **What's live.** `npx wrangler deployments list`, or the Worker's **Deployments** tab.
+
+`npx wrangler deployments list`, or the Worker's **Deployments** tab, shows what's live.
 
 ## Deploying by hand
 

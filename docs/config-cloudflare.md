@@ -1,6 +1,6 @@
 # Cloudflare
 
-Where limicon-app runs on Cloudflare, and who can open it. [`process-deploy.md`](process-deploy.md) covers deploying, [`config-supabase.md`](config-supabase.md) the database and sign-in, [`config-googlecloud.md`](config-googlecloud.md) covers Google sign-in, and [`process-local-development.md`](process-local-development.md) covers running it locally.
+Where limicon-app runs on Cloudflare, and who can open it. [`process-deploy.md`](process-deploy.md) covers deploying, [`config-supabase.md`](config-supabase.md) covers the database and sign-in, [`config-googlecloud.md`](config-googlecloud.md) covers Google sign-in, and [`process-local-development.md`](process-local-development.md) covers running it locally.
 
 ## Where things live
 
