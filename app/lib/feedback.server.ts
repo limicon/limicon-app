@@ -2,11 +2,11 @@ import type { Db } from "~/lib/db.server";
 import type { FeedbackKind, Harvest, HostFeedback } from "~/lib/feedback";
 
 /**
- * Which sessions the forms cover: published sessions of the current edition that have ended, but
- * not Organizing Team co-creation meetings. `s` is the session row.
+ * Which sessions the forms cover: published sessions of the current edition that have ended.
+ * `s` is the session row.
  */
 function ended(sql: Db, editionId: number) {
-  return sql`s.edition_id = ${editionId} and s.published and not s.is_cocreation_meeting and s.ends_at <= now()`;
+  return sql`s.edition_id = ${editionId} and s.published and s.ends_at <= now()`;
 }
 
 function hosts(sql: Db, userId: string) {

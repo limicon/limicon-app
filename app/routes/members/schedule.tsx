@@ -5,7 +5,7 @@ import { CalendarSubscribe } from "~/components/calendar-subscribe";
 import { RichText } from "~/components/rich-text";
 import { RsvpButton } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
-import { CocreationBadge, SeriesBadge } from "~/components/series-badge";
+import { SeriesBadge } from "~/components/series-badge";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
 import { TypeLabel, TypeLabels } from "~/components/type-label";
 import { MonthView, ThreeDayView } from "~/components/schedule-calendar";
@@ -85,7 +85,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     theme: theme && (THEMES as readonly string[]).includes(theme) ? theme : null,
     sessionType: sessionType && SESSION_TYPES.some((t) => t.value === sessionType) ? sessionType : null,
     keyword: params.get("q")?.trim().slice(0, 100) || null,
-    cocreationOnly: params.get("cocreation") === "1",
   };
 
   const [sessions, version, hosted] = edition
@@ -127,7 +126,7 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
   useBrowserZone(viewerZone.source, zone);
 
   const days = groupByDay(sessions, zone);
-  const filtered = Boolean(filters.theme || filters.sessionType || filters.keyword || filters.cocreationOnly);
+  const filtered = Boolean(filters.theme || filters.sessionType || filters.keyword);
 
   return (
     <>
@@ -288,7 +287,6 @@ function SessionCard({ session, zone, canRsvp, hosting }: { session: ScheduledSe
           </h3>
           <p className="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm">
             <TypeLabels types={session.sessionTypes} />
-            <CocreationBadge cocreation={session.cocreation} />
             <SeriesBadge recurring={session.recurring} />
             {session.theme && <span>Theme: {session.theme}</span>}
             {session.city && <span>In person, {session.city}</span>}
@@ -445,7 +443,7 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
   const [params] = useSearchParams();
   const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
   const label = "mb-1 block text-sm font-medium";
-  const applied = [filters.keyword, filters.theme, filters.sessionType, filters.past, filters.cocreationOnly].filter(Boolean).length;
+  const applied = [filters.keyword, filters.theme, filters.sessionType, filters.past].filter(Boolean).length;
   return (
     <details open={applied > 0} className="group mt-4 rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold [&::-webkit-details-marker]:hidden">
@@ -457,10 +455,10 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
         method="get"
         role="search"
         className="grid gap-4 border-t border-[#C9DADC] p-4 dark:border-[#24363B]"
-        // Dropdowns and the checkbox apply as soon as they change; the search waits for Enter or the button.
+        // Dropdowns apply as soon as they change; the search waits for Enter or the button.
         onChange={(event) => {
           const target = event.target as unknown as HTMLInputElement;
-          if (target.tagName === "SELECT" || target.type === "checkbox") submit(event.currentTarget);
+          if (target.tagName === "SELECT") submit(event.currentTarget);
         }}
       >
         {filters.view !== "all" && <input type="hidden" name="view" value={filters.view} />}
@@ -499,10 +497,6 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
             </div>
           )}
         </div>
-        <label className="flex items-center gap-2 justify-self-start">
-          <input type="checkbox" name="cocreation" value="1" defaultChecked={filters.cocreationOnly} className="size-4" />
-          Only co-creation meetings
-        </label>
         {[...params.keys()].some((key) => !KEPT_PARAMS.includes(key)) && (
           <Link to={keptHref(params)} className="justify-self-start text-sm underline">
             Clear search and filters

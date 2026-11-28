@@ -192,13 +192,13 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **SES-6** Publishing requires a title, theme, at least one session type, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.
 - **SES-7** The form offers help to hosts without a video room, pointing them to team@limicon.org for a shared room.
 - **SES-8** Hosts choose a privacy option and an AI consent option. The final wording of both waits for the AI consensus (see AI and privacy).
-- **SES-9** Admins can mark an entry as an Organizing Team co-creation meeting. These meetings appear on the same calendar and can be filtered.
+- **SES-9** Withdrawn (2026-11-28): Organizing Team meetings are ordinary sessions, repeating where they recur, with no separate co-creation flag.
 - **SES-10** Validation runs on the server.
 
 ### Sessions calendar and RSVP
 
 - **CAL-1** Three views: three-day, month and chronological list. Each member's last-picked view is their default, and the admin console counts how many members use each.
-- **CAL-2** Filter and search by day, week, theme, session type, session or co-creation meeting, and keyword.
+- **CAL-2** Filter and search by day, week, theme, session type and keyword.
 - **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Theme is a filter.
 - **CAL-3** Times display in the viewer's time zone, with a selector to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
 - **CAL-4** Any create, edit or cancel shows on every open calendar within 10 seconds, without a page reload. Open calendar pages check for changes every 10 seconds while they're visible, and reload their data when something changed.
@@ -269,8 +269,8 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 | About this session | Textarea | No | What participants should expect, with any links to materials and references |
 | Intention | Textarea | No | Purpose or hoped-for takeaways |
 | Theme | Single select | Yes | Collective Sensemaking and Systems Thinking; Spirituality, Ritual and Contemplative Practice; Practical Tools, Skills and Resources; Personal Growth and Inner Work; Consciousness Exploration; Play, Games and Experimentation; Community, Belonging and Relational Culture; Creative Expression and Storytelling; Conference Meta and Co-Creation Spaces |
-| Session type | Checkboxes, one or more | Yes to publish | Speaker/Presentation, Dialog/Inquiry, Collaborating/Building, Limicon Meta, Practice/Ritual, Connecting/Relating, Fun!, In-Person, each with its description from limicon.org. In-Person sessions show a city and a venue note instead of a meeting link |
-| Participant experience | Checkboxes | No | Breakouts used, No late arrivals, Bots allowed (participants' own AI note-takers), OK to listen, Kid friendly |
+| Session type | Drop-down list, one or more | Yes to publish | Speaker/Presentation, Dialog/Inquiry, Collaborating/Building, Limicon Meta, Practice/Ritual, Connecting/Relating, Fun!, In-Person, listed by name only. In-Person sessions show a city and a venue note instead of a meeting link |
+| Participant experience | Drop-down list, any number | No | Breakouts used, No late arrivals, Bots allowed (participants' own AI note-takers), OK to listen, Kid friendly |
 | Date | Date picker | Yes to publish | Within the event window set by admins |
 | Start time and length | Time picker and minutes | Yes to publish | 15 minutes to 12 hours, so a session can run past midnight. Entered in the host's time zone, stored in UTC; the end is the start plus the length |
 | Time zone | Select | Yes | Defaults to the host's browser time zone |
@@ -282,7 +282,6 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 | Co-hosts | Member search | No | Registered members only |
 | Pre-reading | Links and file uploads | No | PDF, DOC, DOCX, TXT; 10 MB maximum per file |
 | Cover image | Image upload | No | Any photo the browser opens; the host zooms and places it in a square, or fits it whole, and it's saved as an 800 × 800 JPEG. Without one, the schedule shows the host's profile picture, then Limicon's logo |
-| Co-creation meeting (admin only) | Checkbox | n/a | Marks an Organizing Team meeting |
 | Status (admin only) | Select | n/a | Unpublished or published |
 
 **Actions on the form**
@@ -367,7 +366,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | registration\_fields | The registration form's fields after the name, which admins edit | edition, key, kind (short, long, checkbox, headline or paragraph), label, help, required, link, sort order |
 | registration\_answers | Answers to registration questions, given before paying | profile, edition, question (a field's key), answer, answered\_at (when agreed, for agreements) |
 | contacts, contact\_tags | Migrated and mailing list contacts | email, name, source, tags |
-| sessions | A session or co-creation meeting | edition, title, description, intention, theme, format, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, is\_cocreation\_meeting, status |
+| sessions | A session | edition, title, description, intention, theme, format, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
 | session\_hosts | Host and co-host link | session, profile, role |
 | host\_guideline\_acceptances | Guideline sign-off | profile, edition, accepted\_at |
 | session\_rsvps | Attendance | session, profile, status (registered or waitlisted), wants\_reminder, created\_at |

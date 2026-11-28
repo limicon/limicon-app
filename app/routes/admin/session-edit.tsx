@@ -73,7 +73,6 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
       <div className="mt-4 mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-semibold">{loaderData.title}</h1>
         <Badge tone={published ? "green" : "amber"}>{published ? "On the calendar" : "Draft"}</Badge>
-        {meta.isCocreationMeeting && <Badge tone="blue">Co-creation meeting</Badge>}
       </div>
       {saved && savedMessages[saved] && !actionData && (
         <Notice>
@@ -117,7 +116,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
-        isAdmin
+        going={meta.rsvps.registered + meta.rsvps.waitlisted}
       />
       <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
         <summary className="cursor-pointer font-semibold">Delete this session</summary>

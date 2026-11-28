@@ -36,6 +36,7 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
   await expect(page.getByText("Choose at least one session type to publish.")).toBeVisible();
 
   await page.getByLabel("Theme").selectOption("Personal Growth and Inner Work");
+  await page.getByRole("button", { name: /^Session type/ }).click();
   await page.getByRole("checkbox", { name: /Dialog\/Inquiry/ }).check();
   await page.getByLabel("Date").fill("2027-03-17");
   await page.getByLabel("Start time").fill("12:00");
@@ -54,6 +55,17 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
   await expect(listed).toContainText("12:00");
 
   await listed.click();
+
+  // Taking it off the calendar warns first, and Keep leaves it published.
+  await page.getByRole("button", { name: "Take off the calendar" }).click();
+  const warning = page.getByRole("dialog", { name: "Take this session off the calendar?" });
+  await expect(warning).toContainText("saved as a draft");
+  await warning.getByRole("button", { name: "Keep it on the calendar" }).click();
+  await expect(warning).toBeHidden();
+  await page.getByRole("button", { name: "Take off the calendar" }).click();
+  await warning.getByRole("button", { name: "Take it off" }).click();
+  await expect(page.getByText("Saved as a draft. Only you can see it.")).toBeVisible();
+
   await page.getByText("Delete this session").click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete for good" }).click();
@@ -73,12 +85,13 @@ test("a host publishes a series in parts, each with its own title, and the sched
 
   await page.getByLabel("Session title").fill(`Part 1 ${run}`);
   await page.getByLabel("Theme").selectOption("Personal Growth and Inner Work");
+  await page.getByRole("button", { name: /^Session type/ }).click();
   await page.getByRole("checkbox", { name: /Dialog\/Inquiry/ }).check();
   await page.getByLabel("Date", { exact: true }).fill("2027-03-17");
   await page.getByLabel("Start time", { exact: true }).fill("12:00");
   await page.getByLabel("Time zone").selectOption("America/Toronto");
   await page.getByRole("radio", { name: /^No: I won't record it/ }).check();
-  await page.getByRole("radio", { name: "On other dates I choose" }).check();
+  await page.getByLabel("Does this session repeat?").selectOption("On other dates I choose");
   await page.getByLabel("Date 2", { exact: true }).fill("2027-03-24");
   await page.getByLabel("Start time").nth(1).fill("12:00");
   // A new row starts at the last row's time.

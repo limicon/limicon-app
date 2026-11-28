@@ -5,7 +5,7 @@ import { servicesContext } from "~/context";
 import { saveSessionForm } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
-import { getEditableSession, listOtherDates } from "~/lib/sessions.server";
+import { countRsvps, getEditableSession, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -23,10 +23,9 @@ async function editableSession(context: Route.LoaderArgs["context"], sessionId: 
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const { session, edition, services, isAdmin } = await editableSession(context, params.sessionId);
+  const { session, edition, services } = await editableSession(context, params.sessionId);
   const query = new URL(request.url).searchParams;
   return {
-    isAdmin,
     id: session.id,
     title: session.title,
     published: session.published,
@@ -35,6 +34,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     year: edition?.year ?? null,
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
+    going: session.published ? await countRsvps(services.db(), session.id) : 0,
     repeats: Number(query.get("repeats")) || 0,
     saved: query.get("saved"),
     warning: query.get("warning"),
@@ -96,7 +96,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
-        isAdmin={loaderData.isAdmin}
+        going={loaderData.going}
       />
       <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
         <summary className="cursor-pointer font-semibold">Delete this session</summary>

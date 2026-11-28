@@ -13,7 +13,6 @@ import {
   REPEATS,
   REPEATS_MAX,
   repeatRows,
-  COCREATION_TITLE,
   SESSION_TYPES,
   THEMES,
   TITLE_MAX,
@@ -103,7 +102,7 @@ export function SessionEditor({
   timeZones,
   hostId,
   lastDay = null,
-  isAdmin = false,
+  going = 0,
 }: {
   initial: SessionFormInput;
   errors?: FieldErrors;
@@ -114,22 +113,23 @@ export function SessionEditor({
   hostId: string | null;
   /** The event's last day ("YYYY-MM-DD"), where weekly repeats stop unless the host says sooner. */
   lastDay?: string | null;
-  /** Shows the co-creation meeting box, which only admins can tick. */
-  isAdmin?: boolean;
+  /** How many members are going or waitlisted, for the take-off warning. */
+  going?: number;
 }) {
   const busy = useNavigation().state !== "idle";
   const formRef = useRef<HTMLFormElement>(null);
   // A saved draft or session starts unchanged; a new one, or one sent back with errors, doesn't.
   const changed = useChanged(formRef, status === "new" || Object.keys(errors).length > 0);
   const [title, setTitle] = useState(initial.title);
-  const [cocreation, setCocreation] = useState(initial.cocreation);
   const [types, setTypes] = useState(initial.sessionTypes);
+  const [experience, setExperience] = useState(initial.experience);
   const [recorded, setRecorded] = useState(initial.recorded);
   const [aiAllowed, setAiAllowed] = useState(initial.aiAllowed);
   const [maxParticipants, setMaxParticipants] = useState(initial.maxParticipants);
   const [timeZone, setTimeZone] = useState(initial.timeZone);
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start);
+  const [confirmTakeOff, setConfirmTakeOff] = useState(false);
 
   // A new session starts in the host's own time zone, which only the browser knows.
   useEffect(() => {
@@ -140,16 +140,6 @@ export function SessionEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Ticking puts "Co-Creation Meeting" at the front of the title, keeping anything already typed
-  // after a colon; unticking takes it off again.
-  const toggleCocreation = (on: boolean) => {
-    setCocreation(on);
-    const prefix = `${COCREATION_TITLE}: `;
-    if (on && !title.startsWith(COCREATION_TITLE)) setTitle(title.trim() ? `${prefix}${title.trim()}` : COCREATION_TITLE);
-    if (!on && title === COCREATION_TITLE) setTitle("");
-    if (!on && title.startsWith(prefix)) setTitle(title.slice(prefix.length));
-  };
-
   const inPerson = types.includes("in_person");
   const members = year ? `Limicon ${year} members` : "Limicon members";
   const titleLength = [...title].length;
@@ -157,22 +147,6 @@ export function SessionEditor({
   return (
     <Form ref={formRef} method="post" className="grid gap-6" noValidate>
       <Fieldset legend="About the session">
-        {isAdmin && (
-          <div className="rounded-md border border-[#C9DADC] bg-[#F4F7F7] p-3 dark:border-[#24363B] dark:bg-[#0F1C1E]">
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox" name="cocreation" checked={cocreation} onChange={(e) => toggleCocreation(e.target.checked)}
-                aria-describedby="cocreation-help" className="mt-1 size-4 shrink-0"
-              />
-              <span>
-                <span className="block font-medium">This is a co-creation meeting</span>
-                <span id="cocreation-help" className="block text-sm">
-                  For the Organizing Team's meetings, which members can join. The title becomes “{COCREATION_TITLE}”; add a colon and the topic if you like, such as “{COCREATION_TITLE}: AI Use”. Admins only.
-                </span>
-              </span>
-            </label>
-          </div>
-        )}
         <div>
           <label htmlFor="title" className="block font-medium">Session title</label>
           <input
@@ -225,33 +199,21 @@ export function SessionEditor({
           </select>
           <FieldError id="theme-error" message={errors.theme} />
         </div>
-        <fieldset {...errorProps("sessionTypes", errors)}>
-          <legend className="font-medium">Session type <span className="font-normal">(choose one or more)</span></legend>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            {SESSION_TYPES.map((type) => (
-              <label key={type.value} className="flex gap-3 rounded border border-[#DCE6E7] p-3 dark:border-[#24363B]">
-                <input
-                  type="checkbox" name="sessionTypes" value={type.value} checked={types.includes(type.value)}
-                  onChange={(e) => setTypes(e.target.checked ? [...types, type.value] : types.filter((t) => t !== type.value))}
-                  className="mt-1 size-4 shrink-0"
-                />
-                <span><span className="block font-medium">{type.label}</span><span className="block text-sm">{type.help}</span></span>
-              </label>
-            ))}
-          </div>
+        <div>
+          <p id="sessionTypes-label" className="block font-medium">Session type <span className="font-normal">(choose one or more)</span></p>
+          <MultiSelect
+            name="sessionTypes" labelledBy="sessionTypes-label" options={SESSION_TYPES} value={types} onChange={setTypes}
+            placeholder="Choose session types" invalid={Boolean(errors.sessionTypes)} describedBy={errors.sessionTypes ? "sessionTypes-error" : undefined}
+          />
           <FieldError id="sessionTypes-error" message={errors.sessionTypes} />
-        </fieldset>
-        <fieldset>
-          <legend className="font-medium">Participant experience <span className="font-normal">(optional)</span></legend>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            {EXPERIENCE.map((flag) => (
-              <label key={flag.value} className="flex gap-3 rounded border border-[#DCE6E7] p-3 dark:border-[#24363B]">
-                <input type="checkbox" name="experience" value={flag.value} defaultChecked={initial.experience.includes(flag.value)} className="mt-1 size-4 shrink-0" />
-                <span><span className="block font-medium">{flag.label}</span><span className="block text-sm">{flag.help}</span></span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        </div>
+        <div>
+          <p id="experience-label" className="block font-medium">Participant experience <span className="font-normal">(optional, choose any)</span></p>
+          <MultiSelect
+            name="experience" labelledBy="experience-label" options={EXPERIENCE} value={experience} onChange={setExperience}
+            placeholder="None"
+          />
+        </div>
       </Fieldset>
 
       <Fieldset legend="Co-hosts">
@@ -422,15 +384,12 @@ export function SessionEditor({
               {changed ? "Save changes" : <><span aria-hidden="true">✓ </span>Saved</>}
             </button>
             <button
-              type="submit" name="intent" value="draft" disabled={busy} aria-describedby="take-off-note"
+              type="button" onClick={() => setConfirmTakeOff(true)} disabled={busy} aria-haspopup="dialog"
               className="rounded border border-[#15383F] px-5 py-2.5 font-semibold disabled:opacity-60 dark:border-[#8CC7D3]"
             >
               Take off the calendar
             </button>
-            <p id="take-off-note" className="basis-full text-sm">
-              Taking it off the calendar saves your session as a draft. None of its information is lost, and you can
-              publish it again any time.
-            </p>
+            <TakeOffDialog open={confirmTakeOff} onClose={() => setConfirmTakeOff(false)} going={going} busy={busy} />
           </>
         ) : (
           <>
@@ -499,23 +458,22 @@ function RepeatFields({
   ).slice(0, REPEATS_MAX);
 
   return (
-    <fieldset {...errorProps("repeat", errors)} className="grid gap-4">
-      <legend className="font-medium">Does this session repeat?</legend>
-      <p id="repeat-help" className="-mt-2 text-sm">
-        Each date becomes its own session on the calendar, with the same details and co-hosts. You can edit or cancel each one on its own later.
-      </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {REPEATS.map((option) => (
-          <label key={option.value} className="flex items-center gap-3 rounded border border-[#DCE6E7] p-3 dark:border-[#24363B]">
-            <input
-              type="radio" name="repeat" value={option.value} checked={repeat === option.value}
-              onChange={() => setRepeat(option.value)} aria-describedby="repeat-help" className="size-4 shrink-0"
-            />
-            <span className="font-medium">{option.label}</span>
-          </label>
-        ))}
+    <div className="grid gap-4">
+      <div>
+        <label htmlFor="repeat" className="block font-medium">Does this session repeat?</label>
+        <p id="repeat-help" className="text-sm">
+          Each date becomes its own session on the calendar, with the same details and co-hosts. You can edit or cancel each one on its own later.
+        </p>
+        <select
+          id="repeat" name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)}
+          className={`mt-1 sm:max-w-80 ${input}`}
+          aria-describedby={errors.repeat ? "repeat-help repeat-error" : "repeat-help"}
+          aria-invalid={errors.repeat ? true : undefined}
+        >
+          {REPEATS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <FieldError id="repeat-error" message={errors.repeat} />
       </div>
-      <FieldError id="repeat-error" message={errors.repeat} />
 
       {(repeat === "weekly" || repeat === "biweekly") && (
         <div>
@@ -617,6 +575,144 @@ function RepeatFields({
           <FieldError id="repeatDescriptions-error" message={errors.repeatDescriptions} />
         </div>
       )}
-    </fieldset>
+    </div>
+  );
+}
+
+/**
+ * A drop-down list of checkboxes, for a question with several answers. The button shows what's
+ * chosen; the list opens under it and closes on Escape, a click outside, or tabbing away. The
+ * checkboxes stay in the form while the list is closed, so they post like any other.
+ */
+function MultiSelect({
+  name,
+  labelledBy,
+  options,
+  value,
+  onChange,
+  placeholder,
+  invalid = false,
+  describedBy,
+}: {
+  name: string;
+  /** The id of the question's label. */
+  labelledBy: string;
+  options: readonly { value: string; label: string }[];
+  value: string[];
+  onChange: (value: string[]) => void;
+  placeholder: string;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const listId = `${name}-options`;
+  const chosen = options.filter((option) => value.includes(option.value)).map((option) => option.label);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
+  return (
+    <div
+      ref={wrapper}
+      className="relative mt-1"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          setOpen(false);
+          button.current?.focus();
+        }
+      }}
+      onBlur={(event) => {
+        if (!wrapper.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
+      <button
+        ref={button} type="button" onClick={() => setOpen(!open)}
+        aria-expanded={open} aria-controls={listId} aria-labelledby={`${labelledBy} ${name}-summary`}
+        aria-describedby={describedBy} aria-invalid={invalid || undefined}
+        className={`flex items-center justify-between gap-3 text-left ${input}`}
+      >
+        <span id={`${name}-summary`} className={chosen.length ? "" : "text-[#5E7377] dark:text-[#9DB5B9]"}>
+          {chosen.length ? chosen.join(", ") : placeholder}
+        </span>
+        <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 6l4 4 4-4" />
+        </svg>
+      </button>
+      <div
+        id={listId} role="group" aria-labelledby={labelledBy} hidden={!open}
+        className="absolute inset-x-0 z-20 mt-1 grid gap-1 rounded border border-[#9DB5B9] bg-white p-2 shadow-lg dark:border-[#3A5359] dark:bg-[#0F1C1E]"
+      >
+        {options.map((option) => (
+          <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 hover:bg-[#EEF3F3] dark:hover:bg-[#1C3A40]">
+            <input
+              type="checkbox" name={name} value={option.value} checked={value.includes(option.value)}
+              onChange={(e) => onChange(e.target.checked ? [...value, option.value] : value.filter((v) => v !== option.value))}
+              className="size-4 shrink-0"
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Warns before a published session comes off the calendar: it's kept as a draft, but everyone
+ * invited is uninvited and told it's cancelled. Its submit button posts the editor's form as a
+ * draft; Cancel and Escape close it without saving.
+ */
+function TakeOffDialog({ open, onClose, going, busy }: { open: boolean; onClose: () => void; going: number; busy: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) el.showModal();
+    else if (!open && el.open) el.close();
+  }, [open]);
+  const who = going === 1 ? "The 1 member who RSVPed" : `All ${going} members who RSVPed`;
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="take-off-title"
+      aria-describedby="take-off-body"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id="take-off-title" className="text-lg font-semibold">Take this session off the calendar?</h2>
+      <div id="take-off-body" className="mt-2 grid gap-2">
+        <p>
+          It will be saved as a draft, with all its details, and you can publish it again later.
+        </p>
+        <p className="font-medium">
+          {going === 0
+            ? "No members have RSVPed yet, so no one else is notified."
+            : `${who} will be uninvited and notified that the session was cancelled. If you publish it again, they'll need to RSVP again.`}
+        </p>
+      </div>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button
+          type="submit" name="intent" value="draft" disabled={busy}
+          className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+        >
+          {going === 0 ? "Take it off" : "Take off and notify"}
+        </button>
+        <button type="button" onClick={onClose} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+          Keep it on the calendar
+        </button>
+      </div>
+    </dialog>
   );
 }

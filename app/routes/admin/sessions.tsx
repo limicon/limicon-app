@@ -17,14 +17,12 @@ const FILTERS = [
   { value: "all", label: "All" },
   { value: "published", label: "On the calendar" },
   { value: "drafts", label: "Drafts" },
-  { value: "cocreation", label: "Co-creation meetings" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
 function matches(session: AdminSession, filter: Filter) {
   if (filter === "published") return session.published;
   if (filter === "drafts") return !session.published;
-  if (filter === "cocreation") return session.isCocreationMeeting;
   return true;
 }
 
@@ -66,7 +64,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const doneMessages: Record<string, string> = {
   deleted: "Session deleted.",
-  unpublished: "Taken off the calendar. Its hosts still have it as a draft.",
+  unpublished: "Taken off the calendar, and its RSVPs uninvited. Its hosts still have it as a draft.",
 };
 
 export default function AdminSessions({ loaderData }: Route.ComponentProps) {
@@ -112,7 +110,6 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                       <Link to={`/admin/sessions/${session.id}`} className="hover:underline">{session.title}</Link>
                     </h2>
                     <Badge tone={session.published ? "green" : "amber"}>{session.published ? "On the calendar" : "Draft"}</Badge>
-                    {session.isCocreationMeeting && <Badge tone="blue">Co-creation meeting</Badge>}
                   </div>
                   <p className="mt-1 text-sm">
                     {session.startsAt ? sessionTime(session.startsAt, session.endsAt!, session.timeZone) : "No date yet"}
@@ -125,7 +122,7 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                   <Form method="post" className="contents">
                     <input type="hidden" name="sessionId" value={session.id} />
                     {session.published && (
-                      <button type="submit" name="intent" value="unpublish" disabled={busy} onClick={(event) => { if (!confirm(`Take “${session.title}” off the calendar? Its hosts keep it as a draft.`)) event.preventDefault(); }} className={secondaryButton}>
+                      <button type="submit" name="intent" value="unpublish" disabled={busy} onClick={(event) => { if (!confirm(`Take “${session.title}” off the calendar? Its hosts keep it as a draft, and everyone who RSVPed is uninvited and notified that it was cancelled.`)) event.preventDefault(); }} className={secondaryButton}>
                         Take off calendar
                       </button>
                     )}

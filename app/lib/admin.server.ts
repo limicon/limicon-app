@@ -3,6 +3,7 @@
  * that need a particular permission say so, and their callers check it.
  */
 import type { Db } from "~/lib/db.server";
+import { uninviteOnTakeOff } from "~/lib/sessions.server";
 import type { EditionSettings, MemberLink, TierValues } from "~/lib/admin-forms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -224,7 +225,6 @@ export type AdminSession = {
   id: string;
   title: string;
   published: boolean;
-  isCocreationMeeting: boolean;
   theme: string | null;
   startsAt: Date | null;
   endsAt: Date | null;
@@ -236,7 +236,7 @@ export type AdminSession = {
 /** Every session in an edition, drafts included, soonest first and undated drafts last. */
 export async function listAllSessions(sql: Db, editionId: number): Promise<AdminSession[]> {
   return sql<AdminSession[]>`
-    select s.id, s.title, s.published, s.is_cocreation_meeting as "isCocreationMeeting", s.theme,
+    select s.id, s.title, s.published, s.theme,
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.updated_at as "updatedAt",
            coalesce(array(
@@ -254,17 +254,16 @@ export async function listAllSessions(sql: Db, editionId: number): Promise<Admin
 }
 
 export type AdminSessionMeta = {
-  isCocreationMeeting: boolean;
   hosts: { id: string; name: string; role: "host" | "co-host" }[];
   rsvps: { registered: number; waitlisted: number };
   createdAt: Date;
   updatedAt: Date;
 };
 
-/** What the console shows beside a session's editor: hosts, RSVPs and the admin-only flag. */
+/** What the console shows beside a session's editor: hosts and RSVPs. */
 export async function getAdminSessionMeta(sql: Db, editionId: number, sessionId: string): Promise<AdminSessionMeta | null> {
   const [row] = await sql<(Omit<AdminSessionMeta, "rsvps"> & { registered: number; waitlisted: number })[]>`
-    select s.is_cocreation_meeting as "isCocreationMeeting", s.created_at as "createdAt", s.updated_at as "updatedAt",
+    select s.created_at as "createdAt", s.updated_at as "updatedAt",
            coalesce((
              select json_agg(json_build_object(
                'id', p.id,
@@ -285,12 +284,15 @@ export async function getAdminSessionMeta(sql: Db, editionId: number, sessionId:
   return { ...meta, rsvps: { registered, waitlisted } };
 }
 
-/** Takes a session off the calendar (SES-4). Its hosts keep it as a draft. */
+/** Takes a session off the calendar (SES-4), uninviting its members. Its hosts keep it as a draft. */
 export async function unpublishSession(sql: Db, editionId: number, sessionId: string) {
-  await sql`
-    update public.sessions set published = false, updated_at = now()
-    where id = ${sessionId} and edition_id = ${editionId}
-  `;
+  await sql.begin(async (tx) => {
+    const db = tx as unknown as Db;
+    const [own] = await db`select 1 from public.sessions where id = ${sessionId} and edition_id = ${editionId}`;
+    if (!own) return;
+    await uninviteOnTakeOff(db, sessionId);
+    await db`update public.sessions set published = false, updated_at = now() where id = ${sessionId}`;
+  });
 }
 
 // --- Tickets --------------------------------------------------------------------------------

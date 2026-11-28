@@ -10,6 +10,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 The schedule colors sessions by type instead of theme; theme stays a filter. Search and filters start closed, and switching layout or schedule clears them. `profiles.schedule_layout` keeps each member's last layout as their default, counted on the admin Overview. Monthly pop-ups open above dates near the window's bottom.
 
+## 2026-11-28 | Lauren (with Opus 5.5) | Co-creation flag removed; taking a session off uninvites
+
+The session form drops "This is a co-creation meeting", with its badge, filters and the `sessions.is_cocreation_meeting` column. Session type, participant experience and repeat are drop-downs. "Take off the calendar" warns first, then removes the RSVPs, so members get Google's cancellation and a re-publish re-invites no one.
+
 ## 2026-11-25 | James (with Opus 5.5) | Local Supabase ports moved up by 50
 
 The local Supabase now runs on 54370–54379 (API 54371, database 54372), to avoid conflicting with defaults. After pulling, run `npm run db:stop` then `npm run db:start`, and set `SUPABASE_URL` in `.dev.vars` to `http://127.0.0.1:54371`.

@@ -6,9 +6,6 @@ import { cleanRichText, plainToRichText, readRichText, richTextToPlain, type Ric
 import { IMAGE_KEY } from "~/lib/media";
 import { instantToZoned, isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
 
-/** The title a co-creation meeting starts with; admins may add a colon and what it's about. */
-export const COCREATION_TITLE = "Co-Creation Meeting";
-
 export const THEMES = [
   "Collective Sensemaking and Systems Thinking",
   "Spirituality, Ritual and Contemplative Practice",
@@ -22,22 +19,22 @@ export const THEMES = [
 ] as const;
 
 export const SESSION_TYPES = [
-  { value: "presentation", label: "Speaker/Presentation", help: "Participants watch a prepared presentation by one or more speakers. They may share in the chat or ask questions, but mostly watch." },
-  { value: "dialog", label: "Dialog/Inquiry", help: "Participants engage around a topic the hosts present, sharing their own perspectives and hearing others'." },
-  { value: "collaborating", label: "Collaborating/Building", help: "Participants work together on an activity with a shared goal." },
-  { value: "meta", label: "Limicon Meta", help: "Sessions that help develop Limicon, by planning or by digesting what it has generated." },
-  { value: "practice", label: "Practice/Ritual", help: "Participants are guided through an experience, spending most of the time in an activity, alone, together or in breakout rooms." },
-  { value: "connecting", label: "Connecting/Relating", help: "Guided experiences for meeting and getting to know other participants." },
-  { value: "fun", label: "Fun!", help: "Anything playful or mainly entertaining." },
-  { value: "in_person", label: "In-Person", help: "Happens in a physical space, for Limicon attendees." },
+  { value: "presentation", label: "Speaker/Presentation" },
+  { value: "dialog", label: "Dialog/Inquiry" },
+  { value: "collaborating", label: "Collaborating/Building" },
+  { value: "meta", label: "Limicon Meta" },
+  { value: "practice", label: "Practice/Ritual" },
+  { value: "connecting", label: "Connecting/Relating" },
+  { value: "fun", label: "Fun!" },
+  { value: "in_person", label: "In-Person" },
 ] as const;
 
 export const EXPERIENCE = [
-  { value: "breakouts", label: "Breakouts used", help: "You'll send participants into smaller breakout rooms at some point." },
-  { value: "no_late_arrivals", label: "No late arrivals", help: "Late arrivals may be turned away. Give the cutoff time in the description." },
-  { value: "bots_allowed", label: "Bots allowed", help: "Participants may use their own AI note-takers." },
-  { value: "ok_to_listen", label: "OK to listen", help: "Participants may attend with cameras off and without taking part." },
-  { value: "kid_friendly", label: "Kid friendly", help: "Suitable for younger participants, or people with children in the room." },
+  { value: "breakouts", label: "Breakouts used" },
+  { value: "no_late_arrivals", label: "No late arrivals" },
+  { value: "bots_allowed", label: "Bots allowed" },
+  { value: "ok_to_listen", label: "OK to listen" },
+  { value: "kid_friendly", label: "Kid friendly" },
 ] as const;
 
 /** Who a recording is shared with, when the host records. Not recording stores "private". */
@@ -74,8 +71,6 @@ export const LENGTH_MAX = 12 * 60;
 
 /** What the form posts, as plain strings; checkbox groups are arrays. */
 export type SessionFormInput = {
-  /** An Organizing Team co-creation meeting (SES-9). Only admins set it; the server keeps the saved value for anyone else. */
-  cocreation: boolean;
   title: string;
   /** The description editor's document as JSON (plain text is read as one paragraph a line). */
   description: string;
@@ -119,7 +114,6 @@ export type Person = { id: string; name: string };
 
 /** A session's columns, ready to save. */
 export type SessionValues = {
-  isCocreationMeeting: boolean;
   title: string;
   /** The description's plain text, for search; `descriptionDoc` is what members see. */
   description: string | null;
@@ -172,7 +166,6 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
   };
   const list = (name: string) => form.getAll(name).filter((v): v is string => typeof v === "string");
   return {
-    cocreation: text("cocreation") === "on",
     title: text("title"),
     description: text("description"),
     intention: text("intention"),
@@ -330,7 +323,6 @@ export function checkSessionForm(
     ok: true,
     warnings,
     values: {
-      isCocreationMeeting: input.cocreation,
       title: input.title,
       description: description || null,
       descriptionDoc,
@@ -472,7 +464,6 @@ export function sessionToFormInput(session: Omit<SessionValues, "repeats"> & { c
       ? String(Math.round((session.endsAt.getTime() - session.startsAt.getTime()) / 60_000))
       : "";
   return {
-    cocreation: session.isCocreationMeeting,
     title: session.title,
     description: JSON.stringify(session.descriptionDoc ?? plainToRichText(session.description ?? "")),
     intention: session.intention ?? "",
