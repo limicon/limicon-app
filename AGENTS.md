@@ -27,7 +27,7 @@ Each entry names the work that calls for reading the doc.
 
 - [`devjournal.md`](docs/devjournal.md): catching up on significant code changes and architectural decisions, or adding an entry.
 - [`Limicon Platform PRD.md`](docs/Limicon%20Platform%20PRD.md): what the app must do, for whom and when: requirements, roles, phases, data model and the chosen stack.
-- [`config-cloudflare.md`](docs/config-cloudflare.md): deploying, who can open the hosted app, or the Worker and Hyperdrive settings.
+- [`config-cloudflare.md`](docs/config-cloudflare.md): who can open the hosted app, the Worker and Hyperdrive settings, or CI's Cloudflare deploy token.
 - [`config-github.md`](docs/config-github.md): GitHub settings, branch protection, CI, Dependabot.
 - [`config-googlecloud.md`](docs/config-googlecloud.md): the Google sign-in client, the Google Calendar client, their secrets, or Google's test users.
 - [`config-postmark.md`](docs/config-postmark.md): sending email: setting up Postmark, Supabase's sign-in email through it, newsletters and unsubscribes, or Postmark's limits.
@@ -41,6 +41,7 @@ Each entry names the work that calls for reading the doc.
 - [`feature-tickets.md`](docs/feature-tickets.md): buying a ticket: the tier picker, Stripe Checkout, the webhook, or setting up Stripe's keys.
 - [`feature-updates.md`](docs/feature-updates.md): the Members area's Updates page: posts, templates, likes, comments and replies, and edited-comment notices.
 - [`process-commit.md`](docs/process-commit.md): making a commit.
+- [`process-deploy.md`](docs/process-deploy.md): how changes go live, a failed deploy or rollback, or deploying by hand.
 - [`process-local-development.md`](docs/process-local-development.md): running the app and the local Supabase, migrations, tests, or turning on Google sign-in locally.
 - [`reference-festival.md`](docs/reference-festival.md): designing or implementing a feature adapted from the Festival for Re-imagining the Economy platform, such as the session editor; it covers that platform's schema, forms, roles and integrations.
 - [`reference-iswebapp.md`](docs/reference-iswebapp.md): borrowing stack choices, patterns or tooling from the IS Web App (`is-app`), such as Supabase auth and data access, profiles, deploys or CI.
