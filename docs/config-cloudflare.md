@@ -15,4 +15,9 @@ The Supabase address and publishable key are `vars` in `wrangler.jsonc`, with `G
 
 ## Deploy token
 
-CI deploys with `CLOUDFLARE_API_TOKEN`, a secret in GitHub's `production` environment ([`config-github.md`](config-github.md) → Environments). It's an API token from the **Edit Cloudflare Workers** template, limited to the Limicon account. Deploying a Worker with a Hyperdrive binding may also need **Hyperdrive: Read**. To replace it, create a new token, update the secret, then delete the old token.
+CI deploys with `CLOUDFLARE_API_TOKEN`, a secret in GitHub's `production` environment ([`config-github.md`](config-github.md) → Environments). It's an account-owned API token, `limicon-app GitHub deploy` (**Manage Account → Account API Tokens**), from the **Edit Cloudflare Workers** template plus **Hyperdrive Read**. With no expiry and no IP filter, it holds:
+
+- Write on Workers Scripts, Workers Routes (all zones in the account), Workers KV Storage, Workers R2 Storage, Workers Observability, Workers CI, Workers Containers, CF Agents and Pages
+- Read on Workers Tail, Hyperdrive and Account Settings
+
+To replace it, create a new token, update the secret, then delete the old token.
