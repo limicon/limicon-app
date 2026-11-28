@@ -218,6 +218,29 @@ export function checkEmailField(form: FormLike): { ok: true; email: string } | {
   return email ? { ok: true, email } : { ok: false, input, error: "Enter an email address." };
 }
 
+export const COMP_EMAILS_MAX = 200;
+
+/**
+ * Email addresses typed into the comp-ticket form, separated by commas, semicolons, spaces or new
+ * lines, each once. Anything that isn't an address is returned in `invalid`.
+ */
+export function checkEmailList(form: FormLike):
+  | { ok: true; emails: string[]; invalid: string[] }
+  | { ok: false; input: string; error: string } {
+  const input = text(form, "emails");
+  const parts = input.split(/[\s,;]+/).filter(Boolean);
+  if (!parts.length) return { ok: false, input, error: "Enter at least one email address." };
+  if (parts.length > COMP_EMAILS_MAX) return { ok: false, input, error: `Enter up to ${COMP_EMAILS_MAX} addresses at a time.` };
+  const emails = new Set<string>();
+  const invalid: string[] = [];
+  for (const part of parts) {
+    const email = normalizeEmail(part.replace(/^<|>$/g, ""));
+    if (email) emails.add(email);
+    else invalid.push(part);
+  }
+  return { ok: true, emails: [...emails], invalid };
+}
+
 /** Cents as dollars for display, such as "$25" or "$25.50". */
 export function formatDollars(cents: number) {
   return new Intl.NumberFormat("en-US", {

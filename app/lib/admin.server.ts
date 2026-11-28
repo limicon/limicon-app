@@ -197,10 +197,11 @@ export async function addTier(sql: Db, editionId: number, v: TierValues): Promis
 /** Changes a tier of this edition. Tickets already sold keep the amount they paid. */
 export async function updateTier(sql: Db, editionId: number, tierId: number, v: TierValues): Promise<"saved" | "duplicate"> {
   try {
-    await sql`
+    // Its own transaction (a savepoint inside a form post's), so a duplicate name doesn't abort the caller's.
+    await sql.begin((tx) => tx`
       update public.ticket_tiers set name = ${v.name}, price_cents = ${v.priceCents}, sort_order = ${v.sortOrder}
       where id = ${tierId} and edition_id = ${editionId}
-    `;
+    `);
     return "saved";
   } catch (error) {
     if ((error as { code?: string }).code === "23505") return "duplicate";
@@ -330,6 +331,60 @@ export async function issueCompTicket(
     `;
     return "issued" as const;
   }) as Promise<CompResult>;
+}
+
+export type CompOutcome = "issued" | "invited" | "has-ticket" | "already-invited";
+
+/**
+ * Comp tickets for several addresses at once (REG-9). An address with an account gets its ticket
+ * now; one without waits in `comp_invitations` and becomes a ticket when that address first
+ * signs in. Returns what happened to each address, or "bad-tier".
+ */
+export async function issueCompTickets(
+  sql: Db,
+  args: { editionId: number; emails: string[]; tierId: number | null; invitedBy: string },
+): Promise<{ email: string; outcome: CompOutcome }[] | "bad-tier"> {
+  if (args.tierId !== null) {
+    const tiers = await sql`select 1 from public.ticket_tiers where id = ${args.tierId} and edition_id = ${args.editionId}`;
+    if (!tiers.length) return "bad-tier";
+  }
+  const results: { email: string; outcome: CompOutcome }[] = [];
+  for (const email of args.emails) {
+    const outcome = await issueCompTicket(sql, { editionId: args.editionId, email, tierId: args.tierId });
+    if (outcome === "issued" || outcome === "has-ticket") {
+      results.push({ email, outcome });
+    } else {
+      const rows = await sql`
+        insert into public.comp_invitations (email, edition_id, tier_id, invited_by)
+        values (${email}, ${args.editionId}, ${args.tierId}, ${args.invitedBy})
+        on conflict do nothing
+        returning email
+      `;
+      results.push({ email, outcome: rows.length ? "invited" : "already-invited" });
+    }
+  }
+  return results;
+}
+
+export type CompInvitation = { email: string; tier: string | null; invitedBy: string | null; invitedAt: Date };
+
+/** Comp tickets waiting for their address's first sign-in, newest first. */
+export async function listCompInvitations(sql: Db, editionId: number): Promise<CompInvitation[]> {
+  return sql<CompInvitation[]>`
+    select i.email, tt.name as tier,
+           coalesce(nullif(trim(concat_ws(' ', g.first_name, g.last_name)), ''), gu.email) as "invitedBy",
+           i.invited_at as "invitedAt"
+    from public.comp_invitations i
+    left join public.ticket_tiers tt on tt.id = i.tier_id
+    left join public.profiles g on g.id = i.invited_by
+    left join auth.users gu on gu.id = g.id
+    where i.edition_id = ${editionId}
+    order by i.invited_at desc, i.email
+  `;
+}
+
+export async function cancelCompInvitation(sql: Db, editionId: number, email: string) {
+  await sql`delete from public.comp_invitations where edition_id = ${editionId} and email = ${email}`;
 }
 
 /** Takes back a comp ticket. Paid tickets are refunded through Stripe instead (REG-8). */

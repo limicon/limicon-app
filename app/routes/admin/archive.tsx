@@ -1,0 +1,157 @@
+import { data, Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
+
+import { card, formatWhen, inputClass, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
+import { servicesContext } from "~/context";
+import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted } from "~/lib/change-log.server";
+import { requirePrivilege } from "~/middleware/services.server";
+import type { Route } from "./+types/archive";
+
+/** Admins only (app/lib/admin-roles.ts). */
+export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
+
+export function meta({}: Route.MetaArgs) {
+  return [{ title: "Archive · Admin · Limicon" }];
+}
+
+export async function loader({ context, request }: Route.LoaderArgs) {
+  const db = context.get(servicesContext).db();
+  const query = new URL(request.url).searchParams;
+  const filters = readArchiveFilters(query);
+  const [{ entries, more }, actors] = await Promise.all([listArchive(db, filters), listArchiveActors(db)]);
+  return { filters, entries, more, actors, kinds: ARCHIVE_KINDS, restored: query.get("restored") };
+}
+
+/** Puts a deleted item back, with whatever was deleted along with it. */
+export async function action({ context, request }: Route.ActionArgs) {
+  const services = context.get(servicesContext);
+  const form = await request.formData();
+  const changeId = Number(form.get("changeId"));
+  if (!Number.isInteger(changeId) || changeId <= 0) throw data("Not found", { status: 404 });
+  const restored = await restoreDeleted(services.db(), changeId, services.viewer!.userId);
+  const back = new URL(request.url).searchParams;
+  back.set("restored", String(restored));
+  throw redirect(`/admin/archive?${back}`);
+}
+
+/** Date and time in Toronto, where Limicon is run, with the zone shown. */
+const stamp = (at: Date | string) =>
+  formatWhen(at, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto", timeZoneName: "short" });
+
+/**
+ * Every change to what the Organizing Team manages, newest first: when, who, and what changed.
+ * Deleting anything in the console keeps a full copy here, which Restore puts back.
+ */
+export default function AdminArchive({ loaderData }: Route.ComponentProps) {
+  const { filters, entries, more, actors, kinds, restored } = loaderData;
+  const [params] = useSearchParams();
+  const busy = useNavigation().state !== "idle";
+  const pageLink = (page: number) => {
+    const next = new URLSearchParams(params);
+    next.set("page", String(page));
+    next.delete("restored");
+    return `?${next}`;
+  };
+
+  return (
+    <>
+      <PageHeading title="Archive">
+        <p>
+          Every change to the event, tickets, sessions, the website, roles and accounts, with when and who made it.
+          Nothing deleted is lost: deleting keeps a full copy here, and <strong>Restore</strong> puts it back with
+          whatever went with it, such as a session's hosts and RSVPs.
+        </p>
+      </PageHeading>
+      {restored !== null && (
+        <Notice tone={restored === "0" ? "problem" : undefined}>
+          {restored === "0" ? "Nothing to restore: it's already back." : "Restored. It's back where it was."}
+        </Notice>
+      )}
+
+      <Form method="get" className="mb-5 flex flex-wrap items-end gap-3" key={params.toString()}>
+        <div>
+          <label htmlFor="show" className="block text-sm font-medium">Show</label>
+          <select id="show" name="show" defaultValue={filters.show} className={`${inputClass} mt-1`}>
+            <option value="all">All changes</option>
+            <option value="deleted">Deleted items</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="kind" className="block text-sm font-medium">What</label>
+          <select id="kind" name="kind" defaultValue={filters.kind ?? ""} className={`${inputClass} mt-1`}>
+            <option value="">Everything</option>
+            {kinds.map((k) => (
+              <option key={k.value} value={k.value}>{k.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="actor" className="block text-sm font-medium">Who</label>
+          <select id="actor" name="actor" defaultValue={filters.actor ?? ""} className={`${inputClass} mt-1`}>
+            <option value="">Anyone</option>
+            {actors.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className={secondaryButton}>Filter</button>
+        <Link to="/admin/archive" className="py-1.5 text-sm underline">Clear</Link>
+      </Form>
+
+      {entries.length === 0 ? (
+        <p>No changes match.</p>
+      ) : (
+        <ol className="grid gap-3">
+          {entries.map((entry) => (
+            <li key={entry.txid} className={`${card} p-4`}>
+              <p className="text-sm opacity-80">
+                <time dateTime={new Date(entry.at).toISOString()}>{stamp(entry.at)}</time> ·{" "}
+                {entry.actor ?? "The system (no one signed in)"}
+              </p>
+              <ul className="mt-2 grid gap-2">
+                {entry.lines.map((line) => (
+                  <li key={line.id}>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className={line.action === "delete" ? "font-semibold text-[#7A1C14] dark:text-[#F4B7B0]" : "font-semibold"}>
+                        {line.what}
+                      </span>
+                      {line.label && <span className="break-words">{line.label}</span>}
+                      {line.alongWith && <span className="text-sm opacity-80">with {line.alongWith}</span>}
+                      {line.restorable &&
+                        (line.restoredAt ? (
+                          <span className="text-sm opacity-80">
+                            Restored {stamp(line.restoredAt)}
+                            {line.restoredBy ? ` by ${line.restoredBy}` : ""}
+                          </span>
+                        ) : (
+                          <Form method="post" className="ml-auto">
+                            <input type="hidden" name="changeId" value={line.id} />
+                            <button type="submit" disabled={busy} className={secondaryButton}>Restore</button>
+                          </Form>
+                        ))}
+                    </div>
+                    {line.changes.length > 0 && (
+                      <ul className="mt-1 grid gap-0.5 text-sm">
+                        {line.changes.map((c) => (
+                          <li key={c.field}>
+                            <span className="font-medium">{c.field}</span>: <span className="opacity-80 line-through">{c.from}</span> → {c.to}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {(filters.page > 1 || more) && (
+        <nav aria-label="Pages" className="mt-4 flex items-center gap-3 text-sm">
+          {filters.page > 1 && <Link to={pageLink(filters.page - 1)} className="underline">Newer</Link>}
+          {more && <Link to={pageLink(filters.page + 1)} className="underline">Older</Link>}
+        </nav>
+      )}
+    </>
+  );
+}

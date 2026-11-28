@@ -52,7 +52,7 @@ export default function AdminPolicyEdit({ loaderData, actionData }: Route.Compon
       <div className="mt-4">
         <PageHeading title={`Edit the ${title}`}>
           <p>
-            Change the text as you would in a document. Remember to update the "Last updated" date in the text.{" "}
+            Change the text as you would in a document. The "Last updated" date at the foot of the page changes to today by itself when you save.{" "}
             <a href={`/${slug}`} className="underline" target="_blank" rel="noopener">See the public page</a> (opens in a new tab).
           </p>
         </PageHeading>

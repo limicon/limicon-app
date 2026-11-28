@@ -1,20 +1,31 @@
 /**
- * The admin console's Users page: every account, its ticket for the current edition, its roles,
- * and what admins can change about it. Routes under /admin pass `requireAdmin` first; changing
- * roles needs `full`, which callers check.
+ * The admin console's Users page: every account, with its ticket and order for the current
+ * edition, its address from registration, whether it's an alumnus, and its roles. Routes under
+ * /admin pass `requireAdmin` first; the page needs `admin` or `orders`, and changing roles needs
+ * `admin`, which callers check.
  */
 import { USERS_PER_PAGE, type UserFilters } from "~/lib/admin-users";
 import type { Db } from "~/lib/db.server";
 
+export type TicketStatus = "paid" | "comp" | "pending" | "refunded";
+
 export type UserRow = {
   id: string;
   name: string | null;
+  firstName: string | null;
+  lastName: string | null;
   email: string | null;
   joinedAt: Date;
   lastSignInAt: Date | null;
   deactivatedAt: Date | null;
-  ticketStatus: "paid" | "comp" | "refunded" | null;
+  /** This edition's ticket, or a checkout started and not paid ("pending"). */
+  ticketStatus: TicketStatus | null;
   tier: string | null;
+  amountCents: number | null;
+  orderedAt: Date | null;
+  address: string | null;
+  /** Held a ticket for an earlier edition and none for this one. */
+  alumni: boolean;
   permissions: string[];
   hostedSessions: number;
 };
@@ -30,43 +41,72 @@ export async function listUsers(
   perPage: number | null = USERS_PER_PAGE,
 ): Promise<{ users: UserRow[]; total: number }> {
   const pattern = `%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const order =
-    f.sort === "oldest"
-      ? sql`p.created_at asc`
-      : f.sort === "name"
-        ? sql`lower(coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), u.email)) asc`
-        : sql`p.created_at desc`;
+  const dir = f.dir === "asc" ? sql`asc` : sql`desc`;
+  const first = sql`lower(coalesce(nullif(trim(p."firstName"), ''), p.email)) ${dir} nulls last`;
+  const last = sql`lower(coalesce(nullif(trim(p."lastName"), ''), p.email)) ${dir} nulls last`;
+  const order = {
+    newest: sql`p."joinedAt" ${dir}`,
+    first: sql`${first}, ${last}`,
+    last: sql`${last}, ${first}`,
+    email: sql`lower(p.email) ${dir} nulls last`,
+    ticket: sql`p.tier ${dir} nulls last, p."ticketStatus" ${dir} nulls last`,
+    price: sql`p."amountCents" ${dir} nulls last`,
+    ordered: sql`p."orderedAt" ${dir} nulls last`,
+    signin: sql`p."lastSignInAt" ${dir} nulls last`,
+  }[f.sort];
   const rows = await sql<(UserRow & { total: number })[]>`
     with base as (
-      select p.id, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name, u.email,
+      select p.id, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name,
+             p.first_name as "firstName", p.last_name as "lastName", u.email,
              p.created_at as "joinedAt", u.last_sign_in_at as "lastSignInAt", p.deactivated_at as "deactivatedAt",
-             t.status as "ticketStatus", tt.name as tier,
+             coalesce(t.status, o.status) as "ticketStatus",
+             coalesce(t.tier_id, o.tier_id) as "tierId",
+             coalesce(o.amount_cents, t.amount_paid_cents) as "amountCents",
+             coalesce(o.created_at, t.created_at) as "orderedAt",
+             (select a.answer from public.registration_answers a
+               where a.profile_id = p.id and a.edition_id = ${editionId} and a.question = 'address') as address,
              coalesce(array(select a.permission from public.admin_permissions a where a.profile_id = p.id order by a.permission), '{}') as permissions,
              (select count(*) from public.session_hosts h join public.sessions s on s.id = h.session_id
                where h.profile_id = p.id and s.edition_id = ${editionId})::int as "hostedSessions",
-             p.created_at, p.first_name, p.last_name
+             exists (
+               select 1 from public.tickets pt
+               where pt.profile_id = p.id and pt.edition_id <> ${editionId} and pt.status in ('paid', 'comp')
+             ) as "pastTicket"
       from public.profiles p
       left join auth.users u on u.id = p.id
       left join lateral (
-        select status, tier_id from public.tickets
+        select status, tier_id, amount_paid_cents, created_at from public.tickets
         where profile_id = p.id and edition_id = ${editionId}
         order by status = 'refunded', created_at desc
         limit 1
       ) t on true
-      left join public.ticket_tiers tt on tt.id = t.tier_id
+      -- The order behind the ticket, or else the latest unfinished checkout.
+      left join lateral (
+        select status, tier_id, amount_cents, created_at from public.orders
+        where buyer_id = p.id and edition_id = ${editionId}
+        order by case status when 'paid' then 0 when 'comp' then 0 when 'pending' then 1 else 2 end, created_at desc
+        limit 1
+      ) o on true
       where (${f.q === ""} or u.email ilike ${pattern} or concat_ws(' ', p.first_name, p.last_name) ilike ${pattern})
         and (${f.account === "all"} or (${f.account === "deactivated"} = (p.deactivated_at is not null)))
+    ),
+    rows as (
+      select b.*, tt.name as tier,
+             b."pastTicket" and coalesce(b."ticketStatus" not in ('paid', 'comp'), true) as alumni
+      from base b left join public.ticket_tiers tt on tt.id = b."tierId"
     )
-    select p.id, p.name, p.email, p."joinedAt", p."lastSignInAt", p."deactivatedAt", p."ticketStatus", p.tier,
+    select p.id, p.name, p."firstName", p."lastName", p.email, p."joinedAt", p."lastSignInAt", p."deactivatedAt",
+           p."ticketStatus", p.tier, p."amountCents", p."orderedAt", p.address, p.alumni,
            p.permissions, p."hostedSessions", count(*) over ()::int as total
-    from base p
-    left join auth.users u on u.id = p.id
+    from rows p
     where case ${f.ticket}::text
             when 'holder' then p."ticketStatus" in ('paid', 'comp')
-            when 'none' then p."ticketStatus" is null
+            when 'alumni' then p.alumni
+            when 'none' then coalesce(p."ticketStatus" not in ('paid', 'comp'), true)
             when 'any' then true
             else p."ticketStatus" = ${f.ticket}::text
           end
+      and (${f.tier === null} or p."tierId" = ${f.tier ?? 0})
       and case ${f.role}::text
             when 'admin' then cardinality(p.permissions) > 0
             when 'host' then p."hostedSessions" > 0

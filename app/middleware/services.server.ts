@@ -4,7 +4,7 @@ import { redirect, type MiddlewareFunction } from "react-router";
 import { servicesContext, type Viewer } from "~/context";
 import type { Privilege } from "~/lib/admin-roles";
 import { getPrivileges } from "~/lib/admin-roles.server";
-import { createDb, type Db } from "~/lib/db.server";
+import { asActor, createDb, type Db } from "~/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "~/lib/google-calendar.server";
 import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
@@ -38,7 +38,10 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
 
   const nonce = createNonce();
   let sql: Db | undefined;
-  const db = () => (sql ??= createDb(env.HYPERDRIVE.connectionString));
+  // While a signed-in viewer's form post runs, queries go through its transaction instead.
+  let tx: Db | undefined;
+  const connection = () => (sql ??= createDb(env.HYPERDRIVE.connectionString));
+  const db = () => tx ?? connection();
   let membership: Promise<Membership> | undefined;
   const getMembershipOnce = () => (membership ??= getMembership(db(), viewer?.userId ?? null));
   let privileges: Promise<Set<Privilege>> | undefined;
@@ -57,13 +60,27 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       googleSignInEnabled: env.GOOGLE_SIGN_IN_ENABLED === "true",
       scheduleCalendarId: (env as unknown as Record<string, string | undefined>).GOOGLE_CALENDAR_ID?.trim() || null,
       calendarInvites: googleCalendarConfig(env as unknown as Record<string, unknown>) !== null,
+      stripeSecretKey: (env as unknown as Record<string, string | undefined>).STRIPE_SECRET_KEY?.trim() || null,
+      stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
     },
     media: env.MEDIA,
     nonce,
   });
 
   try {
-    const response = await next();
+    // A signed-in viewer's form post runs in one transaction tagged with who sent it, so the
+    // change log (supabase/migrations/*_change_log.sql) records them as its actor.
+    const response =
+      viewer && request.method !== "GET" && request.method !== "HEAD"
+        ? await asActor(connection(), viewer.userId, async (t) => {
+            tx = t;
+            try {
+              return await next();
+            } finally {
+              tx = undefined;
+            }
+          })
+        : await next();
     for (const cookie of cookieHeaders.getSetCookie()) {
       response.headers.append("Set-Cookie", cookie);
     }
@@ -78,11 +95,11 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
     // Form posts may change sessions or RSVPs, which queue calendar syncs in the database.
     const calendar = request.method === "POST" ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
     if (calendar) {
-      const connection = db();
+      const syncDb = connection();
       waitUntil(
-        runCalendarSync(connection, calendar, { maxSessions: 5 })
+        runCalendarSync(syncDb, calendar, { maxSessions: 5 })
           .catch((error) => console.error("Calendar sync failed", error))
-          .finally(() => connection.end()),
+          .finally(() => syncDb.end()),
       );
     } else if (sql) {
       waitUntil(sql.end());
@@ -107,14 +124,15 @@ export const requireAdmin: MiddlewareFunction<Response> = async ({ context }) =>
 };
 
 /**
- * Route middleware for a console page that needs a privilege. Runs after `requireAdmin`, so the
- * viewer is an admin; one whose role lacks the privilege is told so.
+ * Route middleware for a console page that needs a privilege, or any one of several. Runs after
+ * `requireAdmin`, so the viewer is an admin; one whose role lacks the privilege is told so.
  */
-export function requirePrivilege(privilege: Privilege): MiddlewareFunction<Response> {
+export function requirePrivilege(...anyOf: [Privilege, ...Privilege[]]): MiddlewareFunction<Response> {
   return async ({ context }) => {
     const services = context.get(servicesContext);
     if (!services.viewer) throw redirect("/sign-in");
-    if (!(await services.privileges()).has(privilege)) {
+    const held = await services.privileges();
+    if (!anyOf.some((privilege) => held.has(privilege))) {
       throw new Response("Your admin role doesn't include this page. Ask an admin who manages roles.", { status: 403 });
     }
   };

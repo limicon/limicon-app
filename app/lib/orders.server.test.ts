@@ -1,11 +1,13 @@
 import type { TransactionSql } from "postgres";
 import { describe, expect, test } from "vitest";
 
-import { readGuestFilters, readOrderFilters } from "./admin-tables";
+import { issueCompTickets, listCompInvitations } from "./admin.server";
+import { readUserFilters } from "./admin-users";
+import { listUsers } from "./admin-users.server";
 import type { Db } from "./db.server";
 import { getEventDetails, saveEventDetails } from "./event.server";
-import { countGuests, getOrderSummary, listGuests, listOrders } from "./orders.server";
-import { getSiteDocument, saveSiteDocument } from "./site-documents.server";
+import { countGuests, getOrderSummary } from "./orders.server";
+import { getSiteDocument, lastUpdatedLabel, saveSiteDocument } from "./site-documents.server";
 import { getPage, listMenuPages, movePage, savePage } from "./site-pages.server";
 import { connectTestDb } from "./test-db";
 
@@ -41,13 +43,14 @@ async function order(tx: Db, editionId: number, buyer: string, status: string, c
   }
 }
 
-describe("orders", () => {
+describe("orders on the Users page", () => {
   test("sum up, sort by any column, and filter to incomplete ones", async () => {
     await inRolledBackTransaction(async (tx) => {
       const id = await edition(tx);
-      const ada = await person(tx, "Ada", "Lovelace");
-      const bo = await person(tx, "Bo", "Zhang");
-      const cy = await person(tx, "Cy", "Adams");
+      const tag = crypto.randomUUID().slice(0, 6);
+      const ada = await person(tx, "Ada", `Lovelace${tag}`);
+      const bo = await person(tx, "Bo", `Zhang${tag}`);
+      const cy = await person(tx, "Cy", `Adams${tag}`);
       await order(tx, id, ada, "paid", 15000, "2027-01-03");
       await order(tx, id, bo, "pending", 5000, "2027-01-05");
       await order(tx, id, cy, "comp", 0, "2027-01-04");
@@ -55,15 +58,15 @@ describe("orders", () => {
       expect(await getOrderSummary(tx, id)).toEqual({ orders: 2, ticketsPurchased: 1, revenueCents: 15000, incomplete: 1 });
 
       const names = async (query: Record<string, string>) =>
-        (await listOrders(tx, id, readOrderFilters(new URLSearchParams(query)))).map((o) => o.name);
-      expect(await names({})).toEqual(["Bo Zhang", "Cy Adams", "Ada Lovelace"]);
-      expect(await names({ sort: "name", dir: "asc" })).toEqual(["Ada Lovelace", "Bo Zhang", "Cy Adams"]);
-      expect(await names({ sort: "name", dir: "desc" })).toEqual(["Cy Adams", "Bo Zhang", "Ada Lovelace"]);
-      expect(await names({ sort: "price", dir: "desc" })).toEqual(["Ada Lovelace", "Bo Zhang", "Cy Adams"]);
-      expect(await names({ status: "pending" })).toEqual(["Bo Zhang"]);
-      expect(await names({ q: "lovelace" })).toEqual(["Ada Lovelace"]);
-      // A download of everything ignores the filters.
-      expect(await listOrders(tx, id, readOrderFilters(new URLSearchParams({ status: "pending" })), false)).toHaveLength(3);
+        (await listUsers(tx, id, readUserFilters(new URLSearchParams({ q: tag, ...query })))).users.map((u) => u.firstName);
+      expect(await names({ sort: "ordered" })).toEqual(["Bo", "Cy", "Ada"]);
+      expect(await names({ sort: "first", dir: "asc" })).toEqual(["Ada", "Bo", "Cy"]);
+      expect(await names({ sort: "first", dir: "desc" })).toEqual(["Cy", "Bo", "Ada"]);
+      expect(await names({ sort: "last" })).toEqual(["Cy", "Ada", "Bo"]);
+      expect(await names({ sort: "price" })).toEqual(["Ada", "Bo", "Cy"]);
+      expect(await names({ ticket: "pending" })).toEqual(["Bo"]);
+      expect(await names({ ticket: "holder", sort: "first" })).toEqual(["Ada", "Cy"]);
+      expect(await names({ ticket: "none", sort: "first" })).toEqual(["Bo"]);
     });
   });
 
@@ -83,24 +86,57 @@ describe("orders", () => {
   });
 });
 
-describe("guests", () => {
-  test("are ticket holders only, by first name or last name, with their address", async () => {
+describe("active members and alumni", () => {
+  test("members hold a ticket this year, alumni held one before and not now, with their address", async () => {
     await inRolledBackTransaction(async (tx) => {
+      const [past] = await tx<{ id: string }[]>`insert into public.editions (year) values (2098) returning id`;
       const id = await edition(tx);
-      const ada = await person(tx, "Ada", "Lovelace");
-      const cy = await person(tx, "Cy", "Adams");
-      const bo = await person(tx, "Bo", "Zhang");
+      const tag = crypto.randomUUID().slice(0, 6);
+      const ada = await person(tx, "Ada", tag);
+      const cy = await person(tx, "Cy", tag);
+      await person(tx, "Bo", tag);
+      await order(tx, Number(past!.id), cy, "paid", 5000, "2026-01-03");
+      await order(tx, Number(past!.id), ada, "paid", 5000, "2026-01-03");
       await order(tx, id, ada, "paid", 5000, "2027-01-03");
-      await order(tx, id, cy, "comp", 0, "2027-01-04");
-      await order(tx, id, bo, "pending", 5000, "2027-01-05");
       await tx`insert into public.registration_answers (profile_id, edition_id, question, answer) values (${ada}, ${id}, 'address', '1 Main St')`;
 
-      expect(await countGuests(tx, id)).toBe(2);
-      const byFirst = await listGuests(tx, id, readGuestFilters(new URLSearchParams()));
-      expect(byFirst.map((g) => g.firstName)).toEqual(["Ada", "Cy"]);
-      expect(byFirst[0]).toMatchObject({ lastName: "Lovelace", address: "1 Main St" });
-      const byLast = await listGuests(tx, id, readGuestFilters(new URLSearchParams({ sort: "last" })));
-      expect(byLast.map((g) => g.lastName)).toEqual(["Adams", "Lovelace"]);
+      expect(await countGuests(tx, id)).toBe(1);
+      const rows = async (ticket: string) =>
+        (await listUsers(tx, id, readUserFilters(new URLSearchParams({ q: tag, ticket, sort: "first" })))).users;
+      expect((await rows("holder")).map((u) => u.firstName)).toEqual(["Ada"]);
+      expect((await rows("holder"))[0]).toMatchObject({ address: "1 Main St", alumni: false, ticketStatus: "paid" });
+      expect((await rows("alumni")).map((u) => u.firstName)).toEqual(["Cy"]);
+      expect((await rows("none")).map((u) => u.firstName)).toEqual(["Bo", "Cy"]);
+    });
+  });
+});
+
+describe("comp tickets", () => {
+  test("go to accounts now, and to new addresses at their first sign-in", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const id = await edition(tx);
+      const by = await person(tx, "Ada", "Lovelace");
+      const [row] = await tx<{ email: string }[]>`select email from auth.users where id = ${by}`;
+      const adaEmail = row!.email;
+      const fresh = `new-${crypto.randomUUID().slice(0, 6)}@example.org`;
+      const results = await issueCompTickets(tx, { editionId: id, emails: [adaEmail, fresh], tierId: null, invitedBy: by });
+      expect(results).toEqual([
+        { email: adaEmail, outcome: "issued" },
+        { email: fresh, outcome: "invited" },
+      ]);
+      expect(await issueCompTickets(tx, { editionId: id, emails: [adaEmail, fresh], tierId: null, invitedBy: by })).toEqual([
+        { email: adaEmail, outcome: "has-ticket" },
+        { email: fresh, outcome: "already-invited" },
+      ]);
+      expect((await listCompInvitations(tx, id)).map((i) => i.email)).toEqual([fresh]);
+
+      // Their first sign-in makes the account, which takes the ticket.
+      const [user] = await tx<{ id: string }[]>`
+        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${fresh}, 'authenticated', 'authenticated') returning id
+      `;
+      const tickets = await tx`select status from public.tickets where profile_id = ${user!.id} and edition_id = ${id}`;
+      expect([...tickets]).toEqual([{ status: "comp" }]);
+      expect(await listCompInvitations(tx, id)).toEqual([]);
     });
   });
 });
@@ -138,6 +174,12 @@ test("an edited policy replaces the built-in text", async () => {
     const body = { type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "New policy" }] }] };
     await saveSiteDocument(tx, "privacy", body, by);
     expect(await getSiteDocument(tx, "privacy")).toMatchObject({ title: "Privacy Policy", body, updatedBy: "Ada Lovelace" });
+
+    // A "Last updated" line typed into the text goes: the page shows the date it was saved.
+    const dated = { type: "doc" as const, content: [...body.content, { type: "paragraph" as const, content: [{ type: "text" as const, text: "Last updated 5 February 2026" }] }] };
+    await saveSiteDocument(tx, "privacy", dated, by);
+    expect((await getSiteDocument(tx, "privacy"))?.body).toEqual(body);
+    expect(lastUpdatedLabel(new Date("2026-11-28T03:00:00Z"))).toBe("Last updated 27 November 2026");
   });
 });
 

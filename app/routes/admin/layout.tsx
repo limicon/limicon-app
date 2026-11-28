@@ -13,18 +13,17 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
-/** The console's pages, each with the privilege it needs (none for the Overview). */
-const sections: { to: string; label: string; end?: boolean; needs?: Privilege }[] = [
+/** The console's pages, each with the privileges that open it, any one of them (none for the Overview). */
+const sections: { to: string; label: string; end?: boolean; needs?: Privilege[] }[] = [
   { to: "/admin", label: "Overview", end: true },
-  { to: "/admin/settings", label: "Settings", needs: "settings" },
-  { to: "/admin/users", label: "Users", needs: "admin" },
-  { to: "/admin/orders", label: "Orders", needs: "orders" },
-  { to: "/admin/guests", label: "Guests", needs: "admin" },
-  { to: "/admin/sessions", label: "Sessions", needs: "admin" },
-  { to: "/admin/website", label: "Website", needs: "website" },
-  { to: "/admin/faq", label: "FAQ", needs: "website" },
-  { to: "/admin/policies", label: "Policies", needs: "website" },
-  { to: "/admin/team", label: "Team", needs: "admin" },
+  { to: "/admin/settings", label: "Settings", needs: ["settings"] },
+  { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
+  { to: "/admin/sessions", label: "Sessions", needs: ["admin"] },
+  { to: "/admin/website", label: "Website", needs: ["website"] },
+  { to: "/admin/faq", label: "FAQ", needs: ["website"] },
+  { to: "/admin/policies", label: "Policies", needs: ["website"] },
+  { to: "/admin/team", label: "Team", needs: ["admin"] },
+  { to: "/admin/archive", label: "Archive", needs: ["admin"] },
 ];
 
 /** The admin console's shell (ADM-1): its own menu, apart from the public site and Members area. */
@@ -43,7 +42,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           </Link>
           <nav aria-label="Admin" className="w-full md:mt-6">
             <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
-              {sections.filter((section) => !section.needs || loaderData.privileges.includes(section.needs)).map((section) => (
+              {sections.filter((section) => !section.needs || section.needs.some((p) => loaderData.privileges.includes(p))).map((section) => (
                 <li key={section.to}>
                   <NavLink
                     to={section.to}

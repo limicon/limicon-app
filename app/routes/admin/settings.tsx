@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
-import { card, dangerButton, FieldError, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RegistrationFields } from "~/components/registration-fields";
 import { RichTextEditor } from "~/components/rich-text-editor";
@@ -18,6 +18,8 @@ import {
   readSwitchesForm,
   TEASER_MAX,
   TIER_NAME_MAX,
+  checkEmailList,
+  COMP_EMAILS_MAX,
   type EventInput,
   type LinkErrors,
   type MemberLink,
@@ -27,12 +29,16 @@ import {
   addTier,
   deleteTier,
   getEditionSettings,
-  issueCompTicket,
+  cancelCompInvitation,
+  issueCompTickets,
+  listCompInvitations,
   listMemberLinks,
   listTiers,
   saveMemberLinks,
   updateEditionSettings,
   updateTier,
+  type CompInvitation,
+  type CompOutcome,
 } from "~/lib/admin.server";
 import { getEventDetails, saveEventDetails } from "~/lib/event.server";
 import { MEDIA_KEY } from "~/lib/media";
@@ -60,12 +66,13 @@ async function currentEdition(context: Route.LoaderArgs["context"]) {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { services, edition } = await currentEdition(context);
   const db = services.db();
-  const [event, settings, links, tiers, fields] = await Promise.all([
+  const [event, settings, links, tiers, fields, compInvitations] = await Promise.all([
     getEventDetails(db, edition.id),
     getEditionSettings(db, edition.id),
     listMemberLinks(db, edition.id),
     listTiers(db, edition.id),
     getRegistrationFields(db, edition.id),
+    listCompInvitations(db, edition.id),
   ]);
   const zoned = (at: Date | null, zone: string | null) => (at && zone ? instantToZoned(at, zone) : { date: "", time: "" });
   const start = zoned(event.startsAt, event.startTimeZone);
@@ -91,6 +98,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     links,
     tiers,
     fields,
+    compInvitations,
     saved: new URL(request.url).searchParams.get("saved"),
   };
 }
@@ -100,13 +108,15 @@ type ActionData =
   | { form: "links"; input: MemberLink[]; errors: LinkErrors; message?: string }
   | { form: "tier"; tierId: number | null; input: TierInput; errors: Partial<Record<keyof TierInput, string>> }
   | { form: "comp"; input: string; error: string }
+  | { form: "comp-done"; results: { email: string; outcome: CompOutcome }[]; invalid: string[] }
   | { form: "problem"; message: string };
 
-const compProblems = {
-  "no-account": "No account uses that email yet. Ask them to sign in once on the website, then try again.",
-  "has-ticket": "They already have a ticket for this edition.",
-  "bad-tier": "Choose one of this edition's tiers.",
-} as const;
+const compOutcomes: Record<CompOutcome, string> = {
+  issued: "Ticket issued: they can open the Members area now",
+  invited: "No account yet: the ticket is theirs the first time they sign in with this address",
+  "has-ticket": "Already has a ticket for this edition, so nothing changed",
+  "already-invited": "Already has a comp waiting for their first sign-in",
+};
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { services, edition } = await currentEdition(context);
@@ -132,12 +142,26 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent === "comp") {
-    const email = checkEmailField(form);
-    if (!email.ok) return data<ActionData>({ form: "comp", input: email.input, error: email.error }, { status: 400 });
+    const list = checkEmailList(form);
+    if (!list.ok) return data<ActionData>({ form: "comp", input: list.input, error: list.error }, { status: 400 });
+    if (!list.emails.length) {
+      return data<ActionData>({ form: "comp", input: String(form.get("emails")), error: `These aren't email addresses: ${list.invalid.join(", ")}` }, { status: 400 });
+    }
     const tierValue = Number(form.get("tierId"));
-    const outcome = await issueCompTicket(db, { editionId: edition.id, email: email.email, tierId: Number.isInteger(tierValue) && tierValue > 0 ? tierValue : null });
-    if (outcome !== "issued") return data<ActionData>({ form: "comp", input: email.email, error: compProblems[outcome] }, { status: 409 });
-    throw redirect("/admin/settings?saved=comp#tickets");
+    const results = await issueCompTickets(db, {
+      editionId: edition.id,
+      emails: list.emails,
+      tierId: Number.isInteger(tierValue) && tierValue > 0 ? tierValue : null,
+      invitedBy: services.viewer!.userId,
+    });
+    if (results === "bad-tier") return data<ActionData>({ form: "comp", input: String(form.get("emails")), error: "Choose one of this edition's tiers." }, { status: 400 });
+    return data<ActionData>({ form: "comp-done", results, invalid: list.invalid });
+  }
+
+  if (intent === "cancel-comp") {
+    const email = checkEmailField(form);
+    if (email.ok) await cancelCompInvitation(db, edition.id, email.email);
+    throw redirect("/admin/settings?saved=comp-cancelled#tickets");
   }
 
   if (intent === "settings") {
@@ -180,7 +204,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const savedMessages: Record<string, string> = {
   event: "Event saved. The home page shows the changes now.",
-  comp: "Comp ticket issued. They can open the Members area now.",
+  "comp-cancelled": "Comp ticket cancelled.",
   form: "Registration form saved. Registrants see the new form now.",
   settings: "Switches saved.",
   links: "Links saved.",
@@ -212,37 +236,13 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       <section id="tickets" aria-labelledby="tickets-heading" className="mt-10 scroll-mt-4">
         <h2 id="tickets-heading" className="text-xl font-semibold">Tickets</h2>
 
-        <Form method="post" className={`${card} mt-4 grid gap-3`} key={actionData?.form === "comp" ? actionData.input : "comp"}>
-          <h3 className="text-lg font-semibold">Issue a comp ticket</h3>
-          <div className="grid items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
-            <div>
-              <label htmlFor="comp-email" className="block text-sm font-medium">Their email</label>
-              <input
-                id="comp-email"
-                name="email"
-                type="email"
-                autoComplete="off"
-                defaultValue={actionData?.form === "comp" ? actionData.input : ""}
-                className={`${inputClass} mt-1`}
-                {...(actionData?.form === "comp" ? { "aria-invalid": true, "aria-describedby": "comp-email-error" } : {})}
-              />
-            </div>
-            <div>
-              <label htmlFor="comp-tier" className="block text-sm font-medium">Tier</label>
-              <select id="comp-tier" name="tierId" defaultValue="" className={`${inputClass} mt-1`}>
-                <option value="">No tier</option>
-                {tiers.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </div>
-            <button type="submit" name="intent" value="comp" disabled={busy} className={primaryButton}>Issue ticket</button>
-          </div>
-          <FieldError id="comp-email-error" message={actionData?.form === "comp" ? actionData.error : undefined} />
-          <p className="text-sm opacity-80">
-            The person needs an account first: anyone can make one by signing in once. Remove a comp from the person's page under Users.
-          </p>
-        </Form>
+        <CompTickets
+          tiers={tiers}
+          invitations={loaderData.compInvitations}
+          result={actionData?.form === "comp-done" ? actionData : null}
+          problem={actionData?.form === "comp" ? actionData : null}
+          busy={busy}
+        />
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -586,5 +586,107 @@ function WhenFields({
         <FieldError id={`${which}TimeZone-error`} message={errors[`${which}TimeZone`]} />
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * Comp tickets for one or more addresses at once (REG-9), what happened to each after issuing,
+ * and the comps still waiting for someone's first sign-in.
+ */
+function CompTickets({
+  tiers,
+  invitations,
+  result,
+  problem,
+  busy,
+}: {
+  tiers: { id: number; name: string }[];
+  invitations: CompInvitation[];
+  result: { results: { email: string; outcome: CompOutcome }[]; invalid: string[] } | null;
+  problem: { input: string; error: string } | null;
+  busy: boolean;
+}) {
+  return (
+    <div className={`${card} mt-4 grid gap-3`}>
+      <Form method="post" className="grid gap-3" key={problem ? problem.input : result ? "done" : "comp"}>
+        <h3 className="text-lg font-semibold">Issue comp tickets</h3>
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_12rem_auto]">
+          <div>
+            <label htmlFor="comp-emails" className="block text-sm font-medium">Their emails, separated by commas</label>
+            <textarea
+              id="comp-emails"
+              name="emails"
+              rows={2}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="ana@example.com, sam@example.org"
+              defaultValue={problem?.input ?? ""}
+              className={`${inputClass} mt-1`}
+              {...(problem ? { "aria-invalid": true, "aria-describedby": "comp-email-error" } : {})}
+            />
+          </div>
+          <div>
+            <label htmlFor="comp-tier" className="block text-sm font-medium">Tier</label>
+            <select id="comp-tier" name="tierId" defaultValue="" className={`${inputClass} mt-1`}>
+              <option value="">No tier</option>
+              {tiers.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" name="intent" value="comp" disabled={busy} className={primaryButton}>Issue tickets</button>
+        </div>
+        <FieldError id="comp-email-error" message={problem?.error} />
+        <p className="text-sm opacity-80">
+          Up to {COMP_EMAILS_MAX} at a time. Someone without an account gets the ticket the first time they sign in with
+          that address. No email goes out yet, so let them know yourself; once the app sends email, each person will get
+          an "Activate your free ticket" email. Remove a comp from the person's page under Users.
+        </p>
+      </Form>
+
+      {result && (
+        <div role="status" className="rounded-md border border-[#C9DADC] p-3 text-sm dark:border-[#24363B]">
+          <p className="font-semibold">
+            {result.results.filter((r) => r.outcome === "issued").length} issued,{" "}
+            {result.results.filter((r) => r.outcome === "invited").length} waiting for a first sign-in
+          </p>
+          <ul className="mt-2 grid gap-1">
+            {result.results.map((r) => (
+              <li key={r.email}>
+                <span className="font-medium break-all">{r.email}</span>: {compOutcomes[r.outcome]}.
+              </li>
+            ))}
+          </ul>
+          {result.invalid.length > 0 && (
+            <p className="mt-2 text-[#7A1C14] dark:text-[#F4B7B0]">
+              Skipped, not email addresses: {result.invalid.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {invitations.length > 0 && (
+        <div>
+          <h4 className="font-semibold">Waiting for a first sign-in ({invitations.length})</h4>
+          <ul className="mt-2 grid gap-2 text-sm">
+            {invitations.map((i) => (
+              <li key={i.email} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-medium break-all">{i.email}</span>
+                <span className="opacity-80">
+                  {i.tier ?? "No tier"} · {formatWhen(i.invitedAt)}
+                  {i.invitedBy ? ` by ${i.invitedBy}` : ""}
+                </span>
+                <Form method="post" className="ml-auto">
+                  <input type="hidden" name="email" value={i.email} />
+                  <button type="submit" name="intent" value="cancel-comp" disabled={busy} className="text-sm underline">
+                    Cancel
+                  </button>
+                </Form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

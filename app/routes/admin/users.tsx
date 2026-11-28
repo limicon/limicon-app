@@ -1,18 +1,30 @@
 import { data, Form, Link, redirect, useSearchParams } from "react-router";
 
-import { Badge, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { DownloadPanel, SortHeading } from "~/components/download-panel";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
+import { formatDollars } from "~/lib/admin-forms";
 import { listRoles, setUserRoles } from "~/lib/admin-roles.server";
-import { ACCOUNT_FILTERS, readUserFilters, ROLE_FILTERS, TICKET_FILTERS, USER_SORTS, USERS_PER_PAGE } from "~/lib/admin-users";
-import { isUuid } from "~/lib/admin.server";
-import { listUsers } from "~/lib/admin-users.server";
-import type { UserRow } from "~/lib/admin-users.server";
+import { sortLink } from "~/lib/admin-tables";
+import {
+  ACCOUNT_FILTERS,
+  readUserFilters,
+  ROLE_FILTERS,
+  TICKET_FILTERS,
+  USER_COLUMNS,
+  USER_SORTS,
+  USERS_PER_PAGE,
+  type UserSort,
+} from "~/lib/admin-users";
+import { isUuid, listTiers } from "~/lib/admin.server";
+import { listUsers, type TicketStatus } from "~/lib/admin-users.server";
+import { countGuests, getOrderSummary } from "~/lib/orders.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/users";
 
-/** Admins only (app/lib/admin-roles.ts). */
-export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
+/** Admins, and roles that see orders and money (app/lib/admin-roles.ts). Only admins change roles. */
+export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin", "orders")];
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Users · Admin · Limicon" }];
@@ -28,13 +40,25 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const shared = {
     filters,
     roles: roles.map(({ key, name }) => ({ key, name })),
-    canManageRoles: privileges.has("admin"),
+    isAdmin: privileges.has("admin"),
     viewerId: services.viewer!.userId,
     done: query.get("done"),
   };
-  if (!edition) return { ...shared, year: null, users: [], total: 0 };
-  const { users, total } = await listUsers(db, edition.id, filters);
-  return { ...shared, year: edition.year, users, total };
+  if (!edition) return { ...shared, year: null, users: [], total: 0, tiers: [], summary: null };
+  const [{ users, total }, tiers, summary, members] = await Promise.all([
+    listUsers(db, edition.id, filters),
+    listTiers(db, edition.id),
+    getOrderSummary(db, edition.id),
+    countGuests(db, edition.id),
+  ]);
+  return {
+    ...shared,
+    year: edition.year,
+    users,
+    total,
+    tiers: tiers.map(({ id, name }) => ({ id, name })),
+    summary: { ...summary, members },
+  };
 }
 
 /**
@@ -56,15 +80,20 @@ export async function action({ context, request }: Route.ActionArgs) {
   throw redirect(`/admin/users?${back}`);
 }
 
-const statusBadge = {
-  paid: { tone: "green", label: "Paid" },
-  comp: { tone: "blue", label: "Comp" },
-  refunded: { tone: "gray", label: "Refunded" },
-} as const;
+/** Paid in green and incomplete in red, each with its word, so color isn't the only signal. */
+const statusLook: Record<TicketStatus, { label: string; className: string }> = {
+  paid: { label: "Paid", className: "bg-[#CDEBE3] text-[#0F4A3C]" },
+  pending: { label: "Incomplete", className: "bg-[#F8D7D4] text-[#7A1C14]" },
+  comp: { label: "Comped", className: "bg-[#D6E6F5] text-[#173A5C]" },
+  refunded: { label: "Refunded", className: "bg-[#E2E8E9] text-[#2F4447]" },
+};
 
-/** Every account, with its ticket for this edition and its roles, searchable and filterable. */
+/**
+ * Everyone with an account, with this edition's ticket and order, searchable, filterable and
+ * sortable, and downloadable with a checkbox per column. It covers ticket holders and orders too.
+ */
 export default function AdminUsers({ loaderData, actionData }: Route.ComponentProps) {
-  const { users, total, filters, year, roles, canManageRoles, viewerId, done } = loaderData;
+  const { users, total, filters, year, roles, isAdmin, viewerId, done, tiers, summary } = loaderData;
   const roleFilters = [...ROLE_FILTERS, ...roles.map((r) => ({ value: `r:${r.key}`, label: `Role: ${r.name}` }))];
   const [params] = useSearchParams();
   const pages = Math.max(1, Math.ceil(total / USERS_PER_PAGE));
@@ -73,19 +102,40 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
     next.set("page", String(page));
     return `?${next}`;
   };
-  const csv = new URLSearchParams(params);
-  csv.delete("page");
+  const heading = (key: UserSort, label: string) => {
+    const link = new URLSearchParams(params);
+    link.delete("page");
+    return (
+      <SortHeading
+        label={label}
+        href={sortLink(link, key, filters, USER_SORTS.find((s) => s.value === key)!.dir)}
+        active={filters.sort === key}
+        dir={filters.dir}
+      />
+    );
+  };
+  const quick = (ticket: string) => `/admin/users?ticket=${ticket}`;
 
   return (
     <>
       <PageHeading title="Users">
         <p>
-          Everyone with an account: when they joined, their Limicon {year ?? ""} ticket, and their roles. Open someone to
-          change their name or account, or to keep notes.
-          {canManageRoles && " Change someone's roles with Change in the Roles column; a person can hold several."}
+          Everyone with an account, with their Limicon {year ?? ""} ticket and order. Filter to active members, alumni or
+          incomplete checkouts; click a heading to sort by it, and again to reverse.
+          {isAdmin && " Open someone to change their name or account, or to keep notes. Change roles with Change in the Roles column."}
         </p>
       </PageHeading>
-      {canManageRoles && (
+
+      {summary && (
+        <dl className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Active members" value={summary.members} detail="Paid and comped tickets" to={quick("holder")} />
+          <Stat label="Tickets purchased" value={summary.ticketsPurchased} detail="Paid, not counting comps" to={quick("paid")} />
+          <Stat label="Revenue" value={formatDollars(summary.revenueCents)} detail="Before Stripe fees" />
+          <Stat label="Incomplete checkouts" value={summary.incomplete} detail="Started and not paid" to={quick("pending")} tone={summary.incomplete ? "problem" : undefined} />
+        </dl>
+      )}
+
+      {isAdmin && (
         <div className="mb-5 flex flex-wrap gap-3">
           <Link to="/admin/roles/new" className={primaryButton}>+ Add role</Link>
           <Link to="/admin/team" className={secondaryButton}>See roles and who holds them</Link>
@@ -99,7 +149,8 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
           <label htmlFor="q" className="block text-sm font-medium">Name or email</label>
           <input id="q" name="q" type="search" defaultValue={filters.q} className={`${inputClass} mt-1`} />
         </div>
-        <Select name="ticket" label="Ticket" options={TICKET_FILTERS} value={filters.ticket} />
+        <Select name="ticket" label="Members" options={TICKET_FILTERS} value={filters.ticket} />
+        <Select name="tier" label="Ticket" options={[{ value: "", label: "All tickets" }, ...tiers.map((t) => ({ value: String(t.id), label: t.name }))]} value={filters.tier ? String(filters.tier) : ""} />
         <Select name="role" label="Role" options={roleFilters} value={filters.role} />
         <Select name="account" label="Account" options={ACCOUNT_FILTERS} value={filters.account} />
         <Select name="sort" label="Sort" options={USER_SORTS} value={filters.sort} />
@@ -113,8 +164,9 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
         <p className="text-sm" role="status">
           {total} {total === 1 ? "person" : "people"}
           {pages > 1 ? ` · page ${filters.page} of ${pages}` : ""}
+          {filters.ticket === "pending" && total > 0 ? " who didn't finish paying. Email them to follow up." : ""}
         </p>
-        <a href={`/admin/users.csv?${csv}`} className={secondaryButton} download>Download CSV</a>
+        <DownloadPanel action="/admin/users.csv" columns={USER_COLUMNS} params={params} what="users" />
       </div>
 
       {users.length === 0 ? (
@@ -124,35 +176,52 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
           <table className="w-full text-left text-sm">
             <thead className="bg-[#EEF3F3] dark:bg-[#16262A]">
               <tr>
-                <th scope="col" className="px-3 py-2 font-semibold">Person</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Ticket</th>
+                {heading(filters.sort === "last" ? "last" : "first", filters.sort === "last" ? "Person (last name)" : "Person")}
+                {heading("ticket", "Ticket")}
+                {heading("price", "Price")}
+                {heading("ordered", "Order date")}
                 <th scope="col" className="px-3 py-2 font-semibold">Roles</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Joined</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Last sign-in</th>
+                {heading("newest", "Joined")}
+                {heading("signin", "Last sign-in")}
               </tr>
             </thead>
             <tbody>
               {users.map((user) => (
                 <tr key={user.id} className="border-t border-[#E2E8E9] dark:border-[#24363B]">
                   <td className="px-3 py-2">
-                    <Link to={`/admin/users/${user.id}`} className="font-semibold underline">
-                      {user.name ?? user.email ?? "Unknown"}
-                    </Link>
-                    {user.name && <span className="block break-all opacity-80">{user.email}</span>}
-                    {user.deactivatedAt && <Badge tone="gray">Deactivated</Badge>}
+                    {isAdmin ? (
+                      <Link to={`/admin/users/${user.id}`} className="font-semibold underline">
+                        {user.name ?? user.email ?? "Unknown"}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold">{user.name ?? user.email ?? "Unknown"}</span>
+                    )}
+                    {user.name && user.email && (
+                      <a href={`mailto:${user.email}`} className="block break-all opacity-80 hover:underline">{user.email}</a>
+                    )}
+                    <span className="flex flex-wrap gap-1">
+                      {user.alumni && <Badge tone="gray">Alumni</Badge>}
+                      {user.deactivatedAt && <Badge tone="gray">Deactivated</Badge>}
+                    </span>
                   </td>
                   <td className="px-3 py-2">
                     {user.ticketStatus ? (
                       <>
-                        <Badge tone={statusBadge[user.ticketStatus].tone}>{statusBadge[user.ticketStatus].label}</Badge>
+                        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${statusLook[user.ticketStatus].className}`}>
+                          {statusLook[user.ticketStatus].label}
+                        </span>
                         {user.tier && <span className="ml-1 opacity-80">{user.tier}</span>}
                       </>
                     ) : (
                       <span className="opacity-60">None</span>
                     )}
                   </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {user.ticketStatus === "comp" ? "Comped" : user.amountCents !== null && user.ticketStatus ? formatDollars(user.amountCents) : "—"}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">{user.orderedAt && user.ticketStatus ? formatWhen(user.orderedAt) : "—"}</td>
                   <td className="px-3 py-2">
-                    {canManageRoles ? (
+                    {isAdmin ? (
                       <RolePicker profileId={user.id} person={user.name ?? user.email ?? "this person"} current={user.permissions} roles={roles} isSelf={user.id === viewerId} compact />
                     ) : (
                       <RoleBadges current={user.permissions} roles={roles} />
@@ -178,7 +247,17 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
   );
 }
 
-function Select<T extends readonly { value: string; label: string }[]>({
+function Stat({ label, value, detail, to, tone }: { label: string; value: number | string; detail?: string; to?: string; tone?: "problem" }) {
+  return (
+    <div className={`${card} p-4`}>
+      <dt className="text-sm font-medium opacity-80">{to ? <Link to={to} className="underline">{label}</Link> : label}</dt>
+      <dd className={`mt-1 text-3xl font-semibold tabular-nums ${tone === "problem" ? "text-[#B3261E] dark:text-[#F4B7B0]" : ""}`}>{value}</dd>
+      {detail && <dd className="mt-1 text-sm opacity-80">{detail}</dd>}
+    </div>
+  );
+}
+
+function Select({
   name,
   label,
   options,
@@ -186,7 +265,7 @@ function Select<T extends readonly { value: string; label: string }[]>({
 }: {
   name: string;
   label: string;
-  options: T;
+  options: readonly { value: string; label: string }[];
   value: string;
 }) {
   return (

@@ -30,7 +30,7 @@ The repository is public: no secret goes in it, or in `wrangler.jsonc` `vars`.
 | Supabase secret API keys | Supabase | Everything, through the Data API, which is off. The app doesn't use them | Supabase's API key settings |
 | Postmark Sign-in stream SMTP token *(planned)* | Supabase's SMTP settings | Sending through that one stream | [`config-postmark.md`](config-postmark.md) |
 | Postmark server token, webhook password *(planned)* | Worker secrets | Sending on every stream; calling the app's webhook | [`config-postmark.md`](config-postmark.md) |
-| Stripe secret key, webhook signing secret *(planned)* | Worker secrets | Payments and refunds | Stripe's dashboard |
+| Stripe secret key (`STRIPE_SECRET_KEY`), webhook signing secret (`STRIPE_WEBHOOK_SECRET`) | Worker secrets, and `.dev.vars` (test mode only) | Creating and reading payments and refunds; calling the app's webhook | Stripe's dashboard, then `npx wrangler secret put` ([`feature-tickets.md`](feature-tickets.md)) |
 
 Public by design: the Supabase URL and publishable key, and the calendar ids.
 
@@ -59,7 +59,7 @@ Most pressing first.
 
 ## When adding something
 
-- **A table** has row-level security on and no policies; the backstop test catches a miss.
+- **A table** has row-level security on and no policies; the backstop test catches a miss. If admins manage its rows, add it to the `log_change` triggers (see [`feature-admin-console.md`](feature-admin-console.md#the-archive)) so its changes are archived. `change_log` holds copies of deleted rows, private notes included, so only the admin-only Archive page reads it.
 - **A route** outside the Members and admin layouts declares its own middleware, as the admin CSV and upload routes do. A console page names its privilege with `requirePrivilege`. Its loader or action checks the specific object, not just the area.
 - **A secret** goes in Worker secrets or the platform that uses it, and gets a row in [Secrets](#secrets).
 - **A webhook** authenticates every call (Stripe's signature, Postmark's password), and handles the same event arriving twice.

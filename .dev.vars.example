@@ -11,3 +11,8 @@ GOOGLE_SIGN_IN_ENABLED=false
 
 # "on" lets search engines list the site. Local and test sites keep it off.
 SEARCH_INDEXING=off
+
+# Opens ticket sales through Stripe Checkout (docs/feature-tickets.md). Use test-mode keys here:
+# the secret key starts sk_test_. The webhook secret (whsec_) comes from `stripe listen`.
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=

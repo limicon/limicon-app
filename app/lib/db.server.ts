@@ -15,3 +15,28 @@ export function createDb(connectionString: string) {
 }
 
 export type Db = ReturnType<typeof createDb>;
+
+const rollback = Symbol("rollback");
+
+/**
+ * Runs `work` in one transaction with `app.actor` set to `actorId`, which the change log's
+ * triggers record as who made each change. `work` gets the transaction as a `Db`: its own
+ * `begin` becomes a savepoint, so code that opens a transaction still can. A response with a
+ * server error rolls the transaction back, as a thrown error would.
+ */
+export async function asActor(sql: Db, actorId: string, work: (tx: Db) => Promise<Response>): Promise<Response> {
+  let response: Response | undefined;
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.actor', ${actorId}, true)`;
+      // `begin` may take options first; a savepoint takes only the callback.
+      const savepoint = (...args: unknown[]) => tx.savepoint(args.at(-1) as (sql: typeof tx) => unknown);
+      const db = new Proxy(tx, { get: (target, key) => (key === "begin" ? savepoint : Reflect.get(target, key)) });
+      response = await work(db as unknown as Db);
+      if (response.status >= 500) throw rollback;
+    });
+  } catch (error) {
+    if (error !== rollback) throw error;
+  }
+  return response!;
+}

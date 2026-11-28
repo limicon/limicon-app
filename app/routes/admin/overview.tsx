@@ -91,9 +91,9 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
 function TotalsRow({ totals, pendingInvitations, showMoney }: { totals: OverviewTotals; pendingInvitations?: number; showMoney: boolean }) {
   return (
     <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label="Ticket holders" value={totals.ticketHolders} detail={`${totals.paid} paid · ${totals.comp} comp`} to="/admin/guests" />
+      <Stat label="Ticket holders" value={totals.ticketHolders} detail={`${totals.paid} paid · ${totals.comp} comp`} to="/admin/users?ticket=holder" />
       {showMoney ? (
-        <Stat label="Ticket revenue" value={formatDollars(totals.revenueCents)} detail="Before Stripe fees" to="/admin/orders" />
+        <Stat label="Ticket revenue" value={formatDollars(totals.revenueCents)} detail="Before Stripe fees" to="/admin/users?ticket=paid" />
       ) : (
         <Stat label="Ticket revenue" value="—" detail="Not in your admin role" />
       )}
@@ -117,7 +117,7 @@ function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
           {orders.length ? `⚠ ${orders.length} incomplete ${orders.length === 1 ? "purchase" : "purchases"}` : "Incomplete purchases"}
         </h2>
         {orders.length > 0 && (
-          <Link to="/admin/orders?status=pending" className="text-sm underline">See them in Orders</Link>
+          <Link to="/admin/users?ticket=pending" className="text-sm underline">See them in Users</Link>
         )}
       </div>
       {orders.length === 0 ? (

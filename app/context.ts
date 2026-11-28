@@ -23,6 +23,10 @@ export type RequestServices = {
     scheduleCalendarId: string | null;
     /** Whether RSVPing sends a Google Calendar invite: the calendar sync is fully set up. */
     calendarInvites: boolean;
+    /** Stripe's secret key for Checkout (app/lib/stripe.server.ts), once set; ticket sales wait for it. */
+    stripeSecretKey: string | null;
+    /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
+    stripeWebhookSecret: string | null;
   };
   /** The bucket holding uploaded images and files, served at /media/<key>. */
   media: R2Bucket;

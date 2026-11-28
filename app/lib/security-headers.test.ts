@@ -15,12 +15,12 @@ describe("contentSecurityPolicy", () => {
   });
 
   test("lets sign-in's form post follow its redirects to Supabase and Google", () => {
-    expect(directive("form-action")).toBe("form-action 'self' https://example.supabase.co https://accounts.google.com");
+    expect(directive("form-action")).toBe("form-action 'self' https://example.supabase.co https://accounts.google.com https://checkout.stripe.com");
   });
 
   test("names only Supabase's origin, whatever path its address has", () => {
     const local = contentSecurityPolicy({ nonce: "n", supabaseUrl: "http://127.0.0.1:54321/" });
-    expect(local).toContain("form-action 'self' http://127.0.0.1:54321 https://accounts.google.com");
+    expect(local).toContain("form-action 'self' http://127.0.0.1:54321 https://accounts.google.com https://checkout.stripe.com");
   });
 
   test("keeps form posts on the app without a Supabase address", () => {

@@ -21,12 +21,12 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
  * The content security policy for a response. Scripts run only from the app's own address or
  * inline with this response's nonce, which React Router adds to the scripts it writes into the
  * page (app/entry.server.tsx). Images may come from any https address, since rich text can link
- * them. Form posts may go to the app and, through sign-in's redirects, to Supabase and Google:
- * browsers apply `form-action` to every redirect a form post follows. Without a Supabase address,
- * form posts stay on the app.
+ * them. Form posts may go to the app and, through redirects, to Supabase and Google for sign-in
+ * and to Stripe Checkout for paying: browsers apply `form-action` to every redirect a form post
+ * follows. Without a Supabase address, form posts stay on the app.
  */
 export function contentSecurityPolicy({ nonce, supabaseUrl }: { nonce: string; supabaseUrl?: string }): string {
-  const formTargets = supabaseUrl ? [new URL(supabaseUrl).origin, "https://accounts.google.com"] : [];
+  const formTargets = supabaseUrl ? [new URL(supabaseUrl).origin, "https://accounts.google.com", "https://checkout.stripe.com"] : [];
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'`,

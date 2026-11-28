@@ -63,10 +63,9 @@ export default [
       route("roles", "routes/admin/roles.tsx"),
       route("roles/:key", "routes/admin/role.tsx"),
       route("team", "routes/admin/team.tsx"),
+      route("archive", "routes/admin/archive.tsx"),
     ]),
     route("users.csv", "routes/admin/users-csv.ts"),
-    route("orders.csv", "routes/admin/orders-csv.ts"),
-    route("guests.csv", "routes/admin/guests-csv.ts"),
     route("upload", "routes/admin/upload.ts"),
   ]),
 
@@ -74,4 +73,6 @@ export default [
   route("upload/photo", "routes/upload-photo.ts"),
   route("auth/callback", "routes/auth-callback.tsx"),
   route("sign-out", "routes/sign-out.tsx"),
+  // Stripe calls this when a ticket is paid for; it checks Stripe's signature itself.
+  route("stripe/webhook", "routes/stripe-webhook.ts"),
 ] satisfies RouteConfig;

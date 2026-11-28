@@ -6,6 +6,14 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-11-28 | Lauren (with Opus 5.5) | Ticket checkout through Stripe
+
+Members pick a tier on /tickets; the app records a pending order at the tier's price and sends only that total to Stripe Checkout. The return page and the signed webhook at /stripe/webhook each complete the order once. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (test mode first).
+
+## 2026-11-28 | Lauren (with Opus 5.5) | Users merges Orders and Guests; every change archived; form posts run in a transaction
+
+Users now holds orders and ticket holders, with active member and alumni filters and a per-column CSV. `change_log` keeps every change to managed tables, with who and when; the Archive page restores deleted items. Each signed-in form post runs in one transaction tagged with its sender: `db().begin` there is a savepoint.
+
 ## 2026-11-28 | Lauren (with Opus 5.5) | Sign-in lands on registration or the Members area
 
 The public site has no account page or "Your account" button: members edit their name and picture on Edit profile and the rest in Settings. After signing in, members go to `/members` and everyone else to `/tickets` (`landingPath` in `app/lib/membership.ts`). Browser tests wait for `html[data-hydrated]` before clicking JavaScript controls.

@@ -37,7 +37,33 @@ export async function getSiteDocument(sql: Db, slug: PolicySlug): Promise<SiteDo
   return (await listSiteDocuments(sql)).find((d) => d.slug === slug) ?? null;
 }
 
+/**
+ * The date under a policy: the day it was last saved, in Toronto, where Limicon is run, so
+ * nobody has to remember to change it by hand.
+ */
+export function lastUpdatedLabel(at: Date) {
+  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Toronto" }).format(at);
+  return `Last updated ${day}`;
+}
+
+type RichNode = { type?: string; text?: string; content?: RichNode[] };
+
+function plainText(node: RichNode): string {
+  return node.text ?? (node.content ?? []).map(plainText).join("");
+}
+
+/**
+ * The document without any top-level "Last updated …" paragraph typed into it, since the page
+ * adds the real date itself.
+ */
+export function withoutUpdatedLine(doc: RichDoc): RichDoc {
+  const root = doc as RichNode;
+  const content = (root.content ?? []).filter((node) => !(node.type === "paragraph" && /^\s*last updated\b/i.test(plainText(node))));
+  return { ...root, content: content.length ? content : [{ type: "paragraph" }] } as RichDoc;
+}
+
 export async function saveSiteDocument(sql: Db, slug: PolicySlug, body: RichDoc, by: string) {
+  body = withoutUpdatedLine(body);
   await sql`
     update public.site_documents set body = ${sql.json(body as never)}, updated_by = ${by}, updated_at = now()
     where slug = ${slug}
