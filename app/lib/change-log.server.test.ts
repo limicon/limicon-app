@@ -48,8 +48,12 @@ describe("the archive", () => {
 describe("asActor", () => {
   test("tags a form post's changes with who sent it, and rolls back on a server error", async () => {
     let seen: unknown;
-    const [someone] = await sql<{ id: string }[]>`select id from public.profiles limit 1`;
-    const response = await asActor(sql as unknown as Db, someone!.id, async (tx) => {
+    let actor: unknown;
+    const someone = { id: crypto.randomUUID() };
+    const response = await asActor(sql as unknown as Db, someone.id, async (tx) => {
+      [actor] = await tx`select current_setting('app.actor') as id`;
+      // The sender's account, made inside the post so the rollback removes it too.
+      await tx`insert into auth.users (id, email, aud, role) values (${someone.id}, ${`actor-${someone.id}@example.org`}, 'authenticated', 'authenticated')`;
       // Code that opens its own transaction gets a savepoint inside the form post's.
       await tx.begin(async (inner) => {
         await inner`insert into public.faq_entries (question, answer) values ('Rolled back?', 'Yes')`;
@@ -58,7 +62,9 @@ describe("asActor", () => {
       return new Response("Something broke", { status: 500 });
     });
     expect(response.status).toBe(500);
-    expect(seen).toEqual({ actor_id: someone!.id });
+    expect(actor).toEqual({ id: someone.id });
+    expect(seen).toEqual({ actor_id: someone.id });
     expect(await sql`select 1 from public.faq_entries where question = 'Rolled back?'`).toHaveLength(0);
+    expect(await sql`select 1 from auth.users where id = ${someone.id}`).toHaveLength(0);
   });
 });
