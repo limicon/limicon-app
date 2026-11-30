@@ -9,7 +9,7 @@ Status: plan, 2026-11-29, checked against the code that day. Nothing here is bui
 - **Most answers are already in the database.** Registrations, RSVPs, sessions, posts, forms and profiles are rows with times on them. The first console pages read those and record nothing new.
 - **The gaps are what leaves no row:** pages opened, forms started or refused, searches, RSVPs refused because a session was full, and clicks on meeting links. One new table, `analytics_events`, holds those.
 - **The console gets an Insights section:** Summary, Registration, Sessions, Community, Forms and Features, each with the same date range, team filter and download.
-- **Everything stays in Limicon's own database.** No third-party tracker, no cookie, no recording of what people write or search for. Raw events are deleted after the edition, and daily totals without identities remain.
+- **Everything stays in Limicon's own database,** unless the team chooses [a provider](#build-it-ourselves-or-use-a-provider). No third-party tracker, no cookie, no recording of what people write or search for. Raw events are deleted after the edition, and daily totals without identities remain.
 
 ## Questions to answer
 
@@ -318,6 +318,31 @@ Phase 1 stands alone and is useful if the team decides against events. If regist
 
 [`feature-admin-console.md`](feature-admin-console.md) (pages, privilege), [`strategy-security.md`](strategy-security.md) (the public `/api/events` route, both tables), [`feature-profiles.md`](feature-profiles.md) (the Settings choice), [`config-cloudflare.md`](config-cloudflare.md) (the second Cron Trigger and rate limit), the PRD (CON-3, the data model) and the Privacy Policy.
 
+## Build it ourselves or use a provider
+
+The rest of this doc describes building it ourselves. The table compares that with sending the same events to an outside provider. Provider details are PostHog's, the closest fit found: funnels, feature flags and A/B tests in one service, with documented setups for Cloudflare Workers and React Router 8. Its docs and prices were checked on 2026-11-29; nothing has been tried in the app.
+
+| | Build it ourselves | Use a provider (PostHog) |
+|---|---|---|
+| **Building** | **Con:** the most work: two tables, `/api/events`, the daily job, the charts and six Insights pages | **Pro:** funnels, retention and charts come ready-made, so both tables, the daily job and most Insights pages go away. Choosing, sending and testing events remains |
+| **Upkeep** | **Con:** one lead builder fixes and extends it. **Pro:** no SDK or outside service to keep up with | **Pro:** the provider maintains it. **Con:** an SDK, an account and a project key to look after, and changes outside our control |
+| **New questions** | **Con:** each new chart needs code and a deploy | **Pro:** organizers build and change funnels themselves |
+| **Data it can use** | **Pro:** joins events directly with tickets, RSVPs, sessions and forms, including those from before recording began | **Con:** can't see our database, so tickets, RSVPs and published sessions are sent as events too, and the two records can disagree |
+| **Where people see it** | **Pro:** in the admin console, with Limicon's roles and the `insights` privilege | **Con:** a separate site with its own accounts and access to manage |
+| **Privacy** | **Pro:** members' activity stays in Limicon's database | **Con:** activity goes to a third party, so the no-tracker promise and the Privacy Policy wording above change, and the provider needs a data agreement. **Pro:** hosting in the EU is available, though PostHog says it doesn't remove the need for consent |
+| **Retention and deletion** | **Pro:** we set the periods, and deleting an account deletes its events in the same step | **Con:** one year on the free plan and two on pay-as-you-go, and an account's deletion must also be sent to the provider |
+| **Comparing editions** | **Pro:** totals are kept permanently | **Con:** a year is tight for comparing yearly events, and the free plan's single project can't keep testing apart from the live site |
+| **Feature flags and A/B tests** | **Con:** not in this plan | **Pro:** included. **Con:** at 400 members, an even two-way test reliably shows only a difference of about 14 points, such as 50% against 64% *(estimate)*, so gradual rollouts are the main gain |
+| **Cost** | **Pro:** no new bill; a small part of the Supabase and Workers plans. **Con:** paid in building time | **Pro:** free to 1 million events and 1 million flag requests a month, against about 100,000 events an edition *(estimate)*. **Con:** usage pricing beyond that, on terms that can change |
+| **If it fails** | **Con:** shares the app's database, so heavy queries could slow the app | **Pro:** kept apart from the app's database. **Con:** an outage there loses events unless we retry |
+| **Leaving** | **Pro:** plain Postgres tables | **Con:** history must be exported. Keeping `services.track` as the only way in limits the change to one module |
+
+**If we use a provider:** send the catalogue's events from the server through `services.track`, with an ID made by hashing the member's with a secret, so no browser script, cookie or CSP change is needed. Leave out addresses' query strings, which carry search words, and keep automatic capture and session replay off. Give the provider no database access.
+
+**Recommendation:** Phase 1 stays in the admin console either way, since it reads only existing data. For Phase 2 on, use a provider if organizers want to explore funnels themselves and building time is short; build it ourselves if keeping members' activity inside Limicon matters more.
+
+Sources: [PostHog pricing](https://posthog.com/pricing.md), [Workers](https://posthog.com/docs/libraries/cloudflare-workers), [React Router](https://posthog.com/docs/libraries/react-router/react-router-v7-framework-mode), [GDPR](https://posthog.com/docs/privacy/gdpr-compliance.md)
+
 ## Decisions for the team
 
 | # | Decision | Recommendation |
@@ -329,3 +354,4 @@ Phase 1 stands alone and is useful if the team decides against events. If regist
 | 5 | Who holds See insights besides admins? | Nobody at first |
 | 6 | Who reads Summary each week? | One named organizer |
 | 7 | Are the windows, small-group limits and first signs right? | Use them for 2027, then revise |
+| 8 | [Build it ourselves or use a provider](#build-it-ourselves-or-use-a-provider)? | Settle with decision 1, before Phase 2: it depends on whether members' activity may leave Limicon |
