@@ -37,9 +37,19 @@ export async function action({ context, request }: Route.ActionArgs) {
 const stamp = (at: Date | string) =>
   formatWhen(at, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto", timeZoneName: "short" });
 
+/** A logged value; a voice note's key becomes a link that plays it, for admins. */
+function Value({ text }: { text: string }) {
+  return /^voice\/[0-9a-f-]+\.[a-z0-9]+$/.test(text) ? (
+    <a href={`/members/feedback/${text}`} className="underline" target="_blank" rel="noopener">Play the voice note</a>
+  ) : (
+    text
+  );
+}
+
 /**
- * Every change to what the Organizing Team manages, newest first: when, who, and what changed.
- * Deleting anything in the console keeps a full copy here, which Restore puts back.
+ * Every change to what the Organizing Team manages and to what members write, newest first: when,
+ * who, and what changed. Restore puts a deleted item back; members' deleted posts, comments and
+ * answers are a record to read.
  */
 export default function AdminArchive({ loaderData }: Route.ComponentProps) {
   const { filters, entries, more, actors, kinds, restored } = loaderData;
@@ -57,13 +67,18 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
       <PageHeading title="Archive">
         <p>
           Every change to the event, tickets, sessions, the website, roles and accounts, with when and who made it.
-          Nothing deleted is lost: deleting keeps a full copy here, and <strong>Restore</strong> puts it back with
-          whatever went with it, such as a session's hosts and RSVPs.
+          Deleting keeps a full copy here, and <strong>Restore</strong> puts it back with whatever went with it, such as
+          a session's hosts.
+        </p>
+        <p className="mt-2">
+          It also keeps what members change or delete: posts, comments, session feedback, registration answers and
+          profiles. Members' deleted posts and comments are here to read, not restore. To see canceled RSVPs or removed
+          likes, choose them under What. Only admins can see this page.
         </p>
       </PageHeading>
       {restored !== null && (
         <Notice tone={restored === "0" ? "problem" : undefined}>
-          {restored === "0" ? "Nothing to restore: it's already back." : "Restored. It's back where it was."}
+          {restored === "0" ? "Nothing was restored: it's already back, or it can't be restored." : "Restored. It's back where it was."}
         </Notice>
       )}
 
@@ -115,6 +130,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                         {line.what}
                       </span>
                       {line.label && <span className="break-words">{line.label}</span>}
+                      {line.on && <span className="text-sm break-words opacity-80">on “{line.on}”</span>}
                       {line.alongWith && <span className="text-sm opacity-80">with {line.alongWith}</span>}
                       {line.restorable &&
                         (line.restoredAt ? (
@@ -132,12 +148,41 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                     {line.changes.length > 0 && (
                       <ul className="mt-1 grid gap-0.5 text-sm">
                         {line.changes.map((c) => (
-                          <li key={c.field}>
-                            <span className="font-medium">{c.field}</span>: <span className="opacity-80 line-through">{c.from}</span> → {c.to}
+                          <li key={c.field} className="break-words whitespace-pre-wrap">
+                            <span className="font-medium">{c.field}</span>: <span className="opacity-80 line-through"><Value text={c.from} /></span> → <Value text={c.to} />
                           </li>
                         ))}
                       </ul>
                     )}
+                    {line.records.map((r) => (
+                      <div key={r.id} className="mt-2 border-l-4 border-[#C9DADC] pl-3 text-sm dark:border-[#24363B]">
+                        <p className="break-words">
+                          <span className="font-semibold">{r.by ?? "Unknown"}</span>
+                          {r.writtenAt && ` wrote this ${stamp(r.writtenAt)}`}
+                          {r.on && ` on “${r.on}”`}
+                        </p>
+                        <p className="mt-1 break-words whitespace-pre-wrap">{r.text}</p>
+                        {r.imageKey && <p className="mt-1"><a href={`/media/${r.imageKey}`} className="underline" target="_blank" rel="noopener">See its photo</a></p>}
+                        {r.voiceKey && <p className="mt-1"><Value text={r.voiceKey} /></p>}
+                        {r.earlier.length > 0 && (
+                          <details className="mt-1">
+                            <summary className="cursor-pointer underline">
+                              {r.earlier.length === 1 ? "What it said before it was edited" : `${r.earlier.length} earlier versions`}
+                            </summary>
+                            <ul className="mt-1 grid gap-2">
+                              {r.earlier.map((e, i) => (
+                                <li key={i}>
+                                  <span className="block opacity-80">
+                                    {e.until ? `Until ${stamp(e.until)}` : e.writtenAt ? `Written ${stamp(e.writtenAt)}` : "Earlier"}
+                                  </span>
+                                  <span className="break-words whitespace-pre-wrap">{e.text}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </div>
+                    ))}
                   </li>
                 ))}
               </ul>

@@ -358,6 +358,8 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | admin\_roles | Named sets of admin privileges | key, name, privileges, built\_in |
 | admin\_permissions | Who holds which roles (several each) | profile, role, granted\_by, granted\_at |
 | admin\_user\_notes | Private notes admins keep about a person | profile, author, body, created\_at |
+| change\_log | The archive: every change to the tables admins manage, with deleted rows kept to restore | at, actor, table, row, action, old row, new row, transaction, restored\_at, restored\_by |
+| comp\_invitations | Comp tickets waiting for an email's first sign-in (REG-9) | email, edition, tier, invited\_by, invited\_at |
 | editions | One row per Limicon year | year, name, teaser, start and end with their time zones, image, about (rich text), start and end dates, registration\_open, calendar\_open |
 | edition\_links | External links for members per edition (MEM-2) | edition, label, url, sort order |
 | ticket\_tiers | Tiers per edition | edition, name, price, sort order |

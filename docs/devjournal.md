@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-11-30 | Lauren (with Opus 5.5) | The Archive keeps what members edit and delete
+
+Members' edited and deleted posts, comments, feedback, harvests, answers and profile details stay in the admins' Archive, in full and read-only. Sent voice notes stay in storage. Add triggers for any new table of members' writing. Tests that insert an edition use a year of their own: `editions.year` is unique, so test files sharing one wait on each other.
+
 ## 2026-11-28 | Lauren (with Opus 5.5) | Ticket checkout through Stripe
 
 Members pick a tier on /tickets; the app records a pending order at the tier's price and sends only that total to Stripe Checkout. The return page and the signed webhook at /stripe/webhook each complete the order once. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (test mode first).

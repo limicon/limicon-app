@@ -17,7 +17,7 @@ Posts are plain text up to 5,000 characters, with line breaks kept, and an optio
 
 ## Edits
 
-An edited comment says "edited" with the date and time of its latest edit. Choosing that shows every earlier version under the comment, newest first, each with when it was written. Saving an edit stores the text it replaces in `community_comment_versions`, with its `written_at`: when the comment was posted, or when it was last edited. Deleting a comment deletes its versions. Comments edited before versions were kept show only "edited" and the date. The feed shows 30 posts at a time, with **Older posts** below. A post's time links to that post alone (`?post=<id>`), which is where profiles' Recent activity points.
+An edited comment says "edited" with the date and time of its latest edit. Choosing that shows every earlier version under the comment, newest first, each with when it was written. Saving an edit stores the text it replaces in `community_comment_versions`, with its `written_at`: when the comment was posted, or when it was last edited. Deleting a comment takes its versions away from members. Deleted posts and comments, and edits to either, stay in the admins' Archive with their earlier text ([`feature-admin-console.md`](feature-admin-console.md#the-archive)). Comments edited before versions were kept show only "edited" and the date. The feed shows 30 posts at a time, with **Older posts** below. A post's time links to that post alone (`?post=<id>`), which is where profiles' Recent activity points.
 
 ## Replies
 

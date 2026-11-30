@@ -119,6 +119,12 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
 /** Saves the member's whole profile. Callers pass the signed-in member's id and a checked edit. */
 export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): Promise<void> {
   await sql.begin(async (tx) => {
+    // Only lists that changed are replaced, so the archive logs real changes.
+    const before = await getProfileForEdit(tx as unknown as Db, userId);
+    const changed = (pick: (p: ProfileEdit) => unknown) => !before || JSON.stringify(pick(before)) !== JSON.stringify(pick(edit));
+    const newLinks = changed((p) => p.links.map((l) => [l.platform, l.value]));
+    const newKeywords = changed((p) => [p.skills, p.interests]);
+    const newProjects = changed((p) => p.projects.map((r) => [r.keywords, r.description]));
     await tx`
       update public.profiles set
         first_name = ${edit.firstName}, last_name = ${edit.lastName || null}, avatar_key = ${edit.avatarKey},
@@ -126,18 +132,18 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
         titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps}, updated_at = now()
       where id = ${userId}
     `;
-    await tx`delete from public.profile_links where profile_id = ${userId}`;
-    await tx`delete from public.profile_keywords where profile_id = ${userId}`;
-    await tx`delete from public.profile_projects where profile_id = ${userId}`;
-    if (edit.links.length) {
+    if (newLinks) await tx`delete from public.profile_links where profile_id = ${userId}`;
+    if (newKeywords) await tx`delete from public.profile_keywords where profile_id = ${userId}`;
+    if (newProjects) await tx`delete from public.profile_projects where profile_id = ${userId}`;
+    if (newLinks && edit.links.length) {
       await tx`insert into public.profile_links ${tx(edit.links.map((l, position) => ({ profile_id: userId, platform: l.platform, value: l.value, position })))}`;
     }
     const keywords = [
       ...edit.skills.map((keyword, position) => ({ kind: "skill", keyword, position })),
       ...edit.interests.map((keyword, position) => ({ kind: "interest", keyword, position })),
     ].map((k) => ({ profile_id: userId, ...k, key: k.keyword.toLowerCase() }));
-    if (keywords.length) await tx`insert into public.profile_keywords ${tx(keywords)}`;
-    if (edit.projects.length) {
+    if (newKeywords && keywords.length) await tx`insert into public.profile_keywords ${tx(keywords)}`;
+    if (newProjects && edit.projects.length) {
       await tx`insert into public.profile_projects ${tx(edit.projects.map((p, position) => ({ profile_id: userId, keywords: p.keywords, description: p.description, position })))}`;
     }
   });

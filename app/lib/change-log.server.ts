@@ -1,7 +1,8 @@
 /**
  * The console's Archive page: the change log (`change_log`, filled by database triggers) read as
  * one entry per form post, with who made it, when, what changed, and deleted items to restore.
- * Admins only; callers check.
+ * What members write is there too, as a record to read: their edits and deletes of posts, comments
+ * and form answers, in full. Admins only; callers check.
  */
 import type { Db } from "~/lib/db.server";
 
@@ -28,28 +29,73 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   update_posts: { one: "Updates post", many: "Updates posts", label: (r) => text(r.title) },
   profiles: { one: "account", many: "accounts", label: (r, p) => person(r.id, p) },
   session_rsvps: { one: "RSVP", many: "RSVPs", label: (r, p) => person(r.profile_id, p) },
-  host_feedback: { one: "host feedback form", many: "host feedback forms", label: () => null },
-  session_harvests: { one: "session harvest", many: "session harvests", label: () => null },
-  registration_answers: { one: "registration answer", many: "registration answers", label: () => null },
-  update_comments: { one: "comment", many: "comments", label: () => null },
-  update_post_likes: { one: "like", many: "likes", label: () => null },
+  community_posts: { one: "Community post", many: "Community posts", label: (r, p) => person(r.author_id, p) },
+  community_comments: { one: "Community comment", many: "Community comments", label: (r, p) => person(r.author_id, p) },
+  community_post_likes: { one: "Community like", many: "Community likes", label: (r, p) => person(r.profile_id, p) },
+  update_comments: { one: "Updates comment", many: "Updates comments", label: (r, p) => person(r.author_id, p) },
+  update_post_likes: { one: "Updates like", many: "Updates likes", label: (r, p) => person(r.profile_id, p) },
+  host_feedback: { one: "host feedback form", many: "host feedback forms", label: (r, p) => person(r.profile_id, p) },
+  session_harvests: { one: "session harvest", many: "session harvests", label: (r, p) => person(r.profile_id, p) },
+  registration_answers: {
+    one: "registration answer",
+    many: "registration answers",
+    label: (r, p) => joined(person(r.profile_id, p), text(r.question)?.replaceAll("_", " ") ?? null),
+  },
+  profile_links: { one: "profile link", many: "profile links", label: (r) => joined(text(r.platform), text(r.value)) },
+  profile_keywords: { one: "profile keyword", many: "profile keywords", label: (r) => joined(text(r.kind), text(r.keyword)) },
+  profile_projects: { one: "profile project", many: "profile projects", label: (r) => joined(text(r.keywords), text(r.description)) },
 };
 
 /**
- * Tables whose rows go with another's: their deletes are logged so a restore is complete, and
- * the page counts them under the item they went with.
+ * Tables whose rows go with another's: when one is deleted along with its item, such as a
+ * session's RSVPs, the page counts it there. Deleted or changed on its own, it's its own line.
  */
-const DEPENDENT = new Set(["session_rsvps", "host_feedback", "session_harvests", "registration_answers", "update_comments", "update_post_likes", "session_hosts"]);
+const DEPENDENT = new Set([
+  "session_rsvps", "host_feedback", "session_harvests", "registration_answers", "update_post_likes", "community_post_likes", "session_hosts",
+]);
+
+/** Frequent, small changes, shown only when the page is filtered to them. */
+const QUIET = new Set(["session_rsvps", "update_post_likes", "community_post_likes"]);
 
 /** Tables a save replaces wholesale, so their deletes aren't items to restore one by one. */
 const REPLACED = new Set(["registration_fields", "edition_links"]);
 
+/** A profile's lists, which a save replaces when they change: shown as one change, before and after. */
+const LISTS = new Set(["profile_links", "profile_keywords", "profile_projects"]);
+
+/**
+ * What members write. A delete shows the writing in full and can't be restored, so nobody's
+ * deleted words go back in front of members; they come back only with a restored Updates post or
+ * session they were deleted with.
+ */
+const WRITING = new Set([
+  "community_posts", "community_comments", "update_comments", "host_feedback", "session_harvests", "registration_answers",
+]);
+
+const RESTORABLE = Object.keys(KINDS).filter((t) => !DEPENDENT.has(t) && !REPLACED.has(t) && !LISTS.has(t) && !WRITING.has(t));
+
+/** The item a row belongs to, and the column that names it. */
+const PARENTS: Record<string, { table: string; key: string; column: string }> = {
+  community_comments: { table: "community_posts", key: "post_id", column: "body" },
+  community_post_likes: { table: "community_posts", key: "post_id", column: "body" },
+  update_comments: { table: "update_posts", key: "post_id", column: "title" },
+  update_post_likes: { table: "update_posts", key: "post_id", column: "title" },
+  session_hosts: { table: "sessions", key: "session_id", column: "title" },
+  session_rsvps: { table: "sessions", key: "session_id", column: "title" },
+  host_feedback: { table: "sessions", key: "session_id", column: "title" },
+  session_harvests: { table: "sessions", key: "session_id", column: "title" },
+};
+
 /** Filter choices for the kind of item, in menu order. */
 export const ARCHIVE_KINDS = Object.entries(KINDS)
-  .filter(([table]) => !DEPENDENT.has(table))
   .map(([table, kind]) => ({ value: table, label: kind.many[0]!.toUpperCase() + kind.many.slice(1) }));
 
-const NOISY = new Set(["updated_at", "updated_by", "schedule_layout", "time_zone"]);
+const NOISY = new Set(["updated_at", "updated_by", "edited_at", "mentions", "body_doc", "schedule_layout", "time_zone"]);
+
+/** Columns that say which row it is or when it was written, shown apart from the writing itself. */
+const NOT_WRITING = new Set([
+  "id", "post_id", "parent_id", "session_id", "edition_id", "author_id", "profile_id", "image_key", "voice_note_key", "created_at", "submitted_at", "answered_at",
+]);
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -63,13 +109,32 @@ function joined(...parts: (string | null)[]) {
   return parts.filter(Boolean).join(", ") || null;
 }
 
-function short(value: unknown): string {
+/** A value in words, cut short unless `full`. */
+function show(value: unknown, full: boolean): string {
   if (value === null || value === undefined || value === "") return "(empty)";
+  if (Array.isArray(value) && value.every((v) => typeof v === "string")) return value.join(", ") || "(empty)";
+  if (typeof value === "boolean") return value ? "yes" : "no";
   const shown = typeof value === "string" ? value : typeof value === "object" ? "(formatted text)" : String(value);
-  return shown.length > 80 ? `${shown.slice(0, 77)}…` : shown;
+  return !full && shown.length > 80 ? `${shown.slice(0, 77)}…` : shown;
 }
 
+const when = (value: unknown) => (typeof value === "string" ? new Date(value) : null);
+
 const fieldName = (key: string) => key.replace(/_id$/, "").replaceAll("_", " ");
+
+/** Something a member wrote and that was then deleted, as it stood, with what it said before. */
+export type ArchiveRecord = {
+  id: number;
+  by: string | null;
+  /** The post or session it was on. */
+  on: string | null;
+  writtenAt: Date | null;
+  text: string;
+  imageKey: string | null;
+  voiceKey: string | null;
+  /** Newest first. `until` is when the next version replaced it, when that's what was kept. */
+  earlier: { text: string; writtenAt: Date | null; until: Date | null }[];
+};
 
 export type ArchiveLine = {
   id: number;
@@ -77,7 +142,11 @@ export type ArchiveLine = {
   /** "Deleted session", "Updated 3 registration form fields". */
   what: string;
   label: string | null;
-  /** For one updated row: each changed field, with short before and after values. */
+  /** The post or session a single row belongs to. */
+  on: string | null;
+  /** Deleted writing, in full. */
+  records: ArchiveRecord[];
+  /** For one updated row: each changed field, before and after, in full for what members write. */
   changes: { field: string; from: string; to: string }[];
   /** Rows deleted along with this one, such as a session's RSVPs. */
   alongWith: string | null;
@@ -97,7 +166,7 @@ export function readArchiveFilters(query: URLSearchParams): ArchiveFilters {
   const actor = query.get("actor");
   return {
     show: query.get("show") === "deleted" ? "deleted" : "all",
-    kind: kind && kind in KINDS && !DEPENDENT.has(kind) ? kind : null,
+    kind: kind && Object.hasOwn(KINDS, kind) ? kind : null,
     actor: actor && /^[0-9a-f-]{36}$/i.test(actor) ? actor : null,
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
@@ -123,12 +192,12 @@ const verb = { insert: "Added", update: "Updated", delete: "Deleted" } as const;
 
 /** A page of the archive, newest first, with whether there's another page. */
 export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries: ArchiveEntry[]; more: boolean }> {
-  const main = Object.keys(KINDS).filter((t) => !DEPENDENT.has(t));
-  const restorable = main.filter((t) => !REPLACED.has(t));
+  const shown = f.kind ? [f.kind] : Object.keys(KINDS).filter((t) => !QUIET.has(t));
+  const deletable = shown.filter((t) => !REPLACED.has(t));
   const txids = await sql<{ txid: string }[]>`
     select txid from public.change_log
-    where table_name = any(${f.kind ? [f.kind] : main})
-      ${f.show === "deleted" ? sql`and action = 'delete' and table_name = any(${restorable})` : sql``}
+    where table_name = any(${shown})
+      ${f.show === "deleted" ? sql`and action = 'delete' and table_name = any(${deletable})` : sql``}
       ${f.actor ? sql`and actor_id = ${f.actor}` : sql``}
     group by txid
     order by max(at) desc, txid desc
@@ -154,7 +223,7 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
   const personIds = new Set<string>();
   for (const row of rows) {
     for (const data of [row.oldRow, row.newRow]) {
-      for (const key of ["profile_id", "buyer_id"]) if (typeof data?.[key] === "string") personIds.add(data[key] as string);
+      for (const key of ["profile_id", "buyer_id", "author_id"]) if (typeof data?.[key] === "string") personIds.add(data[key] as string);
       if (row.tableName === "profiles" && typeof data?.id === "string") personIds.add(data.id);
     }
   }
@@ -166,37 +235,131 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
     `;
     for (const p of found) people.set(p.id, p.name);
   }
-  for (const row of rows) {
-    if (row.tableName === "profiles" && row.action === "delete" && typeof row.oldRow?.id === "string") {
-      people.set(row.oldRow.id, text(row.oldRow.first_name) ?? "a removed account");
-    }
+  const gone = [...personIds].filter((id) => !people.has(id));
+  if (gone.length) {
+    const found = await sql<{ id: string; name: string }[]>`
+      select distinct on (row_id) row_id as id,
+             coalesce(nullif(trim(concat_ws(' ', old_row ->> 'first_name', old_row ->> 'last_name')), ''), 'A removed account') as name
+      from public.change_log
+      where table_name = 'profiles' and action = 'delete' and row_id = any(${gone})
+      order by row_id, id desc
+    `;
+    for (const p of found) people.set(p.id, p.name);
   }
+
+  // The posts and sessions rows belong to, from the live tables or, once deleted, the log.
+  const wanted = new Map<string, { column: string; ids: Set<string> }>();
+  for (const row of rows) {
+    const parent = PARENTS[row.tableName];
+    const id = parent && (row.oldRow ?? row.newRow)?.[parent.key];
+    if (!parent || typeof id !== "string") continue;
+    if (!wanted.has(parent.table)) wanted.set(parent.table, { column: parent.column, ids: new Set() });
+    wanted.get(parent.table)!.ids.add(id);
+  }
+  const parents = new Map<string, string>();
+  for (const [table, { column, ids: parentIds }] of wanted) {
+    const list = [...parentIds];
+    const found = await sql<{ id: string; name: string }[]>`
+      (select distinct on (row_id) row_id as id, old_row ->> ${column}::text as name
+       from public.change_log where table_name = ${table} and action = 'delete' and row_id = any(${list})
+       order by row_id, id desc)
+      union all
+      select id::text, ${sql(column)} from ${sql(`public.${table}`)} where id = any(${list}::uuid[])
+    `;
+    for (const p of found) parents.set(p.id, p.name);
+  }
+  const on = (table: string, row: Row) => {
+    const parent = PARENTS[table];
+    const name = parent && parents.get(String(row[parent.key]));
+    return name ? show(name, false) : null;
+  };
+
+  // A deleted Community post's earlier text is in its logged edits. Comments keep their own.
+  const deletedPosts = rows.filter((r) => r.tableName === "community_posts" && r.action === "delete").map((r) => String(r.oldRow?.id));
+  const postEdits = deletedPosts.length
+    ? await sql<{ id: string; text: string; writtenAt: string; until: Date }[]>`
+        select row_id as id, old_row ->> 'body' as text,
+               coalesce(old_row ->> 'edited_at', old_row ->> 'created_at') as "writtenAt", at as until
+        from public.change_log
+        where table_name = 'community_posts' and action = 'update' and row_id = any(${deletedPosts})
+        order by change_log.id desc
+      `
+    : [];
+
+  const toRecord = (row: LogRow, inTx: LogRow[]): ArchiveRecord => {
+    const r = row.oldRow ?? {};
+    const edits = inTx.filter((e) => e.action === "delete" && e.oldRow?.comment_id === r.id);
+    const earlier = [
+      ...postEdits.filter((e) => e.id === r.id).map((e) => ({ text: e.text, writtenAt: when(e.writtenAt), until: e.until })),
+      ...edits
+        .filter((e) => e.tableName === "community_comment_versions")
+        .map((e) => ({ text: String(e.oldRow?.body), writtenAt: when(e.oldRow?.written_at), until: null })),
+      ...edits
+        .filter((e) => e.tableName === "update_comment_edits")
+        .map((e) => ({ text: String(e.oldRow?.previous_body), writtenAt: null, until: when(e.oldRow?.edited_at) })),
+    ].sort((x, y) => Number(y.until ?? y.writtenAt) - Number(x.until ?? x.writtenAt));
+    const answers = Object.entries(r)
+      .filter(([k, v]) => !NOT_WRITING.has(k) && !NOISY.has(k) && v !== null && !(Array.isArray(v) && v.length === 0))
+      .map(([k, v]) => `${fieldName(k)}: ${show(v, true)}`);
+    return {
+      id: Number(row.id),
+      by: person(r.author_id ?? r.profile_id, people),
+      on: on(row.tableName, r),
+      writtenAt: when(r.edited_at ?? r.updated_at ?? r.submitted_at ?? r.answered_at ?? r.created_at),
+      text: text(r.body) ?? answers.join("\n"),
+      imageKey: text(r.image_key),
+      voiceKey: text(r.voice_note_key),
+      earlier,
+    };
+  };
 
   const entries = ids.map((txid) => {
     const inTx = rows.filter((r) => r.txid === txid);
     const lines: ArchiveLine[] = [];
     const groups = new Map<string, LogRow[]>();
     for (const row of inTx) {
-      const key = `${row.tableName}:${row.action}`;
+      // Each edit of someone's writing is its own line, so every answer changed at once shows.
+      const own = WRITING.has(row.tableName) && row.action === "update" ? `:${row.id}` : "";
+      const key = `${row.tableName}:${row.action}${own}`;
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
     const dependents = inTx.filter((r) => DEPENDENT.has(r.tableName) && r.action === "delete");
-    const deletesMain = inTx.some((r) => r.action === "delete" && !DEPENDENT.has(r.tableName));
+    const deletesMain = inTx.some((r) => r.action === "delete" && r.tableName in KINDS && !DEPENDENT.has(r.tableName) && !LISTS.has(r.tableName));
     const shownDependents = new Set<string>();
-    for (const [key, group] of groups) {
-      const [table, action] = key.split(":") as [string, LogRow["action"]];
-      const kind = KINDS[table];
-      if (!kind) continue;
-      // Dependent rows are counted under the item they went with. Only session hosts show on
-      // their own, when a session's hosts change without the session being deleted.
-      if (DEPENDENT.has(table) && (table !== "session_hosts" || (action === "delete" && deletesMain))) continue;
+    for (const group of groups.values()) {
       const first = group[0]!;
-      const data = (first.action === "delete" ? first.oldRow : first.newRow) ?? {};
+      const { tableName: table, action } = first;
+      const kind = KINDS[table];
+      if (!kind || (QUIET.has(table) && f.kind !== table)) continue;
+      if (DEPENDENT.has(table) && action === "delete" && deletesMain && f.kind !== table) continue;
+      const data = (action === "delete" ? first.oldRow : first.newRow) ?? {};
+      const line = { id: Number(first.id), alongWith: null, records: [], restorable: false, restoredAt: null, restoredBy: null };
+
+      if (LISTS.has(table)) {
+        const before = groups.get(`${table}:delete`) ?? [];
+        // The list's deletes and inserts make one line, on whichever came first.
+        if (action === "insert" && before.length) continue;
+        const list = (logged: LogRow[]) => logged.map((r) => kind.label(r.oldRow ?? r.newRow ?? {}, people)).filter(Boolean).join("; ") || "(empty)";
+        const after = groups.get(`${table}:insert`) ?? [];
+        lines.push({
+          ...line,
+          action: after.length ? "update" : "delete",
+          what: `${after.length ? "Updated" : "Deleted"} ${kind.many}`,
+          label: person(data.profile_id, people),
+          on: null,
+          changes: [{ field: kind.many, from: list(before), to: list(after) }],
+        });
+        continue;
+      }
+
       const changes =
         group.length === 1 && action === "update"
           ? Object.keys({ ...first.oldRow, ...first.newRow })
               .filter((k) => !NOISY.has(k) && JSON.stringify(first.oldRow?.[k]) !== JSON.stringify(first.newRow?.[k]))
-              .map((k) => ({ field: fieldName(k), from: short(first.oldRow?.[k]), to: short(first.newRow?.[k]) }))
+              .map((k) => {
+                const full = WRITING.has(table) || table === "profiles";
+                return { field: fieldName(k), from: show(first.oldRow?.[k], full), to: show(first.newRow?.[k], full) };
+              })
           : [];
       if (action === "update" && group.length === 1 && changes.length === 0) continue;
       let alongWith: string | null = null;
@@ -209,14 +372,19 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
         }
         alongWith = [...counts].map(([t, n]) => `${n} ${n === 1 ? KINDS[t]!.one : KINDS[t]!.many}`).join(", ") || null;
       }
+      const records = action === "delete" && WRITING.has(table) ? group.map((r) => toRecord(r, inTx)) : [];
+      const named = group.length === 1 || (action === "delete" && !REPLACED.has(table));
       lines.push({
-        id: Number(first.id),
+        ...line,
         action,
         what: group.length === 1 ? `${verb[action]} ${kind.one}` : `${verb[action]} ${group.length} ${kind.many}`,
-        label: group.length === 1 ? kind.label(data, people) : null,
+        // Items deleted together are each named, and restored together. Records name their writers.
+        label: named && !records.length ? joined(...group.map((r) => kind.label((action === "delete" ? r.oldRow : r.newRow) ?? {}, people))) : null,
+        on: group.length === 1 && !records.length ? on(table, data) : null,
         changes,
         alongWith,
-        restorable: action === "delete" && group.length === 1 && !REPLACED.has(table) && !DEPENDENT.has(table),
+        records,
+        restorable: action === "delete" && RESTORABLE.includes(table),
         restoredAt: first.restoredAt,
         restoredBy: first.restoredBy,
       });
@@ -236,8 +404,13 @@ export async function listArchiveActors(sql: Db): Promise<{ id: string; name: st
   `;
 }
 
-/** Puts back a deleted item and what was deleted with it. Returns how many rows came back. */
+/**
+ * Puts back a deleted item and what was deleted with it. Returns how many rows came back: none
+ * for a kind that can't be restored, such as a member's post or comment.
+ */
 export async function restoreDeleted(sql: Db, changeId: number, restorer: string): Promise<number> {
+  const allowed = await sql`select 1 from public.change_log where id = ${changeId} and table_name = any(${RESTORABLE})`;
+  if (!allowed.length) return 0;
   const [row] = await sql<{ restored: number }[]>`select public.restore_deleted(${changeId}, ${restorer}) as restored`;
   return row!.restored;
 }

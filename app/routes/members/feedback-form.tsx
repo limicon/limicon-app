@@ -69,9 +69,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         return { errors: { voiceNote: "That voice note didn't upload. Record it again." } as Record<string, string> };
       }
     }
+    // A replaced or removed recording stays in storage for admins: the archive keeps its key.
     saved = await saveHarvest(db, userId, edition.id, params.sessionId, parsed.value);
-    // A replaced or removed recording isn't kept.
-    if (saved && earlier && earlier !== voiceNote) await services.media.delete(earlier);
   }
   if (!saved) throw data("Not found", { status: 404 });
   throw redirect(`/members/feedback/${params.kind}?sent=1`);

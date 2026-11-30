@@ -2,7 +2,7 @@
 
 How members buy a ticket (REG-3, REG-4, REG-6, REG-7). Comp tickets and the console's view of orders are in [`feature-admin-console.md`](feature-admin-console.md).
 
-Status: built 2026-11-28, waiting for Stripe keys. Discount codes (REG-5) and refunds (REG-8) aren't built.
+Status: live since 2026-11-28 with sales closed, waiting for Stripe keys. No payment has run against Stripe yet, in test mode or live: the tests stand in for it. Fix the [known gaps](#known-gaps) before using live keys. Discount codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
 
 ## How it works
 
@@ -13,6 +13,27 @@ Status: built 2026-11-28, waiting for Stripe keys. Discount codes (REG-5) and re
 - A free tier (price $0) completes without Stripe.
 - Stripe emails the receipt. Our own confirmation email (REG-7) waits on Postmark.
 - Until `STRIPE_SECRET_KEY` is set, the page says ticket sales aren't open yet. Until `STRIPE_WEBHOOK_SECRET` is set, the webhook answers 503 and payments complete only when members return to the site.
+
+## Known gaps
+
+- **Someone can pay twice.** Coming back and choosing again opens a new Checkout Session without expiring the earlier one, which Stripe keeps payable for up to 24 hours. If both are paid, the first completes the order and the second is ignored (`already`), with no record of the extra charge in the app. Starting a new session should expire the old one, and a second payment should be recorded for a refund.
+- **An earlier session can be paid after the tier changes.** The order then shows the new tier with the old tier's price.
+- **A payment by someone who already holds a ticket is easy to miss.** Their order stays pending, so the Overview lists it as an incomplete purchase although Stripe took the money, and the Users page shows only the ticket they hold. A webhook also logs a warning; the return page doesn't.
+- **Closing registration doesn't stop a session already open** at Stripe from being paid.
+
+## Planned registration flow
+
+Not built, and no session has been assigned to it. Checkout becomes step 5, and the tier picker (`TicketPicker` in `tickets.tsx`) moves to step 3.
+
+1. Enter an email.
+2. Confirm it by link, or sign in with Google.
+3. Contact details (name, address, location; prefilled for returning attendees), with the tier picker and financial-assistance text on the same page.
+4. The other registration questions and agreements.
+5. Pay with Stripe.
+6. "Thank you!", then profile setup, which needs steps 3 and 4 done.
+7. The Members dashboard, with a welcome tour.
+
+Anyone who stops partway returns to their step when they next sign in.
 
 ## Setting up Stripe
 

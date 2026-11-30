@@ -14,7 +14,7 @@ async function setup(tx: Db) {
     values (gen_random_uuid(), ${`buyer-${crypto.randomUUID().slice(0, 6)}@example.org`}, 'authenticated', 'authenticated')
     returning id
   `;
-  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2099) returning id`;
+  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2093) returning id`;
   const editionId = Number(edition!.id);
   const tier = async (name: string, cents: number) => {
     const [row] = await tx<{ id: string }[]>`
@@ -70,7 +70,7 @@ test("a payment for someone who already holds a ticket leaves the order pending 
 test("a tier from another edition isn't sold", async () => {
   await inRolledBackTransaction(async (tx) => {
     const { userId, standard } = await setup(tx);
-    const [other] = await tx<{ id: string }[]>`insert into public.editions (year) values (2098) returning id`;
+    const [other] = await tx<{ id: string }[]>`insert into public.editions (year) values (2092) returning id`;
     expect(await startOrder(tx, { editionId: Number(other!.id), userId, tierId: standard })).toBeNull();
   });
 });

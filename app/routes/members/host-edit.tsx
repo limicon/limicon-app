@@ -101,12 +101,13 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
       <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
         <summary className="cursor-pointer font-semibold">Delete this session</summary>
         <p className="mt-3">
-          This removes the session for good, and it can't be undone. If members have RSVPed, it's
-          taken off the calendar and kept as a draft instead, so there's a record of who was going.
+          This removes the session, and you can't undo it yourself. The Organizing Team keeps a copy in its
+          records. If members have RSVPed, it's taken off the calendar and kept as a draft instead, so there's a
+          record of who was going.
         </p>
         <Form method="post" className="mt-3">
-          <button type="submit" name="intent" value="delete" onClick={(event) => { if (!confirm("Delete this session for good? This can't be undone.")) event.preventDefault(); }} className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
-            Delete for good
+          <button type="submit" name="intent" value="delete" onClick={(event) => { if (!confirm("Delete this session? You can't undo this yourself.")) event.preventDefault(); }} className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
+            Delete session
           </button>
         </Form>
       </details>

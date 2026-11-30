@@ -43,7 +43,8 @@ The services above sit in Limicon's Cloudflare account, Supabase organization, G
 
 - The public website, including sign-in and its callback. Everything under `/members` and `/admin` needs an account.
 - `/media/<key>`: uploaded images and files, to anyone with the address. Keys are random UUIDs, so addresses can't be guessed, but a shared one works for anyone. Voice notes aren't served there: `/members/feedback/voice/...` gives them only to their author and admins.
-- *Planned:* the Postmark and Stripe webhooks.
+- `/stripe/webhook`: Stripe's payment notices. It answers 503 until `STRIPE_WEBHOOK_SECRET` is set, then accepts only calls carrying Stripe's signature from the last five minutes ([`feature-tickets.md`](feature-tickets.md)).
+- *Planned:* the Postmark webhook.
 
 The Cron Trigger has no address; only Cloudflare starts it.
 
@@ -52,7 +53,8 @@ The Cron Trigger has no address; only Cloudflare starts it.
 Most pressing first.
 
 - **The session cookie is readable by page scripts.** `@supabase/ssr` sets `httpOnly: false` by default, and the app keeps it, which matters if a script injection ever gets through. The app has no browser Supabase client, so `httpOnly: true` may work; check sign-in and refresh with it.
-- **Removed photos stay served.** Replacing or removing a profile picture or session photo changes the key in the database but leaves the file in R2, at the same address, cached for a year. The event image and voice notes do delete what they replace.
+- **Removed photos stay served.** Replacing or removing a profile picture or session photo changes the key in the database but leaves the file in R2, at the same address, cached for a year. A replaced event image is deleted. Voice notes that were sent are kept on purpose, for the archive, and play only for their uploader and admins.
+- **The archive keeps personal data with no end date.** `change_log` copies names, email addresses, private notes, members' edited and deleted posts, comments, registration answers (postal addresses included) and Host Feedback, and nothing removes old entries. The Privacy Policy should tell members that the team keeps what they delete. Deleting an account leaves its copies there, so a request to erase someone's data has to clear `change_log` too.
 - **The calendar grant covers all of team@'s calendars.** A narrower scope, such as `calendar.app.created`, might cover what the sync needs; unconfirmed.
 - **The production Google sign-in secret sits on developers' machines** for local Google sign-in. A separate development client would keep it off them.
 - **The calendar refresh token expires after six months unused.** The sync calls Google only when something is queued, so a quiet off-season could break it until `calendar:connect` runs again.

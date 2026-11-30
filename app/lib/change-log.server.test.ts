@@ -1,8 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { listArchive, readArchiveFilters, restoreDeleted } from "./change-log.server";
+import { deleteCommunityComment, deleteCommunityPost, editCommunityComment, editCommunityPost, setCommunityLike } from "./community.server";
 import { asActor, type Db } from "./db.server";
+import { getProfileForEdit, saveProfile } from "./profiles.server";
+import { deleteSession } from "./sessions.server";
 import { connectTestDb } from "./test-db";
+import { deleteComment, editComment } from "./updates.server";
 
 // Runs against the local Supabase database from `npm run db:start`.
 const { sql, inRolledBackTransaction } = connectTestDb();
@@ -22,7 +26,7 @@ describe("the archive", () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await person(tx, "Ada");
       await tx`select set_config('app.actor', ${ada}, true)`;
-      const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2099) returning id`;
+      const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2091) returning id`;
       const [session] = await tx<{ id: string }[]>`
         insert into public.sessions (edition_id, title, time_zone) values (${edition!.id}, 'Soil and stories', 'America/Toronto') returning id
       `;
@@ -41,6 +45,201 @@ describe("the archive", () => {
       expect(await tx`select title from public.sessions where id = ${session!.id}`).toEqual([{ title: "Soil, seeds and stories" }]);
       expect(await tx`select role from public.session_hosts where session_id = ${session!.id}`).toEqual([{ role: "host" }]);
       expect(await restoreDeleted(tx, deleted.id, ada)).toBe(0);
+    });
+  });
+
+  test("keeps every field of deleted sessions and all that hangs off them, even several deleted together", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      const bo = await person(tx, "Bo");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2091) returning id`;
+      const session = async (title: string) => {
+        const [row] = await tx<{ id: string }[]>`
+          insert into public.sessions (edition_id, title, time_zone, starts_at, ends_at)
+          values (${edition!.id}, ${title}, 'America/Toronto', '2099-03-10T15:00:00Z', '2099-03-10T16:00:00Z') returning id
+        `;
+        await tx`insert into public.session_hosts (session_id, profile_id, role) values (${row!.id}, ${ada}, 'host')`;
+        await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${row!.id}, ${ada}, '{energizing}', false)`;
+        await tx`insert into public.session_harvests (session_id, profile_id, one_word) values (${row!.id}, ${bo}, 'Alive')`;
+        return row!.id;
+      };
+      const first = await session("Soil");
+      const second = await session("Seeds");
+      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${second}, ${bo}, 'registered')`;
+
+      const tables = ["session_hosts", "session_rsvps", "host_feedback", "session_harvests"];
+      const everything = async () => {
+        const found: unknown[] = [await tx`select to_jsonb(s) as row from public.sessions s where id in (${first}, ${second}) order by id`];
+        for (const table of tables) {
+          found.push(await tx`select to_jsonb(t) as row from ${tx(`public.${table}`)} t where session_id in (${first}, ${second}) order by session_id, profile_id`);
+        }
+        return JSON.parse(JSON.stringify(found)) as unknown[][];
+      };
+      const before = await everything();
+      expect(before.map((rows) => rows.length)).toEqual([2, 2, 1, 2, 2]);
+
+      // The app's own delete, then one straight from the database that takes an RSVP with it.
+      expect(await deleteSession(tx, first)).toBe("deleted");
+      await tx`delete from public.sessions where id = ${second}`;
+      expect((await everything()).flat()).toEqual([]);
+
+      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ show: "deleted", kind: "sessions", actor: ada })));
+      const deleted = entries.flatMap((e) => e.lines).find((l) => l.action === "delete")!;
+      expect(deleted).toMatchObject({ what: "Deleted 2 sessions", label: "Soil, Seeds", restorable: true });
+
+      expect(await restoreDeleted(tx, deleted.id, ada)).toBe(9);
+      expect(await everything()).toEqual(before);
+    });
+  });
+});
+
+describe("what members write", () => {
+  const archive = async (tx: Db, query: Record<string, string>) =>
+    (await listArchive(tx, readArchiveFilters(new URLSearchParams(query)))).entries.flatMap((e) => e.lines);
+
+  test("a deleted Community post keeps its words, its edits, and everyone's comments on it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      const bo = await person(tx, "Bo");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [post] = await tx<{ id: string }[]>`insert into public.community_posts (author_id, body) values (${ada}, 'First words') returning id`;
+      await editCommunityPost(tx, { postId: post!.id, userId: ada, body: "Second words" });
+      const long = `A long comment. ${"word ".repeat(60)}end.`;
+      const [comment] = await tx<{ id: string }[]>`
+        insert into public.community_comments (post_id, author_id, body) values (${post!.id}, ${bo}, 'Before the edit') returning id
+      `;
+      await editCommunityComment(tx, { commentId: comment!.id, userId: bo, body: long });
+      await setCommunityLike(tx, { postId: post!.id, userId: bo, liked: true });
+
+      expect(await deleteCommunityPost(tx, { postId: post!.id, userId: ada, moderator: false })).toBe(true);
+
+      const lines = await archive(tx, { show: "deleted", actor: ada });
+      const gone = lines.find((l) => l.what === "Deleted Community post")!;
+      expect(gone).toMatchObject({ alongWith: "1 Community like", restorable: false });
+      expect(gone.records[0]).toMatchObject({ by: "Ada", text: "Second words", earlier: [{ text: "First words" }] });
+      const comments = lines.find((l) => l.what === "Deleted Community comment")!;
+      expect(comments.records[0]).toMatchObject({ by: "Bo", on: "Second words", text: long, earlier: [{ text: "Before the edit" }] });
+      const edit = lines.find((l) => l.what === "Updated Community comment")!;
+      expect(edit.changes).toEqual([{ field: "body", from: "Before the edit", to: long }]);
+
+      // A record to read: nobody can put a member's deleted words back.
+      expect(await restoreDeleted(tx, gone.id, ada)).toBe(0);
+      expect(await tx`select 1 from public.community_posts where id = ${post!.id}`).toHaveLength(0);
+    });
+  });
+
+  test("a comment an admin deletes shows who wrote it and its replies, even after their accounts go", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      const bo = await person(tx, "Bo");
+      const cy = await person(tx, "Cy");
+      const [post] = await tx<{ id: string }[]>`insert into public.community_posts (author_id, body) values (${ada}, 'Hello') returning id`;
+      const [comment] = await tx<{ id: string }[]>`
+        insert into public.community_comments (post_id, author_id, body) values (${post!.id}, ${bo}, 'Harsh words') returning id
+      `;
+      await tx`insert into public.community_comments (post_id, parent_id, author_id, body) values (${post!.id}, ${comment!.id}, ${cy}, 'A reply')`;
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      expect(await deleteCommunityComment(tx, { commentId: comment!.id, userId: ada, moderator: true })).toBe(true);
+      await tx`delete from auth.users where id = ${bo}`;
+
+      const [line] = (await archive(tx, { kind: "community_comments", actor: ada })).filter((l) => l.what.includes("Community comments"));
+      expect(line!.records.map((r) => [r.by, r.on, r.text])).toEqual([
+        ["Bo", "Hello", "Harsh words"],
+        ["Cy", "Hello", "A reply"],
+      ]);
+    });
+  });
+
+  test("a member deleting only their Updates comment is on the page, with its earlier text", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [post] = await tx<{ id: string }[]>`
+        insert into public.update_posts (author_id, title, body) values (${ada}, 'News', ${tx.json({ type: "doc" })}) returning id
+      `;
+      const [comment] = await tx<{ id: string }[]>`
+        insert into public.update_comments (post_id, author_id, body) values (${post!.id}, ${ada}, 'Draft thought') returning id
+      `;
+      expect(await editComment(tx, { commentId: comment!.id, userId: ada, body: "Final thought" })).toBe("saved");
+      expect(await deleteComment(tx, { commentId: comment!.id, userId: ada, moderator: false })).toBe(true);
+
+      const line = (await archive(tx, { show: "deleted", actor: ada })).find((l) => l.what === "Deleted Updates comment")!;
+      expect(line).toMatchObject({ restorable: false, records: [{ by: "Ada", on: "News", text: "Final thought", earlier: [{ text: "Draft thought" }] }] });
+    });
+  });
+
+  test("changed feedback about tensions, harvests and answers keep what they said", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2091) returning id`;
+      const [session] = await tx<{ id: string }[]>`
+        insert into public.sessions (edition_id, title, time_zone) values (${edition!.id}, 'Soil', 'America/Toronto') returning id
+      `;
+      const keys = { session_id: session!.id, profile_id: ada };
+      const tense = { had_tensions: true, tensions_other: "Raised voices", tensions_description: "Two people argued", wants_support: true };
+      await tx`insert into public.host_feedback ${tx({ ...keys, experience: ["energizing"], ...tense })}`;
+      await tx`
+        update public.host_feedback set had_tensions = false, tensions_other = null, tensions_description = null, wants_support = null
+        where session_id = ${session!.id}
+      `;
+      await tx`insert into public.session_harvests ${tx({ ...keys, one_word: "Uneasy" })}`;
+      await tx`update public.session_harvests set one_word = 'Fine' where session_id = ${session!.id}`;
+      for (const question of ["address", "topic"]) {
+        await tx`insert into public.registration_answers (profile_id, edition_id, question, answer) values (${ada}, ${edition!.id}, ${question}, 'Old')`;
+      }
+      await tx`update public.registration_answers set answer = 'New' where profile_id = ${ada}`;
+      await tx`delete from public.registration_answers where profile_id = ${ada} and question = 'topic'`;
+
+      const lines = await archive(tx, { actor: ada });
+      const feedback = lines.find((l) => l.what === "Updated host feedback form")!;
+      expect(feedback).toMatchObject({ label: "Ada", on: "Soil" });
+      expect(feedback.changes).toContainEqual({ field: "tensions description", from: "Two people argued", to: "(empty)" });
+      expect(feedback.changes).toContainEqual({ field: "had tensions", from: "yes", to: "no" });
+      expect(lines.find((l) => l.what === "Updated session harvest")!.changes).toEqual([{ field: "one word", from: "Uneasy", to: "Fine" }]);
+      expect(lines.filter((l) => l.what === "Updated registration answer").map((l) => l.label).sort()).toEqual(["Ada, address", "Ada, topic"]);
+      expect(lines.find((l) => l.what === "Deleted registration answer")!.records[0]!.text).toContain("answer: New");
+    });
+  });
+
+  test("removed likes and canceled RSVPs show when chosen, and not otherwise", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [post] = await tx<{ id: string }[]>`insert into public.community_posts (author_id, body) values (${ada}, 'Hello') returning id`;
+      await setCommunityLike(tx, { postId: post!.id, userId: ada, liked: true });
+      await setCommunityLike(tx, { postId: post!.id, userId: ada, liked: false });
+      expect((await archive(tx, { actor: ada })).filter((l) => l.what.includes("like"))).toEqual([]);
+      expect(await archive(tx, { actor: ada, kind: "community_post_likes" })).toContainEqual(
+        expect.objectContaining({ what: "Deleted Community like", label: "Ada", on: "Hello", restorable: false }),
+      );
+    });
+  });
+
+  test("a profile save logs only the lists it changed, before and after", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      await tx`insert into public.profile_links ${tx({ profile_id: ada, platform: "website", value: "example.org", position: 0 })}`;
+      await tx`insert into public.profile_keywords ${tx({ profile_id: ada, kind: "skill", keyword: "Maths", key: "maths", position: 0 })}`;
+      const logged = async () => Number((await tx`select coalesce(max(id), 0) as id from public.change_log`)[0]!.id);
+      const since = async (id: number) =>
+        (await tx`select table_name, action from public.change_log where id > ${id} order by id`).map((r) => `${r.table_name} ${r.action}`);
+      const profile = (await getProfileForEdit(tx, ada))!;
+
+      let mark = await logged();
+      await saveProfile(tx, ada, profile);
+      expect(await since(mark)).toEqual([]);
+
+      mark = await logged();
+      await saveProfile(tx, ada, { ...profile, links: [] });
+      expect(await since(mark)).toEqual(["profile_links delete"]);
+      expect((await getProfileForEdit(tx, ada))!.skills).toEqual(["Maths"]);
+
+      const line = (await archive(tx, { actor: ada, kind: "profile_links" })).find((l) => l.what.endsWith("profile links"))!;
+      expect(line).toMatchObject({ label: "Ada", restorable: false });
+      expect(line.changes[0]!.from).toBe("website, example.org");
     });
   });
 });
