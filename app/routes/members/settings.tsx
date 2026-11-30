@@ -29,6 +29,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const emailNotify = emailNotifications ? readEmailChoices(form.getAll("emailNotify")) : ((await getOwnSettings(db, userId))?.emailNotify ?? []);
   await saveOwnSettings(db, userId, {
     showEmail: form.get("showEmail") === "on",
+    showRsvps: form.get("showRsvps") === "on",
     allowMessages: form.get("allowMessages") === "on",
     showInDirectory: form.get("showInDirectory") === "on",
     emailNotifications,
@@ -66,6 +67,13 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <span>
             <span className={label}>Show my email address on my profile</span>
             <span className={help}>Members will see {email ?? "your email"} and an Email button.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="showRsvps" defaultChecked={settings.showRsvps} className="mt-1 size-4" />
+          <span>
+            <span className={label}>Show my RSVPs on my profile</span>
+            <span className={help}>Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown.</span>
           </span>
         </label>
         <label className="flex items-start gap-3">

@@ -11,7 +11,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
-| `/members/settings` | Whether their profile shows their email, whether others can message them, and whether they're listed under All members |
+| `/members/settings` | Whether their profile shows their email and RSVPs, whether others can message them, and whether they're listed under All members |
 
 The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile and Settings. Names on Community and Updates posts and comments link to their profiles.
 
@@ -25,6 +25,7 @@ From the top:
 - **Bio.** The member's own words about themselves, up to 1,000 words of plain text, shown in paragraphs where they left a blank line. The editor counts words as they type. The headline is the short bio of PRD PRO-1 and this is its extended bio. Hidden when blank.
 - **Skills and interests.** Typed freely; Enter or a comma makes each one a chip. They're stored with a lower-cased `key`, so "Permaculture" and "permaculture" are one keyword. Each chip opens All members filtered to that keyword.
 - **Projects.** Up to five, each with a few comma-separated keywords (shown as chips that also filter All members) and a description.
+- **RSVPs.** Only when the member ticked "Show my RSVPs on my profile" (off by default): the current edition's published sessions they have a place at, under Upcoming (soonest first) and Past (most recent first), each linking to its page, with times in the viewer's zone. Waitlisted RSVPs stay private, since they may never become a place. `listProfileRsvps` checks the member's choice itself.
 - **Recent activity.** The member's ten latest posts and comments in Community and on Updates, linking to the post.
 
 ## Finding members
@@ -37,7 +38,7 @@ Matching needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Cl
 
 ## Privacy choices
 
-Settings holds all three choices: "Show my email address on my profile" (off by default, and also in the editor, where members fill in their profile), "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
+Settings holds all four choices: "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default, and also in the editor, where members fill in their profile), "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
 
 ## Email notifications
 
@@ -45,4 +46,4 @@ Settings asks "Email me notifications" (on by default), and under it which ones:
 
 ## Data
 
-New `profiles` columns: `headline`, `bio`, `location`, `business_name`, `titles` and `show_email`. `profile_links`, `profile_keywords` and `profile_projects` hold the lists, each in the member's order. Saving the editor replaces the member's whole profile in one transaction, leaving Settings' choices alone. `app/lib/profiles.server.ts` reads and writes them, and `app/lib/profile-form.ts` checks the editor's form.
+New `profiles` columns: `headline`, `bio`, `location`, `business_name`, `titles`, `show_email` and `show_rsvps`. `profile_links`, `profile_keywords` and `profile_projects` hold the lists, each in the member's order. Saving the editor replaces the member's whole profile in one transaction, leaving alone the choices that are only in Settings. `app/lib/profiles.server.ts` reads and writes them, and `app/lib/profile-form.ts` checks the editor's form.

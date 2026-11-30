@@ -264,6 +264,20 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
           <FieldError id="projects-error" message={errors.projects} />
         </fieldset>
 
+        <fieldset className={fieldset}>
+          <legend className={legend}>RSVPs</legend>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="showRsvps" defaultChecked={profile.showRsvps} className="mt-1 size-4" />
+            <span>
+              <span className={label}>Show my RSVPs on my profile</span>
+              <span className={`block ${help}`}>
+                Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown. You can also change
+                this in Settings.
+              </span>
+            </span>
+          </label>
+        </fieldset>
+
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save profile"}</button>
           <Link to={`/members/people/${userId}`} className="underline">Cancel</Link>

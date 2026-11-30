@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import type { ProfileEdit } from "./profile-form";
-import { getProfileForEdit, getProfileView, listDirectory, listMatchCandidates, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
+import { getProfileForEdit, getProfileView, listDirectory, listMatchCandidates, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
 import { addComment, createPost } from "./updates.server";
 import { connectTestDb } from "./test-db";
@@ -27,7 +27,7 @@ async function account(tx: Db, ticket = true) {
 
 const edit = (overrides: Partial<ProfileEdit> = {}): ProfileEdit => ({
   firstName: "Ada", lastName: "Lovelace", avatarKey: null, headline: "Weaving numbers", bio: "I wrote the first program.\n\nAnd notes.", location: "London",
-  businessName: null, titles: ["Analyst"], showEmail: false,
+  businessName: null, titles: ["Analyst"], showEmail: false, showRsvps: false,
   links: [{ platform: "website", value: "ada.example" }, { platform: "instagram", value: "@ada" }],
   skills: ["Maths", "Poetry"], interests: ["Looms"],
   projects: [{ keywords: "Analytical engine, notes", description: "The first program." }],
@@ -73,7 +73,7 @@ describe("profiles", () => {
       await saveProfile(tx, ada.id, edit());
       await saveProfile(tx, grace.id, edit({ firstName: "Grace", lastName: "Hopper", skills: ["maths"], interests: [], projects: [] }));
       await saveProfile(tx, hidden.id, edit({ firstName: "Hidden" }));
-      await saveOwnSettings(tx, hidden.id, { showEmail: false, allowMessages: true, showInDirectory: false, emailNotifications: true, emailNotify: ["update_post"] });
+      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, allowMessages: true, showInDirectory: false, emailNotifications: true, emailNotify: ["update_post"] });
 
       const ids = (entries: { id: string }[]) => entries.map((e) => e.id).filter((id) => [ada.id, grace.id, hidden.id].includes(id));
       expect(ids(await listDirectory(tx, { keyword: "MATHS" }))).toEqual([ada.id, grace.id]);
@@ -84,6 +84,45 @@ describe("profiles", () => {
       const candidates = await listMatchCandidates(tx, ada.id);
       expect(candidates.some((c) => c.id === ada.id || c.id === hidden.id)).toBe(false);
       expect(candidates.find((c) => c.id === grace.id)).toMatchObject({ name: "Grace Hopper", skills: ["maths"], interests: [], projects: [] });
+    });
+  });
+
+  test("lists RSVPs only when the member shows them: places at published sessions, upcoming first", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx);
+      const session = async (title: string, hoursAway: number, opts: { published?: boolean; status?: string } = {}) => {
+        const startsAt = new Date(Date.now() + hoursAway * 3_600_000);
+        const [row] = await tx<{ id: string }[]>`
+          insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published)
+          select id, ${title}, 'Consciousness Exploration', '{dialog}', ${startsAt},
+                 ${startsAt}::timestamptz + interval '1 hour', 'UTC', ${opts.published ?? true}
+          from public.editions order by year desc limit 1
+          returning id
+        `;
+        await tx`
+          insert into public.session_rsvps (session_id, profile_id, status)
+          values (${row!.id}, ${ada.id}, ${opts.status ?? "registered"})
+        `;
+      };
+      await session("Long ago", -48);
+      await session("Later", 48);
+      await session("Yesterday", -24);
+      await session("Soon", 24);
+      await session("Waitlisted", 24, { status: "waitlisted" });
+      await session("Taken off", 24, { published: false });
+
+      // Off by default, even before the member has saved their profile.
+      expect((await getProfileView(tx, ada.id))?.showRsvps).toBe(false);
+      expect(await listProfileRsvps(tx, ada.id)).toEqual([]);
+
+      await saveProfile(tx, ada.id, edit({ showRsvps: true }));
+      expect((await getProfileView(tx, ada.id))?.showRsvps).toBe(true);
+      expect((await listProfileRsvps(tx, ada.id)).map((r) => [r.title, r.past])).toEqual([
+        ["Soon", false], ["Later", false], ["Yesterday", true], ["Long ago", true],
+      ]);
+
+      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, allowMessages: true, showInDirectory: true, emailNotifications: true, emailNotify: [] });
+      expect(await listProfileRsvps(tx, ada.id)).toEqual([]);
     });
   });
 

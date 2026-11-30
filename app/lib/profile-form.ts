@@ -36,6 +36,8 @@ export type ProfileEdit = {
   businessName: string | null;
   titles: string[];
   showEmail: boolean;
+  /** Whether their profile lists the sessions they've RSVPed to. */
+  showRsvps: boolean;
   links: ProfileLink[];
   skills: string[];
   interests: string[];
@@ -140,6 +142,7 @@ export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: P
       businessName: optional("businessName", LIMITS.businessName, "Business name"),
       titles,
       showEmail: form.get("showEmail") === "on",
+      showRsvps: form.get("showRsvps") === "on",
       links,
       skills,
       interests,

@@ -61,6 +61,8 @@ export type ProfileView = {
   titles: string[];
   /** Their sign-in email, only when they chose to show it. */
   email: string | null;
+  /** Whether they chose to list their RSVPs (listProfileRsvps). */
+  showRsvps: boolean;
   allowMessages: boolean;
   links: ProfileLink[];
   skills: ProfileKeyword[];
@@ -76,7 +78,7 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
   const [row] = await sql<(Omit<ProfileView, "skills" | "interests"> & { keywords: (ProfileKeyword & { kind: string })[] })[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
-           case when p.show_email then u.email end as email, p.allow_messages as "allowMessages",
+           case when p.show_email then u.email end as email, p.show_rsvps as "showRsvps", p.allow_messages as "allowMessages",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword, 'key', k.key) order by k.position)
@@ -98,7 +100,7 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
   const [row] = await sql<(Omit<ProfileEdit, "skills" | "interests"> & { keywords: { kind: string; keyword: string }[] })[]>`
     select coalesce(p.first_name, '') as "firstName", coalesce(p.last_name, '') as "lastName",
            p.avatar_key as "avatarKey", p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
-           p.show_email as "showEmail",
+           p.show_email as "showEmail", p.show_rsvps as "showRsvps",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword) order by k.position)
@@ -121,7 +123,7 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
       update public.profiles set
         first_name = ${edit.firstName}, last_name = ${edit.lastName || null}, avatar_key = ${edit.avatarKey},
         headline = ${edit.headline}, bio = ${edit.bio}, location = ${edit.location}, business_name = ${edit.businessName},
-        titles = ${edit.titles}, show_email = ${edit.showEmail}, updated_at = now()
+        titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps}, updated_at = now()
       where id = ${userId}
     `;
     await tx`delete from public.profile_links where profile_id = ${userId}`;
@@ -141,9 +143,10 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
   });
 }
 
-/** Privacy choices on the Settings page. Show my email is also in the profile editor. */
+/** Privacy choices on the Settings page. Show my email and show my RSVPs are also in the profile editor. */
 export type MemberSettings = {
   showEmail: boolean;
+  showRsvps: boolean;
   allowMessages: boolean;
   showInDirectory: boolean;
   /** Whether they want notifications by email at all. */
@@ -155,7 +158,7 @@ export type MemberSettings = {
 /** The member's own settings. Callers pass the signed-in member's id. */
 export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSettings | null> {
   const [row] = await sql<MemberSettings[]>`
-    select show_email as "showEmail", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
+    select show_email as "showEmail", show_rsvps as "showRsvps", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
            email_notifications as "emailNotifications", email_notify as "emailNotify"
     from public.profiles where id = ${userId}
   `;
@@ -165,9 +168,29 @@ export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSet
 export async function saveOwnSettings(sql: Db, userId: string, settings: MemberSettings): Promise<void> {
   await sql`
     update public.profiles
-    set show_email = ${settings.showEmail}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
+    set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
         email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
     where id = ${userId}
+  `;
+}
+
+export type ProfileRsvp = { sessionId: string; title: string; startsAt: Date; endsAt: Date; past: boolean };
+
+/**
+ * The current edition's published sessions the member has a place at, or none unless they chose to
+ * show them. Waitlisted RSVPs stay private, since they may never become a place. Upcoming sessions
+ * come first, soonest first, then finished ones, most recent first.
+ */
+export async function listProfileRsvps(sql: Db, profileId: string): Promise<ProfileRsvp[]> {
+  return sql<ProfileRsvp[]>`
+    select s.id as "sessionId", s.title, s.starts_at as "startsAt", s.ends_at as "endsAt", s.ends_at <= now() as past
+    from public.session_rsvps r
+    join public.profiles p on p.id = r.profile_id
+    join public.sessions s on s.id = r.session_id
+    where r.profile_id = ${profileId} and p.show_rsvps and ${sql.unsafe(isCurrentMember("p"))}
+      and r.status = 'registered' and s.published
+      and s.edition_id = (select id from public.editions order by year desc limit 1)
+    order by past, case when s.ends_at > now() then s.starts_at end, s.starts_at desc, s.title
   `;
 }
 

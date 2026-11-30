@@ -4,7 +4,9 @@ import { formatWhen, primaryButton, secondaryButton } from "~/components/admin-u
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { linkUrl, platformById } from "~/lib/profile-links";
-import { getProfileView, listRecentActivity } from "~/lib/profiles.server";
+import { fullTimeRange } from "~/lib/format-time";
+import { getProfileView, listProfileRsvps, listRecentActivity, type ProfileRsvp } from "~/lib/profiles.server";
+import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/profile";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -12,19 +14,40 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /** Any member may open a current member's profile. Profiles are never public. */
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ request, params, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const profile = await getProfileView(db, params.profileId);
   if (!profile) throw data("Profile not found", { status: 404 });
-  const activity = await listRecentActivity(db, profile.id);
-  return { profile, activity, isOwn: profile.id === services.viewer!.userId };
+  const userId = services.viewer!.userId;
+  const [activity, rsvps, viewerZone] = await Promise.all([
+    listRecentActivity(db, profile.id),
+    listProfileRsvps(db, profile.id),
+    getViewerZone(db, userId, request.headers.get("Cookie")),
+  ]);
+  return { profile, activity, rsvps, zone: viewerZone.zone, isOwn: profile.id === userId };
 }
 
 const sectionHeading = "text-xl font-semibold";
 
+/** Sessions linking to their pages, with times in the viewer's zone. */
+function RsvpList({ rsvps, zone }: { rsvps: ProfileRsvp[]; zone: string }) {
+  return (
+    <ul className="mt-2 grid gap-3">
+      {rsvps.map((rsvp) => (
+        <li key={rsvp.sessionId}>
+          <Link to={`/members/schedule/${rsvp.sessionId}`} className="font-medium underline">{rsvp.title}</Link>
+          <p className="text-sm opacity-80">{fullTimeRange(rsvp.startsAt, rsvp.endsAt, zone)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function ProfilePage({ loaderData }: Route.ComponentProps) {
-  const { profile, activity, isOwn } = loaderData;
+  const { profile, activity, rsvps, zone, isOwn } = loaderData;
+  const upcoming = rsvps.filter((rsvp) => !rsvp.past);
+  const past = rsvps.filter((rsvp) => rsvp.past);
   const links = profile.links
     .map((link) => ({ ...link, url: linkUrl(link.platform, link.value), platform: platformById(link.platform) }))
     .filter((link) => link.url && link.platform);
@@ -148,6 +171,27 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {profile.showRsvps && (
+        <section aria-labelledby="rsvps-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+          <h2 id="rsvps-heading" className={sectionHeading}>RSVPs</h2>
+          {rsvps.length === 0 && (
+            <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} RSVP'd to any sessions yet.</p>
+          )}
+          {upcoming.length > 0 && (
+            <>
+              <h3 className="mt-4 font-semibold">Upcoming</h3>
+              <RsvpList rsvps={upcoming} zone={zone} />
+            </>
+          )}
+          {past.length > 0 && (
+            <>
+              <h3 className="mt-4 font-semibold">Past</h3>
+              <RsvpList rsvps={past} zone={zone} />
+            </>
+          )}
         </section>
       )}
 
