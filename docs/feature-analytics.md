@@ -30,8 +30,9 @@ Each page and event exists to answer one of these. A new event needs a question 
 ## How drop-off is measured
 
 - **A funnel** is an ordered list of steps. A person counts at a step when they've reached it and every step before it, in the same edition.
-- **Step conversion** is the people at a step divided by the people at the step before. **Drop-off** is the rest.
-- **A window** decides when someone has stopped rather than not yet continued: 7 days for registration, 14 for hosting a first session *(proposed)*. People still inside it show as **in progress**, outside the drop-off rate, so a busy registration day doesn't look like a problem.
+- **Step conversion** is the people at a step divided by the people at the step before. **Drop-off** is the people who reached the step before and stopped there, divided by the same number.
+- **A window** decides when someone has stopped rather than not yet continued, counted from when they reached the step: 7 days for registration, 14 for hosting a first session, and for attending until 7 days after the edition's last day, or after the session for its harvest *(proposed)*. People still inside it are **in progress**, shown apart from those who stopped, so a busy registration day doesn't look like a problem.
+- **Someone who skips a step isn't a drop-off.** Comp tickets need no checkout, so comped people are left out of the registration funnel's steps and show on their own line. Joining needs no RSVP, so RSVPs show beside the attending funnel rather than as a step in it. Hosts of in-person sessions skip the meeting link.
 - **People, not clicks.** Rates count distinct people. Totals such as page views stay beside them as detail.
 - **Active** means someone did something on a day: opened a Members page or made anything (RSVP, post, form). **Weekly active** counts distinct people over 7 days; daily counts can't be added up to make it.
 - **Adoption** of a feature is the people who used it divided by the people who could. Who could differs: every member for Community, accepted hosts for the editor, owed forms for the forms.
@@ -81,7 +82,7 @@ Alongside: drafts untouched for 14 days; publish attempts refused, by field (`fo
 |---|---|---|
 | Opened the schedule | `page_viewed` on `/members/schedule` | Event |
 | Opened a session's page | `page_viewed` with that session | Event |
-| RSVPed | `session_rsvps`, plus cancelled ones from `change_log` | Now |
+| RSVPed (beside the funnel, not a step) | `session_rsvps`, plus cancelled ones from `change_log` | Now |
 | Followed the meeting link | `meeting_link_followed` | Event |
 | Sent a Session Harvest | `session_harvests.submitted_at` | Now |
 
@@ -233,7 +234,7 @@ RSVPs, posts, likes, comments, sent forms, profile saves and tickets aren't even
 
 ### Totals and deletion
 
-A daily job rolls yesterday's events into `analytics_totals` (recounting the last three days, so a missed run repairs itself), then deletes raw events past their date. It also stores each funnel step's people, as `funnel_registration`, `funnel_hosting` and `funnel_attending` with the step as the dimension, because steps that need events can't be worked out once those are gone. A period whose raw events have been deleted is never recounted. It runs as a second Cron Trigger in `wrangler.jsonc`; `scheduled` in `workers/app.ts` picks the job by `controller.cron`, and stops returning early when the calendar isn't set up, which would skip this job too.
+A daily job rolls yesterday's events into `analytics_totals` (recounting the last three days, so a missed run repairs itself), then deletes raw events past their date. It also stores each funnel step's people, as `funnel_registration`, `funnel_hosting` and `funnel_attending` with the step and its outcome (reached, stopped or in progress) as the dimension, because steps that need events can't be worked out once those are gone. A period whose raw events have been deleted is never recounted. It runs as a second Cron Trigger in `wrangler.jsonc`; `scheduled` in `workers/app.ts` picks the job by `controller.cron`, and stops returning early when the calendar isn't set up, which would skip this job too.
 
 ### Size and cost
 
@@ -264,9 +265,53 @@ Every page has the same bar: **date range** (last 7 days, last 30 days, this edi
 | **Forms** | Owed, opened, refused and sent for both forms, by day since the session | Q8 |
 | **Features** | The adoption table; use by screen width | Q9 |
 
-The Overview keeps its totals and gains one row, **How members are doing**, with three Summary figures linking to Insights.
+The Overview keeps its totals and gains two things: **How members are doing**, a row of three Summary figures, and **Where people stop**, each funnel's largest drop-off in one sentence. Both link to Insights, and both show only to roles with the `insights` privilege.
 
-- **Charts** follow the Overview's `WeeklyChart`: plain HTML and CSS, a hover label, and "Show as a table" for screen readers. A funnel is a row per step with a bar, the count, the step's conversion and its drop-off. No step or group is told apart by color alone.
+### Showing where people drop off
+
+Each funnel opens its page, so an admin sees where people stop before anything else. For example, with made-up numbers:
+
+```
+Registration · this edition                      Compared with last edition
+⚠ Largest drop-off: after Saved their answers. 36 of 150 people (24%) stopped here.
+
+Signed in        ████████████████████████████  180
+                   ▼ 20 stopped (11%) · 10 in progress            2 points better
+Saved answers    ███████████████████████       150
+                   ▼ 36 stopped (24%) · 12 in progress            6 points worse  ⚠
+Started checkout ███████████████               102
+                   ▼ 8 stopped (8%) · 4 in progress               no change
+Has a ticket     ██████████████                 90
+
+Started to finished: 90 of 180 (50%)     Comped without checkout: 14
+```
+
+- **Drop-off sits between steps.** Each gap gives the people who stopped, as a count and a share of those who reached the step above, and the people still in progress. Continued, stopped and in progress always add up to the step above.
+- **The largest drop-off is named** in a sentence at the top and marked ⚠ with words, never color alone. It's the gap with the highest share stopped, among gaps that at least 10 people reached *(proposed)*. When no gap qualifies, the page says there isn't enough data yet. A second mark, **Worse**, shows a gap at least 5 points worse than the comparison *(proposed)*.
+- **Opening a gap shows why people may have stopped**, from what is recorded there:
+
+| Gap | Shown when opened |
+|---|---|
+| Account → first sign-in | Links that failed, by reason; email against Google; both as counts without identities |
+| Signed in → saved answers | Fields that refuse the form, most first |
+| Saved answers → started checkout | Days since saving |
+| Started checkout → has a ticket | Cancelled or failed checkouts; tier; the unfinished checkouts by name, for roles with `orders` |
+| Has a ticket → opened the Members area | Days since buying; days until the event |
+| Opened Host a session → accepted the guidelines | Screen width |
+| Accepted → saved → published | Fields that refuse publishing; days drafts have sat untouched |
+| Published → had a link → sent feedback | Sessions without a link, by name; form refusals |
+| Opened the schedule → a session's page → followed the link | Layout, filters and screen width; searches that found nothing; full sessions that refused an RSVP |
+| Followed the link → sent a harvest | Days since the session; forms opened and not sent |
+
+- **Evidence, not cause.** These are headed "What we know about this step", since a failure beside a drop-off needn't explain it.
+- **Trend.** Opening a gap also charts its share stopped by week, for people whose window has closed, with the dates of noted changes marked, so a fix's effect can be seen.
+- **Split by** tier, screen width or first-time against returning members, side by side for the same funnel, under the small-group rule. Screen width needs events, and applies only to steps after sign-in.
+- **Steps not recorded yet** stay in place, grayed, with "Not recorded yet", and no drop-off is worked out on either side of them. Phase 1's registration funnel therefore starts at the account, and ends at the ticket.
+- **Counts without identities**, the steps before an account, sit above the funnel under "Before an account", as totals with no drop-off figure.
+- **Who stopped** stays a count, with the two exceptions in [Privacy](#privacy).
+- **For screen readers and downloads**, the same funnel is a table with a column each for step, reached, continued, stopped, in progress and change; Download CSV gives that table.
+
+- **Charts** elsewhere follow the Overview's `WeeklyChart`: plain HTML and CSS, a hover label, and "Show as a table" for screen readers. No step or group is told apart by color alone.
 - **Definitions on the page.** Each figure has a short "What this counts" below it, taken from this doc.
 - **Speed.** The page for a range inside the raw events reads them directly. Past editions read `analytics_totals`. Aim for under a second with 250,000 events.
 
@@ -297,9 +342,9 @@ The PRD's success measure, 95% of members completing registration without organi
 | Phase | Work | Needs | When |
 |---|---|---|---|
 | 0. Agree | The [decisions](#decisions-for-the-team); the Privacy Policy wording | The team | December 2026 |
-| 1. Existing data | The `insights` privilege; Registration, Sessions, Community, Forms and Features from existing tables; definitions and CSV; Schedule views counting ticket holders | Nothing recorded | Before registration opens |
+| 1. Existing data | The `insights` privilege; the [drop-off view](#showing-where-people-drop-off) for registration from account to ticket and for hosting from accepted guidelines; Registration, Sessions, Community, Forms and Features from existing tables; definitions and CSV; Schedule views counting ticket holders | Nothing recorded | Before registration opens |
 | 2. Registration events | `analytics_events`, `services.track`, `/api/events`, the switch and opt-out; sign-in, form, checkout and page events | Phase 0 | Before registration opens, since a funnel can't be filled in afterwards |
-| 3. Member events | Schedule, meeting link, calendar, search and RSVP events; Summary; weekly active members | Phase 2 | Before the calendar opens |
+| 3. Member events | The attending funnel; schedule, meeting link, calendar, search and RSVP events; Summary; weekly active members | Phase 2 | Before the calendar opens |
 | 4. Totals and deletion | `analytics_totals`, the daily job, deletion | Phase 2 | Before the event ends |
 | 5. Editions side by side | Comparing with last edition; final thresholds | Two editions | 2028 |
 
@@ -309,7 +354,7 @@ Phase 1 stands alone and is useful if the team decides against events. If regist
 
 [`strategy-testing.md`](strategy-testing.md) applies. In particular:
 
-- **Unit:** the catalogue's schemas drop unknown events and props; route patterns from paths; funnel arithmetic (in progress, windows, small groups); Toronto days across both daylight-saving changes.
+- **Unit:** the catalogue's schemas drop unknown events and props; route patterns from paths; funnel arithmetic (continued, stopped and in progress add up to the step above; windows; skipped steps; steps not recorded yet; small groups); choosing the largest drop-off, ties and too little data included; Toronto days across both daylight-saving changes.
 - **Integration:** each funnel against seeded people who stop at each step; a restarted checkout counts once; a cancelled RSVP is told from a session taken off; the team filter; the totals job run twice gives the same totals; deletion keeps totals; the opt-out writes no `profile_id`; a refused and a rolled-back form post both keep their event.
 - **Backstop:** `supabase/tests/rls-backstop.test.ts` seeds a row in both new tables.
 - **End to end:** opening a page writes one `page_viewed`, and liking a post writes none; a post to `/api/events` starts no calendar sync; someone without the privilege can't open Insights.
