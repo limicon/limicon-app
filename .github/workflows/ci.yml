@@ -35,6 +35,14 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
+      # Linux can give an outgoing connection any free port in its range, including one Supabase is
+      # about to use, and then Supabase can't start. Reserving its ports (supabase/config.toml)
+      # prevents that. This runs first, before anything connects out, and keeps existing reservations.
+      - name: Reserve the local Supabase ports
+        run: |
+          sysctl net.ipv4.ip_local_port_range
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports="${reserved:+$reserved,}54370-54379"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -55,6 +63,12 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
+      # As in the check job, before anything connects out.
+      - name: Reserve the local Supabase ports
+        run: |
+          sysctl net.ipv4.ip_local_port_range
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports="${reserved:+$reserved,}54370-54379"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
