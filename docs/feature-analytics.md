@@ -57,7 +57,26 @@ Each page and event exists to answer one of these. A new event needs a question 
 | Holds a paid or comp ticket | `tickets` | Now |
 | Opened the Members area | `page_viewed` under `/members` | Event |
 
-Steps before an account are counts, so the page shows them as a ratio to the next step rather than a person-by-person rate. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and answers to how people heard about Limicon, which are free text and shown as a list to admins only.
+Steps before an account are counts without identities, with [limits](#from-visitor-to-account-what-cant-be-measured) on what they can show. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and answers to how people heard about Limicon, which are free text and shown as a list to admins only.
+
+### From visitor to account: what can't be measured
+
+**This plan can't say what share of the people who come to the website create an account.** Answering that means recognizing one person across pages and days, and linking them to the account they later create. That needs a cookie or similar identifier kept in their browser, and this plan uses none. Everything in Insights about individual people starts once they have an account.
+
+| Question | Without cookies | With a consented cookie |
+|---|---|---|
+| How many times was a page opened? | Yes, by visitors whose browser runs scripts | Yes, the same |
+| How many different people came? | No: one person returning five times looks like five | Roughly: each browser counts once, and only those who consent |
+| How many accounts were created? | Yes, from `profiles` | Yes |
+| What share of visitors created an account? | No, only the ratio below | Roughly, for those who consent |
+| Which pages or sources did people who signed up come through? | No, only sources and pages in total, and what people say at registration | Roughly, for those who consent |
+| Where did one visitor stop before signing up? | No | Roughly, for those who consent |
+
+**What Insights shows instead** is a ratio of totals, such as "1,200 arrivals and 90 new accounts this week: 7.5 accounts per 100 arrivals" (made-up numbers). An arrival is a signed-out `page_viewed` on a public page that didn't come from another Limicon page, so it counts visits, not people. The label is **Accounts per 100 arrivals**, never "conversion rate", and it's worth reading as a trend. It's lowered by returning visitors, by members who are signed out, and by reloads, and it's thrown off by visitors whose browser blocks or doesn't run scripts. It also can't be matched by date, since someone may visit one week and sign up the next. An account here means one that has signed in at least once.
+
+**What a cookie would cost:** a consent banner where the law asks for one, Privacy Policy wording, and figures covering only the people who accept, who may differ from those who don't. It would still count one person on a phone and a laptop twice. An outside provider faces the same limit: run without cookies, it can't reliably link a visitor's earlier days to their account.
+
+**Cookieless middle ground:** some tools estimate daily visitors by hashing each visitor's address and browser with a key that changes each day. That counts people within a day but can't follow them to the next, and it processes IP addresses, which this plan [doesn't](#never-recorded), so it would need its own privacy check.
 
 ### Coming back (Q2)
 
@@ -307,7 +326,7 @@ Started to finished: 90 of 180 (50%)     Comped without checkout: 14
 - **Trend.** Opening a gap also charts its share stopped by week, for people whose window has closed, with the dates of noted changes marked, so a fix's effect can be seen.
 - **Split by** tier, screen width or first-time against returning members, side by side for the same funnel, under the small-group rule. Screen width needs events, and applies only to steps after sign-in.
 - **Steps not recorded yet** stay in place, grayed, with "Not recorded yet", and no drop-off is worked out on either side of them. Phase 1's registration funnel therefore starts at the account, and ends at the ticket.
-- **Counts without identities**, the steps before an account, sit above the funnel under "Before an account", as totals with no drop-off figure.
+- **Counts without identities**, the steps before an account, sit above the funnel under "Before an account", as totals with no drop-off figure, with accounts per 100 arrivals and a line saying it isn't a share of people.
 - **Who stopped** stays a count, with the two exceptions in [Privacy](#privacy).
 - **For screen readers and downloads**, the same funnel is a table with a column each for step, reached, continued, stopped, in progress and change; Download CSV gives that table.
 
@@ -395,7 +414,7 @@ Sources: [PostHog pricing](https://posthog.com/pricing.md), [Workers](https://po
 | 1 | Record events tied to members at all, or keep to existing data? | Record them, with the policy updated and the opt-out: Q2, Q4 and Q9 can't be answered otherwise |
 | 2 | On by default with an opt-out, or off until members opt in? | On by default, if the laws named for open question 11 allow it. Members join from countries where opt-in may be required, so get this checked |
 | 3 | How long are raw events kept? | 90 days after the last day |
-| 4 | Link visitors' steps before they have an account? | No. It would need a cookie or similar and a consent banner; counts show the size of the drop |
+| 4 | Use a consented cookie to learn [what share of visitors create an account](#from-visitor-to-account-what-cant-be-measured)? | No: accept accounts per 100 arrivals as a trend. A cookie needs a consent banner and still covers only those who accept |
 | 5 | Who holds See insights besides admins? | Nobody at first |
 | 6 | Who reads Summary each week? | One named organizer |
 | 7 | Are the windows, small-group limits and first signs right? | Use them for 2027, then revise |
