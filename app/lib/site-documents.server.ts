@@ -1,25 +1,22 @@
 /**
- * Site documents admins edit without code (PUB-2): the Privacy Policy and Code of Conduct. A
- * document nobody has edited yet has no body, and its page shows the text that ships with the app.
+ * Site documents admins edit without code (PUB-2): the Privacy Policy, the Code of Conduct and
+ * any policies admins add. A built-in policy nobody has edited yet has no body, and its page
+ * shows the text that ships with the app; an added policy always has one. Nothing here checks
+ * who is saving: callers check the `website` privilege first.
  */
 import type { Db } from "~/lib/db.server";
 import { cleanRichText, type RichDoc } from "~/lib/rich-text";
-
-export const POLICY_SLUGS = ["privacy", "conduct"] as const;
-export type PolicySlug = (typeof POLICY_SLUGS)[number];
-
-export function isPolicySlug(value: string): value is PolicySlug {
-  return (POLICY_SLUGS as readonly string[]).includes(value);
-}
+import { BUILT_IN_POLICIES, policySlug } from "~/lib/site-documents";
 
 export type SiteDocument = {
-  slug: PolicySlug;
+  slug: string;
   title: string;
   body: RichDoc | null;
   updatedAt: Date;
   updatedBy: string | null;
 };
 
+/** Every policy: the built-in ones first, then the added ones by title. */
 export async function listSiteDocuments(sql: Db): Promise<SiteDocument[]> {
   const rows = await sql<(Omit<SiteDocument, "body"> & { body: unknown })[]>`
     select d.slug, d.title, d.body, d.updated_at as "updatedAt",
@@ -27,13 +24,20 @@ export async function listSiteDocuments(sql: Db): Promise<SiteDocument[]> {
     from public.site_documents d
     left join public.profiles p on p.id = d.updated_by
     left join auth.users u on u.id = p.id
-    where d.slug = any(${[...POLICY_SLUGS]})
-    order by array_position(${[...POLICY_SLUGS]}::text[], d.slug)
+    order by array_position(${[...BUILT_IN_POLICIES]}::text[], d.slug), lower(d.title), d.slug
   `;
   return rows.map((row) => ({ ...row, body: cleanRichText(row.body) }));
 }
 
-export async function getSiteDocument(sql: Db, slug: PolicySlug): Promise<SiteDocument | null> {
+/** Every policy's address and title, in the same order, for the site map. */
+export async function listPolicyLinks(sql: Db): Promise<{ slug: string; title: string }[]> {
+  return sql<{ slug: string; title: string }[]>`
+    select slug, title from public.site_documents
+    order by array_position(${[...BUILT_IN_POLICIES]}::text[], slug), lower(title), slug
+  `;
+}
+
+export async function getSiteDocument(sql: Db, slug: string): Promise<SiteDocument | null> {
   return (await listSiteDocuments(sql)).find((d) => d.slug === slug) ?? null;
 }
 
@@ -62,7 +66,22 @@ export function withoutUpdatedLine(doc: RichDoc): RichDoc {
   return { ...root, content: content.length ? content : [{ type: "paragraph" }] } as RichDoc;
 }
 
-export async function saveSiteDocument(sql: Db, slug: PolicySlug, body: RichDoc, by: string) {
+/** Adds a policy, which its page shows straight away, and returns its slug. */
+export async function addSiteDocument(sql: Db, title: string, body: RichDoc, by: string): Promise<string> {
+  for (let attempt = 1; attempt <= 100; attempt++) {
+    const slug = policySlug(title, attempt);
+    const added = await sql`
+      insert into public.site_documents (slug, title, body, updated_by)
+      values (${slug}, ${title}, ${sql.json(withoutUpdatedLine(body) as never)}, ${by})
+      on conflict (slug) do nothing
+      returning slug
+    `;
+    if (added.length) return slug;
+  }
+  throw new Error("No free address for this policy's title");
+}
+
+export async function saveSiteDocument(sql: Db, slug: string, body: RichDoc, by: string) {
   body = withoutUpdatedLine(body);
   await sql`
     update public.site_documents set body = ${sql.json(body as never)}, updated_by = ${by}, updated_at = now()

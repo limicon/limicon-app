@@ -3,17 +3,23 @@ import { Form, Link, NavLink, Outlet } from "react-router";
 
 import { MembersMessage } from "~/components/members-message";
 import { servicesContext } from "~/context";
+import { policyPath } from "~/lib/site-documents";
+import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
 import type { Route } from "./+types/layout";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const [membership, menuPages] = await Promise.all([services.membership(), listMenuPages(services.db())]);
-  return { signedIn: services.viewer !== null, membership, menuPages };
+  const [membership, menuPages, policies] = await Promise.all([
+    services.membership(),
+    listMenuPages(services.db()),
+    listPolicyLinks(services.db()),
+  ]);
+  return { signedIn: services.viewer !== null, membership, menuPages, policies };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
-  const { signedIn, membership, menuPages } = loaderData;
+  const { signedIn, membership, menuPages, policies } = loaderData;
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-gray-200 dark:border-gray-800">
@@ -44,7 +50,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
       <div className="flex-1">
         <Outlet />
       </div>
-      <SiteFooter signedIn={signedIn} menuPages={menuPages} />
+      <SiteFooter signedIn={signedIn} menuPages={menuPages} policies={policies} />
     </div>
   );
 }
@@ -61,16 +67,26 @@ function AdminButton() {
   );
 }
 
-/** The site map at the foot of every public page. It is the only place the policies are linked. */
-function SiteFooter({ signedIn, menuPages }: { signedIn: boolean; menuPages: { slug: string; label: string }[] }) {
+/**
+ * The site map at the foot of every public page: the one place every policy is linked, including
+ * any that admins add.
+ */
+function SiteFooter({
+  signedIn,
+  menuPages,
+  policies,
+}: {
+  signedIn: boolean;
+  menuPages: { slug: string; label: string }[];
+  policies: { slug: string; title: string }[];
+}) {
   const links = [
     { to: "/", label: "Home" },
     ...menuPages.map((p) => ({ to: `/${p.slug}`, label: p.label })),
     { to: "/faq", label: "FAQ" },
     { to: "/members", label: "Members" },
     ...(signedIn ? [] : [{ to: "/sign-in", label: "Sign in" }]),
-    { to: "/privacy", label: "Privacy Policy" },
-    { to: "/conduct", label: "Code of Conduct" },
+    ...policies.map((p) => ({ to: policyPath(p.slug), label: p.title })),
   ];
   return (
     <footer className="mt-12 border-t border-gray-200 text-sm dark:border-gray-800">

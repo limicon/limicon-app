@@ -11,6 +11,8 @@ export default [
     route("faq", "routes/public/faq.tsx"),
     route("privacy", "routes/public/privacy.tsx"),
     route("conduct", "routes/public/conduct.tsx"),
+    // Policies admins add in the console.
+    route("policies/:slug", "routes/public/policy.tsx"),
     // Pages admins add in the website builder. Every fixed address above wins over this one.
     route(":slug", "routes/public/page.tsx"),
   ]),

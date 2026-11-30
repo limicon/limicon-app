@@ -7,7 +7,7 @@ import { listUsers } from "./admin-users.server";
 import type { Db } from "./db.server";
 import { getEventDetails, saveEventDetails } from "./event.server";
 import { countGuests, getOrderSummary } from "./orders.server";
-import { getSiteDocument, lastUpdatedLabel, saveSiteDocument } from "./site-documents.server";
+import { addSiteDocument, getSiteDocument, lastUpdatedLabel, listPolicyLinks, saveSiteDocument } from "./site-documents.server";
 import { getPage, listMenuPages, movePage, savePage } from "./site-pages.server";
 import { connectTestDb } from "./test-db";
 
@@ -180,6 +180,20 @@ test("an edited policy replaces the built-in text", async () => {
     await saveSiteDocument(tx, "privacy", dated, by);
     expect((await getSiteDocument(tx, "privacy"))?.body).toEqual(body);
     expect(lastUpdatedLabel(new Date("2026-11-28T03:00:00Z"))).toBe("Last updated 27 November 2026");
+  });
+});
+
+test("an added policy follows the built-in ones, and a repeated title gets its own address", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    const by = await person(tx, "Ada", "Lovelace");
+    await tx`delete from public.site_documents where slug not in ('privacy', 'conduct')`;
+    const body = { type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "Ask us first" }] }] };
+    expect(await addSiteDocument(tx, "Refund Policy", body, by)).toBe("refund-policy");
+    expect(await addSiteDocument(tx, "Refund Policy", body, by)).toBe("refund-policy-2");
+    // A title that would take a built-in policy's address leaves that policy alone.
+    expect(await addSiteDocument(tx, "Privacy", body, by)).toBe("privacy-2");
+    expect(await getSiteDocument(tx, "refund-policy")).toMatchObject({ title: "Refund Policy", body, updatedBy: "Ada Lovelace" });
+    expect((await listPolicyLinks(tx)).map((p) => p.slug)).toEqual(["privacy", "conduct", "privacy-2", "refund-policy", "refund-policy-2"]);
   });
 });
 
