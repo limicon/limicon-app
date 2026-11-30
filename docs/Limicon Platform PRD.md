@@ -158,7 +158,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 
 ### Public pages and site editing
 
-- **PUB-1** The public pages are Home, Invitation, Co-Create, History, FAQ, Contact, Accessibility, Privacy Policy and Code of Conduct.
+- **PUB-1** The public pages are Home, Invitation, Co-Create, History, FAQ, Contact, Accessibility, Privacy Policy, Code of Conduct and any other policies admins add.
   - Co-Create keeps its Meetings, Sessions and Open Space Technology Principles sections.
   - History keeps the 2024 and 2025 content as it is, and adds 2026.
 - **PUB-2** Admins have full editing rights over site content without code: page text, images, links, page order and menu items, and publish or unpublish.
@@ -381,7 +381,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | reports | Moderation | reporter, target message or profile, reason, status |
 | stitchfest\_submissions | Stitchfest portal | profile, edition, project fields, status, presentation slot |
 | site\_pages | The public website's pages, built from sections | slug, title, menu label, in menu, menu position, published, sections (text, image, image and text, columns, buttons, event) |
-| site\_documents | The policies, edited in the console | slug, title, body (rich text), updated\_by |
+| site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |
 | faq\_entries | The public FAQ, edited in the console | question, answer, published, sort order, updated\_by |
 | update\_posts, update\_post\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; likes; comments; each comment edit's text before and after, reviewed\_at; when each member last opened Updates |
 | mailing\_list | Public sign-ups | email, source, subscribed\_at |
