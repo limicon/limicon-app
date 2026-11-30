@@ -1,0 +1,331 @@
+# Analytics
+
+How the Organizing Team will learn which features members use, where people drop off, and what to improve: the questions to answer, where each answer comes from, what the app records, and the admin console pages that show it. It extends the Overview page ([`feature-admin-console.md`](feature-admin-console.md)) and carries out PRD CON-3, general participation statistics, which stay apart from the contribution log (CON-1, CON-2).
+
+Status: plan, 2026-11-29, checked against the code that day. Nothing here is built. The [decisions](#decisions-for-the-team) need the team's answer before the app records anything new. Figures marked *(proposed)* or *(estimate)* are starting points.
+
+## Summary
+
+- **Most answers are already in the database.** Registrations, RSVPs, sessions, posts, forms and profiles are rows with times on them. The first console pages read those and record nothing new.
+- **The gaps are what leaves no row:** pages opened, forms started or refused, searches, RSVPs refused because a session was full, and clicks on meeting links. One new table, `analytics_events`, holds those.
+- **The console gets an Insights section:** Summary, Registration, Sessions, Community, Forms and Features, each with the same date range, team filter and download.
+- **Everything stays in Limicon's own database.** No third-party tracker, no cookie, no recording of what people write or search for. Raw events are deleted after the edition, and daily totals without identities remain.
+
+## Questions to answer
+
+Each page and event exists to answer one of these. A new event needs a question here first.
+
+| # | Question | What the team could change |
+|---|---|---|
+| Q1 | Where do people stop between opening the tickets page and holding a ticket? | Form length and wording, sign-in help, prices text, follow-up emails |
+| Q2 | Do ticket holders come into the Members area, how soon, and do they come back? | Welcome email, Members home |
+| Q3 | Where do hosts stop between opening Host a session and a published session with a meeting link? | Guidelines length, editor fields, host reminders |
+| Q4 | How do members get from the schedule to a session: browse, filter, RSVP, join? | Layouts, filters, default view |
+| Q5 | Which session types, themes and times are wanted, and which are oversubscribed? | Advice to hosts, scheduling gaps |
+| Q6 | Is Community a conversation, or a few people posting? | Prompts, notifications, hosting the space |
+| Q7 | Do Updates and notifications reach people? | Posting rhythm, email |
+| Q8 | Do people finish Host Feedback and Session Harvest? | Questions, timing, reminders |
+| Q9 | Which features does nobody use? | Simplify, explain or remove them |
+
+## How drop-off is measured
+
+- **A funnel** is an ordered list of steps. A person counts at a step when they've reached it and every step before it, in the same edition.
+- **Step conversion** is the people at a step divided by the people at the step before. **Drop-off** is the rest.
+- **A window** decides when someone has stopped rather than not yet continued: 7 days for registration, 14 for hosting a first session *(proposed)*. People still inside it show as **in progress**, outside the drop-off rate, so a busy registration day doesn't look like a problem.
+- **People, not clicks.** Rates count distinct people. Totals such as page views stay beside them as detail.
+- **Active** means someone did something on a day: opened a Members page or made anything (RSVP, post, form). **Weekly active** counts distinct people over 7 days; daily counts can't be added up to make it.
+- **Adoption** of a feature is the people who used it divided by the people who could. Who could differs: every member for Community, accepted hosts for the editor, owed forms for the forms.
+- **Team members are left out of rates by default.** People holding any role open pages to check them. A filter puts them back.
+- **Small groups.** Every rate shows its counts ("14 of 22"). A rate on fewer than 10 people shows only the counts, and a breakdown hides groups under 5 people *(proposed)*.
+- **Editions compare by distance from the event**, such as 30 days before the first day, since calendar dates move each year. Days and weeks are Toronto's, where the team works.
+
+## Funnels and measures
+
+**Now** means existing tables answer it. **Event** means it needs the named event from [the catalogue](#event-catalogue).
+
+### Registration (Q1)
+
+| Step | Where it comes from | Available |
+|---|---|---|
+| Opened the tickets page | `page_viewed` on `/tickets`, as a count without identities | Event |
+| Asked to sign in | `sign_in_requested` count, by method | Event |
+| Account exists | `profiles.created_at` | Now |
+| Signed in at least once | `auth.users.last_sign_in_at` isn't null | Now |
+| Saved their answers | Earliest `registration_answers.answered_at` for the edition | Now |
+| Started checkout | `orders` in `change_log` | Now |
+| Holds a paid or comp ticket | `tickets` | Now |
+| Opened the Members area | `page_viewed` under `/members` | Event |
+
+Steps before an account are counts, so the page shows them as a ratio to the next step rather than a person-by-person rate. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and answers to how people heard about Limicon, which are free text and shown as a list to admins only.
+
+### Coming back (Q2)
+
+Ticket holders who have never opened the Members area; days from ticket to first visit; weekly active members, as a share of ticket holders; and, for each week's new ticket holders, how many were active in each later week. Needs `page_viewed`.
+
+### Hosting (Q3)
+
+| Step | Where it comes from | Available |
+|---|---|---|
+| Opened Host a session | `page_viewed` on `/members/host` | Event |
+| Accepted the guidelines | `host_guideline_acceptances.accepted_at` | Now |
+| Saved a session | `sessions.created_by`, `created_at` | Now |
+| Published one | The first published `sessions` row or change in `change_log` | Now |
+| Had a meeting link when it started | `meeting_link` in the session's last `change_log` row before `starts_at`, or today's value if it has none; not asked of in-person sessions | Now |
+| Sent Host Feedback | `host_feedback.submitted_at` | Now |
+
+Alongside: drafts untouched for 14 days; publish attempts refused, by field (`form_rejected`); days from draft to published; sessions taken off the calendar. A repeating session counts once, by `series_id`, in per-host rates, and once per date in session totals.
+
+### Attending (Q4, Q5)
+
+| Step | Where it comes from | Available |
+|---|---|---|
+| Opened the schedule | `page_viewed` on `/members/schedule` | Event |
+| Opened a session's page | `page_viewed` with that session | Event |
+| RSVPed | `session_rsvps`, plus cancelled ones from `change_log` | Now |
+| Followed the meeting link | `meeting_link_followed` | Event |
+| Sent a Session Harvest | `session_harvests.submitted_at` | Now |
+
+An RSVP isn't required to join, so the page also shows how many followed a link without one.
+
+Alongside, by theme, type, weekday and hour: sessions offered, RSVPs per session, fill rate (registered over `max_participants`), waitlists, refusals from full sessions without one (`rsvp_refused`), cancellations and how long before the start, and the hosts' own count in `host_feedback.participant_count`. Filters and layouts used come from `schedule_filtered`.
+
+**Following the meeting link is the nearest measure of attending, and it undercounts.** Calendar invites carry the link too, and those clicks never reach the app. Label it "Joined from the app", never "Attended".
+
+### Community, Updates and notifications (Q6, Q7)
+
+Now: posts, comments, replies and likes over time; members who have ever posted, commented or liked; the share of posts from the five most active members, as a figure without names; posts without a reply after 48 hours; time to first reply; notifications read and time to read.
+
+Event: members who read without posting, and how many opened Updates after each post.
+
+Two limits. Opening Notifications marks everything read, so "read" means seen in the list; a visit to the post is a `page_viewed`. And `update_last_seen` keeps only each member's latest visit, so it can't show who saw a past post.
+
+### Feedback forms (Q8)
+
+Owed (as `app/lib/feedback.server.ts` counts it), opened (`page_viewed`), refused (`form_rejected`), sent, and time from the session's end. Responses themselves belong to FRM-5's page, not to Insights.
+
+### Features (Q9)
+
+One table, a row per feature: who could use it, who has, adoption, weekly use and its change from the week before.
+
+| Feature | Counts as used | Available |
+|---|---|---|
+| Profile | A headline, bio, picture, link or keyword is filled in | Now |
+| Project on a profile | A `profile_projects` row | Now |
+| Schedule layout | `profiles.schedule_layout` is set | Now |
+| My Schedule, Hosting view | `schedule_filtered` with that view | Event |
+| Search and filters | `schedule_filtered` with a filter | Event |
+| Time zone picked | `profiles.time_zone` is set | Now |
+| Calendar invites | A current `calendar_events` row for the member | Now |
+| Calendar subscription | `calendar_subscribe_chosen` (asked to; the app can't see whether they finished) | Event |
+| Find people | `member_search` | Event |
+| Profiles opened | `page_viewed` on `/members/people/:profileId` | Event |
+| Voice note | `session_harvests.voice_note_key` | Now |
+| Repeating sessions, co-hosts, session photo | `series_id`, `session_hosts`, `sessions.image_key` | Now |
+| Email choices | `profiles.email_notify` differs from the default | Now |
+
+## What the database can't tell yet
+
+Known traps for anyone writing these queries:
+
+- **An account isn't a sign-in.** Supabase normally creates the `auth.users` row when someone asks for an email link, and the trigger adds a profile, before they open it. The Overview's Accounts figure would then include people who never signed in, so the funnel counts "signed in at least once" separately. Not yet confirmed: check it against the local Supabase when building the funnel.
+- **A restarted checkout overwrites the first.** `startOrder` reuses a person's pending order and resets its `created_at`. `change_log` keeps each start: an insert, or an update that changes `created_at` while pending. A checkout Stripe refuses rolls back and leaves nothing.
+- **Cancelled RSVPs are deleted.** `change_log` holds each deleted row. It's the member's own cancellation when `actor_id` is the RSVP's `profile_id` and the transaction logged no `sessions` or `session_hosts` change; otherwise the session was taken off the calendar, or they became a co-host.
+- **Waitlist promotions leave no time.** The row's status changes in place, and RSVP updates aren't logged.
+- **Unlikes and deleted Community posts leave nothing.** Community tables aren't in `change_log`.
+- **`change_log` starts on 2026-11-28.** Earlier checkouts, publishes and cancellations aren't in it. It also holds private notes and whole profiles, so queries name the tables and fields they need and never return its rows.
+- **The Overview's Schedule views count every account**, with or without a ticket. Insights counts current ticket holders.
+
+## What the app records
+
+### The events table
+
+```sql
+-- What members and visitors did that no other table keeps (docs/feature-analytics.md).
+-- Like every table, RLS is enabled with no policies.
+create table public.analytics_events (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  edition_id bigint references public.editions (id) on delete cascade,
+  -- Null for visitors. Deleting an account deletes its events.
+  profile_id uuid references public.profiles (id) on delete cascade,
+  name text not null check (name ~ '^[a-z][a-z_]{0,39}$'),
+  -- The route's pattern, such as /members/schedule/:sessionId, never the address itself.
+  route text check (char_length(route) <= 100),
+  -- The session a page view, RSVP refusal or link click was about.
+  session_id uuid references public.sessions (id) on delete set null,
+  -- Small facts the catalogue names for this event, such as {"fields":["theme"]}.
+  props jsonb not null default '{}' check (pg_column_size(props) <= 2000)
+);
+
+alter table public.analytics_events enable row level security;
+
+create index analytics_events_by_name on public.analytics_events (edition_id, name, at);
+create index analytics_events_by_profile on public.analytics_events (profile_id, at) where profile_id is not null;
+create index analytics_events_by_session on public.analytics_events (session_id, name) where session_id is not null;
+
+-- Totals kept after raw events are deleted. No identities.
+create table public.analytics_totals (
+  edition_id bigint not null references public.editions (id) on delete cascade,
+  period text not null check (period in ('day', 'week', 'edition')),
+  -- The period's first day in America/Toronto; the edition's first day for 'edition'.
+  starts_on date not null,
+  name text not null,
+  -- '' when the total covers every route or group.
+  route text not null default '',
+  dimension text not null default '',
+  team boolean not null default false,
+  events integer not null,
+  -- Distinct people in this period. Never add these across periods.
+  people integer not null,
+  primary key (edition_id, period, starts_on, name, route, dimension, team)
+);
+
+alter table public.analytics_totals enable row level security;
+```
+
+`props` takes only what the catalogue lists. `app/lib/analytics.ts` holds the catalogue as a Zod schema per event, and anything else is dropped before writing, so a new kind of data needs a reviewed change.
+
+Neither table gets a `log_change` trigger: archiving events would store them twice and defeat their deletion.
+
+### Event catalogue
+
+Names are `thing_happened` in the past tense. **Browser** events come from the page, **server** events from actions and the two loaders that do one-off work (the sign-in callback, and Find people, where each run is a Claude call).
+
+| Event | From | When | Props | Answers |
+|---|---|---|---|---|
+| `page_viewed` | Browser | A page opens or the address's path changes | `width`: small, medium or large; on public pages, `from`: search, social, email, limicon or other | Q1–Q9 |
+| `sign_in_requested` | Server | The email or Google button is used, no identity | `method`, `ok` | Q1 |
+| `sign_in_failed` | Server | The callback rejects a link, no identity | `reason`: no code or rejected | Q1 |
+| `signed_in` | Server | The callback succeeds | | Q1, Q2 |
+| `form_rejected` | Server | A registration, session, profile or feedback form is refused by its checks | `form`, `fields`: the field keys, never what was typed | Q1, Q3, Q8 |
+| `checkout_cancelled` | Browser | Someone returns from Stripe without paying | | Q1 |
+| `checkout_failed` | Server | Stripe doesn't open a checkout | `tier` id | Q1 |
+| `rsvp_refused` | Server | A full session without a waitlist refuses an RSVP | | Q5 |
+| `rsvp_promoted` | Server | A waitlisted member gets a place; the event is theirs, not the person's who cancelled | | Q5 |
+| `meeting_link_followed` | Browser | The meeting link on a session's page is chosen | `minutes`: from the start, rounded to 5 | Q4 |
+| `schedule_filtered` | Browser | A view, layout or filter is chosen on the schedule | `view`, `layout`, `filters`: which kinds, and the theme and type chosen | Q4, Q5 |
+| `calendar_subscribe_opened` | Browser | The subscribe panel opens | | Q9 |
+| `calendar_subscribe_chosen` | Browser | One of its links or Copy is chosen | `kind` | Q9 |
+| `member_search` | Server | Find people runs | `source`: ai, words or failed; `results`; `seconds` | Q9 |
+| `search_empty` | Browser | A schedule or Community search finds nothing | `where` | Q4, Q6 |
+
+RSVPs, posts, likes, comments, sent forms, profile saves and tickets aren't events: their tables already say so, and two records of one fact drift apart.
+
+### Never recorded
+
+- Search words, or any text people write. Addresses carry search words (`?q=`), which is why events hold the route's pattern.
+- Whose profile, post or message someone looked at. A profile view stores the route only.
+- IP addresses, user agents, exact locations, or a fingerprint of a device.
+- Anything in `/admin`. Work by the team belongs to the contribution log.
+- Session recordings, mouse movement or keystrokes.
+
+### How events are written
+
+- **Pages.** A small `usePageViews` hook in `app/root.tsx` posts to `/api/events` with `navigator.sendBeacon` when the path changes. Counting in loaders would overcount: the schedule reloads its data whenever the calendar changes, and every like or comment reruns the page's loaders. It would also count crawlers, which mostly don't run scripts.
+- **Actions and loaders.** `services.track(name, details)`, a new function on `servicesContext`, adds to a list held for the request. The event must be tracked before any error is thrown, such as Stripe's on checkout.
+- **Writing.** After the response, the services middleware writes the list in one insert inside `waitUntil`, on the request's own connection rather than the form post's transaction. A refused or rolled-back post therefore keeps its event, and analytics adds no wait to the page. A failed write logs an error and is otherwise ignored: analytics must never break a page.
+- **Closing the connection.** The middleware ends the connection in its `finally`, so the insert runs before `sql.end()` there, and before the calendar sync's own `end()` on form posts.
+- **`/api/events` is kept apart from other posts.** Every signed-in post today runs in a tagged transaction and then starts a calendar sync; the middleware skips both for this path, or each page view would start a sync.
+- **What `/api/events` accepts.** Only browser events in the catalogue, with a route pattern the app knows, from this site (`Sec-Fetch-Site: same-origin`), up to 2 KB. The server sets the person, the edition and the time. Visitors can post to it, so counts from public pages can be inflated; Cloudflare rate limiting on the path caps that, and no decision should rest on a public count alone.
+- **CSP.** The beacon goes to the app itself, which `default-src 'self'` allows.
+- **The address is under `/api`,** which `RESERVED_SLUGS` already keeps from pages admins add.
+- **Left out:** `/members/schedule/version`, which open schedules ask for every 10 seconds, `/media/`, and requests by a deactivated account.
+
+### Totals and deletion
+
+A daily job rolls yesterday's events into `analytics_totals` (recounting the last three days, so a missed run repairs itself), then deletes raw events past their date. It also stores each funnel step's people, as `funnel_registration`, `funnel_hosting` and `funnel_attending` with the step as the dimension, because steps that need events can't be worked out once those are gone. A period whose raw events have been deleted is never recounted. It runs as a second Cron Trigger in `wrangler.jsonc`; `scheduled` in `workers/app.ts` picks the job by `controller.cron`, and stops returning early when the calendar isn't set up, which would skip this job too.
+
+### Size and cost
+
+About 100,000 events an edition *(estimate: 400 members × 10 visits × 15 events, plus visitors and before the event)*, or 30–50 MB with indexes. Even twice that fits the database, and the extra requests are a small part of what Workers Paid includes. Check the Supabase plan's storage limit before the event.
+
+## Privacy
+
+- **The Privacy Policy comes first.** CON-3 says the privacy notice tells members participation is recorded, and the current policy doesn't mention it. Events stay off until it does. The draft wording: *"We record which pages of the app members open and which features they use, to improve Limicon. We don't record what you search for, and we don't share this with anyone. We delete it 90 days after the event and keep only totals."*
+- **A switch.** `editions.analytics_on`, off by default, on the Settings page beside the registration and calendar switches. The server checks it before writing.
+- **Opting out.** Settings gets "Count my visits in Limicon's statistics", on by default. Off, the member's events are written without their `profile_id`. Browsers sending Global Privacy Control are treated as off.
+- **No cookies or browser storage** for analytics, for members or visitors.
+- **Retention.** Raw events go 90 days after the edition's last day *(proposed; PRD open question 11 sets the final periods)*. Deleting an account deletes its raw events.
+- **Aggregates by default.** Insights shows counts of people, not lists. Names appear only where the team would help that person: an unfinished checkout (as the Overview does now) or a session without a meeting link. No page shows one member's browsing, and the person page in Users gains nothing from events.
+- **Who sees it.** A new `insights` privilege, "See insights", in `app/lib/admin-roles.ts`; Admin has it automatically. Money on the Registration page still needs `orders`, and names of people with unfinished checkouts need `orders` as they do now.
+
+## The admin pages
+
+Under `/admin/insights`, a new **Insights** item after Overview in the console menu, shown to roles with the privilege.
+
+Every page has the same bar: **date range** (last 7 days, last 30 days, this edition, or custom), **compare with** (the period before, or last edition at the same distance from the event), **include team**, and **Download CSV**. All of them live in the address, so a view can be shared. Each page says when its data was last counted and, for events, the date recording began, so an empty chart isn't mistaken for no use.
+
+| Page | Shows | Answers |
+|---|---|---|
+| **Summary** | Weekly active members, ticket conversion, sessions published, RSVPs per member, harvest rate, each with its change; the largest drop-off in each funnel, with a link | All |
+| **Registration** | The registration funnel with in-progress people; time between steps; fields that refuse the form; sign-in failures; tiers; where visitors come from; ticket holders who haven't come in | Q1, Q2 |
+| **Sessions** | The hosting and attending funnels; supply against demand by theme, type and hour; fill rates, waitlists and refusals; sessions without a link in the next 48 hours | Q3–Q5 |
+| **Community** | Readers, likers, commenters and posters each week; replies and time to first reply; Updates reach by post; notifications read | Q6, Q7 |
+| **Forms** | Owed, opened, refused and sent for both forms, by day since the session | Q8 |
+| **Features** | The adoption table; use by screen width | Q9 |
+
+The Overview keeps its totals and gains one row, **How members are doing**, with three Summary figures linking to Insights.
+
+- **Charts** follow the Overview's `WeeklyChart`: plain HTML and CSS, a hover label, and "Show as a table" for screen readers. A funnel is a row per step with a bar, the count, the step's conversion and its drop-off. No step or group is told apart by color alone.
+- **Definitions on the page.** Each figure has a short "What this counts" below it, taken from this doc.
+- **Speed.** The page for a range inside the raw events reads them directly. Past editions read `analytics_totals`. Aim for under a second with 250,000 events.
+
+## Using what it shows
+
+Numbers point at where to look; they don't say why. Each review pairs them with what members said in harvests, host feedback and email.
+
+- **Weekly while registration is open, and twice a week during the event**, one organizer reads Summary (15 minutes) and brings the largest drop-off to the team.
+- **After the event**, the team reviews Features and each funnel, and decides what to simplify, explain or remove for next year.
+- **Each change made from a finding** is noted with its date, the measure it should move and the result, so the next edition learns from it. A shared list is enough to start.
+
+First signs worth acting on *(proposed; replace with Limicon's own after one edition)*:
+
+| Sign | Look at |
+|---|---|
+| Over 20% of people who saved answers haven't paid within 7 days | Checkout errors, the discount text, a follow-up email |
+| Over 10% of sign-in attempts by link fail | The "open in this browser" requirement on email links |
+| One field causes over a third of refused forms | That field's wording, or whether it's needed |
+| Over 15% of ticket holders haven't come in a week before the event | A welcome email |
+| A published session has no meeting link 48 hours before it starts | That host (NOT-3) |
+| A type or time of day fills over 80% of places with refusals | Asking hosts for more of it |
+| Harvest rate under 30% | Timing and length of the form, emailing it |
+
+The PRD's success measure, 95% of members completing registration without organizer help, has its first half here. "Without help" needs the team to tag requests to team@limicon.org.
+
+## Phases
+
+| Phase | Work | Needs | When |
+|---|---|---|---|
+| 0. Agree | The [decisions](#decisions-for-the-team); the Privacy Policy wording | The team | December 2026 |
+| 1. Existing data | The `insights` privilege; Registration, Sessions, Community, Forms and Features from existing tables; definitions and CSV; Schedule views counting ticket holders | Nothing recorded | Before registration opens |
+| 2. Registration events | `analytics_events`, `services.track`, `/api/events`, the switch and opt-out; sign-in, form, checkout and page events | Phase 0 | Before registration opens, since a funnel can't be filled in afterwards |
+| 3. Member events | Schedule, meeting link, calendar, search and RSVP events; Summary; weekly active members | Phase 2 | Before the calendar opens |
+| 4. Totals and deletion | `analytics_totals`, the daily job, deletion | Phase 2 | Before the event ends |
+| 5. Editions side by side | Comparing with last edition; final thresholds | Two editions | 2028 |
+
+Phase 1 stands alone and is useful if the team decides against events. If registration opens before Phase 2 is ready, Phase 2's sign-in, form and checkout events go first.
+
+## Testing
+
+[`strategy-testing.md`](strategy-testing.md) applies. In particular:
+
+- **Unit:** the catalogue's schemas drop unknown events and props; route patterns from paths; funnel arithmetic (in progress, windows, small groups); Toronto days across both daylight-saving changes.
+- **Integration:** each funnel against seeded people who stop at each step; a restarted checkout counts once; a cancelled RSVP is told from a session taken off; the team filter; the totals job run twice gives the same totals; deletion keeps totals; the opt-out writes no `profile_id`; a refused and a rolled-back form post both keep their event.
+- **Backstop:** `supabase/tests/rls-backstop.test.ts` seeds a row in both new tables.
+- **End to end:** opening a page writes one `page_viewed`, and liking a post writes none; a post to `/api/events` starts no calendar sync; someone without the privilege can't open Insights.
+
+## Docs to update as it's built
+
+[`feature-admin-console.md`](feature-admin-console.md) (pages, privilege), [`strategy-security.md`](strategy-security.md) (the public `/api/events` route, both tables), [`feature-profiles.md`](feature-profiles.md) (the Settings choice), [`config-cloudflare.md`](config-cloudflare.md) (the second Cron Trigger and rate limit), the PRD (CON-3, the data model) and the Privacy Policy.
+
+## Decisions for the team
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Record events tied to members at all, or keep to existing data? | Record them, with the policy updated and the opt-out: Q2, Q4 and Q9 can't be answered otherwise |
+| 2 | On by default with an opt-out, or off until members opt in? | On by default, if the laws named for open question 11 allow it. Members join from countries where opt-in may be required, so get this checked |
+| 3 | How long are raw events kept? | 90 days after the last day |
+| 4 | Link visitors' steps before they have an account? | No. It would need a cookie or similar and a consent banner; counts show the size of the drop |
+| 5 | Who holds See insights besides admins? | Nobody at first |
+| 6 | Who reads Summary each week? | One named organizer |
+| 7 | Are the windows, small-group limits and first signs right? | Use them for 2027, then revise |

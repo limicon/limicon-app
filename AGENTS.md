@@ -33,6 +33,7 @@ Each entry names the work that calls for reading the doc.
 - [`config-postmark.md`](docs/config-postmark.md): sending email: setting up Postmark, Supabase's sign-in email through it, newsletters and unsubscribes, or Postmark's limits.
 - [`config-supabase.md`](docs/config-supabase.md): changing the hosted database, the Data API, sign-in email, or the database password.
 - [`feature-admin-console.md`](docs/feature-admin-console.md): the admin console at `/admin`: who can open it, its pages, managing users and admins, deactivation, and the FAQ.
+- [`feature-analytics.md`](docs/feature-analytics.md): the plan for tracking feature usage and drop-off: funnels, what existing tables can and can't answer, recorded events, privacy and retention, or the console's Insights pages.
 - [`feature-calendaring.md`](docs/feature-calendaring.md): getting sessions onto members' own calendars: the Google Calendar sync, subscribing and invites on RSVP, or ICS feeds and add-to-calendar links.
 - [`feature-community.md`](docs/feature-community.md): the Members area's Community page: members' posts, likes, comments and replies, @mentions and @everyone, search, notifications and the bell, or the profile picture menu.
 - [`feature-profiles.md`](docs/feature-profiles.md): members' profiles, their links and keywords, recent activity, All members, or member Settings, including email notification choices.
