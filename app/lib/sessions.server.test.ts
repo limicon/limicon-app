@@ -223,7 +223,8 @@ describe("sessions", () => {
   test("only registered members can be found and added as co-hosts", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { ada, grace, stranger, editionId } = await setUp(tx);
-      const found = await findMembers(tx, editionId, "@ad");
+      // Admins can co-host in any edition, so leave out any already in the local database.
+      const found = (await findMembers(tx, editionId, "@ad")).filter(({ id }) => [ada, grace, stranger].includes(id));
       expect(found.map((person) => person.name)).toEqual(["Ada Lovelace"]);
       expect(found[0]!.hint).toMatch(/^h•••@example\.org$/);
       expect(await findMembers(tx, editionId, "")).toEqual([]);
