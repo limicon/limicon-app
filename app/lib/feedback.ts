@@ -52,6 +52,8 @@ export const HOST_QUESTIONS = {
   wantsSupport: "Would you like support from the Limicon Organizing Team in addressing these tensions (whether directly or indirectly)?",
   supportYes: "Yes, please email me to discuss.",
   supportNo: "No, this is for feedback purposes only.",
+  voiceNote: "Prefer to talk? Leave a voice note.",
+  voiceNoteHelp: "Answer the written questions below out loud, instead of writing or as well as. Questions marked * still need an answer here.",
 } as const;
 
 export const HARVEST_QUESTIONS = {
@@ -74,7 +76,11 @@ export type HostFeedback = {
   tensionsOther: string | null;
   tensionsDescription: string | null;
   wantsSupport: boolean | null;
+  voiceNoteKey: string | null;
 };
+
+/** A host form saved before it's submitted, which may lack the answers submitting needs. */
+export type HostDraft = Omit<HostFeedback, "hadTensions"> & { hadTensions: boolean | null };
 
 export type Harvest = {
   takeaway: string | null;
@@ -98,9 +104,20 @@ function picked(form: FormData, name: string, options: readonly { key: string }[
   return options.filter((option) => values.has(option.key)).map((option) => option.key);
 }
 
-/** Reads and checks the host form. Tension answers count only when the host said there were some. */
-export function parseHostFeedback(form: FormData): Parsed<HostFeedback> {
+/** The form's voice note, which must be a key the upload route made. */
+function voiceNote(form: FormData, errors: Record<string, string>): string | null {
+  const key = String(form.get("voiceNote") ?? "");
+  if (key && !VOICE_KEY.test(key)) errors.voiceNote = "That voice note didn't upload. Record it again.";
+  return key || null;
+}
+
+/**
+ * Reads the host form. `errors` are answers that can't be saved at all, and `missing` the ones
+ * submitting needs. Tension answers count only when the host said there were some.
+ */
+function readHostForm(form: FormData) {
   const errors: Record<string, string> = {};
+  const missing: Record<string, string> = {};
 
   const countText = String(form.get("participantCount") ?? "").trim();
   let participantCount: number | null = null;
@@ -114,11 +131,11 @@ export function parseHostFeedback(form: FormData): Parsed<HostFeedback> {
   // "Other" counts only with something written beside it.
   const experienceOther = form.get("experienceOtherOn") === "on" ? text(form, "experienceOther", 500) : null;
   const experience = picked(form, "experience", EXPERIENCE_OPTIONS);
-  if (experience.length === 0 && !experienceOther) errors.experience = "Choose at least one.";
+  if (experience.length === 0 && !experienceOther) missing.experience = "Choose at least one.";
 
   const tensionsAnswer = form.get("hadTensions");
-  if (tensionsAnswer !== "yes" && tensionsAnswer !== "no") errors.hadTensions = "Choose Yes or No.";
-  const hadTensions = tensionsAnswer === "yes";
+  const hadTensions = tensionsAnswer === "yes" ? true : tensionsAnswer === "no" ? false : null;
+  if (hadTensions === null) missing.hadTensions = "Choose Yes or No.";
 
   let tensions: string[] = [];
   let tensionsOther: string | null = null;
@@ -127,36 +144,50 @@ export function parseHostFeedback(form: FormData): Parsed<HostFeedback> {
   if (hadTensions) {
     tensions = picked(form, "tensions", TENSION_OPTIONS);
     tensionsOther = form.get("tensionsOtherOn") === "on" ? text(form, "tensionsOther", 500) : null;
-    if (tensions.length === 0 && !tensionsOther) errors.tensions = "Choose at least one.";
+    if (tensions.length === 0 && !tensionsOther) missing.tensions = "Choose at least one.";
     tensionsDescription = text(form, "tensionsDescription", LONG);
     const support = form.get("wantsSupport");
     if (support === "yes") wantsSupport = true;
     else if (support === "no") wantsSupport = false;
-    else errors.wantsSupport = "Choose one.";
+    else missing.wantsSupport = "Choose one.";
   }
 
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    value: {
-      participantCount,
-      experience,
-      experienceOther,
-      howItWent: text(form, "howItWent", LONG),
-      organizerFeedback: text(form, "organizerFeedback", LONG),
-      hadTensions,
-      tensions,
-      tensionsOther,
-      tensionsDescription,
-      wantsSupport,
-    },
+  const value: HostDraft = {
+    participantCount,
+    experience,
+    experienceOther,
+    howItWent: text(form, "howItWent", LONG),
+    organizerFeedback: text(form, "organizerFeedback", LONG),
+    hadTensions,
+    tensions,
+    tensionsOther,
+    tensionsDescription,
+    wantsSupport,
+    voiceNoteKey: voiceNote(form, errors),
   };
+  return { value, errors, missing };
 }
 
-/** Reads the harvest form. Every question is optional, as on the Google Form. */
+/** Reads and checks a host form being submitted. */
+export function parseHostFeedback(form: FormData): Parsed<HostFeedback> {
+  const { value, errors, missing } = readHostForm(form);
+  const { hadTensions } = value;
+  const problems = { ...errors, ...missing };
+  if (hadTensions === null || Object.keys(problems).length > 0) return { ok: false, errors: problems };
+  return { ok: true, value: { ...value, hadTensions } };
+}
+
+/** Reads a host form being saved as a draft, which may be unfinished. */
+export function parseHostDraft(form: FormData): Parsed<HostDraft> {
+  const { value, errors } = readHostForm(form);
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
+}
+
+/** Reads the harvest form, submitted or draft. Every question is optional, as on the Google Form. */
 export function parseHarvest(form: FormData): Parsed<Harvest> {
-  const voiceNote = String(form.get("voiceNote") ?? "");
-  if (voiceNote && !VOICE_KEY.test(voiceNote)) return { ok: false, errors: { voiceNote: "That voice note didn't upload. Record it again." } };
+  const errors: Record<string, string> = {};
+  const voiceNoteKey = voiceNote(form, errors);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
     value: {
@@ -164,7 +195,7 @@ export function parseHarvest(form: FormData): Parsed<Harvest> {
       feedBack: text(form, "feedBack", LONG),
       attractedRepelled: text(form, "attractedRepelled", LONG),
       oneWord: text(form, "oneWord", 60),
-      voiceNoteKey: voiceNote || null,
+      voiceNoteKey,
     },
   };
 }

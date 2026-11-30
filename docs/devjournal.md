@@ -18,6 +18,10 @@ Reports notify every admin and stay in `community_reports`, with the text, a pos
 
 **Add New Policy** on the console's Policies page publishes a policy at `/policies/<address>` as soon as it's saved, with no draft step, and links it in the site map. Registrants still agree only to the Privacy Policy and Code of Conduct. The console can't rename or delete a policy yet.
 
+## 2026-11-30 | Lauren (with Opus 5.5) | Feedback forms save drafts, list submitted forms, and both take voice notes
+
+Host Feedback and Harvest share one layout: forms to complete, then submitted forms with View and Edit. Drafts keep the badge on and live in `feedback_drafts`, left out of the Archive because only their author may see them. Both forms must say how answers are used once the team decides (`docs/todo-lauren.md`).
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | The Archive keeps what members edit and delete
 
 Members' edited and deleted posts, comments, feedback, harvests, answers and profile details stay in the admins' Archive, in full and read-only. Sent voice notes stay in storage. Add triggers for any new table of members' writing. Tests that insert an edition use a year of their own: `editions.year` is unique, so test files sharing one wait on each other.

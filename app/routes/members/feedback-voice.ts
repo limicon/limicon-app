@@ -6,7 +6,8 @@ import type { Route } from "./+types/feedback-voice";
 
 /**
  * Plays a voice note to its author, or to an admin. Anyone else gets "Not found", so a key alone
- * never reveals someone's recording. Before the harvest is sent, only the uploader can play it.
+ * never reveals someone's recording. Forms never show anyone else's key,
+ * so a recording in a draft stays with its author.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const key = `voice/${params.key}`;
@@ -33,7 +34,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /**
  * Stores a voice note and answers with its key. Only audio, up to 25 MB, whose first bytes match a
- * type we keep. Attaching it to a harvest is the form's own Send, which checks the uploader.
+ * type we keep. Attaching it to a form is that form's own save, which checks the uploader.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") return data({ error: "Post a voice note." }, { status: 405 });

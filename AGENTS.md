@@ -36,7 +36,7 @@ Each entry names the work that calls for reading the doc.
 - [`feature-calendaring.md`](docs/feature-calendaring.md): getting sessions onto members' own calendars: the Google Calendar sync, subscribing and invites on RSVP, or ICS feeds and add-to-calendar links.
 - [`feature-community.md`](docs/feature-community.md): the Members area's Community page: members' posts, likes, comments and replies, @mentions and @everyone, search, notifications and the bell, or the profile picture menu.
 - [`feature-profiles.md`](docs/feature-profiles.md): members' profiles, their links and keywords, recent activity, All members, or member Settings, including email notification choices.
-- [`feature-sessions.md`](docs/feature-sessions.md): hosting sessions, session times and time zones, the session lifecycle, repeating sessions, the schedule and its live updates, theme colors, RSVPs, the waitlist, My Schedule, or the Host Feedback and Harvest forms after a session, with voice notes.
+- [`feature-sessions.md`](docs/feature-sessions.md): hosting sessions, session times and time zones, the session lifecycle, repeating sessions, the schedule and its live updates, theme colors, RSVPs, the waitlist, My Schedule, or the Host Feedback and Harvest forms after a session, with drafts and voice notes.
 - [`feature-tickets.md`](docs/feature-tickets.md): buying a ticket: the tier picker, Stripe Checkout, the webhook, or setting up Stripe's keys.
 - [`feature-updates.md`](docs/feature-updates.md): the Members area's Updates page: posts, templates, likes, comments and replies, and edited-comment notices.
 - [`process-commit.md`](docs/process-commit.md): making a commit.
@@ -49,6 +49,7 @@ Each entry names the work that calls for reading the doc.
 - [`selection-hosting.md`](docs/selection-hosting.md): choosing or setting up hosting, logging and alerting.
 - [`strategy-security.md`](docs/strategy-security.md): adding a table, route, secret, webhook, upload or third-party grant; where secrets live; what's public; or the known security gaps.
 - [`strategy-testing.md`](docs/strategy-testing.md): deciding what kind of test to write, or how much of each.
+- [`todo-lauren.md`](docs/todo-lauren.md): Lauren's own to-do list: adding, checking or ticking off the decisions and follow-ups waiting on Lauren.
 
 ## Writing
 

@@ -1,0 +1,12 @@
+# Lauren's to-do list
+
+Decisions and follow-ups for Lauren. Tick an item when it's done. This repository is public, so keep private details out.
+
+## Session forms
+
+- [ ] **Say how people's information is used on the Session Host Feedback and Session Harvest forms.** First the team decides how it will use, share and keep answers and voice notes, including reports of tensions. Then both forms say so, where members see it before they submit. The decisions should cover:
+  - who can read the answers and play the voice notes
+  - whether anything is shared beyond the Organizing Team, and whether names go with it
+  - how long answers and voice notes are kept. The admins' Archive keeps earlier versions of submitted forms, and voice notes submitted with them, with no end date
+  - whether the Privacy Policy needs to change to match
+- [ ] **Make sure the team hears about reported tensions.** Nobody is told yet when a host asks for support. Details: [`feature-sessions.md`](feature-sessions.md#to-do).

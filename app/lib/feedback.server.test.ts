@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import type { HostFeedback } from "./feedback";
-import { countFeedback, getHarvest, getHostFeedback, listFeedback, listOtherHarvestSessions, saveHarvest, saveHostFeedback } from "./feedback.server";
+import { countFeedback, getDraft, getHarvest, getHostFeedback, listFeedback, listOtherHarvestSessions, saveDraft, saveHarvest, saveHostFeedback } from "./feedback.server";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -47,6 +47,7 @@ const answers: HostFeedback = {
   tensionsOther: null,
   tensionsDescription: null,
   wantsSupport: null,
+  voiceNoteKey: "voice/3f2a0000-0000-4000-8000-000000000001.webm",
 };
 
 describe("session feedback", () => {
@@ -88,7 +89,7 @@ describe("session feedback", () => {
 
       expect(await saveHostFeedback(tx, host, editionId, id, answers)).toBe(true);
       expect(await saveHostFeedback(tx, host, editionId, id, { ...answers, howItWent: "Even better" })).toBe(true);
-      expect(await getHostFeedback(tx, host, id)).toMatchObject({ howItWent: "Even better", participantCount: 8 });
+      expect(await getHostFeedback(tx, host, id)).toMatchObject({ ...answers, howItWent: "Even better" });
       expect(await countFeedback(tx, host, editionId)).toMatchObject({ host: { sessions: 1, pending: 0 } });
 
       const harvest = { takeaway: "A lot", feedBack: null, attractedRepelled: null, oneWord: "Alive", voiceNoteKey: "voice/3f2a0000-0000-4000-8000-000000000000.webm" };
@@ -106,6 +107,59 @@ describe("session feedback", () => {
       expect(await saveHarvest(tx, member, editionId, id, { takeaway: "x", feedBack: null, attractedRepelled: null, oneWord: null, voiceNoteKey: null })).toBe(true);
       expect((await listFeedback(tx, "harvest", member, editionId)).map((s) => s.sessionId)).toEqual([id]);
       expect(await listOtherHarvestSessions(tx, member, editionId)).toEqual([]);
+    });
+  });
+
+  test("a draft keeps its form counted until it's submitted, which deletes the draft", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await edition(tx);
+      const [host, other] = [await account(tx), await account(tx)];
+      const id = await session(tx, editionId);
+      await tx`insert into public.session_hosts (session_id, profile_id, role) values (${id}, ${host}, 'host')`;
+      const unfinished = { ...answers, experience: [], hadTensions: null };
+
+      expect(await saveDraft(tx, "host", host, editionId, id, unfinished)).toBe("saved");
+      expect(await saveDraft(tx, "host", host, editionId, id, { ...unfinished, howItWent: "Still writing" })).toBe("saved");
+      expect(await getDraft(tx, "host", host, id)).toEqual({ ...unfinished, howItWent: "Still writing" });
+      expect(await getDraft(tx, "host", other, id)).toBeNull();
+      expect(await getHostFeedback(tx, host, id)).toBeNull();
+      expect(await countFeedback(tx, host, editionId)).toMatchObject({ host: { pending: 1 } });
+      expect(await listFeedback(tx, "host", host, editionId)).toMatchObject([{ sessionId: id, draft: true, submittedAt: null }]);
+
+      expect(await saveHostFeedback(tx, host, editionId, id, answers)).toBe(true);
+      expect(await getDraft(tx, "host", host, id)).toBeNull();
+      expect(await countFeedback(tx, host, editionId)).toMatchObject({ host: { pending: 0 } });
+      expect(await listFeedback(tx, "host", host, editionId)).toMatchObject([{ sessionId: id, draft: false }]);
+      // A tab left open can't turn it back into a draft.
+      expect(await saveDraft(tx, "host", host, editionId, id, unfinished)).toBe("submitted");
+      expect(await getDraft(tx, "host", host, id)).toBeNull();
+    });
+  });
+
+  test("a harvest draft without an RSVP moves to the member's forms and counts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await edition(tx);
+      const member = await account(tx);
+      const id = await session(tx, editionId);
+      const harvest = { takeaway: "So far", feedBack: null, attractedRepelled: null, oneWord: null, voiceNoteKey: null };
+      expect(await saveDraft(tx, "harvest", member, editionId, id, harvest)).toBe("saved");
+      expect(await listOtherHarvestSessions(tx, member, editionId)).toEqual([]);
+      expect(await listFeedback(tx, "harvest", member, editionId)).toMatchObject([{ sessionId: id, draft: true }]);
+      expect(await countFeedback(tx, member, editionId)).toMatchObject({ harvest: { pending: 1 } });
+      expect(await saveHarvest(tx, member, editionId, id, harvest)).toBe(true);
+      expect(await getDraft(tx, "harvest", member, id)).toBeNull();
+      expect(await countFeedback(tx, member, editionId)).toMatchObject({ harvest: { pending: 0 } });
+      // Only hosts may draft host feedback.
+      expect(await saveDraft(tx, "host", member, editionId, id, { ...answers })).toBe("not-found");
+    });
+  });
+
+  test("the archive never logs drafts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const triggers = await tx`
+        select tgname from pg_trigger where tgrelid = 'public.feedback_drafts'::regclass and not tgisinternal
+      `;
+      expect(triggers).toHaveLength(0);
     });
   });
 

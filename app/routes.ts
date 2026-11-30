@@ -40,6 +40,7 @@ export default [
       route("feedback/voice/:key?", "routes/members/feedback-voice.ts"),
       route("feedback/:kind", "routes/members/feedback.tsx"),
       route("feedback/:kind/:sessionId", "routes/members/feedback-form.tsx"),
+      route("feedback/:kind/:sessionId/view", "routes/members/feedback-view.tsx"),
       route("host", "routes/members/host.tsx"),
       route("host/guidelines", "routes/members/host-guidelines.tsx"),
       route("host/new", "routes/members/host-new.tsx"),

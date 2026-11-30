@@ -247,6 +247,8 @@ These in-app forms replace the Google Forms. Admins can edit their questions.
 
   A request for support alerts admins who hold the moderation permission.
 - **FRM-5** Admins see all responses in the console and export them as CSV.
+- **FRM-6** Members can save the harvest and host feedback forms as drafts, which keep their notification until submitted, and can view and edit what they submitted. Both forms take a voice note.
+- **FRM-7** The harvest and host feedback forms tell members how their information is used, once the team decides.
 
 ### Members area
 

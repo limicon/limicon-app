@@ -15,7 +15,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
   // The Host Feedback box shows once a session the member hosted has ended, and the Harvest box once
-  // any session they could harvest has. Each badge counts the forms they owe and haven't sent.
+  // any session they could harvest has. Each badge counts the forms still to submit, drafts included.
   const feedback = edition ? await countFeedback(services.db(), services.viewer!.userId, edition.id) : null;
   return { editionYear: edition?.year ?? null, feedback };
 }

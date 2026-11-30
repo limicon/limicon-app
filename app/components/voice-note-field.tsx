@@ -108,7 +108,7 @@ export function VoiceNoteField({
   }
 
   function remove() {
-    if (!confirm("Remove this voice note? It comes off your harvest when you send the form. If you've sent it before, the Organizing Team keeps it in its records.")) return;
+    if (!confirm("Remove this voice note? It comes off this form when you save or submit it. If you've submitted it before, the Organizing Team keeps it in its records.")) return;
     setKey(null);
     setStage("idle");
     setProblem(null);

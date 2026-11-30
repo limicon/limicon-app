@@ -140,6 +140,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.notifications (recipient_id, actor_id, kind, post_id) values (${user!.id}, ${user!.id}, 'mention', ${communityPost!.id})`;
       await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${session!.id}, ${user!.id}, '{energizing}', false)`;
       await tx`insert into public.session_harvests (session_id, profile_id, one_word) values (${session!.id}, ${user!.id}, 'Alive')`;
+      await tx`insert into public.feedback_drafts (kind, session_id, profile_id, answers) values ('harvest', ${session!.id}, ${user!.id}, '{}')`;
       await tx`insert into public.calendar_events (session_id, profile_id, email, content_hash) values (${session!.id}, ${user!.id}, 'rls-test@example.org', 'hash')`;
       await tx`insert into public.comp_invitations (email, edition_id) values ('rls-comp@example.org', ${edition!.id})`;
       // change_log fills itself: the triggers logged the rows above.
