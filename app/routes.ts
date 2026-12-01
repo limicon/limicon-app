@@ -36,6 +36,7 @@ export default [
       route("people", "routes/members/people.tsx"),
       route("people/:profileId", "routes/members/profile.tsx"),
       route("profile", "routes/members/profile-edit.tsx"),
+      route("music/:key?", "routes/members/profile-music.ts"),
       route("settings", "routes/members/settings.tsx"),
       route("feedback/voice/:key?", "routes/members/feedback-voice.ts"),
       route("feedback/:kind", "routes/members/feedback.tsx"),

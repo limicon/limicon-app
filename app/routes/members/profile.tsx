@@ -1,6 +1,7 @@
 import { data, Link } from "react-router";
 
 import { formatWhen, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ProfileMusicButton } from "~/components/profile-music";
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { linkUrl, platformById } from "~/lib/profile-links";
@@ -56,7 +57,10 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
 
   return (
     <article>
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
+      <header className={`relative flex flex-col gap-5 sm:flex-row sm:items-start ${profile.musicKey ? "sm:pr-16" : ""}`}>
+        {profile.musicKey && (
+          <ProfileMusicButton key={`${profile.id} ${profile.musicKey}`} musicKey={profile.musicKey} className="absolute top-0 right-0" />
+        )}
         <Avatar name={profile.name} avatarKey={profile.avatarKey} className="size-32 text-4xl" />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-semibold">{profile.name}</h1>
@@ -192,6 +196,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
         </section>
       )}
 
+      {profile.showActivity && (
       <section aria-labelledby="activity-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
         <h2 id="activity-heading" className={sectionHeading}>Recent activity</h2>
         {activity.length === 0 ? (
@@ -224,6 +229,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
           </ul>
         )}
       </section>
+      )}
     </article>
   );
 }

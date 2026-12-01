@@ -24,7 +24,8 @@ describe("parseProfileForm", () => {
       ["firstName", " Ada "], ["lastName", "Lovelace"], ["headline", "Weaving  numbers"], ["location", ""],
       ["bio", "  I wrote the first program.  \r\n\r\n\r\n\r\nAnd notes on the engine. \n"],
       ["businessName", "Engines Ltd"], ["title", "Analyst"], ["title", ""], ["title", "Writer"],
-      ["showEmail", "on"], ["showRsvps", "on"], ["allowMessages", "on"],
+      ["showEmail", "on"], ["showRsvps", "on"], ["showActivity", "on"], ["allowMessages", "on"],
+      ["musicKey", "music/3f2a1b4c-0000-4000-8000-000000000001.mp3"],
       ["linkPlatform", "website"], ["linkValue", "ada.example"],
       ["linkPlatform", "instagram"], ["linkValue", ""],
       ["skill", "Maths"], ["skillDraft", "poetry, maths"], ["interest", "Looms"], ["interestDraft", ""],
@@ -35,7 +36,8 @@ describe("parseProfileForm", () => {
     expect(edit).toEqual({
       firstName: "Ada", lastName: "Lovelace", avatarKey: null, headline: "Weaving numbers",
       bio: "I wrote the first program.\n\nAnd notes on the engine.", location: null,
-      businessName: "Engines Ltd", titles: ["Analyst", "Writer"], showEmail: true, showRsvps: true,
+      businessName: "Engines Ltd", titles: ["Analyst", "Writer"], showEmail: true, showRsvps: true, showActivity: true,
+      musicKey: "music/3f2a1b4c-0000-4000-8000-000000000001.mp3",
       links: [{ platform: "website", value: "ada.example" }],
       skills: ["Maths", "poetry"], interests: ["Looms"],
       projects: [{ keywords: "engine, notes", description: "The first program." }],
@@ -48,13 +50,13 @@ describe("parseProfileForm", () => {
 
   test("marks each problem beside its field", () => {
     const { errors } = parseProfileForm(form([
-      ["firstName", ""], ["avatarKey", "../secret.png"],
+      ["firstName", ""], ["avatarKey", "../secret.png"], ["musicKey", "voice/3f2a1b4c-0000-4000-8000-000000000001.mp3"],
       ["linkPlatform", "linkedin"], ["linkValue", "https://evil.example/ada"],
       ["linkPlatform", "website"], ["linkValue", "javascript:alert(1)"],
       ["projectKeywords", ""], ["projectDescription", "No keywords"],
       ["skillDraft", "x".repeat(41)],
     ]));
-    expect(Object.keys(errors).sort()).toEqual(["avatarKey", "firstName", "link-0", "link-1", "project-0", "skills"]);
+    expect(Object.keys(errors).sort()).toEqual(["avatarKey", "firstName", "link-0", "link-1", "musicKey", "project-0", "skills"]);
   });
 
   test("allows at most ten links", () => {

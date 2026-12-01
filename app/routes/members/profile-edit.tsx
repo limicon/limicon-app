@@ -4,6 +4,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { KeywordInput } from "~/components/keyword-input";
+import { ProfileMusicField } from "~/components/profile-music";
 import { Icon } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { countWords, LIMITS, parseProfileForm, type ProfileErrors } from "~/lib/profile-form";
@@ -28,7 +29,19 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { edit, errors } = parseProfileForm(await request.formData());
   if (Object.keys(errors).length) return data({ errors }, { status: 400 });
   const userId = services.viewer!.userId;
-  await saveProfile(services.db(), userId, edit);
+  const db = services.db();
+  const before = (await getProfileForEdit(db, userId))?.musicKey ?? null;
+  if (edit.musicKey && edit.musicKey !== before) {
+    // Only a song this member uploaded may go on their profile.
+    const song = await services.media.head(edit.musicKey);
+    if (song?.customMetadata?.uploadedBy !== userId) {
+      const errors: ProfileErrors = { musicKey: "Upload the song again." };
+      return data({ errors }, { status: 400 });
+    }
+  }
+  await saveProfile(db, userId, edit);
+  // Old songs aren't kept. The archive logs that the song changed, without the recording.
+  if (before && before !== edit.musicKey) await services.media.delete(before);
   throw redirect(`/members/people/${userId}`);
 }
 
@@ -265,7 +278,17 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
         </fieldset>
 
         <fieldset className={fieldset}>
-          <legend className={legend}>RSVPs</legend>
+          <legend className={legend}>Music</legend>
+          <p id="music-help" className={help}>
+            Add a song that plays when members open your profile. They can mute it with the speaker button at the top right.
+            Some browsers wait for a click before playing sound. Use an MP3, M4A or WAV file, up to 10 MB, and only music you
+            have the right to share, such as your own.
+          </p>
+          <ProfileMusicField initialKey={profile.musicKey} error={errors.musicKey} />
+        </fieldset>
+
+        <fieldset className={fieldset}>
+          <legend className={legend}>RSVPs and activity</legend>
           <label className="flex items-start gap-3">
             <input type="checkbox" name="showRsvps" defaultChecked={profile.showRsvps} className="mt-1 size-4" />
             <span>
@@ -274,6 +297,14 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
                 Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown. You can also change
                 this in Settings.
               </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="showActivity" defaultChecked={profile.showActivity} className="mt-1 size-4" />
+            <span>
+              <span className={label}>Show my recent activity on my profile</span>
+              <span className={`block ${help}`}>Members will see your latest posts and comments in Community and on Updates. When this is off, they can
+                still see them where you posted them. You can also change this in Settings.</span>
             </span>
           </label>
         </fieldset>

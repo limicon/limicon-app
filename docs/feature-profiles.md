@@ -11,7 +11,8 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
-| `/members/settings` | Whether their profile shows their email and RSVPs, whether others can message them, and whether they're listed under All members |
+| `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
+| `/members/settings` | Whether their profile shows their email, RSVPs and recent activity, whether others can message them, and whether they're listed under All members |
 
 The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile and Settings. Names on Community and Updates posts and comments link to their profiles.
 
@@ -20,13 +21,24 @@ The picture menu at the top right of every Members page (docs/feature-community.
 From the top:
 
 - **Picture, name, headline, titles and business, location.** Titles (up to five) show joined with "·", followed by "at" and the business name when there is one. The business name is optional and hidden when blank. Members without a picture show their initials. Members add a picture in the editor: the photo cropper opens with a dotted circle to zoom and place it in, or Fit the whole photo, and an 800 × 800 JPEG uploads ([`feature-sessions.md`](feature-sessions.md), Photos). Sessions without a photo of their own show their creating host's picture on the schedule.
+- **Music.** A speaker button at the top right, only when the member added a song. See [Music](#music).
 - **Buttons.** Message, when the member allows messages, which opens a private chat with them ([`feature-community.md`](feature-community.md#chats)); Email, only when the member ticked "Show my email address on my profile" (off by default); Visit website, for their first link set to Website. On their own profile, members see Edit your profile instead of Message.
 - **Link icons.** Up to ten links, each with its platform's icon. Members pick the platform from a list and type an address, @handle or username; "Website (full URL)" takes any address and shows a globe. `app/lib/profile-links.ts` holds the platforms and turns what was typed into an https address, refusing addresses on another site for a named platform and anything that isn't http(s). The icons are Font Awesome Free paths copied into `app/lib/icons.ts`.
 - **Bio.** The member's own words about themselves, up to 1,000 words of plain text, shown in paragraphs where they left a blank line. The editor counts words as they type. The headline is the short bio of PRD PRO-1 and this is its extended bio. Hidden when blank.
 - **Skills and interests.** Typed freely; Enter or a comma makes each one a chip. They're stored with a lower-cased `key`, so "Permaculture" and "permaculture" are one keyword. Each chip opens All members filtered to that keyword.
 - **Projects.** Up to five, each with a few comma-separated keywords (shown as chips that also filter All members) and a description.
 - **RSVPs.** Only when the member ticked "Show my RSVPs on my profile" (off by default): the current edition's published sessions they have a place at, under Upcoming (soonest first) and Past (most recent first), each linking to its page, with times in the viewer's zone. Waitlisted RSVPs stay private, since they may never become a place. `listProfileRsvps` checks the member's choice itself.
-- **Recent activity.** The member's ten latest posts and comments in Community and on Updates, linking to the post.
+- **Recent activity.** The member's ten latest posts and comments in Community and on Updates, linking to the post. "Show my recent activity on my profile" is on by default; turning it off removes the section for everyone, the member included. The posts and comments stay where they were made. `listRecentActivity` checks the choice itself.
+
+## Music
+
+Members can add one song in the editor. It plays once when someone opens their profile. The button shows a speaker with sound waves while it plays, and an x when it's off; clicking it stops the song or plays it from where it stopped.
+
+Browsers decide whether sound may start by itself, and many block it until the viewer has clicked something on the site. A profile opened from a name within the site usually plays right away. One opened from a pasted link, or reloaded, may start on the x, and the song plays when the viewer clicks it. If the song can't load, the button goes away.
+
+Songs are uploaded MP3, M4A or WAV files up to 10 MB, types every current browser plays, checked by their first bytes. The editor asks members to add only music they have the right to share. A link to Spotify or YouTube wouldn't work here: both require their own visible player.
+
+`app/routes/members/profile-music.ts` stores songs under `music/` in the media bucket and plays them only to members, while they're on a current member's profile; before saving, only the uploader can play one. The editor's save accepts only a song that member uploaded. Old songs aren't kept: saving deletes a replaced or removed song's file, and the archive logs that the song changed, without the recording. The route answers Range requests, which Safari needs to play audio. `app/lib/profile-music.ts` holds the limits and types.
 
 ## Finding members
 
@@ -38,7 +50,7 @@ Members can search as often as they like. Matching needs the Worker secret `ANTH
 
 ## Privacy choices
 
-Settings holds all four choices: "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default, and also in the editor, where members fill in their profile), "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
+Settings holds all five choices: "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
 
 ## Email notifications
 
@@ -46,4 +58,4 @@ Settings asks "Email me notifications" (on by default), and under it which ones:
 
 ## Data
 
-New `profiles` columns: `headline`, `bio`, `location`, `business_name`, `titles`, `show_email` and `show_rsvps`. `profile_links`, `profile_keywords` and `profile_projects` hold the lists, each in the member's order. Saving the editor replaces the member's whole profile in one transaction, leaving alone the choices that are only in Settings. `app/lib/profiles.server.ts` reads and writes them, and `app/lib/profile-form.ts` checks the editor's form.
+New `profiles` columns: `headline`, `bio`, `location`, `business_name`, `titles`, `show_email`, `show_rsvps`, `show_activity` and `music_key`. `profile_links`, `profile_keywords` and `profile_projects` hold the lists, each in the member's order. Saving the editor replaces the member's whole profile in one transaction, leaving alone the choices that are only in Settings. `app/lib/profiles.server.ts` reads and writes them, and `app/lib/profile-form.ts` checks the editor's form.

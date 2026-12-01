@@ -30,6 +30,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   await saveOwnSettings(db, userId, {
     showEmail: form.get("showEmail") === "on",
     showRsvps: form.get("showRsvps") === "on",
+    showActivity: form.get("showActivity") === "on",
     allowMessages: form.get("allowMessages") === "on",
     showInDirectory: form.get("showInDirectory") === "on",
     emailNotifications,
@@ -74,6 +75,13 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <span>
             <span className={label}>Show my RSVPs on my profile</span>
             <span className={help}>Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="showActivity" defaultChecked={settings.showActivity} className="mt-1 size-4" />
+          <span>
+            <span className={label}>Show my recent activity on my profile</span>
+            <span className={help}>Members will see your latest posts and comments. When this is off, they can still see them where you posted them.</span>
           </span>
         </label>
         <label className="flex items-start gap-3">

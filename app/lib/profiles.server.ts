@@ -63,6 +63,10 @@ export type ProfileView = {
   email: string | null;
   /** Whether they chose to list their RSVPs (listProfileRsvps). */
   showRsvps: boolean;
+  /** Whether they list their recent activity (listRecentActivity). */
+  showActivity: boolean;
+  /** The song that plays when their profile opens. */
+  musicKey: string | null;
   allowMessages: boolean;
   links: ProfileLink[];
   skills: ProfileKeyword[];
@@ -78,7 +82,8 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
   const [row] = await sql<(Omit<ProfileView, "skills" | "interests"> & { keywords: (ProfileKeyword & { kind: string })[] })[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
-           case when p.show_email then u.email end as email, p.show_rsvps as "showRsvps", p.allow_messages as "allowMessages",
+           case when p.show_email then u.email end as email, p.show_rsvps as "showRsvps",
+           p.show_activity as "showActivity", p.music_key as "musicKey", p.allow_messages as "allowMessages",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword, 'key', k.key) order by k.position)
@@ -101,6 +106,7 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
     select coalesce(p.first_name, '') as "firstName", coalesce(p.last_name, '') as "lastName",
            p.avatar_key as "avatarKey", p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
            p.show_email as "showEmail", p.show_rsvps as "showRsvps",
+           p.show_activity as "showActivity", p.music_key as "musicKey",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword) order by k.position)
@@ -129,7 +135,8 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
       update public.profiles set
         first_name = ${edit.firstName}, last_name = ${edit.lastName || null}, avatar_key = ${edit.avatarKey},
         headline = ${edit.headline}, bio = ${edit.bio}, location = ${edit.location}, business_name = ${edit.businessName},
-        titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps}, updated_at = now()
+        titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps},
+        show_activity = ${edit.showActivity}, music_key = ${edit.musicKey}, updated_at = now()
       where id = ${userId}
     `;
     if (newLinks) await tx`delete from public.profile_links where profile_id = ${userId}`;
@@ -149,10 +156,11 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
   });
 }
 
-/** Privacy choices on the Settings page. Show my email and show my RSVPs are also in the profile editor. */
+/** Privacy choices on the Settings page. Those for showing email, RSVPs and activity are also in the profile editor. */
 export type MemberSettings = {
   showEmail: boolean;
   showRsvps: boolean;
+  showActivity: boolean;
   allowMessages: boolean;
   showInDirectory: boolean;
   /** Whether they want notifications by email at all. */
@@ -164,7 +172,7 @@ export type MemberSettings = {
 /** The member's own settings. Callers pass the signed-in member's id. */
 export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSettings | null> {
   const [row] = await sql<MemberSettings[]>`
-    select show_email as "showEmail", show_rsvps as "showRsvps", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
+    select show_email as "showEmail", show_rsvps as "showRsvps", show_activity as "showActivity", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
            email_notifications as "emailNotifications", email_notify as "emailNotify"
     from public.profiles where id = ${userId}
   `;
@@ -174,10 +182,18 @@ export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSet
 export async function saveOwnSettings(sql: Db, userId: string, settings: MemberSettings): Promise<void> {
   await sql`
     update public.profiles
-    set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
+    set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, show_activity = ${settings.showActivity}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
         email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
     where id = ${userId}
   `;
+}
+
+/** Whether this song is on a current member's profile, so other members may play it. */
+export async function isProfileMusic(sql: Db, key: string): Promise<boolean> {
+  const rows = await sql`
+    select 1 from public.profiles p where p.music_key = ${key} and ${sql.unsafe(isCurrentMember("p"))} limit 1
+  `;
+  return rows.length > 0;
 }
 
 export type ProfileRsvp = { sessionId: string; title: string; startsAt: Date; endsAt: Date; past: boolean };
@@ -212,7 +228,7 @@ export type Activity = {
   at: Date;
 };
 
-/** The member's latest posts and comments in Community and on Updates, newest first. */
+/** The member's latest posts and comments in Community and on Updates, newest first, or none when they hide them. */
 export async function listRecentActivity(sql: Db, profileId: string, limit = 10): Promise<Activity[]> {
   return sql<Activity[]>`
     select * from (
@@ -234,6 +250,7 @@ export async function listRecentActivity(sql: Db, profileId: string, limit = 10)
        where c.author_id = ${profileId}
        order by c.created_at desc limit ${limit})
     ) activity
+    where exists (select 1 from public.profiles p where p.id = ${profileId} and p.show_activity)
     order by at desc
     limit ${limit}
   `;

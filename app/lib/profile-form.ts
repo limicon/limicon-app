@@ -4,6 +4,7 @@
  */
 import { IMAGE_KEY } from "~/lib/media";
 import { linkUrl, MAX_LINKS, platformById } from "~/lib/profile-links";
+import { MUSIC_KEY } from "~/lib/profile-music";
 
 export const LIMITS = {
   name: 60,
@@ -38,6 +39,10 @@ export type ProfileEdit = {
   showEmail: boolean;
   /** Whether their profile lists the sessions they've RSVPed to. */
   showRsvps: boolean;
+  /** Whether their profile lists their recent posts and comments. */
+  showActivity: boolean;
+  /** Their profile's song in the media bucket. */
+  musicKey: string | null;
   links: ProfileLink[];
   skills: string[];
   interests: string[];
@@ -83,6 +88,9 @@ export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: P
 
   const avatar = text(form, "avatarKey");
   if (avatar && !IMAGE_KEY.test(avatar)) errors.avatarKey = "Upload the picture again.";
+
+  const music = text(form, "musicKey");
+  if (music && !MUSIC_KEY.test(music)) errors.musicKey = "Upload the song again.";
 
   // Keeps line breaks, so members can write paragraphs; trims trailing spaces and runs of blank lines.
   const bio = text(form, "bio").replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n");
@@ -143,6 +151,8 @@ export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: P
       titles,
       showEmail: form.get("showEmail") === "on",
       showRsvps: form.get("showRsvps") === "on",
+      showActivity: form.get("showActivity") === "on",
+      musicKey: music || null,
       links,
       skills,
       interests,

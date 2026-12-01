@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import type { ProfileEdit } from "./profile-form";
-import { getProfileForEdit, getProfileView, listDirectory, listMatchCandidates, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
+import { getOwnSettings, getProfileForEdit, getProfileView, isProfileMusic, listDirectory, listMatchCandidates, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
 import { addComment, createPost } from "./updates.server";
 import { connectTestDb } from "./test-db";
@@ -27,7 +27,7 @@ async function account(tx: Db, ticket = true) {
 
 const edit = (overrides: Partial<ProfileEdit> = {}): ProfileEdit => ({
   firstName: "Ada", lastName: "Lovelace", avatarKey: null, headline: "Weaving numbers", bio: "I wrote the first program.\n\nAnd notes.", location: "London",
-  businessName: null, titles: ["Analyst"], showEmail: false, showRsvps: false,
+  businessName: null, titles: ["Analyst"], showEmail: false, showRsvps: false, showActivity: true, musicKey: null,
   links: [{ platform: "website", value: "ada.example" }, { platform: "instagram", value: "@ada" }],
   skills: ["Maths", "Poetry"], interests: ["Looms"],
   projects: [{ keywords: "Analytical engine, notes", description: "The first program." }],
@@ -73,7 +73,7 @@ describe("profiles", () => {
       await saveProfile(tx, ada.id, edit());
       await saveProfile(tx, grace.id, edit({ firstName: "Grace", lastName: "Hopper", skills: ["maths"], interests: [], projects: [] }));
       await saveProfile(tx, hidden.id, edit({ firstName: "Hidden" }));
-      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, allowMessages: true, showInDirectory: false, emailNotifications: true, emailNotify: ["update_post"] });
+      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: false, emailNotifications: true, emailNotify: ["update_post"] });
 
       const ids = (entries: { id: string }[]) => entries.map((e) => e.id).filter((id) => [ada.id, grace.id, hidden.id].includes(id));
       expect(ids(await listDirectory(tx, { keyword: "MATHS" }))).toEqual([ada.id, grace.id]);
@@ -121,7 +121,7 @@ describe("profiles", () => {
         ["Soon", false], ["Later", false], ["Yesterday", true], ["Long ago", true],
       ]);
 
-      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, allowMessages: true, showInDirectory: true, emailNotifications: true, emailNotify: [] });
+      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: true, emailNotifications: true, emailNotify: [] });
       expect(await listProfileRsvps(tx, ada.id)).toEqual([]);
     });
   });
@@ -137,6 +137,34 @@ describe("profiles", () => {
         { kind: "comment", postId, postTitle: "Hello", excerpt: "And welcome" },
         { kind: "post", postId, postTitle: "Hello", excerpt: null },
       ]);
+
+      // Shown until the member hides it, in the editor or in Settings.
+      await saveProfile(tx, ada.id, edit({ showActivity: false }));
+      expect((await getProfileView(tx, ada.id))?.showActivity).toBe(false);
+      expect(await listRecentActivity(tx, ada.id)).toEqual([]);
+      const settings = (await getOwnSettings(tx, ada.id))!;
+      expect(settings.showActivity).toBe(false);
+      await saveOwnSettings(tx, ada.id, { ...settings, showActivity: true });
+      expect(await listRecentActivity(tx, ada.id)).toHaveLength(2);
+    });
+  });
+
+  test("a song plays for members only while it's on a current member's profile", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx);
+      const musicKey = `music/${crypto.randomUUID()}.mp3`;
+      expect(await isProfileMusic(tx, musicKey)).toBe(false);
+
+      await saveProfile(tx, ada.id, edit({ musicKey }));
+      expect((await getProfileView(tx, ada.id))?.musicKey).toBe(musicKey);
+      expect(await isProfileMusic(tx, musicKey)).toBe(true);
+
+      await tx`update public.profiles set deactivated_at = now() where id = ${ada.id}`;
+      expect(await isProfileMusic(tx, musicKey)).toBe(false);
+      await tx`update public.profiles set deactivated_at = null where id = ${ada.id}`;
+
+      await saveProfile(tx, ada.id, edit());
+      expect(await isProfileMusic(tx, musicKey)).toBe(false);
     });
   });
 });

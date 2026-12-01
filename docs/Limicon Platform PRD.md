@@ -297,9 +297,9 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 
 ### Profiles and directory
 
-- **PRO-1** Profile fields: first and last name, photo, location, bio (150 characters), extended bio (up to 1,000 words), links, keywords, and organizations.
+- **PRO-1** Profile fields: first and last name, photo, location, bio (150 characters), extended bio (up to 1,000 words), links, keywords, and organizations. Members can also add a song, which plays when their profile opens and which viewers can mute.
 - **PRO-2** A members-only directory with search by name and keyword. Emails never appear in the directory.
-- **PRO-3** Each member controls whether they appear in the directory and whether others can message them. Both default to on.
+- **PRO-3** Each member controls whether they appear in the directory and whether others can message them. Both default to on. They also choose whether their profile shows their recent activity (on by default) and their RSVPs (off by default).
 - **PRO-4** Current members see current members. Alumni see members tagged with the editions they attended. Profiles are never public.
 - **PRO-5** Members can view the whole Limicon group, the way a Facebook group lists its people: first everyone caring for Limicon (admins, caretakers and other roles), grouped by role, then a section with all members. Each person's roles show beside their name, on their profile and wherever their name appears.
 
@@ -356,7 +356,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| profiles | One row per person, linked to the auth account | name, photo, location, bio, extended bio, links, keywords, time zone, allow\_messages, show\_in\_directory, deactivated\_at |
+| profiles | One row per person, linked to the auth account | name, photo, location, bio, extended bio, links, keywords, time zone, allow\_messages, show\_in\_directory, show\_rsvps, show\_activity, music\_key, deactivated\_at |
 | admin\_roles | Named sets of admin privileges | key, name, privileges, built\_in |
 | admin\_permissions | Who holds which roles (several each) | profile, role, granted\_by, granted\_at |
 | admin\_user\_notes | Private notes admins keep about a person | profile, author, body, created\_at |
