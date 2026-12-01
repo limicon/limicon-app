@@ -59,7 +59,7 @@ Most pressing first.
 - **The calendar grant covers all of team@'s calendars.** A narrower scope, such as `calendar.app.created`, might cover what the sync needs; unconfirmed.
 - **The production Google sign-in secret sits on developers' machines** for local Google sign-in. A separate development client would keep it off them.
 - **The calendar refresh token expires after six months unused.** The sync calls Google only when something is queued, so a quiet off-season could break it until `calendar:connect` runs again.
-- **Member searches aren't rate limited.** Each one is a Claude API call paid by Limicon, so a member could run up the bill. A spend limit on the Claude Console key caps it.
+- **Member searches aren't rate limited,** by choice. Each one is a Claude API call paid by Limicon, so a member could run up the bill. Searches use a low-cost model, and only a spend limit set in the Claude Console caps the total.
 - **Postmark doesn't sign webhooks.** The plan is a password in the webhook's address, checked by the Worker.
 
 ## When adding something

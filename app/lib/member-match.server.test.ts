@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { describeCandidate, MATCH_FLOOR, MATCH_LIMIT, toMatches } from "./member-match.server";
+import { describeCandidate, MATCH_FLOOR, MATCH_LIMIT, matchMembers, MatchUnavailable, toMatches } from "./member-match.server";
 import type { MatchCandidate } from "./profiles.server";
 
 const candidate = (overrides: Partial<MatchCandidate> = {}): MatchCandidate => ({
@@ -36,5 +36,40 @@ describe("member matching", () => {
   test("shows at most the limit", () => {
     const many = Array.from({ length: MATCH_LIMIT + 5 }, () => candidate());
     expect(toMatches({ matches: many.map((m) => ({ memberId: m.id, percent: 50, reason: "" })) }, many)).toHaveLength(MATCH_LIMIT);
+  });
+});
+
+describe("asking Claude", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Answers the API call with `text`, and returns the request bodies sent. */
+  function answerWith(text: string, stop_reason = "end_turn") {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json({
+        id: "msg_test", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason, stop_sequence: null,
+        content: [{ type: "thinking", thinking: "", signature: "x" }, { type: "text", text }],
+        usage: { input_tokens: 1, output_tokens: 1 },
+      });
+    });
+    return bodies;
+  }
+
+  test("sends the profiles and search to the low-cost model, without fallbacks it doesn't take", async () => {
+    const ada = candidate();
+    const bodies = answerWith(JSON.stringify({ matches: [{ memberId: ada.id, percent: 90, reason: "Farms in Iowa." }] }));
+    expect(await matchMembers("test-key", "farmer in the Midwest", [ada])).toMatchObject([{ id: ada.id, percent: 90, reason: "Farms in Iowa." }]);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ model: "claude-haiku-5-5", output_config: { effort: "medium" } });
+    expect(bodies[0]).not.toHaveProperty("fallbacks");
+    expect(JSON.stringify(bodies[0])).toContain("farmer in the Midwest");
+  });
+
+  test("a declined search or a cut-off answer is unavailable, so the page matches words instead", async () => {
+    answerWith("", "refusal");
+    await expect(matchMembers("test-key", "farmer", [candidate()])).rejects.toBeInstanceOf(MatchUnavailable);
+    answerWith('{"matches": [{"memberId": "', "max_tokens");
+    await expect(matchMembers("test-key", "farmer", [candidate()])).rejects.toBeInstanceOf(MatchUnavailable);
   });
 });

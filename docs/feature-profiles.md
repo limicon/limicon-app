@@ -32,9 +32,9 @@ From the top:
 
 All members opens with one long **Find people** search bar and no list of keywords, which would grow too long to read. Members describe who or what they're looking for in their own words ("someone in the Midwest who is working on regenerative farming") or as a few keywords. The page then lists up to 20 members who fit, best match first, each with their picture, name, headline and location, a percentage match, and a sentence or two on why they fit. Members scoring under 20% are left out.
 
-`app/lib/member-match.server.ts` sends Claude (Opus 5.5, low effort, structured output) every listed member's profile except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100.
+`app/lib/member-match.server.ts` sends Claude (Haiku 5.5, the low-cost model, at medium effort with structured output) every listed member's profile except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100.
 
-Matching needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails, the search lists members whose name, headline or keywords contain the words, and says why.
+Members can search as often as they like. Matching needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails or declines a search, the search lists members whose name, headline or keywords contain the words, and says why.
 
 ## Privacy choices
 

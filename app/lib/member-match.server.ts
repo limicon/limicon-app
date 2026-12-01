@@ -5,7 +5,7 @@
  * profile goes to Anthropic: never emails, links or members who chose not to be listed.
  */
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
 import type { MatchCandidate } from "~/lib/profiles.server";
@@ -84,14 +84,12 @@ export async function matchMembers(apiKey: string, query: string, candidates: Ma
   if (candidates.length === 0) return [];
   const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
   try {
-    const response = await client.beta.messages.parse({
-      model: "claude-opus-5-5",
+    const response = await client.messages.parse({
+      // The low-cost model, since every search sends every listed profile. It has no server-side
+      // fallback, so a declined search becomes MatchUnavailable and the page matches words instead.
+      model: "claude-haiku-5-5",
       max_tokens: 16000,
-      // Matching is a reading task: low effort keeps the wait short without losing quality.
-      output_config: { effort: "low", format: betaZodOutputFormat(MatchOutput) },
-      // On a policy decline, the API retries on a fallback model in the same call.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      output_config: { effort: "medium", format: zodOutputFormat(MatchOutput) },
       system: SYSTEM,
       messages: [
         {
@@ -109,6 +107,8 @@ export async function matchMembers(apiKey: string, query: string, candidates: Ma
   } catch (error) {
     if (error instanceof MatchUnavailable) throw error;
     if (error instanceof Anthropic.APIError) throw new MatchUnavailable(`Claude API ${error.status}: ${error.message}`);
+    // The SDK's other errors, such as an answer cut off before its JSON ended.
+    if (error instanceof Anthropic.AnthropicError) throw new MatchUnavailable(error.message);
     throw error;
   }
 }
