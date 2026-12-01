@@ -1,13 +1,18 @@
 /**
  * The few Stripe API calls checkout needs (REG-6), over `fetch` so they run in the Worker:
- * creating a Checkout Session for an amount the app works out, reading one back, and checking a
- * webhook's signature. Stripe sees only the total and a line describing the ticket; tiers and
+ * creating a Checkout Session for an amount the app works out, reading one back, closing one, and
+ * checking a webhook's signature. Stripe sees only the total and a line describing the ticket; tiers and
  * prices live in the app.
  */
 
 const API = "https://api.stripe.com/v1";
 
-export class StripeError extends Error {}
+export class StripeError extends Error {
+  /** Stripe's HTTP status, when it answered. */
+  constructor(message: string, readonly status: number | null = null) {
+    super(message);
+  }
+}
 
 /** Stripe's form encoding, with nested keys such as `line_items[0][price_data][currency]`. */
 export function formEncode(params: Record<string, unknown>, prefix = ""): string[] {
@@ -33,7 +38,7 @@ async function call<T>(secretKey: string, method: "GET" | "POST", path: string, 
     body: method === "POST" && params ? formEncode(params).join("&") : undefined,
   });
   const body = (await response.json().catch(() => ({}))) as T & { error?: { message?: string } };
-  if (!response.ok) throw new StripeError(`Stripe ${response.status}: ${body.error?.message ?? "no message"}`);
+  if (!response.ok) throw new StripeError(`Stripe ${response.status}: ${body.error?.message ?? "no message"}`, response.status);
   return body;
 }
 
@@ -47,10 +52,13 @@ export type CheckoutSession = {
   metadata: Record<string, string> | null;
 };
 
-/** A hosted Checkout page for one ticket at `amountCents` (USD). `orderId` ties it back to the order. */
+/**
+ * A hosted Checkout page for one ticket at `amountCents` (USD). `orderId` ties it back to the
+ * order. It closes at `expiresAt`, at least 30 minutes away, or after Stripe's usual 24 hours.
+ */
 export function createCheckoutSession(
   secretKey: string,
-  args: { orderId: number; amountCents: number; description: string; email: string | null; successUrl: string; cancelUrl: string },
+  args: { orderId: number; amountCents: number; description: string; email: string | null; successUrl: string; cancelUrl: string; expiresAt?: Date },
 ): Promise<CheckoutSession> {
   return call<CheckoutSession>(
     secretKey,
@@ -65,6 +73,7 @@ export function createCheckoutSession(
       line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: args.amountCents, product_data: { name: args.description } } } },
       success_url: args.successUrl,
       cancel_url: args.cancelUrl,
+      expires_at: args.expiresAt && Math.floor(args.expiresAt.getTime() / 1000),
     },
   );
 }
@@ -72,6 +81,12 @@ export function createCheckoutSession(
 export function retrieveCheckoutSession(secretKey: string, sessionId: string): Promise<CheckoutSession> {
   if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return Promise.reject(new StripeError("Not a Checkout Session id"));
   return call<CheckoutSession>(secretKey, "GET", `/checkout/sessions/${sessionId}`);
+}
+
+/** Closes an open Checkout page so it can't be paid. Stripe refuses when it's already paid or closed. */
+export function expireCheckoutSession(secretKey: string, sessionId: string): Promise<CheckoutSession> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return Promise.reject(new StripeError("Not a Checkout Session id"));
+  return call<CheckoutSession>(secretKey, "POST", `/checkout/sessions/${sessionId}/expire`);
 }
 
 function hex(bytes: ArrayBuffer) {

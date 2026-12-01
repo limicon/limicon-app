@@ -224,8 +224,9 @@ describe("what members write", () => {
       await tx`insert into public.profile_links ${tx({ profile_id: ada, platform: "website", value: "example.org", position: 0 })}`;
       await tx`insert into public.profile_keywords ${tx({ profile_id: ada, kind: "skill", keyword: "Maths", key: "maths", position: 0 })}`;
       const logged = async () => Number((await tx`select coalesce(max(id), 0) as id from public.change_log`)[0]!.id);
+      // Only this transaction's changes: others using the database can commit theirs meanwhile.
       const since = async (id: number) =>
-        (await tx`select table_name, action from public.change_log where id > ${id} order by id`).map((r) => `${r.table_name} ${r.action}`);
+        (await tx`select table_name, action from public.change_log where id > ${id} and txid = txid_current() order by id`).map((r) => `${r.table_name} ${r.action}`);
       const profile = (await getProfileForEdit(tx, ada))!;
 
       let mark = await logged();

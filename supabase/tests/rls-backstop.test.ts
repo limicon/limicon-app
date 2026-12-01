@@ -90,6 +90,7 @@ describe("row-level security backstop", () => {
         insert into public.admin_user_notes (profile_id, author_id, body)
         values (${user!.id}, ${user!.id}, 'A note')
       `;
+      await tx`insert into public.discount_codes (edition_id, code, kind, value) values (${edition!.id}, 'RLS-TEST', 'percent', 50)`;
       await tx`
         insert into public.orders (edition_id, buyer_id, tier_id, status, amount_cents)
         values (${edition!.id}, ${user!.id}, ${tier!.id}, 'pending', 5000)

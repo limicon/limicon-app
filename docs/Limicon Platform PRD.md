@@ -364,9 +364,9 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | editions | One row per Limicon year | year, name, teaser, start and end with their time zones, image, about (rich text), start and end dates, registration\_open, calendar\_open |
 | edition\_links | External links for members per edition (MEM-2) | edition, label, url, sort order |
 | ticket\_tiers | Tiers per edition | edition, name, price, sort order |
-| discount\_codes | Admin-created codes | code, type (percent or amount), value, expires\_at, max\_uses, tier restriction |
-| orders | A purchase of one ticket, for the buyer; one paid or comp order per person per edition | edition, buyer, tier, status (pending, paid, comp or refunded), amount, stripe\_session\_id |
-| tickets | A person's registration for an edition | profile, edition, order, tier, amount\_paid, discount\_code, stripe\_session\_id, status, imported |
+| discount\_codes | Admin-created coupon codes per edition | edition, code, kind (percent or amount), value, max\_uses, active; expires\_at and tier restriction to come |
+| orders | A purchase of one ticket, for the buyer; one paid or comp order per person per edition | edition, buyer, tier, status (pending, paid, comp or refunded), amount, discount code and the amount it took off, stripe\_session\_id |
+| tickets | A person's registration for an edition | profile, edition, order (which holds the discount code), tier, amount\_paid, stripe\_session\_id, status, imported |
 | registration\_fields | The registration form's fields after the name, which admins edit | edition, key, kind (short, long, checkbox, headline or paragraph), label, help, required, link, sort order |
 | registration\_answers | Answers to registration questions, given before paying | profile, edition, question (a field's key), answer, answered\_at (when agreed, for agreements) |
 | contacts, contact\_tags | Migrated and mailing list contacts | email, name, source, tags |

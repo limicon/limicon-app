@@ -12,6 +12,7 @@ type Row = Record<string, unknown>;
 const KINDS: Record<string, { one: string; many: string; label: (row: Row, people: Map<string, string>) => string | null }> = {
   editions: { one: "event settings", many: "event settings", label: (r) => text(r.name) ?? `Limicon ${r.year}` },
   ticket_tiers: { one: "ticket tier", many: "ticket tiers", label: (r) => text(r.name) },
+  discount_codes: { one: "coupon code", many: "coupon codes", label: (r) => text(r.code) },
   orders: { one: "order", many: "orders", label: (r, p) => joined(text(r.status), person(r.buyer_id, p)) },
   tickets: { one: "ticket", many: "tickets", label: (r, p) => joined(text(r.status), person(r.profile_id, p)) },
   comp_invitations: { one: "comp ticket waiting for a sign-in", many: "comp tickets waiting for a sign-in", label: (r) => text(r.email) },

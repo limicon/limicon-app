@@ -3,6 +3,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { DiscountCodesSection } from "~/components/discount-codes-section";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RegistrationFields } from "~/components/registration-fields";
 import { RichTextEditor } from "~/components/rich-text-editor";
@@ -41,6 +42,8 @@ import {
   type CompInvitation,
   type CompOutcome,
 } from "~/lib/admin.server";
+import { checkDiscountCodeForm, type DiscountCodeErrors, type DiscountCodeInput } from "~/lib/discount-codes";
+import { addDiscountCode, deleteDiscountCode, listDiscountCodes, setDiscountCodeActive } from "~/lib/discount-codes.server";
 import { getEventDetails, saveEventDetails } from "~/lib/event.server";
 import { MEDIA_KEY } from "~/lib/media";
 import { blankRegistration } from "~/lib/registration-form";
@@ -67,13 +70,14 @@ async function currentEdition(context: Route.LoaderArgs["context"]) {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { services, edition } = await currentEdition(context);
   const db = services.db();
-  const [event, settings, links, tiers, fields, compInvitations] = await Promise.all([
+  const [event, settings, links, tiers, fields, compInvitations, discountCodes] = await Promise.all([
     getEventDetails(db, edition.id),
     getEditionSettings(db, edition.id),
     listMemberLinks(db, edition.id),
     listTiers(db, edition.id),
     getRegistrationFields(db, edition.id),
     listCompInvitations(db, edition.id),
+    listDiscountCodes(db, edition.id),
   ]);
   const zoned = (at: Date | null, zone: string | null) => (at && zone ? instantToZoned(at, zone) : { date: "", time: "" });
   const start = zoned(event.startsAt, event.startTimeZone);
@@ -100,6 +104,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tiers,
     fields,
     compInvitations,
+    discountCodes,
     saved: new URL(request.url).searchParams.get("saved"),
   };
 }
@@ -108,6 +113,7 @@ type ActionData =
   | { form: "event"; input: EventInput; about: RichDoc | null; errors: Partial<Record<keyof EventInput, string>> }
   | { form: "links"; input: MemberLink[]; errors: LinkErrors; message?: string }
   | { form: "tier"; tierId: number | null; input: TierInput; errors: Partial<Record<keyof TierInput, string>> }
+  | { form: "coupon"; input: DiscountCodeInput; errors: DiscountCodeErrors }
   | { form: "comp"; input: string; error: string }
   | { form: "comp-done"; results: { email: string; outcome: CompOutcome }[]; invalid: string[] }
   | { form: "problem"; message: string };
@@ -200,6 +206,34 @@ export async function action({ request, context }: Route.ActionArgs) {
     throw redirect("/admin/settings?saved=tier-deleted");
   }
 
+  if (intent === "add-coupon") {
+    const result = checkDiscountCodeForm(form);
+    if (!result.ok) return data<ActionData>({ form: "coupon", input: result.input, errors: result.errors }, { status: 400 });
+    if ((await addDiscountCode(db, edition.id, result.values)) === "duplicate") {
+      const input: DiscountCodeInput = {
+        code: result.values.code,
+        amount: String(form.get("amount")),
+        kind: result.values.kind,
+        limited: result.values.maxUses !== null,
+        maxUses: String(form.get("maxUses") ?? ""),
+      };
+      return data<ActionData>({ form: "coupon", input, errors: { code: "There's already a coupon with this code." } }, { status: 400 });
+    }
+    throw redirect("/admin/settings?saved=coupon-added");
+  }
+
+  if (intent === "coupon-on" || intent === "coupon-off") {
+    await setDiscountCodeActive(db, edition.id, Number(form.get("codeId")), intent === "coupon-on");
+    throw redirect(`/admin/settings?saved=${intent}`);
+  }
+
+  if (intent === "delete-coupon") {
+    if (!(await deleteDiscountCode(db, edition.id, Number(form.get("codeId"))))) {
+      return data<ActionData>({ form: "problem", message: "Someone has started checkout with that coupon, so it stays for the record. You can turn it off instead." }, { status: 409 });
+    }
+    throw redirect("/admin/settings?saved=coupon-deleted");
+  }
+
   throw data("Unknown action", { status: 400 });
 }
 
@@ -212,6 +246,10 @@ const savedMessages: Record<string, string> = {
   "tier-added": "Tier added.",
   "tier-saved": "Tier saved.",
   "tier-deleted": "Tier removed.",
+  "coupon-added": "Coupon code added. Buyers can use it now.",
+  "coupon-on": "Coupon code turned on.",
+  "coupon-off": "Coupon code turned off. Anyone already on Stripe's payment page can still finish paying with it.",
+  "coupon-deleted": "Coupon code removed.",
 };
 
 export default function AdminSettings({ loaderData, actionData }: Route.ComponentProps) {
@@ -221,7 +259,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
   return (
     <>
       <PageHeading title="Settings">
-        <p>Limicon {year}: the event as the public sees it, tickets and the registration form, ticket tiers, the registration and calendar switches, and member links.</p>
+        <p>Limicon {year}: the event as the public sees it, tickets and the registration form, ticket tiers, coupon codes, the registration and calendar switches, and member links.</p>
       </PageHeading>
       {saved && savedMessages[saved] && !actionData && <Notice>{savedMessages[saved]}</Notice>}
       {actionData?.form === "problem" && <Notice tone="problem">{actionData.message}</Notice>}
@@ -298,6 +336,8 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </li>
         </ul>
       </section>
+
+      <DiscountCodesSection codes={loaderData.discountCodes} problem={actionData?.form === "coupon" ? actionData : null} busy={busy} />
 
       <Form method="post" className={`${card} mt-10 grid gap-4`} key={JSON.stringify(settings)}>
         <input type="hidden" name="intent" value="settings" />
