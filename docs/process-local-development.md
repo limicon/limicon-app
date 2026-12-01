@@ -29,6 +29,8 @@ The Supabase CLI and Wrangler (Cloudflare's tool) come with the project's packag
 | `npm test` | Runs the tests. The database tests need the local Supabase running. |
 | `npm run test:e2e` | Builds the app and runs the Playwright tests in `e2e/` against it in Chromium, at http://localhost:4173. Starts the local Supabase if it isn't running, and stops it afterwards. Run `npx playwright install chromium` once first. |
 
+Run one e2e suite at a time in a folder. Every run there shares `build/`, `test-results/` and port 4173, and locally Playwright reuses a server already on that port. An overlapping run can replace the files another run's server is using, so pages show but don't respond to clicks, or remove its traces. First check that `lsof -nP -iTCP:4173 -sTCP:LISTEN` prints nothing, and that no other agent is building or testing there.
+
 `npx supabase status` lists the local addresses, including Mailpit, which catches every email the local Supabase sends, at http://127.0.0.1:54374. Every local port sits 50 above Supabase's default, so limicon's stack can run alongside another project's local Supabase.
 
 Studio, Supabase's database browser, is off in `supabase/config.toml`. It's the heaviest local service, and when it misses its health check `supabase start` stops everything. To use it, set `enabled = true` under `[studio]` and restart; it then runs at http://127.0.0.1:54373.

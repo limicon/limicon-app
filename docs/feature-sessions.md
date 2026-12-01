@@ -2,7 +2,7 @@
 
 How sessions sit in time: times and time zones, the session lifecycle, repeating sessions, and RSVPs. [`feature-calendaring.md`](feature-calendaring.md) covers getting sessions onto members' own calendars. The session form's fields and what hosts and admins may do are in the PRD: [Session form fields](Limicon%20Platform%20PRD.md#session-form-fields) and requirements SES-1 to SES-10 and CAL-1 to CAL-10.
 
-Status: draft, 2026-11-20. Built: hosting (host guidelines, the session editor with drafts, publishing and co-hosts, each host's list of sessions, in `app/routes/members/host*.tsx`), and the schedule's list, 3 Day and Monthly views with session pages, RSVPs, the waitlist and My Schedule (`app/routes/members/schedule*.tsx`). Also repeating sessions and the About preview on schedule cards. Not yet: Duplicate.
+Status: draft, 2026-11-30. Built: hosting (host guidelines, the session editor with drafts, publishing and co-hosts, each host's list of sessions, in `app/routes/members/host*.tsx`), and the schedule's list, 3 Day and Monthly views with session pages, RSVPs, the waitlist and My Schedule (`app/routes/members/schedule*.tsx`). Also repeating sessions, session photos, hosts' drafts and RSVP tools on Hosting, and the Host Feedback and Harvest forms. Not yet: Duplicate.
 
 ## Times and time zones
 
