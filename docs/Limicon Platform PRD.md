@@ -121,7 +121,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **AUTH-2** Sessions persist for at least 30 days on a device so members stay signed in.
 - **AUTH-3** One account per person. Accounts persist across years and keep their history.
 - **AUTH-4** Members can reset access themselves and delete their account.
-- **AUTH-5** Access beyond membership comes from roles: a name and a set of privileges, which admins define in the console. A person may hold several roles, and their privileges add up. All admins hold the built-in Admin role. Admins can give anyone any role, including Admin, but can only remove admin status from themselves. A person's roles show beside their name.
+- **AUTH-5** Access beyond membership comes from roles: a name and a set of privileges, which admins define in the console. A person may hold several roles, and their privileges add up. All admins hold the built-in Admin role. Admins can give anyone any role, including Admin, but can only remove admin status from themselves. Removing anyone from a role needs a short reason, kept with who removed whom and when for admins to read. A person's roles show beside their name.
 
 ### Registration and ticketing
 
