@@ -1,4 +1,6 @@
 import type { Db } from "~/lib/db.server";
+import { isCurrentMember } from "~/lib/profiles.server";
+import type { Attendee } from "~/lib/rsvps";
 
 export type RsvpStatus = "registered" | "waitlisted";
 
@@ -121,4 +123,46 @@ export async function getRsvpSummary(sql: Db, sessionId: string, userId: string)
     waitlistEnabled: row?.waitlistEnabled ?? false,
     mine: row?.mine ?? null,
   };
+}
+
+/** Whether the member hosts or co-hosts the session. */
+async function isHost(sql: Db, sessionId: string, userId: string): Promise<boolean> {
+  if (!UUID.test(sessionId)) return false;
+  const rows = await sql`select 1 from public.session_hosts where session_id = ${sessionId} and profile_id = ${userId}`;
+  return rows.length > 0;
+}
+
+/**
+ * Everyone who RSVPed to a session, earliest first, for its hosts and co-hosts; null for anyone
+ * else. Never includes emails.
+ */
+export async function listAttendees(sql: Db, args: { sessionId: string; userId: string }): Promise<Attendee[] | null> {
+  const { sessionId, userId } = args;
+  if (!(await isHost(sql, sessionId, userId))) return null;
+  return sql<Attendee[]>`
+    select p.id, coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'A Limicon member') as name,
+           r.status, (${sql.unsafe(isCurrentMember("p"))}) as "hasProfile"
+    from public.session_rsvps r
+    join public.profiles p on p.id = r.profile_id
+    where r.session_id = ${sessionId}
+    order by r.created_at, name
+  `;
+}
+
+/**
+ * The sign-in emails of the members going to a session, for its hosts and co-hosts to write to;
+ * null for anyone else. Leaves out the waitlist and deactivated accounts.
+ */
+export async function listAttendeeEmails(sql: Db, args: { sessionId: string; userId: string }): Promise<string[] | null> {
+  const { sessionId, userId } = args;
+  if (!(await isHost(sql, sessionId, userId))) return null;
+  const rows = await sql<{ email: string }[]>`
+    select u.email
+    from public.session_rsvps r
+    join public.profiles p on p.id = r.profile_id
+    join auth.users u on u.id = p.id
+    where r.session_id = ${sessionId} and r.status = 'registered' and p.deactivated_at is null and u.email <> ''
+    order by r.created_at, u.email
+  `;
+  return rows.map((row) => row.email);
 }

@@ -76,7 +76,6 @@ export async function getEditableSession(
            s.image_key as "imageKey", s.session_types as "sessionTypes", s.experience,
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.meeting_link as "meetingLink", s.city, s.venue_note as "venueNote",
-           s.max_participants as "maxParticipants", s.waitlist_enabled as "waitlistEnabled",
            s.privacy, s.ai_assistant_allowed as "aiAssistantAllowed", s.ai_permissions as "aiPermissions",
            (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1) as "hostId",
            array(
@@ -122,12 +121,12 @@ export async function createSession(
         insert into public.sessions (
           edition_id, created_by, published, title, description, description_doc, intention, image_key, theme, session_types,
           experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
-          max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id
+          privacy, ai_assistant_allowed, ai_permissions, series_id
         ) values (
           ${editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey}, ${v.theme},
           ${v.sessionTypes}::text[], ${v.experience}::text[], ${startsAt}, ${endsAt},
-          ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote}, ${v.maxParticipants},
-          ${v.waitlistEnabled}, ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}
+          ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
+          ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}
         )
         returning id
       `;
@@ -157,7 +156,10 @@ export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: 
   `;
 }
 
-/** Saves a session's fields and whether it's published. Callers check permission first. */
+/**
+ * Saves a session's fields and whether it's published. The form has no participant limit, so a
+ * limit and waitlist already on the session stay as they are. Callers check permission first.
+ */
 export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean) {
   const v = values;
   await sql.begin(async (tx) => {
@@ -176,7 +178,6 @@ async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publi
       session_types = ${v.sessionTypes}::text[], experience = ${v.experience}::text[],
       starts_at = ${v.startsAt}, ends_at = ${v.endsAt}, time_zone = ${v.timeZone},
       meeting_link = ${v.meetingLink}, city = ${v.city}, venue_note = ${v.venueNote},
-      max_participants = ${v.maxParticipants}, waitlist_enabled = ${v.waitlistEnabled},
       privacy = ${v.privacy}, ai_assistant_allowed = ${v.aiAssistantAllowed},
       ai_permissions = ${v.aiPermissions}::text[], updated_at = now()
     where id = ${sessionId}

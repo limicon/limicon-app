@@ -50,7 +50,10 @@ export type ScheduledSession = {
 export type SessionDetails = ScheduledSession & {
   intention: string | null;
   experience: string[];
+  /** Only for members going to it or hosting it; null for anyone else. */
   meetingLink: string | null;
+  /** Whether the host has added a meeting link, for members who can't see it yet. */
+  hasMeetingLink: boolean;
   venueNote: string | null;
   maxParticipants: number | null;
   privacy: "private" | "participants" | "members" | "public";
@@ -132,7 +135,10 @@ export async function listScheduledSessions(
   `;
 }
 
-/** A published session in the edition, for its page; null if there's no such session. */
+/**
+ * A published session in the edition, for its page; null if there's no such session. Its meeting
+ * link is left out unless the viewer is going to it or hosts it.
+ */
 export async function getSessionDetails(
   sql: Db,
   sessionId: string,
@@ -151,7 +157,9 @@ export async function getSessionDetails(
              from public.session_hosts h join public.profiles p on p.id = h.profile_id
              where h.session_id = s.id
            ), '{}') as hosts,
-           s.description, s.description_doc as "descriptionDoc", s.intention, s.experience, s.meeting_link as "meetingLink",
+           s.description, s.description_doc as "descriptionDoc", s.intention, s.experience,
+           case when hosting.profile_id is not null or mine.status = 'registered' then s.meeting_link end as "meetingLink",
+           s.meeting_link is not null as "hasMeetingLink",
            s.venue_note as "venueNote", s.max_participants as "maxParticipants", s.privacy,
            exists (
              select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewerId}

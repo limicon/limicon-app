@@ -26,6 +26,10 @@ Host Feedback and Harvest share one layout: forms to complete, then submitted fo
 
 Members' edited and deleted posts, comments, feedback, harvests, answers and profile details stay in the admins' Archive, in full and read-only. Sent voice notes stay in storage. Add triggers for any new table of members' writing. Tests that insert an edition use a year of their own: `editions.year` is unique, so test files sharing one wait on each other.
 
+## 2026-11-30 | Lauren (with Opus 5.5) | Meeting links need an RSVP; hosts see and email their RSVPs
+
+Session pages send the meeting link only to members with a place and hosts; from 15 minutes before the start, RSVP and Join does both. Hosts can view RSVPs and email everyone going in BCC, which shows hosts their addresses. Published sessions can't be edited by hosts once ended. The form has no participant limit, and existing limits stay.
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Member matching uses Claude Haiku 5.5
 
 Every search sends all listed profiles, so member matching uses the low-cost model, with no limit on how often members search. It can't fall back to another model, so a declined search matches words instead. Prompts over 100,000 tokens cost five times the rate.

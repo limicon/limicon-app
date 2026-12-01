@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { dayHeading, dayKey, fullTimeRange, timeRange, zoneAbbreviation } from "./format-time";
+import { dayHeading, dayKey, fullTimeRange, plainGmt, timeRange, zoneAbbreviation } from "./format-time";
 
 const start = new Date("2027-03-17T16:00:00Z");
 const end = new Date("2027-03-17T17:30:00Z");
@@ -25,6 +25,12 @@ describe("session times for a viewer", () => {
 
   test("give the full date and zone for a session's page", () => {
     expect(fullTimeRange(start, end, "America/Toronto")).toMatch(/Wednesday, March 17.*12:00.*1:30\sPM EDT/);
+  });
+
+  test("say GMT however the browser names it, and leave other offsets alone", () => {
+    expect(plainGmt("4:00 – 5:30 PM GMT+0")).toBe("4:00 – 5:30 PM GMT");
+    for (const name of ["GMT", "GMT+1", "GMT+05:30", "GMT+0:30"]) expect(plainGmt(name)).toBe(name);
+    expect(zoneAbbreviation("Europe/London", start)).toBe("GMT");
   });
 
   test("name the zone as it is at that moment", () => {

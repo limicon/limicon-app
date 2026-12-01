@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
-import { cancelRsvp, getRsvpSummary, rsvp } from "./rsvps.server";
+import { cancelRsvp, getRsvpSummary, listAttendeeEmails, listAttendees, rsvp } from "./rsvps.server";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -98,6 +98,43 @@ describe("cancelRsvp", () => {
       await cancelRsvp(tx, { sessionId, userId: second });
 
       expect(await getRsvpSummary(tx, sessionId, third)).toMatchObject({ registered: 1, waitlisted: 1, mine: "waitlisted" });
+    });
+  });
+});
+
+describe("a session's attendees", () => {
+  test("are listed for its hosts, with emails only for active accounts that have a place", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const sessionId = await session(tx, { capacity: 2, waitlist: true });
+      const host = await account(tx);
+      await tx`insert into public.session_hosts (session_id, profile_id, role) values (${sessionId}, ${host}, 'co-host')`;
+      const [going, deactivated, waiting] = [await account(tx), await account(tx), await account(tx)];
+      await tx`update public.profiles set deactivated_at = now() where id = ${deactivated}`;
+      for (const [i, userId] of [going, deactivated, waiting].entries()) {
+        await rsvp(tx, { sessionId, userId });
+        await tx`update public.session_rsvps set created_at = now() + ${`${i} seconds`}::interval where profile_id = ${userId}`;
+      }
+
+      const attendees = await listAttendees(tx, { sessionId, userId: host });
+      expect(attendees?.map((person) => [person.id, person.status])).toEqual([
+        [going, "registered"],
+        [deactivated, "registered"],
+        [waiting, "waitlisted"],
+      ]);
+      expect(attendees?.[1]?.hasProfile).toBe(false);
+      const [user] = await tx<{ email: string }[]>`select email from auth.users where id = ${going}`;
+      expect(await listAttendeeEmails(tx, { sessionId, userId: host })).toEqual([user!.email]);
+    });
+  });
+
+  test("are kept from everyone else, including members who are going", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const [sessionId, going] = [await session(tx), await account(tx)];
+      await rsvp(tx, { sessionId, userId: going });
+      for (const args of [{ sessionId, userId: going }, { sessionId: "not-a-session", userId: going }]) {
+        expect(await listAttendees(tx, args)).toBeNull();
+        expect(await listAttendeeEmails(tx, args)).toBeNull();
+      }
     });
   });
 });

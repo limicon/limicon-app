@@ -3,6 +3,7 @@ import { Form, Link, redirect } from "react-router";
 
 import { HostGuidelines } from "~/content/host-guidelines";
 import { servicesContext } from "~/context";
+import { plainGmt } from "~/lib/format-time";
 import { acceptGuidelines, hasAcceptedGuidelines, listHostedSessions } from "~/lib/sessions.server";
 import type { Route } from "./+types/host";
 
@@ -19,7 +20,12 @@ export async function loader({ context }: Route.LoaderArgs) {
   return {
     year: edition.year,
     accepted,
-    sessions: accepted ? await listHostedSessions(services.db(), userId, edition.id) : [],
+    sessions: accepted
+      ? (await listHostedSessions(services.db(), userId, edition.id)).map((session) => ({
+          ...session,
+          ended: session.published && session.endsAt !== null && new Date(session.endsAt).getTime() <= Date.now(),
+        }))
+      : [],
   };
 }
 
@@ -84,12 +90,17 @@ function YourSessions({ sessions }: { sessions: Route.ComponentProps["loaderData
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold">Host a session</h1>
-        <Link
-          to="/members/host/new"
-          className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]"
-        >
-          Host a new session
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/members/host/guidelines" target="_blank" className="underline">
+            View Host Guidelines<span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+          <Link
+            to="/members/host/new"
+            className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]"
+          >
+            Host a new session
+          </Link>
+        </div>
       </div>
       <h2 className="mt-8 text-xl font-semibold">Your sessions</h2>
       {sessions.length === 0 ? (
@@ -99,7 +110,8 @@ function YourSessions({ sessions }: { sessions: Route.ComponentProps["loaderData
           {sessions.map((session) => (
             <li key={session.id}>
               <Link
-                to={`/members/host/${session.id}`}
+                // An ended session can't be edited, so its link opens its page.
+                to={session.ended ? `/members/schedule/${session.id}` : `/members/host/${session.id}`}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[#C9DADC] bg-white p-4 hover:border-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3]"
               >
                 <span className="min-w-0 flex-1">
@@ -114,18 +126,13 @@ function YourSessions({ sessions }: { sessions: Route.ComponentProps["loaderData
                     session.published ? "bg-[#CDEBE3] text-[#0F4A3C]" : "bg-[#F9DCBD] text-[#5A3612]"
                   }`}
                 >
-                  {session.published ? "On the calendar" : "Draft"}
+                  {session.ended ? "Finished" : session.published ? "On the calendar" : "Draft"}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-8 text-sm">
-        <Link to="/members/host/guidelines" className="underline">
-          Read the host guidelines again
-        </Link>
-      </p>
     </>
   );
 }
@@ -141,5 +148,5 @@ function sessionTime(start: Date, end: Date, timeZone: string) {
     minute: "2-digit",
     timeZoneName: "short",
   });
-  return format.formatRange(new Date(start), new Date(end));
+  return plainGmt(format.formatRange(new Date(start), new Date(end)));
 }

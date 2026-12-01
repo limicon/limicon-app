@@ -140,6 +140,25 @@ describe("getSessionDetails", () => {
     });
   });
 
+  test("gives the meeting link only to members going to the session and its hosts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { editionId, host, coHost, ids } = await setUp(tx);
+      await tx`update public.sessions set meeting_link = 'https://zoom.us/j/1' where id = ${ids.later}`;
+      const link = async (viewer: string) => {
+        const session = await getSessionDetails(tx, ids.later, editionId, viewer);
+        expect(session?.hasMeetingLink).toBe(true);
+        return session?.meetingLink;
+      };
+
+      expect(await link(host)).toBe("https://zoom.us/j/1");
+      expect(await link(coHost)).toBeNull();
+      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${ids.later}, ${coHost}, 'waitlisted')`;
+      expect(await link(coHost)).toBeNull();
+      await tx`update public.session_rsvps set status = 'registered' where session_id = ${ids.later}`;
+      expect(await link(coHost)).toBe("https://zoom.us/j/1");
+    });
+  });
+
   test("hides drafts, other editions' sessions and ids that aren't sessions", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, host, ids } = await setUp(tx);

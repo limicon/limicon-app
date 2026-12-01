@@ -27,7 +27,15 @@ export async function getViewerZone(sql: Db, userId: string, cookieHeader: strin
   return { zone: FALLBACK_ZONE, source: "fallback" };
 }
 
-/** Saves the zone a member picked, so their times follow them to every device. */
-export async function setOwnTimeZone(sql: Db, userId: string, zone: string) {
+/** The zone a member picked in Settings, or null when their times follow their browser's. */
+export async function getOwnTimeZone(sql: Db, userId: string): Promise<string | null> {
+  const [profile] = await sql<{ timeZone: string | null }[]>`
+    select time_zone as "timeZone" from public.profiles where id = ${userId}
+  `;
+  return profile?.timeZone ?? null;
+}
+
+/** Saves the zone a member picked, so it follows them to every device, or null to follow their browser's. */
+export async function setOwnTimeZone(sql: Db, userId: string, zone: string | null) {
   await sql`update public.profiles set time_zone = ${zone}, updated_at = now() where id = ${userId}`;
 }

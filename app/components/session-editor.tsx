@@ -125,7 +125,6 @@ export function SessionEditor({
   const [experience, setExperience] = useState(initial.experience);
   const [recorded, setRecorded] = useState(initial.recorded);
   const [aiAllowed, setAiAllowed] = useState(initial.aiAllowed);
-  const [maxParticipants, setMaxParticipants] = useState(initial.maxParticipants);
   const [timeZone, setTimeZone] = useState(initial.timeZone);
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start);
@@ -296,25 +295,6 @@ export function SessionEditor({
             <FieldError id="meetingLink-error" message={errors.meetingLink} />
           </div>
         )}
-      </Fieldset>
-
-      <Fieldset legend="Who can join">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="maxParticipants" className="block font-medium">Maximum participants <span className="font-normal">(optional)</span></label>
-            <input
-              id="maxParticipants" name="maxParticipants" type="number" inputMode="numeric" min={1} value={maxParticipants}
-              onChange={(e) => setMaxParticipants(e.target.value)} placeholder="No limit" className={`mt-1 ${input}`} {...errorProps("maxParticipants", errors)}
-            />
-            <FieldError id="maxParticipants-error" message={errors.maxParticipants} />
-          </div>
-          {maxParticipants && (
-            <label className="flex items-center gap-3 self-end pb-2">
-              <input type="checkbox" name="waitlist" defaultChecked={initial.waitlist} className="size-4" />
-              <span className="font-medium">Keep a waitlist when it's full</span>
-            </label>
-          )}
-        </div>
       </Fieldset>
 
       <Fieldset legend="Recording">

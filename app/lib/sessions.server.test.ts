@@ -46,11 +46,16 @@ async function setUp(tx: Db) {
   };
 }
 
+/** A limit of one with a waitlist, which sessions can have but the form doesn't set. */
+async function limitToOne(tx: Db, sessionId: string) {
+  await tx`update public.sessions set max_participants = 1, waitlist_enabled = true where id = ${sessionId}`;
+}
+
 const form: SessionFormInput = {
   title: "Thresholds and transitions", description: "", intention: "", imageKey: "3f2a1b4c-0000-4000-8000-000000000001.webp", theme: "Personal Growth and Inner Work",
   sessionTypes: ["dialog", "fun"], experience: ["kid_friendly"], date: "2027-03-17", start: "12:00",
   lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "https://zoom.us/j/1", city: "", venueNote: "",
-  maxParticipants: "", waitlist: false, recorded: "no", recordingAudience: "", aiAllowed: "yes",
+  recorded: "no", recordingAudience: "", aiAllowed: "yes",
   aiPermissions: ["transcription"], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
 };
 
@@ -130,11 +135,12 @@ describe("sessions", () => {
   test("taking an upcoming session off the calendar uninvites its RSVPs, and saving a draft keeps a kept draft's", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, ada, editionId } = await setUp(tx);
-      const id = await createSession(tx, { userId: host, editionId, values: values({ maxParticipants: "1", waitlist: true }), publish: true });
+      const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
+      await limitToOne(tx, id);
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'registered')`;
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${ada}, 'waitlisted')`;
 
-      await updateSession(tx, id, values({ maxParticipants: "1", waitlist: true }), false);
+      await updateSession(tx, id, values(), false);
       expect(await getEditableSession(tx, id, { userId: host, isAdmin: false })).toMatchObject({ published: false });
       expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(0);
 
@@ -150,12 +156,13 @@ describe("sessions", () => {
   test("co-hosts are saved and changed with the session, and their RSVPs give way to the waitlist", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, ada, grace, editionId } = await setUp(tx);
-      const id = await createSession(tx, { userId: host, editionId, values: values({ maxParticipants: "1", waitlist: true }), publish: true });
+      const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
+      await limitToOne(tx, id);
       await tx`insert into public.session_rsvps (session_id, profile_id, status, created_at) values (${id}, ${ada}, 'registered', now() - interval '1 minute')`;
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'waitlisted')`;
 
       const coHosts = (ids: string[]) => ids.map((personId) => ({ id: personId, name: "" }));
-      await updateSession(tx, id, values({ maxParticipants: "1", waitlist: true, coHosts: coHosts([ada, grace, host]) }), true);
+      await updateSession(tx, id, values({ coHosts: coHosts([ada, grace, host]) }), true);
       const saved = await getEditableSession(tx, id, { userId: grace, isAdmin: false });
       expect(saved?.hostId).toBe(host);
       expect(saved?.coHosts).toEqual([
@@ -164,6 +171,10 @@ describe("sessions", () => {
       ]);
       const rsvps = await tx<{ profile_id: string; status: string }[]>`select profile_id, status from public.session_rsvps where session_id = ${id}`;
       expect(rsvps).toEqual([{ profile_id: other, status: "registered" }]);
+      // Saving the form, which has no limit, keeps the session's own.
+      expect(await tx`select max_participants, waitlist_enabled from public.sessions where id = ${id}`).toEqual([
+        { max_participants: 1, waitlist_enabled: true },
+      ]);
 
       await updateSession(tx, id, values({ coHosts: coHosts([grace]) }), true);
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))?.coHosts.map((p) => p.name)).toEqual(["Grace Hopper"]);

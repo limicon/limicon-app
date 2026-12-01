@@ -87,8 +87,6 @@ export type SessionFormInput = {
   meetingLink: string;
   city: string;
   venueNote: string;
-  maxParticipants: string;
-  waitlist: boolean;
   recorded: string;
   recordingAudience: string;
   aiAllowed: string;
@@ -130,8 +128,6 @@ export type SessionValues = {
   meetingLink: string | null;
   city: string | null;
   venueNote: string | null;
-  maxParticipants: number | null;
-  waitlistEnabled: boolean;
   privacy: "private" | "participants" | "members" | "public";
   aiAssistantAllowed: boolean;
   aiPermissions: string[];
@@ -180,8 +176,6 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
     meetingLink: text("meetingLink"),
     city: text("city"),
     venueNote: text("venueNote"),
-    maxParticipants: text("maxParticipants"),
-    waitlist: text("waitlist") === "on",
     recorded: text("recorded"),
     recordingAudience: text("recordingAudience"),
     aiAllowed: text("aiAllowed"),
@@ -284,16 +278,6 @@ export function checkSessionForm(
     }
   }
 
-  // Capacity.
-  let maxParticipants: number | null = null;
-  if (input.maxParticipants) {
-    if (!/^\d+$/.test(input.maxParticipants) || Number(input.maxParticipants) < 1) {
-      errors.maxParticipants = "Enter a whole number, or leave it blank for no limit.";
-    } else {
-      maxParticipants = Number(input.maxParticipants);
-    }
-  }
-
   // Recording.
   let privacy: SessionValues["privacy"] = "members";
   if (input.recorded === "no") privacy = "private";
@@ -337,8 +321,6 @@ export function checkSessionForm(
       meetingLink,
       city: inPerson ? input.city || null : null,
       venueNote: inPerson ? input.venueNote || null : null,
-      maxParticipants,
-      waitlistEnabled: maxParticipants !== null && input.waitlist,
       privacy,
       aiAssistantAllowed: aiAllowed,
       aiPermissions: aiAllowed ? input.aiPermissions : [],
@@ -478,8 +460,6 @@ export function sessionToFormInput(session: Omit<SessionValues, "repeats"> & { c
     meetingLink: session.meetingLink ?? "",
     city: session.city ?? "",
     venueNote: session.venueNote ?? "",
-    maxParticipants: session.maxParticipants === null ? "" : String(session.maxParticipants),
-    waitlist: session.waitlistEnabled,
     recorded: session.privacy === "private" ? "no" : "yes",
     recordingAudience: session.privacy === "private" ? "" : session.privacy,
     aiAllowed: session.aiAssistantAllowed ? "yes" : "no",

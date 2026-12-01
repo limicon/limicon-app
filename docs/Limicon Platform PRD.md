@@ -187,7 +187,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 
 - **SES-1** Registered members open the Host a Session form from the Members area.
 - **SES-2** Before the form unlocks, the host must open the host guidelines, scroll to the end and click to accept them. The acceptance is stored with a timestamp. Hosts accept once per edition.
-- **SES-3** Hosts can save a draft, publish, edit and delete their own sessions. There is no approval step and no limit on the number of sessions.
+- **SES-3** Hosts can save a draft, publish, edit and delete their own sessions, until a published session ends. There is no approval step and no limit on the number of sessions.
 - **SES-4** Published sessions appear on the calendar immediately. Admins can unpublish or edit any session.
 - **SES-5** Hosts can add co-hosts who are registered members.
 - **SES-6** Publishing requires a title, theme, at least one session type, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.
@@ -201,9 +201,9 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **CAL-1** Three views: three-day, month and chronological list. Each member's last-picked view is their default, and the admin console counts how many members use each.
 - **CAL-2** Filter and search by day, week, theme, session type and keyword.
 - **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Theme is a filter.
-- **CAL-3** Times display in the viewer's time zone, with a selector to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
+- **CAL-3** Times display in the viewer's time zone, with a selector in their Settings to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
 - **CAL-4** Any create, edit or cancel shows on every open calendar within 10 seconds, without a page reload. Open calendar pages check for changes every 10 seconds while they're visible, and reload their data when something changed.
-- **CAL-5** Members RSVP and cancel an RSVP in one click. An optional capacity and waitlist apply when a host sets them.
+- **CAL-5** Members RSVP and cancel an RSVP in one click. The host form sets no participant limit; a session that has one keeps its capacity and waitlist. An online session's meeting link shows only to members with a place and its hosts. From 15 minutes before the start, RSVPing also opens it. Hosts can see who RSVPed, with links to their profiles, and start an email to everyone going, in BCC.
 - **CAL-6** Reminders before a session come from the member's own calendar, once the session is on it (CAL-8), with the notification settings they already use there. Limicon doesn't send its own reminder emails.
 - **CAL-7** My Schedule lists the sessions a member joined and updates the moment they RSVP.
 - **CAL-8** Members subscribe to My Schedule through an ICS feed and add single sessions to Google, Apple or Outlook calendars.
@@ -211,7 +211,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **CAL-10** Session detail pages show:
   - description, theme and format
   - host and time
-  - the meeting link, to members only
+  - the meeting link, to members with a place and the hosts only
   - the privacy option and RSVP count
 
 ### Notifications
@@ -277,9 +277,7 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 | Date | Date picker | Yes to publish | Within the event window set by admins |
 | Start time and length | Time picker and minutes | Yes to publish | 15 minutes to 12 hours, so a session can run past midnight. Entered in the host's time zone, stored in UTC; the end is the start plus the length |
 | Time zone | Select | Yes | Defaults to the host's browser time zone |
-| Meeting link | URL | No | Shown to signed-in members only. Warn on invalid or non-https links |
-| Maximum participants | Number | No | Blank means unlimited |
-| Waitlist when full | Checkbox | No | Default off; offered only with a maximum |
+| Meeting link | URL | No | Shown only to members with a place and the hosts. Warn on invalid or non-https links |
 | Meeting recorded | Yes or No | Yes to publish | Yes asks who the recording is shared with: session participants only, this edition's Limicon members, or public. No stores the session as private |
 | AI Assistant consent | Select and checkboxes | Yes | See AI and privacy |
 | Co-hosts | Member search | No | Registered members only |
@@ -392,7 +390,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 **Rules**
 
 - Server code checks every read and write against the member's role and editions, so a member reads only what those allow. Row-level security is enabled on every table with no policies, which blocks every other route to the data.
-- The meeting link is hidden from Public visitors and from accounts without a ticket for the edition.
+- The meeting link is sent only to members with a place at the session and its hosts.
 - Session times are stored in UTC with the session's time zone.
 - Deleting an account anonymizes its messages and removes personal fields.
 

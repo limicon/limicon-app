@@ -5,11 +5,13 @@ import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refres
 import { TypeLabels } from "~/components/type-label";
 import { servicesContext } from "~/context";
 import { fullTimeRange, zoneName } from "~/lib/format-time";
-import { RsvpButton } from "~/components/rsvp-button";
+import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
 import { SeriesBadge } from "~/components/series-badge";
-import { cancelRsvp, getRsvpSummary, rsvp } from "~/lib/rsvps.server";
-import { getSessionDetails, scheduleVersion } from "~/lib/schedule.server";
+import { useNow } from "~/components/use-now";
+import { canJoinNow } from "~/lib/rsvps";
+import { cancelRsvp, getRsvpSummary, rsvp, type RsvpSummary } from "~/lib/rsvps.server";
+import { getSessionDetails, scheduleVersion, type SessionDetails } from "~/lib/schedule.server";
 import { listOtherDates } from "~/lib/sessions.server";
 import { EXPERIENCE, RECORDING_AUDIENCES } from "~/lib/session-form";
 import { sessionColor } from "~/lib/type-colors";
@@ -34,10 +36,13 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     listOtherDates(db, params.sessionId, true),
   ]);
   if (!session) throw data("Session not found", { status: 404 });
-  return { session, version, viewerZone, rsvps, otherDates, canEdit: session.viewerHosts || isAdmin, year: edition.year };
+  return { session, version, viewerZone, rsvps, otherDates, canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date() };
 }
 
-/** RSVPs or cancels, for the signed-in member (CAL-5). */
+/**
+ * RSVPs or cancels, for the signed-in member (CAL-5). `join` RSVPs and returns the meeting link,
+ * which only members with a place get.
+ */
 export async function action({ request, context, params }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
@@ -49,7 +54,11 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
   const outcome = await rsvp(services.db(), { sessionId, userId });
   if (outcome === "not-found") throw data("Session not found", { status: 404 });
-  return { outcome, invite: outcome === "registered" && services.settings.calendarInvites };
+  const invite = outcome === "registered" && services.settings.calendarInvites;
+  if (form.get("intent") !== "join") return { outcome, invite };
+  const { edition } = await services.membership();
+  const session = edition && (await getSessionDetails(services.db(), sessionId, edition.id, userId));
+  return { outcome, invite, meetingLink: session?.meetingLink ?? null };
 }
 
 const label = <T extends { value: string; label: string }>(options: readonly T[], value: string) =>
@@ -57,8 +66,9 @@ const label = <T extends { value: string; label: string }>(options: readonly T[]
 
 export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
   const { session, version, viewerZone, rsvps, otherDates, canEdit, year } = loaderData;
+  const now = useNow(loaderData.now);
   const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
-  const finished = new Date(session.endsAt).getTime() <= Date.now();
+  const finished = new Date(session.endsAt).getTime() <= now;
   useScheduleRefresh(version);
   useBrowserZone(viewerZone.source, viewerZone.zone);
 
@@ -123,6 +133,8 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
             title={session.title}
             full={full}
             waitlistEnabled={rsvps.waitlistEnabled}
+            // An online session's RSVP button is under How to join, where its link appears.
+            hideRsvp={!inPerson}
           />
         )}
         {rsvps.mine === "waitlisted" && !finished && (
@@ -134,14 +146,8 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         <h2 id="where" className="font-semibold">{inPerson ? "Where" : "How to join"}</h2>
         {inPerson ? (
           <p className="mt-1">{[session.city, session.venueNote].filter(Boolean).join(" · ") || "Location coming soon."}</p>
-        ) : session.meetingLink ? (
-          <p className="mt-1 break-all">
-            <a href={session.meetingLink} className="font-semibold underline" target="_blank" rel="noreferrer">
-              {session.meetingLink}
-            </a>
-          </p>
         ) : (
-          <p className="mt-1">Link coming soon.</p>
+          <HowToJoin key={session.id} session={session} rsvps={rsvps} full={full} now={now} />
         )}
       </section>
 
@@ -188,7 +194,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         </ul>
       </section>
 
-      {canEdit && (
+      {canEdit && !finished && (
         <p className="mt-8">
           <Link to={`/members/host/${session.id}`} className="rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]">
             Edit this session
@@ -196,5 +202,49 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         </p>
       )}
     </article>
+  );
+}
+
+/**
+ * An online session's link, for members going to it and its hosts. Anyone else gets the RSVP
+ * button, and the link takes its place once they have a place. From 15 minutes before the start,
+ * the button also opens the meeting.
+ */
+function HowToJoin({ session, rsvps, full, now }: { session: SessionDetails; rsvps: RsvpSummary; full: boolean; now: number }) {
+  const rsvpAndJoin = useRsvpAndJoin(session.id);
+
+  if (session.meetingLink) {
+    return (
+      <p className="mt-1 break-all">
+        <a href={session.meetingLink} className="font-semibold underline" target="_blank" rel="noreferrer">
+          {session.meetingLink}
+        </a>
+      </p>
+    );
+  }
+  if (rsvps.mine === "registered" || rsvps.mine === "hosting") return <p className="mt-1">Link coming soon.</p>;
+  if (new Date(session.endsAt).getTime() <= now) return <p className="mt-1">This session has finished.</p>;
+  if (rsvps.mine === "waitlisted") return <p className="mt-1">The link will be here if a place opens for you.</p>;
+
+  return (
+    <div className="mt-2 grid justify-items-start gap-3">
+      <p>{session.hasMeetingLink ? "RSVP to get the link." : "The link is coming soon. RSVP, and it will be here when it's ready."}</p>
+      {session.hasMeetingLink && !full && canJoinNow(session, now) ? (
+        <>
+          <button
+            type="button"
+            onClick={rsvpAndJoin.join}
+            disabled={rsvpAndJoin.busy}
+            aria-label={`RSVP and Join ${session.title}`}
+            className="rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] disabled:opacity-60 dark:bg-[#F3E6D7] dark:text-[#15383F]"
+          >
+            {rsvpAndJoin.busy ? "Joining…" : "RSVP and Join"}
+          </button>
+          {rsvpAndJoin.full && <span role="alert" className="text-sm font-medium">That session just filled up.</span>}
+        </>
+      ) : (
+        <RsvpButton sessionId={session.id} status={rsvps.mine} title={session.title} full={full} waitlistEnabled={rsvps.waitlistEnabled} />
+      )}
+    </div>
   );
 }

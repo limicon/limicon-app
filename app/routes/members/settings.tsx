@@ -4,7 +4,10 @@ import { data, Form, Link, useNavigation } from "react-router";
 import { card, primaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { EMAIL_CHOICES, readEmailChoices } from "~/lib/email-choices";
+import { zoneName } from "~/lib/format-time";
 import { getOwnSettings, saveOwnSettings } from "~/lib/profiles.server";
+import { getOwnTimeZone, setOwnTimeZone } from "~/lib/viewer-zone.server";
+import { isValidTimeZone, timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/settings";
 
 export function meta({}: Route.MetaArgs) {
@@ -13,9 +16,14 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const settings = await getOwnSettings(services.db(), services.viewer!.userId);
+  const db = services.db();
+  const userId = services.viewer!.userId;
+  const [settings, timeZone] = await Promise.all([getOwnSettings(db, userId), getOwnTimeZone(db, userId)]);
   if (!settings) throw data("Profile not found", { status: 404 });
-  return { settings, email: services.viewer!.email };
+  // A saved zone the list leaves out, such as an older name, stays a choice, so saving keeps it.
+  const timeZones = timeZoneNames();
+  if (timeZone && !timeZones.includes(timeZone)) timeZones.unshift(timeZone);
+  return { settings, email: services.viewer!.email, timeZone, timeZones };
 }
 
 /** Saves the signed-in member's own settings, and only theirs. */
@@ -36,6 +44,10 @@ export async function action({ request, context }: Route.ActionArgs) {
     emailNotifications,
     emailNotify,
   });
+  // Empty is Automatic. A missing or unknown zone leaves the saved one alone.
+  const timeZone = form.get("timeZone");
+  if (timeZone === "") await setOwnTimeZone(db, userId, null);
+  else if (typeof timeZone === "string" && isValidTimeZone(timeZone)) await setOwnTimeZone(db, userId, timeZone);
   return { saved: true };
 }
 
@@ -43,7 +55,7 @@ const label = "font-medium";
 const help = "block text-sm opacity-80";
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { settings, email } = loaderData;
+  const { settings, email, timeZone, timeZones } = loaderData;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const [wantsEmail, setWantsEmail] = useState(settings.emailNotifications);
@@ -61,6 +73,22 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       </section>
 
       <Form method="post" className="mt-6 grid gap-6">
+      <section className={card} aria-labelledby="time-zone-heading">
+        <h2 id="time-zone-heading" className="text-xl font-semibold">Time zone</h2>
+        <label htmlFor="timeZone" className={`mt-4 block ${label}`}>Show times in</label>
+        <select
+          id="timeZone"
+          name="timeZone"
+          defaultValue={timeZone ?? ""}
+          aria-describedby="time-zone-help"
+          className="mt-1 w-full max-w-md rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]"
+        >
+          <option value="">Automatic (my device's time zone)</option>
+          {timeZones.map((name) => <option key={name} value={name}>{zoneName(name)}</option>)}
+        </select>
+        <p id="time-zone-help" className={`mt-2 ${help}`}>The schedule and other times in the Members area use this time zone, on every device.</p>
+      </section>
+
       <section className={`${card} grid gap-4`} aria-labelledby="privacy-heading">
         <h2 id="privacy-heading" className="text-xl font-semibold">Privacy</h2>
         <label className="flex items-start gap-3">

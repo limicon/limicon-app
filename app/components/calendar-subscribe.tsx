@@ -7,11 +7,36 @@ const primary =
 const secondary = "inline-block rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]";
 
 /**
- * The schedule's "Subscribe to the Limicon calendar" button and the panel it opens, which explains the two
- * ways onto a member's own calendar: an invite for each session they RSVP to, or subscribing to
- * the Limicon Schedule calendar, which stays live (docs/feature-calendaring.md → Google Calendar).
+ * The note at the top of the schedule: members get a calendar invitation for each session they
+ * RSVP to, and can also subscribe to the whole calendar. Each part shows only once it's set up.
  */
-export function CalendarSubscribe({ calendarId, invites }: { calendarId: string; invites: boolean }) {
+export function NewToLimicon({ calendarId, invites }: { calendarId: string | null; invites: boolean }) {
+  return (
+    <section aria-labelledby="new-to-limicon" className="mt-4 max-w-[75ch]">
+      <h2 id="new-to-limicon" className="text-xl font-semibold">New To Limicon This Year</h2>
+      {/* Not a <p>, which can't hold the link's dialog. */}
+      <div className="mt-1">
+        {invites
+          ? "We're using an RSVP system. When you RSVP to a session, you'll receive a personal calendar invitation to it by email."
+          : "We're using an RSVP system. RSVP to the sessions you want to attend, and find them all on My Schedule."}
+        {calendarId && (
+          <>
+            {" "}If you'd still like the full Limicon calendar as an overlay in your own calendar app,{" "}
+            <CalendarSubscribe calendarId={calendarId} invites={invites} />.
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The link in that note and the panel it opens, which explains the two ways onto a member's own
+ * calendar: an invite for each session they RSVP to, or subscribing to the Limicon Schedule
+ * calendar, which stays live (docs/feature-calendaring.md → Google Calendar). It opens a panel
+ * because the way to subscribe depends on the member's calendar app.
+ */
+function CalendarSubscribe({ calendarId, invites }: { calendarId: string; invites: boolean }) {
   const links = subscribeLinks(calendarId);
   const dialog = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState(false);
@@ -23,8 +48,8 @@ export function CalendarSubscribe({ calendarId, invites }: { calendarId: string;
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className={secondary}>
-        <span aria-hidden="true">📅 </span>Subscribe to the Limicon calendar
+      <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="cursor-pointer font-semibold underline">
+        click here to subscribe
       </button>
       <dialog
         ref={dialog}
@@ -81,7 +106,7 @@ export function CalendarSubscribe({ calendarId, invites }: { calendarId: string;
                 on your phone too.
               </li>
               <li>For any other app, paste the calendar address where it offers to add or subscribe to a calendar by URL.</li>
-              <li>The subscription shows each session's time and hosts. Open a session from it to see the meeting link and RSVP.</li>
+              <li>The subscription shows each session's time and hosts. Open a session from it to RSVP and get the meeting link.</li>
               {invites && (
                 <li>If you do both, sessions you RSVP to appear twice. Your calendar app can hide either calendar.</li>
               )}

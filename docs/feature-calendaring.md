@@ -2,7 +2,7 @@
 
 How sessions reach members' own calendars (Google, Apple, Outlook and others) and stay in step when they change. [`feature-sessions.md`](feature-sessions.md) covers the sessions themselves: times, lifecycle, repeats and RSVPs. The app's own calendar and My Schedule pages (CAL-1 to CAL-7) are not covered here.
 
-Status: the [Google Calendar](#google-calendar) sync, the schedule's subscribe button and invites on RSVP are built (2026-11-22). The rest of this doc is the earlier design for app-served feeds, invites by app email and add-to-calendar links; where the team hasn't chosen, the options are listed.
+Status: the [Google Calendar](#google-calendar) sync, the schedule's subscribe link and invites on RSVP are built (2026-11-22). The rest of this doc is the earlier design for app-served feeds, invites by app email and add-to-calendar links; where the team hasn't chosen, the options are listed.
 
 ## Google Calendar
 
@@ -10,11 +10,11 @@ What's built. Sessions reach members' calendars through two calendars owned by t
 
 | Calendar | Holds | Who sees it |
 |---|---|---|
-| **Limicon Schedule** (public) | One event per published session: title, time, hosts, "Online" or the city, and a link to the session page | Anyone with its address. The schedule's **Subscribe to the Limicon calendar** button explains how to subscribe. |
+| **Limicon Schedule** (public) | One event per published session: title, time, hosts, "Online" or the city, and a link to the session page | Anyone with its address. The schedule's "New To Limicon This Year" note links to how to subscribe. |
 | **Limicon** (private) | One event per member per session they're going to, with that member as the only guest: the meeting link or venue, and the session page | team@ only. Each member sees just their own invite. team@ can hide this calendar. |
 
-- **Subscribing.** The button on Members > Schedule opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. The button says "subscribe", never "add": members who imported a copy of the calendar in past years were left with events that never updated. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
-- **The public calendar leaves out the meeting link and description**, which only members see. Its events link to the session page.
+- **Subscribing.** The schedule's "New To Limicon This Year" note says that each RSVP brings a personal calendar invitation, once invites are set up. Its "click here to subscribe" link, shown once the calendar is, opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. It says "subscribe", never "add": members who imported a copy of the calendar in past years were left with events that never updated. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
+- **The public calendar leaves out the meeting link and description.** The app shows descriptions only to members, and the link only to members with a place and the hosts. Its events link to the session page.
 - **Invites.** A member who RSVPs and gets a place, or hosts or co-hosts, gets a Google invite at their sign-in email, marked accepted. Moving the session, or changing its title, link or venue, updates the invite and Google emails the member. Cancelling the RSVP, losing a co-host spot, deactivation, unpublishing or deleting the session cancels it. Waitlisted members get theirs when promoted. Sessions that have ended keep their invites as they are. One event per member, rather than one event with every member as a guest, means no member sees another's address, and adding a member emails nobody else.
 - **Overlaps.** A member who subscribes and RSVPs sees a session twice; the panel says so.
 

@@ -1,4 +1,4 @@
-import { data, Form, Link } from "react-router";
+import { data, Form, Link, redirect } from "react-router";
 
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
@@ -13,17 +13,22 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `${loaderData?.title ?? "Session"} · Members · Limicon` }];
 }
 
-/** The session, if the member hosts or co-hosts it or is an admin; otherwise not found. */
+/**
+ * The session, if the member hosts or co-hosts it or is an admin; otherwise not found. Once a
+ * session on the calendar has ended, only the admin console can change it, so `ended` is true.
+ */
 async function editableSession(context: Route.LoaderArgs["context"], sessionId: string) {
   const services = context.get(servicesContext);
   const { isAdmin, edition } = await services.membership();
   const session = await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin });
   if (!session) throw data("Session not found", { status: 404 });
-  return { services, session, edition, isAdmin };
+  const ended = session.published && session.endsAt !== null && new Date(session.endsAt).getTime() <= Date.now();
+  return { services, session, edition, ended };
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const { session, edition, services } = await editableSession(context, params.sessionId);
+  const { session, edition, services, ended } = await editableSession(context, params.sessionId);
+  if (ended) throw redirect(`/members/schedule/${session.id}`);
   const query = new URL(request.url).searchParams;
   return {
     id: session.id,
@@ -42,7 +47,8 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context, params }: Route.ActionArgs) {
-  const { services } = await editableSession(context, params.sessionId);
+  const { services, ended } = await editableSession(context, params.sessionId);
+  if (ended) throw data("This session has ended, so it can't be changed.", { status: 403 });
   return saveSessionForm(request, services, params.sessionId);
 }
 

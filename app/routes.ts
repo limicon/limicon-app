@@ -27,6 +27,7 @@ export default [
       route("schedule", "routes/members/schedule.tsx"),
       route("schedule/version", "routes/members/schedule-version.ts"),
       route("schedule/:sessionId", "routes/members/schedule-session.tsx"),
+      route("schedule/:sessionId/rsvps", "routes/members/schedule-rsvps.ts"),
       route("community", "routes/members/community.tsx"),
       route("community/mentions", "routes/members/community-mentions.ts"),
       route("alerts", "routes/members/alerts.ts"),

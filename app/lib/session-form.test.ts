@@ -16,8 +16,6 @@ const complete: SessionFormInput = {
   meetingLink: "https://zoom.us/j/123",
   city: "",
   venueNote: "",
-  maxParticipants: "",
-  waitlist: false,
   recorded: "yes",
   recordingAudience: "members",
   aiAllowed: "no",
@@ -36,7 +34,7 @@ function emptyForm(): SessionFormInput {
   return {
     title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
     date: "", start: "", lengthMinutes: "", timeZone: "America/Toronto", meetingLink: "",
-    city: "", venueNote: "", maxParticipants: "", waitlist: false, recorded: "",
+    city: "", venueNote: "", recorded: "",
     recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
   };
 }
@@ -128,13 +126,6 @@ describe("checkSessionForm", () => {
     const notRecorded = checkSessionForm({ ...complete, recorded: "no" }, { publish: true });
     expect(notRecorded.ok && notRecorded.values.privacy).toBe("private");
     expect(checkSessionForm({ ...complete, recordingAudience: "" }, { publish: true }).ok).toBe(false);
-  });
-
-  test("keeps a waitlist only when there's a capacity", () => {
-    const noLimit = checkSessionForm({ ...complete, waitlist: true }, { publish: true });
-    expect(noLimit.ok && noLimit.values.waitlistEnabled).toBe(false);
-    const limited = checkSessionForm({ ...complete, waitlist: true, maxParticipants: "20" }, { publish: true });
-    expect(limited.ok && limited.values).toMatchObject({ maxParticipants: 20, waitlistEnabled: true });
   });
 
   test("keeps AI permissions only when the assistant may attend", () => {
