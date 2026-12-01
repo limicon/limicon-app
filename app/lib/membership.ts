@@ -1,7 +1,8 @@
 /**
  * Who may open the Members area. An account alone opens nothing: a ticket for the current
  * edition does, and so does holding any role (admins and helpers such as a Bookkeeper). An
- * account an admin has deactivated opens nothing, whatever it holds (MSG-4).
+ * deactivated account opens nothing, whatever it holds, whether the member or an admin
+ * deactivated it (AUTH-4, MSG-4).
  */
 export type MembershipStatus = "member" | "needs-ticket" | "signed-out" | "deactivated";
 
@@ -11,13 +12,16 @@ export type Membership = {
   edition: { id: number; year: number; firstDay: string | null; lastDay: string | null } | null;
   /** Holds an admin permission and isn't deactivated. */
   isAdmin: boolean;
+  /** Deactivated by the member, not by an admin. */
+  selfDeactivated: boolean;
 };
 
 /**
- * Where someone lands after signing in: members go into the Members area, and everyone else
- * to registration, since a ticket is what an account is for.
+ * Where someone lands after signing in: members go into the Members area, deactivated accounts
+ * to why it's closed, and everyone else to registration, since a ticket is what an account is for.
  */
 export function landingPath(status: MembershipStatus): string {
+  if (status === "deactivated") return "/members-only";
   return status === "member" ? "/members" : "/tickets";
 }
 

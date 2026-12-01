@@ -79,6 +79,7 @@ export async function deleteRole(sql: Db, key: string): Promise<boolean> {
  * Sets the roles a person holds to `roleKeys`, adding and removing as needed, for the admin `by`.
  * Admins may give anyone Admin, but only take it from themselves while another admin remains, and
  * taking any role away needs a `reason` (`checkRoleChange`), recorded in `admin_role_removals`.
+ * A deactivated account can't be given roles, and deactivated admins don't count as another admin.
  * Unknown role keys are ignored.
  */
 export async function setUserRoles(
@@ -89,17 +90,26 @@ export async function setUserRoles(
   reason?: string,
 ): Promise<{ ok: true } | { ok: false; problem: string }> {
   return sql.begin(async (tx) => {
+    // Locked, so a deactivation at the same moment can't leave its account holding a role.
+    const [profile] = await tx<{ deactivated: boolean }[]>`
+      select deactivated_at is not null as deactivated from public.profiles where id = ${profileId} for no key update
+    `;
     const known = new Set((await tx<{ key: string }[]>`select key from public.admin_roles`).map((r) => r.key));
     const next = [...new Set(roleKeys.filter((k) => known.has(k)))];
     const current = (await tx<{ permission: string }[]>`
       select permission from public.admin_permissions where profile_id = ${profileId} for update
     `).map((r) => r.permission);
     const [row] = await tx<{ others: number }[]>`
-      select count(*)::int as others from public.admin_permissions where permission = ${ADMIN_ROLE} and profile_id <> ${profileId}
+      select count(*)::int as others
+      from public.admin_permissions a join public.profiles p on p.id = a.profile_id
+      where a.permission = ${ADMIN_ROLE} and a.profile_id <> ${profileId} and p.deactivated_at is null
     `;
     const others = row?.others ?? 0;
     const check = checkRoleChange({ current, next, isSelf: profileId === by, otherAdmins: others, reason });
     if (!check.ok) return check;
+    if (profile?.deactivated && next.some((k) => !current.includes(k))) {
+      return { ok: false as const, problem: "This account is deactivated. Reactivate it before giving it a role." };
+    }
     await tx`
       with removed as (
         delete from public.admin_permissions where profile_id = ${profileId} and permission <> all(${next})

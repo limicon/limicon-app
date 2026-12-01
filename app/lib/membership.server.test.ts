@@ -29,6 +29,7 @@ describe("getMembership", () => {
       expect(await getMembership(tx, null)).toEqual({
         status: "signed-out",
         isAdmin: false,
+        selfDeactivated: false,
         edition: { id: expect.any(Number), year: 2098, firstDay: "2098-03-08", lastDay: "2098-04-04" },
       });
     });

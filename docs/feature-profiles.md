@@ -12,7 +12,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
 | `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
-| `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, and whether they're listed under All members |
+| `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, and whether they're listed under All members. **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
 
 The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile and Settings. Names on Community and Updates posts and comments link to their profiles.
 

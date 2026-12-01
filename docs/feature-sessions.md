@@ -33,6 +33,7 @@ A session is either unpublished or published. "Save draft" in the editor saves i
 | Published | Everyone the role allows | Yes |
 
 - **Cancelling** a session means taking it off the calendar, as above.
+- **When a host's account is deactivated,** their sessions that haven't ended come off the calendar as drafts, without their RSVPs and waitlist, and can't be published while the account is deactivated. They also stop co-hosting sessions that haven't ended, which stay on the calendar ([`feature-admin-console.md`](feature-admin-console.md#access)).
 - **Deleting** a session that has RSVPs or has sent calendar invites unpublishes it instead of removing it, so the cancellations can go out and the RSVPs stay as a record. Sessions with neither are removed.
 - **Past sessions** are the ones whose `ends_at` has passed. No status marks them, so nothing has to update sessions as time passes.
 
@@ -82,7 +83,7 @@ Members > Schedule (`app/routes/members/schedule*.tsx`) shows the edition's publ
 - **Hosts are going.** Hosts and co-hosts never RSVP to their own sessions: they show as "Going · You're hosting", don't take places, and `rsvp()` returns `hosting` for them. Adding someone as a co-host removes their RSVP and moves the waitlist up into the freed place.
 - **Hosts see who RSVPed.** View RSVPs opens a pop-up of the names, each linked to the member's profile, with the waitlist listed apart. Email RSVPs starts an email in the host's own email app with everyone going in BCC (not the waitlist), and offers the addresses to copy in case no email app opens. Past about 1,800 characters some email apps drop addresses, so the host copies them instead. Both load from `/members/schedule/:id/rsvps`, only for that session's hosts and co-hosts, and the addresses load only when a host clicks Email RSVPs (docs/strategy-security.md).
 - **Capacity.** Sessions have no limit unless `max_participants` is set. The form doesn't set one, and saving it keeps a limit and waitlist the session already has. The capacity check and the insert happen in one transaction that locks the session row (`select … for update`), so two members can't take the last place at once.
-- **Waitlist.** When a registered member cancels, the earliest waitlisted RSVP becomes registered. Calendaring treats a promotion like a new RSVP.
+- **Waitlist.** When a registered member cancels, or their account is deactivated before the session ends, the earliest waitlisted RSVP becomes registered. Calendaring treats a promotion like a new RSVP.
 - **Taken off the calendar,** an upcoming session loses its RSVPs, so publishing it again re-invites no one. Deleting a session that has RSVPs unpublishes it instead and keeps them, as the record of who was going.
 
 ## Feedback after a session

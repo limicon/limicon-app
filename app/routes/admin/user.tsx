@@ -8,7 +8,8 @@ import { formatDollars, NOTE_MAX } from "~/lib/admin-forms";
 import { ADMIN_ROLE } from "~/lib/admin-roles";
 import { isUuid, removeCompTicket } from "~/lib/admin.server";
 import { listRoleRemovals, listRoles, setUserRoles } from "~/lib/admin-roles.server";
-import { addUserNote, deleteUserNote, getUser, setDeactivated, updateUserName } from "~/lib/admin-users.server";
+import { addUserNote, deleteUserNote, getUser, updateUserName } from "~/lib/admin-users.server";
+import { deactivateAccount, reactivateAccount } from "~/lib/deactivation.server";
 import { NAME_MAX } from "~/lib/registration-form";
 import { getRegistrationFields } from "~/lib/registration.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -104,7 +105,12 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     if (user.permissions.some((p) => p.permission === ADMIN_ROLE)) {
       return data<ActionData>({ form: "problem", error: "Admins can't deactivate another admin." }, { status: 403 });
     }
-    await setDeactivated(db, user.id, intent === "deactivate");
+    if (intent === "deactivate") {
+      const result = await deactivateAccount(db, { profileId: user.id, by: viewerId });
+      if (!result.ok) return data<ActionData>({ form: "problem", error: result.problem }, { status: 409 });
+    } else {
+      await reactivateAccount(db, user.id);
+    }
     throw back(intent === "deactivate" ? "deactivated" : "reactivated");
   }
 
@@ -129,8 +135,8 @@ const doneMessages: Record<string, string> = {
   name: "Name saved.",
   role: "Roles saved.",
   "comp-removed": "Comp ticket removed.",
-  deactivated: "Account deactivated. They can't open the Members area or this console until it's reactivated.",
-  reactivated: "Account reactivated.",
+  deactivated: "Account deactivated. They can't open the Members area or this console until it's reactivated. Their roles are removed, and they're off every session that hadn't ended. Sessions they hosted are off the calendar.",
+  reactivated: "Account reactivated. Their roles, RSVPs and hosting don't come back on their own.",
   note: "Note added.",
   "note-deleted": "Note deleted.",
 };
@@ -163,7 +169,12 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           <p className="flex flex-wrap items-center gap-2">
             <RoleBadges current={held} roles={roles} />
             {displayName !== user.email && <span className="break-all">{user.email}</span>}
-            {user.deactivatedAt && <Badge tone="gray">Deactivated {formatWhen(user.deactivatedAt)}</Badge>}
+            {user.deactivatedAt && (
+              <Badge tone="gray">
+                Deactivated {formatWhen(user.deactivatedAt)}
+                {user.selfDeactivated ? " by the member" : user.deactivatedBy ? ` by ${user.deactivatedBy}` : ""}
+              </Badge>
+            )}
             {isSelf && <span className="text-sm opacity-80">(you)</span>}
           </p>
         </PageHeading>
@@ -200,8 +211,8 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
                 <button type="submit" name="intent" value="reactivate" disabled={busy} className={secondaryButton}>Reactivate account</button>
               ) : (
                 <>
-                  <p className="text-sm">Deactivating keeps their data but closes the Members area and this console to them (MSG-4).</p>
-                  <ConfirmButton name="intent" value="deactivate" disabled={busy} message="Deactivate this account? They lose access to the Members area and this console until you reactivate it." className={`${dangerButton} mt-2 border border-current`}>Deactivate account</ConfirmButton>
+                  <p className="text-sm">Deactivating keeps their data but closes the Members area and this console to them (MSG-4). It removes their roles, takes sessions they host that haven't ended off the calendar, along with those sessions' RSVPs, removes them as a co-host of others, and cancels their own RSVPs to sessions that haven't ended.</p>
+                  <ConfirmButton name="intent" value="deactivate" disabled={busy} message="Deactivate this account? They lose access to the Members area and this console until you reactivate it. Their roles are removed, and sessions they host that haven't ended come off the calendar with their RSVPs. They're removed from sessions they co-host or RSVPed to that haven't ended. Reactivating doesn't bring those back." className={`${dangerButton} mt-2 border border-current`}>Deactivate account</ConfirmButton>
                 </>
               )}
             </Form>

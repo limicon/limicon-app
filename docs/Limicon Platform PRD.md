@@ -120,7 +120,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **AUTH-1** Sign up and sign in with Google or with email (magic link or password; the team picks one in Phase 0).
 - **AUTH-2** Sessions persist for at least 30 days on a device so members stay signed in.
 - **AUTH-3** One account per person. Accounts persist across years and keep their history.
-- **AUTH-4** Members can reset access themselves and delete their account.
+- **AUTH-4** Members can reset access themselves and deactivate their account. Deactivating closes the account, and the Organizing Team keeps its record; only the team can reactivate it. A deactivated account, whoever deactivated it, loses its roles, with the reason "Account was deactivated". For sessions that haven't ended, the ones it hosts come off the calendar, it stops co-hosting others, and its RSVPs are cancelled, with freed places going to the waitlist. The button says "Deactivate my account" because "delete" would suggest that the data is erased.
 - **AUTH-5** Access beyond membership comes from roles: a name and a set of privileges, which admins define in the console. A person may hold several roles, and their privileges add up. All admins hold the built-in Admin role. Admins can give anyone any role, including Admin, but can only remove admin status from themselves. Removing anyone from a role needs a short reason, kept with who removed whom and when for admins to read. A person's roles show beside their name.
 
 ### Registration and ticketing
@@ -355,7 +355,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| profiles | One row per person, linked to the auth account | name, photo, location, bio, extended bio, links, keywords, time zone, allow\_messages, show\_in\_directory, show\_rsvps, show\_activity, music\_key, deactivated\_at |
+| profiles | One row per person, linked to the auth account | name, photo, location, bio, extended bio, links, keywords, time zone, allow\_messages, show\_in\_directory, show\_rsvps, show\_activity, music\_key, deactivated\_at, deactivated\_by |
 | admin\_roles | Named sets of admin privileges | key, name, privileges, built\_in |
 | admin\_permissions | Who holds which roles (several each) | profile, role, granted\_by, granted\_at |
 | admin\_user\_notes | Private notes admins keep about a person | profile, author, body, created\_at |
@@ -394,7 +394,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 - Server code checks every read and write against the member's role and editions, so a member reads only what those allow. Row-level security is enabled on every table with no policies, which blocks every other route to the data.
 - The meeting link is sent only to members with a place at the session and its hosts.
 - Session times are stored in UTC with the session's time zone.
-- Deleting an account anonymizes its messages and removes personal fields.
+- Deactivating an account keeps its rows (AUTH-4). Its profile is hidden from other members, and its posts and comments stay with the person's name. The team still decides how to handle legal requests to erase someone's data.
 
 ## AI and privacy
 

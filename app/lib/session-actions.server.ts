@@ -2,7 +2,15 @@ import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
 import { checkSessionForm, readSessionForm, sessionToFormInput } from "~/lib/session-form";
-import { createSession, deleteSession, getEditableSession, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
+import { createSession, deleteSession, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
+
+const HOST_DEACTIVATED =
+  "This session's host has a deactivated account, so it can't go on the calendar. To run it without them, host it as a new session.";
+
+/** Whether publishing would put a deactivated member's session that hasn't ended on the calendar. */
+async function lacksActiveHost(services: RequestServices, sessionId: string, endsAt: Date | null) {
+  return (!endsAt || endsAt > new Date()) && (await hostIsDeactivated(services.db(), sessionId));
+}
 
 /**
  * Puts a draft on the calendar as it was saved, for a member who may edit it. It passes the same
@@ -17,6 +25,7 @@ export async function publishDraft(
   const db = services.db();
   const session = await getEditableSession(db, sessionId, { userId: services.viewer!.userId, isAdmin });
   if (!session) throw data("Session not found", { status: 404 });
+  if (await lacksActiveHost(services, sessionId, session.endsAt)) return { ok: false, problems: [HOST_DEACTIVATED] };
   const result = checkSessionForm(sessionToFormInput(session), {
     publish: true,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
@@ -64,6 +73,9 @@ export async function saveSessionForm(
   if (!result.ok) return data({ input, errors: result.errors }, { status: 400 });
 
   const db = services.db();
+  if (publish && sessionId && (await lacksActiveHost(services, sessionId, result.values.endsAt))) {
+    return data({ input, errors: { coHosts: HOST_DEACTIVATED } }, { status: 400 });
+  }
   // Co-hosts must be registered for this edition (SES-5).
   const ineligible = await ineligibleCoHosts(db, edition.id, result.values.coHostIds);
   if (ineligible.length) {

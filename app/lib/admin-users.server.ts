@@ -131,6 +131,9 @@ export type UserDetail = {
   joinedAt: Date;
   lastSignInAt: Date | null;
   deactivatedAt: Date | null;
+  /** Who deactivated it: null when it isn't deactivated, or that wasn't recorded. */
+  deactivatedBy: string | null;
+  selfDeactivated: boolean;
   timeZone: string | null;
   tickets: { id: number; year: number; status: "paid" | "comp" | "refunded"; tier: string | null; amountPaidCents: number; createdAt: Date }[];
   permissions: { permission: string; grantedBy: string | null; grantedAt: Date }[];
@@ -147,8 +150,10 @@ const displayName = (alias: string, users: string) =>
 export async function getUser(sql: Db, profileId: string, editionId: number): Promise<UserDetail | null> {
   const [profile] = await sql<Omit<UserDetail, "tickets" | "permissions" | "sessions" | "rsvps" | "answers" | "notes">[]>`
     select p.id, p.first_name as "firstName", p.last_name as "lastName", u.email, p.created_at as "joinedAt",
-           u.last_sign_in_at as "lastSignInAt", p.deactivated_at as "deactivatedAt", p.time_zone as "timeZone"
+           u.last_sign_in_at as "lastSignInAt", p.deactivated_at as "deactivatedAt", p.time_zone as "timeZone",
+           ${sql.unsafe(displayName("d", "du"))} as "deactivatedBy", coalesce(p.deactivated_by = p.id, false) as "selfDeactivated"
     from public.profiles p left join auth.users u on u.id = p.id
+    left join public.profiles d on d.id = p.deactivated_by left join auth.users du on du.id = d.id
     where p.id = ${profileId}
   `;
   if (!profile) return null;
@@ -203,14 +208,6 @@ export async function getUser(sql: Db, profileId: string, editionId: number): Pr
 export async function updateUserName(sql: Db, profileId: string, firstName: string | null, lastName: string | null) {
   await sql`
     update public.profiles set first_name = ${firstName}, last_name = ${lastName}, updated_at = now()
-    where id = ${profileId}
-  `;
-}
-
-/** Deactivates or reactivates an account (MSG-4). Callers stop admins deactivating themselves. */
-export async function setDeactivated(sql: Db, profileId: string, deactivated: boolean) {
-  await sql`
-    update public.profiles set deactivated_at = ${deactivated ? sql`now()` : null}, updated_at = now()
     where id = ${profileId}
   `;
 }

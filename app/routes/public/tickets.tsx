@@ -29,7 +29,9 @@ export function meta({}: Route.MetaArgs) {
  */
 async function registrationState(context: Route.LoaderArgs["context"]) {
   const services = context.get(servicesContext);
-  const { edition, isAdmin } = await services.membership();
+  const { edition, isAdmin, status } = await services.membership();
+  // A ticket can't open a deactivated account.
+  if (status === "deactivated") throw redirect("/members-only");
   if (!edition) return { stage: "no-edition" as const };
   const year = edition.year;
   const db = services.db();

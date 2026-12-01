@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { data, Form, Link, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, primaryButton } from "~/components/admin-ui";
+import { DeactivateAccount } from "~/components/deactivate-account";
 import { servicesContext } from "~/context";
+import { deactivateAccount, isOnlyAdmin } from "~/lib/deactivation.server";
 import { EMAIL_CHOICES, readEmailChoices } from "~/lib/email-choices";
 import { zoneName } from "~/lib/format-time";
 import { getOwnSettings, saveOwnSettings } from "~/lib/profiles.server";
@@ -18,20 +20,32 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const userId = services.viewer!.userId;
-  const [settings, timeZone] = await Promise.all([getOwnSettings(db, userId), getOwnTimeZone(db, userId)]);
+  const [settings, timeZone, onlyAdmin] = await Promise.all([
+    getOwnSettings(db, userId),
+    getOwnTimeZone(db, userId),
+    isOnlyAdmin(db, userId),
+  ]);
   if (!settings) throw data("Profile not found", { status: 404 });
   // A saved zone the list leaves out, such as an older name, stays a choice, so saving keeps it.
   const timeZones = timeZoneNames();
   if (timeZone && !timeZones.includes(timeZone)) timeZones.unshift(timeZone);
-  return { settings, email: services.viewer!.email, timeZone, timeZones };
+  return { settings, email: services.viewer!.email, timeZone, timeZones, onlyAdmin };
 }
 
-/** Saves the signed-in member's own settings, and only theirs. */
+/** Saves the signed-in member's own settings, or deactivates their account, and only theirs. */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const userId = services.viewer!.userId;
   const form = await request.formData();
+  if (form.get("intent") === "deactivate") {
+    const result = await deactivateAccount(db, { profileId: userId, by: userId });
+    if (!result.ok) return data({ saved: false, problem: result.problem }, { status: 409 });
+    // Ends every device's session. If that fails, the account is still closed: each request checks it.
+    const { error } = await services.supabase.auth.signOut({ scope: "global" });
+    if (error) console.error("Signing out a deactivated account failed", error);
+    throw redirect("/sign-in?deactivated");
+  }
   const emailNotifications = form.get("emailNotifications") === "on";
   // With email turned off the choices are greyed out and don't post, so keep the ones saved before.
   const emailNotify = emailNotifications ? readEmailChoices(form.getAll("emailNotify")) : ((await getOwnSettings(db, userId))?.emailNotify ?? []);
@@ -48,14 +62,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   const timeZone = form.get("timeZone");
   if (timeZone === "") await setOwnTimeZone(db, userId, null);
   else if (typeof timeZone === "string" && isValidTimeZone(timeZone)) await setOwnTimeZone(db, userId, timeZone);
-  return { saved: true };
+  return { saved: true, problem: undefined };
 }
 
 const label = "font-medium";
 const help = "block text-sm opacity-80";
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { settings, email, timeZone, timeZones } = loaderData;
+  const { settings, email, timeZone, timeZones, onlyAdmin } = loaderData;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const [wantsEmail, setWantsEmail] = useState(settings.emailNotifications);
@@ -160,6 +174,8 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       <Form method="post" action="/sign-out" className="mt-6">
         <button type="submit" className="underline">Sign out</button>
       </Form>
+
+      <DeactivateAccount onlyAdmin={onlyAdmin} problem={actionData?.problem} />
     </div>
   );
 }

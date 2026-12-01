@@ -184,6 +184,18 @@ async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publi
   `;
 }
 
+/**
+ * Whether a session's host is deactivated. They can't host, so the session can't be put on the
+ * calendar unless it has already ended.
+ */
+export async function hostIsDeactivated(sql: Db, sessionId: string): Promise<boolean> {
+  const rows = await sql`
+    select 1 from public.session_hosts h join public.profiles p on p.id = h.profile_id
+    where h.session_id = ${sessionId} and h.role = 'host' and p.deactivated_at is not null
+  `;
+  return rows.length > 0;
+}
+
 /** How many members are going to a session or waitlisted for it. */
 export async function countRsvps(sql: Db, sessionId: string): Promise<number> {
   const [row] = await sql<{ n: number }[]>`select count(*)::int as n from public.session_rsvps where session_id = ${sessionId}`;

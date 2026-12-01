@@ -156,6 +156,7 @@ function MembersLink({ membership }: { membership: Route.ComponentProps["loaderD
       >
         <MembersMessage
           status={membership.status}
+          selfDeactivated={membership.selfDeactivated}
           editionYear={membership.edition?.year ?? null}
           headingId="members-dialog-title"
         />

@@ -3,10 +3,10 @@ import { describe, expect, test } from "vitest";
 import { listMemberLinks, saveMemberLinks } from "./admin.server";
 import { readUserFilters } from "./admin-users";
 import { setUserRoles } from "./admin-roles.server";
-import { addUserNote, deleteUserNote, getUser, listUsers, setDeactivated } from "./admin-users.server";
+import { addUserNote, deleteUserNote, getUser, listUsers } from "./admin-users.server";
 import type { Db } from "./db.server";
+import { deactivateAccount } from "./deactivation.server";
 import { addFaq, listAllFaq, listPublishedFaq, moveFaq } from "./faq.server";
-import { getMembership } from "./membership.server";
 import { connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -42,7 +42,7 @@ describe("listUsers", () => {
       const cy = await newAccount(tx, "Cy");
       await tx`insert into public.tickets (profile_id, edition_id, status) values (${ada}, ${editionId}, 'paid')`;
       await setUserRoles(tx, bo, ["full"], ada);
-      await setDeactivated(tx, cy, true);
+      await deactivateAccount(tx, { profileId: cy, by: ada });
 
       const names = async (query: Record<string, string>) =>
         (await listUsers(tx, editionId, filters({ sort: "name", ...query }))).users.map((u) => u.name);
@@ -81,18 +81,6 @@ describe("one user", () => {
       const noteId = user!.notes[0]!.id;
       expect(await deleteUserNote(tx, noteId, ada)).toBe(false);
       expect(await deleteUserNote(tx, noteId, bo)).toBe(true);
-    });
-  });
-
-  test("a deactivated admin loses the Members area and the console", async () => {
-    await inRolledBackTransaction(async (tx) => {
-      const ada = await newAccount(tx, "Ada");
-      await setUserRoles(tx, ada, ["full"], ada);
-      expect(await getMembership(tx, ada)).toMatchObject({ status: "member", isAdmin: true });
-      await setDeactivated(tx, ada, true);
-      expect(await getMembership(tx, ada)).toMatchObject({ status: "deactivated", isAdmin: false });
-      await setDeactivated(tx, ada, false);
-      expect((await getMembership(tx, ada)).status).toBe("member");
     });
   });
 });

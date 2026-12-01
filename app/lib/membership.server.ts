@@ -7,7 +7,7 @@ import { membershipStatus, type Membership } from "~/lib/membership";
  */
 export async function getMembership(sql: Db, userId: string | null): Promise<Membership> {
   const [row] = await sql<
-    { id: number; year: number; firstDay: string | null; lastDay: string | null; hasTicket: boolean; isAdmin: boolean; deactivated: boolean }[]
+    { id: number; year: number; firstDay: string | null; lastDay: string | null; hasTicket: boolean; isAdmin: boolean; deactivated: boolean; selfDeactivated: boolean }[]
   >`
     select
       e.id,
@@ -23,7 +23,11 @@ export async function getMembership(sql: Db, userId: string | null): Promise<Mem
       ) as "isAdmin",
       exists (
         select 1 from public.profiles p where p.id = ${userId} and p.deactivated_at is not null
-      ) as "deactivated"
+      ) as "deactivated",
+      exists (
+        select 1 from public.profiles p
+        where p.id = ${userId} and p.deactivated_at is not null and p.deactivated_by = p.id
+      ) as "selfDeactivated"
     from public.editions e
     order by e.year desc
     limit 1
@@ -33,6 +37,7 @@ export async function getMembership(sql: Db, userId: string | null): Promise<Mem
   return {
     edition: row ? { id: Number(row.id), year: row.year, firstDay: row.firstDay, lastDay: row.lastDay } : null,
     isAdmin,
+    selfDeactivated: row?.selfDeactivated ?? false,
     status: membershipStatus({ signedIn: userId !== null, hasTicket: row?.hasTicket ?? false, isAdmin, deactivated }),
   };
 }

@@ -42,6 +42,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     const email = checkEmailField(form);
     if (!email.ok) return data<ActionData>({ permission, input: email.input, error: email.error }, { status: 400 });
     const outcome = await inviteAdmin(db, { email: email.email, permission, invitedBy: userId });
+    if (outcome === "deactivated") {
+      return data<ActionData>({ permission, input: email.email, error: "That account is deactivated. Reactivate it before giving it a role." }, { status: 409 });
+    }
     throw redirect(`/admin/team?done=${outcome}`);
   }
 

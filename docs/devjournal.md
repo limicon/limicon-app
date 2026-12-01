@@ -10,6 +10,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 Admins add coupon codes in Settings, in $ or % off with an optional limit, and buyers apply one at `/tickets`. Checkout holds a limited use for 35 minutes. Starting checkout again first closes the buyer's earlier Stripe page (`closeEarlierCheckout`). `docs/feature-tickets.md` covers the rules.
 
+## 2026-11-30 | Lauren (with Opus 5.5) | Members deactivate their own accounts, and nothing is deleted
+
+Settings has "Deactivate my account", not "Delete", because the team keeps all of the account's data and only admins can reactivate it. Any deactivation also removes their roles, takes sessions they host off the calendar and cancels their RSVPs, except for ended sessions (`deactivateAccount`). Never delete an account in Supabase: most of their rows go too.
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Buttons that ask first wait for the page to load
 
 Submit buttons that ask "are you sure" use `ConfirmButton` (`app/components/confirm-button.tsx`). It stays off until React takes over the page, since an earlier click would skip the question. Use it for any new one. A `type="button"` that only changes the form can call `confirm()` itself.

@@ -453,14 +453,18 @@ export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invita
 /**
  * Gives a role by email (AUTH-5): straight away when the address has an account,
  * otherwise as an invitation that the first sign-in with that address turns into the role.
- * `permission` names the role. Callers check the inviter has the `roles` privilege.
+ * A deactivated account can't be given one. `permission` names the role. Callers check the
+ * inviter has the `roles` privilege.
  */
 export async function inviteAdmin(
   sql: Db,
   args: { email: string; permission: string; invitedBy: string },
-): Promise<"granted" | "invited" | "already"> {
+): Promise<"granted" | "invited" | "already" | "deactivated"> {
   const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email}`;
   if (user) {
+    // Locked until the form post ends, so a deactivation can't slip in before the role is given.
+    const [active] = await sql`select 1 from public.profiles where id = ${user.id} and deactivated_at is null for no key update`;
+    if (!active) return "deactivated";
     const rows = await sql`
       insert into public.admin_permissions (profile_id, permission, granted_by)
       values (${user.id}, ${args.permission}, ${args.invitedBy})

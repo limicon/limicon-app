@@ -51,5 +51,5 @@ Use test mode first: test keys start `sk_test_`, and test cards such as 4242 424
 - `app/lib/stripe.server.ts`: Stripe's API over `fetch` (creating and reading a Checkout Session) and webhook signature checks.
 - `app/lib/discount-codes.ts` and `discount-codes.server.ts`: coupon rules, prices, uses and limits.
 - `app/lib/checkout.server.ts`: pending orders and completing them.
-- `app/routes/public/tickets.tsx`: the registration form, the tier picker and the return from Stripe. `app/routes/stripe-webhook.ts`: the webhook.
+- `app/routes/public/tickets.tsx`: the registration form, the tier picker and the return from Stripe. It sends deactivated accounts to `/members-only`, so they can't register or start a checkout. `app/routes/stripe-webhook.ts`: the webhook.
 - The CSP's `form-action` allows `https://checkout.stripe.com`, since the checkout post redirects there.

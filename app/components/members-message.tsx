@@ -8,10 +8,12 @@ import type { MembershipStatus } from "~/lib/membership";
  */
 export function MembersMessage({
   status,
+  selfDeactivated,
   editionYear,
   headingId,
 }: {
   status: Exclude<MembershipStatus, "member">;
+  selfDeactivated: boolean;
   editionYear: number | null;
   headingId?: string;
 }) {
@@ -22,10 +24,17 @@ export function MembersMessage({
         <h2 id={headingId} className="text-2xl font-semibold">
           This account is deactivated
         </h2>
-        <p>
-          The Organizing Team has deactivated this account, so it can't open the Members area. If you think this is
-          a mistake, email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
-        </p>
+        {selfDeactivated ? (
+          <p>
+            You deactivated this account, so it can't open the Members area. The Organizing Team has kept its
+            information. To reactivate it, email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
+          </p>
+        ) : (
+          <p>
+            The Organizing Team has deactivated this account, so it can't open the Members area. If you think this is
+            a mistake, email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
+          </p>
+        )}
       </div>
     );
   }

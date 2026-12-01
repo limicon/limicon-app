@@ -12,9 +12,11 @@ export function meta({}: Route.MetaArgs) {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { viewer, settings, membership } = context.get(servicesContext);
   if (viewer) throw redirect(landingPath((await membership()).status));
+  const query = new URL(request.url).searchParams;
   return {
     googleEnabled: settings.googleSignInEnabled,
-    linkFailed: new URL(request.url).searchParams.has("error"),
+    linkFailed: query.has("error"),
+    deactivated: query.has("deactivated"),
   };
 }
 
@@ -71,6 +73,12 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
   return (
     <main className="mx-auto max-w-md p-4 pt-16">
       <h1 className="text-2xl font-semibold">Sign in or create an account</h1>
+      {loaderData.deactivated && (
+        <p role="status" className="mt-4">
+          Your account is deactivated, and you're signed out. The Organizing Team has kept its information. To
+          reactivate it, email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
+        </p>
+      )}
       {loaderData.linkFailed && (
         <p role="alert" className="mt-4 text-red-700 dark:text-red-400">
           That sign-in link didn't work. Links expire after an hour and only work in the browser
