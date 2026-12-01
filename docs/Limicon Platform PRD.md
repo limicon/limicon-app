@@ -377,8 +377,9 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | forms, form\_questions, form\_responses | Harvest, host feedback, content and surveys | scope (event or session), question type, answer, respondent |
 | notifications\_log | Email sent, for idempotency | profile, type, session, sent\_at |
 | activity\_log | Contribution log | profile, edition, action type, target, duration where known, created\_at |
-| conversations, conversation\_members, messages, reactions | Direct and group messaging | type, title, body, author, created\_at |
-| reports | Moderation | reporter, target message or profile, reason, status |
+| chats, chat\_messages | Private chats between two members | both members, last message each has read; sender, body, created\_at |
+| conversations, conversation\_members, reactions | Group messaging (planned) | type, title, body, author, created\_at |
+| community\_reports | Code of Conduct reports of Community posts and comments, with the text, photo and names copied in | kind, reporter, subject, text, when written, how addressed, by whom, when |
 | stitchfest\_submissions | Stitchfest portal | profile, edition, project fields, status, presentation slot |
 | site\_pages | The public website's pages, built from sections | slug, title, menu label, in menu, menu position, published, sections (text, image, image and text, columns, buttons, event) |
 | site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |

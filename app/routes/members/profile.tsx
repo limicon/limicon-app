@@ -83,9 +83,9 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
               <Link to="/members/profile" className={primaryButton}>Edit your profile</Link>
             ) : (
               profile.allowMessages && (
-                <button type="button" disabled className={`${primaryButton} inline-flex items-center gap-2`} aria-describedby="messages-soon">
+                <Link to={`/members/chats/${profile.id}`} className={`${primaryButton} inline-flex items-center gap-2`}>
                   <Icon name="message" className="size-4" /> Message
-                </button>
+                </Link>
               )
             )}
             {profile.email && (
@@ -99,9 +99,6 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
               </a>
             )}
           </div>
-          {!isOwn && profile.allowMessages && (
-            <p id="messages-soon" className="mt-2 text-sm opacity-75">Private messages between members are coming soon.</p>
-          )}
 
           {links.length > 0 && (
             <ul aria-label="Links" className="mt-4 flex flex-wrap gap-1">

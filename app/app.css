@@ -29,3 +29,14 @@ body {
   & img.ProseMirror-selectednode { outline: 3px solid #2e6b78; }
   & hr { @apply border-current/20; }
 }
+
+/* Comments and chat messages set their lines as close in the editor as when they're shown. */
+.rich-text-editor.social-message {
+  overflow-wrap: anywhere;
+  @apply max-h-40 overflow-y-auto;
+  & > * + * { margin-top: 0; }
+}
+
+/* Lists keep their markers beside their words in a post's centered text. */
+.on-background :is(ul, ol) { @apply list-inside pl-0; }
+.on-background .rich-text-editor { min-height: 0; }

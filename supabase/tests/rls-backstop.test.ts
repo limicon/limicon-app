@@ -133,12 +133,25 @@ describe("row-level security backstop", () => {
         insert into public.community_comments (post_id, author_id, body) values (${communityPost!.id}, ${user!.id}, 'Hi') returning id
       `;
       await tx`insert into public.community_comment_versions (comment_id, body, written_at) values (${communityComment!.id}, 'Hello', now())`;
+      await tx`
+        insert into public.community_reports (kind, comment_id, body, written_at, subject_name, reporter_name)
+        values ('comment', ${communityComment!.id}, 'Hi', now(), 'Ada', 'Grace')
+      `;
       await tx`insert into public.notifications (recipient_id, actor_id, kind, post_id) values (${user!.id}, ${user!.id}, 'mention', ${communityPost!.id})`;
       await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${session!.id}, ${user!.id}, '{energizing}', false)`;
       await tx`insert into public.session_harvests (session_id, profile_id, one_word) values (${session!.id}, ${user!.id}, 'Alive')`;
       await tx`insert into public.calendar_events (session_id, profile_id, email, content_hash) values (${session!.id}, ${user!.id}, 'rls-test@example.org', 'hash')`;
       await tx`insert into public.comp_invitations (email, edition_id) values ('rls-comp@example.org', ${edition!.id})`;
       // change_log fills itself: the triggers logged the rows above.
+
+      const [other] = await tx<{ id: string }[]>`
+        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), 'rls-other@example.org', 'authenticated', 'authenticated') returning id
+      `;
+      const [chat] = await tx<{ id: string }[]>`
+        insert into public.chats (member_a, member_b)
+        values (least(${user!.id}::uuid, ${other!.id}::uuid), greatest(${user!.id}::uuid, ${other!.id}::uuid)) returning id
+      `;
+      await tx`insert into public.chat_messages (chat_id, sender_id, body) values (${chat!.id}, ${user!.id}, 'Hi')`;
 
       const tables = await tx<{ tablename: string }[]>`
         select tablename from pg_tables where schemaname = 'public'

@@ -6,6 +6,14 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-11-30 | Lauren (with Opus 5.5) | Private chats, notification pop-ups and formatted Community posts
+
+Chats are one to one, readable only by the two members (never admins, and not in `change_log`), and messages can't be edited or deleted. The bell opens a pop-up; `/members/notifications` is gone. Posts and comments keep plain text in `body` and formatting in `body_doc`. Posts sort by latest comment.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Members report posts and comments under the Code of Conduct
+
+Reports notify every admin and stay in `community_reports`, with the text, a post's photo and names copied in. Admins record how each was addressed at /admin/reports, and the first to do so is the one recorded.
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Admins can add policies
 
 **Add New Policy** on the console's Policies page publishes a policy at `/policies/<address>` as soon as it's saved, with no draft step, and links it in the site map. Registrants still agree only to the Privacy Policy and Code of Conduct. The console can't rename or delete a policy yet.

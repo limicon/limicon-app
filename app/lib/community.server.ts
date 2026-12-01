@@ -3,10 +3,11 @@
  * to. Functions that change a member's own posts, likes and comments take that member's id and
  * touch only their rows, unless the caller says they moderate.
  */
-import { FEED_PAGE } from "~/lib/community";
+import { FEED_PAGE, type FeedSort } from "~/lib/community";
 import type { Db } from "~/lib/db.server";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "~/lib/mentions";
 import { isCurrentMember } from "~/lib/profiles.server";
+import type { RichDoc } from "~/lib/rich-text";
 
 export type CommunityComment = {
   id: string;
@@ -17,14 +18,18 @@ export type CommunityComment = {
   /** Holds the Admin role, so the comment says "(admin)" beside the name. */
   authorIsAdmin: boolean;
   body: string;
+  /** The body with its formatting, when it has any. Community only. */
+  doc?: RichDoc | null;
   mentions: Mention[];
   createdAt: Date;
   editedAt: Date | null;
   /** What an edited comment said before, newest first, each with when it was written. */
   versions: CommentVersion[];
+  /** The viewer has reported this version of it. Community only. */
+  reportedByViewer?: boolean;
 };
 
-export type CommentVersion = { body: string; mentions: Mention[]; writtenAt: Date };
+export type CommentVersion = { body: string; doc?: RichDoc | null; mentions: Mention[]; writtenAt: Date };
 
 /** A top-level comment with its replies, oldest first. */
 export type CommentThread = CommunityComment & { replies: CommunityComment[] };
@@ -35,12 +40,20 @@ export type CommunityPost = {
   authorName: string;
   authorAvatarKey: string | null;
   body: string;
+  /** The body with its formatting, when it has any. */
+  doc: RichDoc | null;
+  /** The color or pattern behind a short post (app/lib/post-backgrounds.ts). */
+  background: string | null;
   mentions: Mention[];
   imageKey: string | null;
   createdAt: Date;
+  /** When it was posted, or last commented on. Likes and edits don't count. */
+  activeAt: Date;
   editedAt: Date | null;
   likes: number;
   likedByViewer: boolean;
+  /** The viewer has reported this version of it. */
+  reportedByViewer: boolean;
   /** Every comment and reply. */
   commentCount: number;
   comments: CommentThread[];
@@ -52,7 +65,7 @@ const personName = (alias: string) =>
 export type RawComment = Omit<CommunityComment, "createdAt" | "editedAt" | "versions"> & {
   createdAt: string;
   editedAt: string | null;
-  versions?: { body: string; mentions: Mention[]; writtenAt: string }[];
+  versions?: { body: string; doc?: RichDoc | null; mentions: Mention[]; writtenAt: string }[];
 };
 
 export function threads(raw: RawComment[]): CommentThread[] {
@@ -69,29 +82,40 @@ export function threads(raw: RawComment[]): CommentThread[] {
 }
 
 /**
- * Posts newest first, with likes, comments and replies. `query` keeps posts whose text, comments
- * or author's name contain it; `before` pages to older posts; `postId` picks one post.
+ * Posts with likes, comments and replies, the most recently posted or commented on first, or with
+ * `sort` "newest" the most recently posted. `query` keeps posts whose text, comments or author's
+ * name contain it; `before` pages on from a post's time in that order; `postId` picks one post.
  */
 export async function listCommunityPosts(
   sql: Db,
   viewerId: string,
-  options: { query?: string | null; before?: Date | null; postId?: string | null; limit?: number } = {},
+  options: { query?: string | null; before?: Date | null; postId?: string | null; sort?: FeedSort; limit?: number } = {},
 ): Promise<CommunityPost[]> {
   const postId = options.postId ?? null;
   const like = options.query?.trim() ? `%${options.query.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   const before = options.before ?? null;
+  const order = options.sort === "newest" ? sql`p.created_at` : sql`activity.at`;
   const rows = await sql<(Omit<CommunityPost, "comments" | "commentCount"> & { comments: RawComment[] })[]>`
     select p.id, p.author_id as "authorId", ${sql.unsafe(personName("a"))} as "authorName", a.avatar_key as "authorAvatarKey",
-           p.body, p.mentions, p.image_key as "imageKey", p.created_at as "createdAt", p.edited_at as "editedAt",
+           p.body, p.body_doc as doc, p.background, p.mentions, p.image_key as "imageKey",
+           p.created_at as "createdAt", activity.at as "activeAt", p.edited_at as "editedAt",
            (select count(*) from public.community_post_likes l where l.post_id = p.id)::int as likes,
            exists (select 1 from public.community_post_likes l where l.post_id = p.id and l.profile_id = ${viewerId}) as "likedByViewer",
+           exists (
+             select 1 from public.community_reports r
+             where r.kind = 'post' and r.post_id = p.id and r.reporter_id = ${viewerId} and r.written_at = coalesce(p.edited_at, p.created_at)
+           ) as "reportedByViewer",
            coalesce((
              select json_agg(json_build_object(
                'id', c.id, 'parentId', c.parent_id, 'authorId', c.author_id, 'authorName', ${sql.unsafe(personName("ca"))},
-               'authorAvatarKey', ca.avatar_key, 'authorIsAdmin', ${sql.unsafe(holdsAdminRole("ca"))}, 'body', c.body, 'mentions', c.mentions,
+               'authorAvatarKey', ca.avatar_key, 'authorIsAdmin', ${sql.unsafe(holdsAdminRole("ca"))}, 'body', c.body, 'doc', c.body_doc, 'mentions', c.mentions,
                'createdAt', c.created_at, 'editedAt', c.edited_at,
+               'reportedByViewer', exists (
+                 select 1 from public.community_reports r
+                 where r.comment_id = c.id and r.reporter_id = ${viewerId} and r.written_at = coalesce(c.edited_at, c.created_at)
+               ),
                'versions', coalesce((
-                 select json_agg(json_build_object('body', v.body, 'mentions', v.mentions, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
+                 select json_agg(json_build_object('body', v.body, 'doc', v.body_doc, 'mentions', v.mentions, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
                  from public.community_comment_versions v where v.comment_id = c.id
                ), '[]')
              ) order by c.created_at)
@@ -100,13 +124,16 @@ export async function listCommunityPosts(
            ), '[]') as comments
     from public.community_posts p
     join public.profiles a on a.id = p.author_id
-    where (${before}::timestamptz is null or p.created_at < ${before})
+    cross join lateral (
+      select greatest(p.created_at, max(c.created_at)) as at from public.community_comments c where c.post_id = p.id
+    ) activity
+    where (${before}::timestamptz is null or ${order} < ${before})
       and (${postId}::uuid is null or p.id = ${postId})
       and (${like}::text is null
            or p.body ilike ${like}
            or ${sql.unsafe(personName("a"))} ilike ${like}
            or exists (select 1 from public.community_comments c where c.post_id = p.id and c.body ilike ${like}))
-    order by p.created_at desc
+    order by ${order} desc, p.id
     limit ${options.limit ?? FEED_PAGE}
   `;
   return rows.map(({ comments, ...row }) => ({ ...row, commentCount: comments.length, comments: threads(comments) }));
@@ -208,15 +235,18 @@ export async function notify(
   }
 }
 
+/** A formatted document as a query parameter, or SQL null. */
+export const docJson = (sql: Pick<Db, "json">, doc: RichDoc | null | undefined) => (doc ? sql.json(doc as Parameters<Db["json"]>[0]) : null);
+
 export async function createCommunityPost(
   sql: Db,
-  args: { authorId: string; body: string; imageKey: string | null; mentions?: Mention[] },
+  args: { authorId: string; body: string; doc?: RichDoc | null; background?: string | null; imageKey: string | null; mentions?: Mention[] },
 ): Promise<string> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
     const [row] = await tx<{ id: string }[]>`
-      insert into public.community_posts (author_id, body, image_key, mentions)
-      values (${args.authorId}, ${args.body}, ${args.imageKey}, ${tx.json(mentions)})
+      insert into public.community_posts (author_id, body, body_doc, background, image_key, mentions)
+      values (${args.authorId}, ${args.body}, ${docJson(tx, args.doc)}, ${args.background ?? null}, ${args.imageKey}, ${tx.json(mentions)})
       returning id
     `;
     await notify(tx as unknown as Db, { actorId: args.authorId, postId: row!.id, commentId: null, mentions });
@@ -227,16 +257,30 @@ export async function createCommunityPost(
 /** Mentions in `next` that weren't in `previous`, so an edit tells only the newly named. */
 const added = (previous: Mention[], next: Mention[]) => next.filter((m) => !previous.some((p) => p.id === m.id));
 
-/** Changes the member's own post. Returns false for a post that isn't theirs. */
-export async function editCommunityPost(sql: Db, args: { postId: string; userId: string; body: string; mentions?: Mention[] }): Promise<boolean> {
+/**
+ * Changes the member's own post. A post with a photo takes no background. Returns false for a
+ * post that isn't theirs.
+ */
+export async function editCommunityPost(
+  sql: Db,
+  args: { postId: string; userId: string; body: string; doc?: RichDoc | null; background?: string | null; mentions?: Mention[] },
+): Promise<boolean> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
-    const [current] = await tx<{ body: string; mentions: Mention[] }[]>`
-      select body, mentions from public.community_posts where id = ${args.postId} and author_id = ${args.userId} for update
+    const [current] = await tx<{ same: boolean; mentions: Mention[] }[]>`
+      select mentions,
+             body = ${args.body} and body_doc is not distinct from ${docJson(tx, args.doc)}::jsonb
+               and (image_key is not null or background is not distinct from ${args.background ?? null}::text) as same
+      from public.community_posts where id = ${args.postId} and author_id = ${args.userId} for update
     `;
     if (!current) return false;
-    if (current.body === args.body) return true;
-    await tx`update public.community_posts set body = ${args.body}, mentions = ${tx.json(mentions)}, edited_at = now() where id = ${args.postId}`;
+    if (current.same) return true;
+    await tx`
+      update public.community_posts
+      set body = ${args.body}, body_doc = ${docJson(tx, args.doc)}, background = case when image_key is null then ${args.background ?? null}::text end,
+          mentions = ${tx.json(mentions)}, edited_at = now()
+      where id = ${args.postId}
+    `;
     await notify(tx as unknown as Db, { actorId: args.userId, postId: args.postId, commentId: null, mentions: added(current.mentions, mentions) });
     return true;
   }) as Promise<boolean>;
@@ -269,7 +313,7 @@ export async function setCommunityLike(sql: Db, args: { postId: string; userId: 
  */
 export async function addCommunityComment(
   sql: Db,
-  args: { postId: string; userId: string; body: string; parentId?: string | null; mentions?: Mention[] },
+  args: { postId: string; userId: string; body: string; doc?: RichDoc | null; parentId?: string | null; mentions?: Mention[] },
 ): Promise<string | null> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
@@ -284,8 +328,8 @@ export async function addCommunityComment(
       if (!parent) return null;
     }
     const [row] = await tx<{ id: string }[]>`
-      insert into public.community_comments (post_id, author_id, body, parent_id, mentions)
-      values (${args.postId}, ${args.userId}, ${args.body}, ${parent?.id ?? null}, ${tx.json(mentions)})
+      insert into public.community_comments (post_id, author_id, body, body_doc, parent_id, mentions)
+      values (${args.postId}, ${args.userId}, ${args.body}, ${docJson(tx, args.doc)}, ${parent?.id ?? null}, ${tx.json(mentions)})
       returning id
     `;
     await notify(tx as unknown as Db, {
@@ -300,21 +344,21 @@ export async function addCommunityComment(
   }) as Promise<string | null>;
 }
 
-export async function editCommunityComment(sql: Db, args: { commentId: string; userId: string; body: string; mentions?: Mention[] }): Promise<boolean> {
+export async function editCommunityComment(sql: Db, args: { commentId: string; userId: string; body: string; doc?: RichDoc | null; mentions?: Mention[] }): Promise<boolean> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
-    const [current] = await tx<{ body: string; mentions: Mention[]; postId: string; writtenAt: Date }[]>`
-      select body, mentions, post_id as "postId", coalesce(edited_at, created_at) as "writtenAt" from public.community_comments
+    const [current] = await tx<{ same: boolean; mentions: Mention[]; postId: string }[]>`
+      select body = ${args.body} and body_doc is not distinct from ${docJson(tx, args.doc)}::jsonb as same, mentions, post_id as "postId" from public.community_comments
       where id = ${args.commentId} and author_id = ${args.userId} for update
     `;
     if (!current) return false;
-    if (current.body === args.body) return true;
+    if (current.same) return true;
     // Keeps the text being replaced, so members can see each earlier version and when it was written.
     await tx`
-      insert into public.community_comment_versions (comment_id, body, mentions, written_at)
-      values (${args.commentId}, ${current.body}, ${tx.json(current.mentions)}, ${current.writtenAt})
+      insert into public.community_comment_versions (comment_id, body, body_doc, mentions, written_at)
+      select id, body, body_doc, mentions, coalesce(edited_at, created_at) from public.community_comments where id = ${args.commentId}
     `;
-    await tx`update public.community_comments set body = ${args.body}, mentions = ${tx.json(mentions)}, edited_at = now() where id = ${args.commentId}`;
+    await tx`update public.community_comments set body = ${args.body}, body_doc = ${docJson(tx, args.doc)}, mentions = ${tx.json(mentions)}, edited_at = now() where id = ${args.commentId}`;
     await notify(tx as unknown as Db, { actorId: args.userId, postId: current.postId, commentId: args.commentId, mentions: added(current.mentions, mentions) });
     return true;
   }) as Promise<boolean>;
@@ -330,7 +374,8 @@ export async function deleteCommunityComment(sql: Db, args: { commentId: string;
 
 export type Notification = {
   id: number;
-  kind: Kind;
+  /** `report` is for admins: a member reported a post or comment. */
+  kind: Kind | "report";
   /** Community, the members' group, or Updates, the Organizing Team's news. */
   place: "community" | "updates";
   actorId: string | null;
@@ -341,8 +386,16 @@ export type Notification = {
   /** The start of the comment, or of the post when there's no comment. */
   excerpt: string;
   createdAt: Date;
+  /** Read ones have been opened, or marked read; the rest show a red dot. */
   read: boolean;
+  /** For a report: who it's about, and who addressed it and when, once someone has. */
+  report: { id: string; kind: "comment" | "post"; subjectName: string; addressedByName: string | null; addressedAt: string | null } | null;
 };
+
+/** Reports are for current admins only, so someone who has left the role stops seeing them. */
+const maySeeNotification = `(n.kind <> 'report' or exists (
+  select 1 from public.admin_permissions ap where ap.profile_id = n.recipient_id and ap.permission = 'full'
+))`;
 
 /** The member's latest notifications, newest first. */
 export async function listNotifications(sql: Db, userId: string, limit = 50): Promise<Notification[]> {
@@ -351,26 +404,41 @@ export async function listNotifications(sql: Db, userId: string, limit = 50): Pr
            case when n.update_post_id is not null then 'updates' else 'community' end as place,
            n.actor_id as "actorId", ${sql.unsafe(personName("a"))} as "actorName", a.avatar_key as "actorAvatarKey",
            coalesce(n.post_id, n.update_post_id) as "postId", coalesce(n.comment_id, n.update_comment_id) as "commentId",
-           left(coalesce(c.body, uc.body, p.body, up.title, ''), 140) as excerpt, n.created_at as "createdAt", n.read_at is not null as read
+           left(coalesce(r.body, c.body, uc.body, p.body, up.title, ''), 140) as excerpt, n.created_at as "createdAt", n.read_at is not null as read,
+           case when r.id is not null then json_build_object(
+             'id', r.id, 'kind', r.kind, 'subjectName', r.subject_name, 'addressedByName', r.addressed_by_name, 'addressedAt', r.addressed_at
+           ) end as report
     from public.notifications n
     left join public.profiles a on a.id = n.actor_id
     left join public.community_posts p on p.id = n.post_id
     left join public.community_comments c on c.id = n.comment_id
     left join public.update_posts up on up.id = n.update_post_id
     left join public.update_comments uc on uc.id = n.update_comment_id
-    where n.recipient_id = ${userId}
+    left join public.community_reports r on r.id = n.report_id
+    where n.recipient_id = ${userId} and ${sql.unsafe(maySeeNotification)}
     order by n.created_at desc
     limit ${limit}
   `;
 }
 
-export async function countUnreadNotifications(sql: Db, userId: string): Promise<number> {
+/** The number on the bell: notifications that arrived since the member last opened its pop-up. */
+export async function countUnseenNotifications(sql: Db, userId: string): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
-    select count(*)::int as count from public.notifications where recipient_id = ${userId} and read_at is null
+    select count(*)::int as count from public.notifications n
+    where n.recipient_id = ${userId} and n.seen_at is null and ${sql.unsafe(maySeeNotification)}
   `;
   return row!.count;
 }
 
-export async function markNotificationsRead(sql: Db, userId: string): Promise<void> {
-  await sql`update public.notifications set read_at = now() where recipient_id = ${userId} and read_at is null`;
+/** Clears the bell's number, up to the latest notification the pop-up showed. */
+export async function markNotificationsSeen(sql: Db, userId: string, upTo: number): Promise<void> {
+  await sql`update public.notifications set seen_at = now() where recipient_id = ${userId} and seen_at is null and id <= ${upTo}`;
+}
+
+/** Takes the red dot off one of the member's notifications, or off all up to `upTo`. */
+export async function markNotificationsRead(sql: Db, userId: string, which: { id: number } | { upTo: number }): Promise<void> {
+  await sql`
+    update public.notifications set read_at = now(), seen_at = coalesce(seen_at, now())
+    where recipient_id = ${userId} and read_at is null and ${"id" in which ? sql`id = ${which.id}` : sql`id <= ${which.upTo}`}
+  `;
 }

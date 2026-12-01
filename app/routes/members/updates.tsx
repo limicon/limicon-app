@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { data, Link, useFetcher, useLocation } from "react-router";
 
-import { MentionText, MentionTextarea } from "~/components/mention-textarea";
+import { MentionText } from "~/components/mention-text";
+import { MentionTextarea } from "~/components/mention-textarea";
 import { AdminTag } from "~/components/profile-ui";
 import { RichText } from "~/components/rich-text";
 import { servicesContext } from "~/context";

@@ -4,6 +4,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/r
 import StarterKit from "@tiptap/starter-kit";
 import { useRef, useState } from "react";
 
+import { EMOJI } from "~/lib/emoji";
 import { FILE_ACCEPT, IMAGE_ACCEPT } from "~/lib/media";
 import type { RichDoc } from "~/lib/rich-text";
 
@@ -62,7 +63,7 @@ export default function RichTextEditorImpl({
   return (
     <div className="rounded border border-[#9DB5B9] bg-white dark:border-[#3A5359] dark:bg-[#0F1C1E]">
       <input type="hidden" name={name} value={json} />
-      {editor ? <Toolbar editor={editor} onProblem={setProblem} basic={basic} /> : <div className="h-11 border-b border-[#C9DADC] dark:border-[#24363B]" />}
+      {editor ? <Toolbar editor={editor} onProblem={setProblem} blocks={!basic} media={!basic} /> : <div className="h-11 border-b border-[#C9DADC] dark:border-[#24363B]" />}
       {problem && (
         <p role="alert" className="border-b border-[#E8B4B0] bg-[#FCEDEC] px-3 py-2 text-sm text-[#5C1712]">
           {problem}
@@ -74,9 +75,13 @@ export default function RichTextEditorImpl({
   );
 }
 
-const EMOJI = "😀 😊 🙂 😍 🥰 🤗 🤩 😎 🤔 😮 🙏 👏 🙌 👋 💪 ❤️ 🧡 💛 💚 💙 💜 ✨ 🌟 ⭐ 🔥 🌱 🌿 🌸 🌻 🌍 🌎 🌏 ☀️ 🌙 🌈 🎉 🎊 🎁 📅 ⏰ 📍 📣 💡 📚 ✍️ 🎨 🎵 🧘 🤝 ✅ ❗ ❓ ➡️".split(" ");
-
-function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (message: string | null) => void; basic: boolean }) {
+/** The formatting buttons. `blocks` adds headings and alignment; `media` adds uploads and lines, for admins. */
+export function Toolbar({ editor, onProblem, blocks, media }: {
+  editor: Editor;
+  onProblem?: (message: string | null) => void;
+  blocks: boolean;
+  media: boolean;
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -104,7 +109,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
   const chain = () => editor.chain().focus();
 
   async function upload(file: File, images: boolean) {
-    onProblem(null);
+    onProblem?.(null);
     setUploading(true);
     try {
       const body = new FormData();
@@ -116,7 +121,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
       if (images) chain().setImage({ src: result.url, alt: "" }).run();
       else chain().insertContent({ type: "text", text: result.name ?? "Download", marks: [{ type: "link", attrs: { href: result.url } }] }).insertContent(" ").run();
     } catch (error) {
-      onProblem((error as Error).message);
+      onProblem?.((error as Error).message);
     } finally {
       setUploading(false);
     }
@@ -141,7 +146,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
         <Tool label="Underline" active={state.underline} onClick={() => chain().toggleUnderline().run()}><u>U</u></Tool>
         <Tool label="Strikethrough" active={state.strike} onClick={() => chain().toggleStrike().run()}><s>S</s></Tool>
         <Divider />
-        {!basic && (
+        {blocks && (
           <>
             <Tool label="Heading" active={state.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H1</Tool>
             <Tool label="Subheading" active={state.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()}>H2</Tool>
@@ -151,7 +156,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
         <Tool label="Numbered list" active={state.ordered} onClick={() => chain().toggleOrderedList().run()}>1. List</Tool>
         <Tool label="Quote" active={state.quote} onClick={() => chain().toggleBlockquote().run()}>❝</Tool>
         <Divider />
-        {!basic && (
+        {blocks && (
           <>
             <Tool label="Align left" active={!state.center && !state.right} onClick={() => chain().setTextAlign("left").run()}>⇤</Tool>
             <Tool label="Center" active={state.center} onClick={() => chain().setTextAlign("center").run()}>↔</Tool>
@@ -170,7 +175,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
           🔗 Link
         </Tool>
         <Tool label="Emoji" active={panel === "emoji"} onClick={() => setPanel(panel === "emoji" ? null : "emoji")}>😊</Tool>
-        {!basic && (
+        {media && (
           <>
             <Tool label="Add image" disabled={uploading} onClick={() => imageInput.current?.click()}>🖼 Image</Tool>
             <Tool label="Attach file" disabled={uploading} onClick={() => fileInput.current?.click()}>📎 File</Tool>

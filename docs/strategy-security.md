@@ -12,6 +12,7 @@ Status: checked against the code on 2026-11-25.
   - `requireMembership`: the Members area (ticket holders and admins), on its layout.
   - `requireAdmin`: the console, on its layout. Signed-in people without a role get a plain not-found.
   - `requirePrivilege(...)`: a console page that needs a role's privilege ([`feature-admin-console.md`](feature-admin-console.md)).
+- **Private chats.** Only the two people in a chat can read it, admins included: `app/lib/chats.server.ts` is the only code that queries `chats` and `chat_messages`, always for the signed-in member, and neither is in `change_log`. Anyone with database access can still read them.
 - **Each object.** Loaders and actions check the viewer may see or change the specific row, such as a host editing only sessions they host.
 - **Other sites' forms.** The session cookie is `SameSite=Lax`, so a form another site posts here arrives signed out. Sign-out is a form post too.
 - **What people write.** Rich text is stored as TipTap JSON, cleaned against an allowlist on save (`cleanRichText`), with `https:` links only. Nothing renders raw HTML.

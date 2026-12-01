@@ -2,6 +2,7 @@ import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
 
 import { servicesContext } from "~/context";
 import type { Privilege } from "~/lib/admin-roles";
+import { countOpenReports } from "~/lib/reports.server";
 import { requireAdmin } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
@@ -10,7 +11,10 @@ export const middleware: Route.MiddlewareFunction[] = [requireAdmin];
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
+  const openReports = privileges.has("admin") ? await countOpenReports(services.db()) : 0;
+  // How many each menu item has to address.
+  const toAddress: Record<string, number> = { "/admin/reports": openReports };
+  return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
 /** The console's pages, each with the privileges that open it, any one of them (none for the Overview). */
@@ -22,6 +26,7 @@ const sections: { to: string; label: string; end?: boolean; needs?: Privilege[] 
   { to: "/admin/website", label: "Website", needs: ["website"] },
   { to: "/admin/faq", label: "FAQ", needs: ["website"] },
   { to: "/admin/policies", label: "Policies", needs: ["website"] },
+  { to: "/admin/reports", label: "Reports", needs: ["admin"] },
   { to: "/admin/team", label: "Team", needs: ["admin"] },
   { to: "/admin/archive", label: "Archive", needs: ["admin"] },
 ];
@@ -54,6 +59,11 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     }
                   >
                     {section.label}
+                    {(loaderData.toAddress[section.to] ?? 0) > 0 && (
+                      <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
+                        {loaderData.toAddress[section.to]} to address
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}

@@ -1,54 +1,16 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useId } from "react";
+import { Link } from "react-router";
 
-import { Avatar, Icon } from "~/components/profile-ui";
-
-/** The bell beside the member's picture, with how many notifications they haven't seen, such as "(3)". */
-export function NotificationBell({ count, tone = "light" }: { count: number; tone?: "light" | "dark" }) {
-  return (
-    <Link
-      to="/members/notifications"
-      aria-label={count ? `Notifications, ${count} new` : "Notifications"}
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-2 font-semibold ${tone === "dark" ? "hover:bg-white/10" : "hover:bg-[#15383F]/10 dark:hover:bg-white/10"}`}
-    >
-      <Icon name="bell" className="size-6" />
-      {count > 0 && (
-        <span aria-hidden="true" className="rounded-full bg-[#B3261E] px-1.5 text-sm leading-5 text-white">({count > 99 ? "99+" : count})</span>
-      )}
-    </Link>
-  );
-}
+import { Avatar } from "~/components/profile-ui";
+import { usePopover } from "~/components/use-popover";
 
 /**
  * The signed-in member's picture, top right of every Members page. Choosing it opens View Profile,
  * Edit Profile and Settings; Escape, a click elsewhere or following a link closes it.
  */
 export function ProfileMenu({ me, tone = "light" }: { me: { id: string; name: string; avatarKey: string | null }; tone?: "light" | "dark" }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, box, button } = usePopover<HTMLDivElement>();
   const menuId = useId();
-  const location = useLocation();
-
-  useEffect(() => setOpen(false), [location.pathname, location.search]);
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        button.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   const item = "block px-4 py-2 font-medium hover:bg-[#15383F]/10 focus-visible:bg-[#15383F]/10 dark:hover:bg-white/10";
   return (

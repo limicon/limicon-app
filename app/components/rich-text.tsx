@@ -1,19 +1,28 @@
 import type { ReactNode } from "react";
 
+import { MentionPieces } from "~/components/mention-text";
+import type { Mention } from "~/lib/mentions";
 import type { RichDoc, RichNode } from "~/lib/rich-text";
 
 /**
  * Draws a cleaned rich text document (see `cleanRichText`). Only the node types listed here are
- * drawn, and links and images were checked when the document was saved.
+ * drawn, and links and images were checked when the document was saved. `mentions` links each
+ * "@Name" in it, in the text's own color with `inherit`. `compact` sets lines as close as plain text.
  */
-export function RichText({ doc, className = "" }: { doc: RichDoc; className?: string }) {
-  return <div className={`rich-text grid gap-3 leading-relaxed ${className}`}>{doc.content.map(render)}</div>;
+export function RichText({ doc, className = "", compact = false, mentions = [], inherit = false }: {
+  doc: RichDoc;
+  className?: string;
+  compact?: boolean;
+  mentions?: Mention[];
+  inherit?: boolean;
+}) {
+  return <div className={`rich-text grid ${compact ? "" : "gap-3 leading-relaxed"} ${className}`}>{doc.content.map((node, key) => render(node, key, { mentions, inherit }))}</div>;
 }
 
 const alignClass = { left: "", center: "text-center", right: "text-right" } as const;
 
-function render(node: RichNode, key: number): ReactNode {
-  const kids = "content" in node && node.content ? node.content.map(render) : null;
+function render(node: RichNode, key: number, text: { mentions: Mention[]; inherit: boolean }): ReactNode {
+  const kids = "content" in node && node.content ? node.content.map((child, i) => render(child, i, text)) : null;
   switch (node.type) {
     case "paragraph":
       return (
@@ -45,7 +54,9 @@ function render(node: RichNode, key: number): ReactNode {
     case "image":
       return <img key={key} src={node.attrs.src} alt={node.attrs.alt ?? ""} className="max-w-full rounded" loading="lazy" />;
     case "text": {
-      let out: ReactNode = node.text;
+      // A link can't hold another, so a name inside one isn't linked.
+      const linked = node.marks?.some((mark) => mark.type === "link");
+      let out: ReactNode = text.mentions.length && !linked ? <MentionPieces body={node.text} {...text} /> : node.text;
       for (const mark of node.marks ?? []) {
         if (mark.type === "bold") out = <strong>{out}</strong>;
         else if (mark.type === "italic") out = <em>{out}</em>;

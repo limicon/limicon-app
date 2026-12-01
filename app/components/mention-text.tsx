@@ -1,0 +1,27 @@
+import { Link } from "react-router";
+
+import { EVERYONE, splitMentions, type Mention } from "~/lib/mentions";
+
+/**
+ * Text with each "@Name" linked to its profile, and "@everyone" in bold. `inherit` keeps the
+ * surrounding text's color, such as on a post's background.
+ */
+export function MentionPieces({ body, mentions, inherit = false }: { body: string; mentions: Mention[]; inherit?: boolean }) {
+  const color = inherit ? "underline" : "text-[#1F6F86] hover:underline dark:text-[#8CC7D3]";
+  return splitMentions(body, mentions).map((segment, i) =>
+    "mention" in segment ? (
+      segment.mention.id === EVERYONE ? (
+        <strong key={i} className={`font-semibold ${inherit ? "" : color}`}>{segment.text}</strong>
+      ) : (
+        <Link key={i} to={`/members/people/${segment.mention.id}`} className={`font-semibold ${color}`}>{segment.text}</Link>
+      )
+    ) : (
+      segment.text
+    ),
+  );
+}
+
+/** A paragraph of plain text with its mentions linked. */
+export function MentionText({ body, mentions, className, inherit }: { body: string; mentions: Mention[]; className?: string; inherit?: boolean }) {
+  return <p className={className}><MentionPieces body={body} mentions={mentions} inherit={inherit} /></p>;
+}
