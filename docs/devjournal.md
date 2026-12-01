@@ -92,7 +92,11 @@ Hosting shows a Drafts section when the member has unpublished sessions, each wi
 
 ## 2026-11-20 | Lauren (with Opus 5.5) | Every remove or delete asks first
 
-Each button that removes, deletes, cancels or unpublishes something, from a photo or keyword to a session or account, now opens an "are you sure" box before it acts. New removal buttons should do the same, with `confirm()` as the existing ones do.
+Each button that removes, deletes, cancels or unpublishes something, from a photo or keyword to a session or account, now opens an "are you sure" box before it acts. New removal buttons should do the same, with `confirm()` as the existing ones do. A click before the page's scripts load can still go through unasked.
+
+## 2026-11-20 | Lauren (with Opus 5.5) | Members and admin pages share one content width
+
+The Members and admin layouts set the width (`max-w-5xl`), so every page's right edge lines up. Don't give a page or its main blocks a narrower width; short text can keep `max-w-[68ch]`. A console page that must run edge to edge, like the website page editor, exports `handle = { fullWidth: true }`.
 
 ## 2026-11-20 | Lauren (with Opus 5.5) | Repeating sessions can have their own titles, and show as recurring
 
