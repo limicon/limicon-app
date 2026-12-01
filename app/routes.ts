@@ -23,6 +23,7 @@ export default [
       index("routes/members/home.tsx"),
       route("updates", "routes/members/updates.tsx"),
       route("updates/new", "routes/members/updates-new.tsx"),
+      route("updates/templates", "routes/members/updates-templates.ts"),
       route("updates/:postId/edit", "routes/members/updates-edit.tsx"),
       route("schedule", "routes/members/schedule.tsx"),
       route("schedule/version", "routes/members/schedule-version.ts"),

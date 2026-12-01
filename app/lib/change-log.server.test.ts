@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { listArchive, readArchiveFilters, restoreDeleted } from "./change-log.server";
+import { listArchive, readArchiveFilters, restoreDeleted, restoreTemplateVersion } from "./change-log.server";
 import { deleteCommunityComment, deleteCommunityPost, editCommunityComment, editCommunityPost, setReaction } from "./community.server";
 import { asActor, type Db } from "./db.server";
 import { getProfileForEdit, saveProfile } from "./profiles.server";
 import { deleteSession } from "./sessions.server";
 import { connectTestDb } from "./test-db";
-import { deleteComment, editComment } from "./updates.server";
+import { plainToRichText } from "./rich-text";
+import { createTemplate, deleteComment, deleteTemplate, editComment, updateTemplate } from "./updates.server";
 
 // Runs against the local Supabase database from `npm run db:start`.
 const { sql, inRolledBackTransaction } = connectTestDb();
@@ -90,6 +91,68 @@ describe("the archive", () => {
 
       expect(await restoreDeleted(tx, deleted.id, ada)).toBe(9);
       expect(await everything()).toEqual(before);
+    });
+  });
+});
+
+describe("Updates templates", () => {
+  test("every version stays in the archive, and any of them can be brought back", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const name = `Weekly ${crypto.randomUUID()}`;
+      const id = (await createTemplate(tx, { userId: ada, name, title: "One", body: plainToRichText("First") }))!;
+      await updateTemplate(tx, id, { userId: ada, isAdmin: false, title: "Two", body: plainToRichText("Second") });
+      await updateTemplate(tx, id, { userId: ada, isAdmin: false, title: "Three", body: plainToRichText("Third") });
+      const now = async () => (await tx`select name, title, body from public.update_templates where id = ${id}`)[0];
+      // The archive groups rows by transaction, and this test is one, so each change is read alone.
+      const updates = () => tx<{ id: number; title: string }[]>`
+        select id::int as id, old_row ->> 'title' as title from public.change_log
+        where table_name = 'update_templates' and row_id = ${id} and action = 'update' order by change_log.id
+      `;
+
+      const [first] = await updates();
+      expect((await updates()).map((u) => u.title)).toEqual(["One", "Two"]);
+      expect(await restoreTemplateVersion(tx, first!.id)).toBe(1);
+      expect(await now()).toEqual({ name, title: "One", body: plainToRichText("First") });
+      // What it replaced is kept too.
+      const last = (await updates()).at(-1)!;
+      expect(last.title).toBe("Three");
+      expect(await restoreTemplateVersion(tx, last.id)).toBe(1);
+      expect(await now()).toEqual({ name, title: "Three", body: plainToRichText("Third") });
+
+      // A deleted template has no version to bring back until it's restored.
+      expect(await deleteTemplate(tx, id)).toBe(true);
+      expect(await restoreTemplateVersion(tx, first!.id)).toBe(0);
+      const [gone] = await tx<{ id: number }[]>`
+        select id::int as id from public.change_log where table_name = 'update_templates' and row_id = ${id} and action = 'delete'
+      `;
+      expect(await restoreTemplateVersion(tx, gone!.id)).toBe(0);
+      // While another template has its name it can't come back, but it still can once that one is gone.
+      const other = (await createTemplate(tx, { userId: ada, name: name.toUpperCase(), title: "", body: plainToRichText("Other") }))!;
+      expect(await restoreDeleted(tx, gone!.id, ada)).toBe(0);
+      await deleteTemplate(tx, other);
+      // This test is one transaction, so both deletes are restored together, and only the first has room.
+      expect(await restoreDeleted(tx, gone!.id, ada)).toBe(1);
+      expect(await now()).toMatchObject({ title: "Three" });
+    });
+  });
+
+  test("the archive shows the version an update replaced", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const name = `Weekly ${crypto.randomUUID()}`;
+      const id = (await createTemplate(tx, { userId: ada, name, title: "One", body: plainToRichText("First") }))!;
+      await updateTemplate(tx, id, { userId: ada, isAdmin: false, title: "Two", body: plainToRichText("Second") });
+      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ kind: "update_templates", actor: ada })));
+      const lines = entries.flatMap((e) => e.lines);
+      // Everything in this test is one transaction, so its new account is in the same entry.
+      const line = (what: string) => lines.find((l) => l.what === what);
+      expect(line("Added Updates template")).toMatchObject({ label: name, earlierVersion: null });
+      expect(line("Updated Updates template")).toMatchObject({
+        label: name, earlierVersion: { title: "One", body: plainToRichText("First") },
+      });
     });
   });
 });

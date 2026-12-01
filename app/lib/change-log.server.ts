@@ -5,6 +5,7 @@
  * and form answers, in full. Admins only; callers check.
  */
 import type { Db } from "~/lib/db.server";
+import { cleanRichText, type RichDoc } from "~/lib/rich-text";
 
 type Row = Record<string, unknown>;
 
@@ -28,6 +29,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   sessions: { one: "session", many: "sessions", label: (r) => text(r.title) },
   session_hosts: { one: "session host", many: "session hosts", label: (r, p) => person(r.profile_id, p) },
   update_posts: { one: "Updates post", many: "Updates posts", label: (r) => text(r.title) },
+  update_templates: { one: "Updates template", many: "Updates templates", label: (r) => text(r.name) },
   community_reports: { one: "Code of Conduct report", many: "Code of Conduct reports", label: (r) => text(r.subject_name) && `about ${text(r.subject_name)}` },
   incident_reports: { one: "incident report", many: "incident reports", label: (r) => text(r.reporter_name) && `from ${text(r.reporter_name)}` },
   profiles: { one: "account", many: "accounts", label: (r, p) => person(r.id, p) },
@@ -172,6 +174,8 @@ export type ArchiveLine = {
   records: ArchiveRecord[];
   /** For one updated row: each changed field, before and after, in full for what members write. */
   changes: { field: string; from: string; to: string }[];
+  /** For an updated template: the version the update replaced, to look at or bring back. */
+  earlierVersion: { title: string; body: RichDoc } | null;
   /** Rows deleted along with this one, such as a session's RSVPs. */
   alongWith: string | null;
   /** A deleted item that can be put back, and whether it has been. */
@@ -179,6 +183,12 @@ export type ArchiveLine = {
   restoredAt: Date | null;
   restoredBy: string | null;
 };
+
+/** A template as a logged row has it. */
+function templateVersion(row: Row | null): ArchiveLine["earlierVersion"] {
+  const body = cleanRichText(row?.body);
+  return body && { title: text(row?.title) ?? "", body };
+}
 
 export type ArchiveEntry = { txid: string; at: Date; actor: string | null; lines: ArchiveLine[] };
 
@@ -358,7 +368,7 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
       if (!kind || (QUIET.has(table) && f.kind !== table)) continue;
       if (DEPENDENT.has(table) && action === "delete" && deletesMain && f.kind !== table) continue;
       const data = (action === "delete" ? first.oldRow : first.newRow) ?? {};
-      const line = { id: Number(first.id), alongWith: null, records: [], restorable: false, restoredAt: null, restoredBy: null };
+      const line = { id: Number(first.id), alongWith: null, earlierVersion: null, records: [], restorable: false, restoredAt: null, restoredBy: null };
 
       if (LISTS.has(table)) {
         const before = groups.get(`${table}:delete`) ?? [];
@@ -407,6 +417,7 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
         label: named && !records.length ? joined(...group.map((r) => kind.label((action === "delete" ? r.oldRow : r.newRow) ?? {}, people))) : null,
         on: group.length === 1 && !records.length ? on(table, data) : null,
         changes,
+        earlierVersion: table === "update_templates" && action === "update" && group.length === 1 ? templateVersion(first.oldRow) : null,
         alongWith,
         records,
         restorable: action === "delete" && RESTORABLE.includes(table),
@@ -431,11 +442,34 @@ export async function listArchiveActors(sql: Db): Promise<{ id: string; name: st
 
 /**
  * Puts back a deleted item and what was deleted with it. Returns how many rows came back: none
- * for a kind that can't be restored, such as a member's post or comment.
+ * for a kind that can't be restored, such as a member's post or comment, or for a template while
+ * another has its name.
  */
 export async function restoreDeleted(sql: Db, changeId: number, restorer: string): Promise<number> {
   const allowed = await sql`select 1 from public.change_log where id = ${changeId} and table_name = any(${RESTORABLE})`;
   if (!allowed.length) return 0;
+  // restore_deleted would skip the template but mark it restored, so it could never come back.
+  const taken = await sql`
+    select 1 from public.change_log c join public.update_templates t on lower(t.name) = lower(c.old_row ->> 'name')
+    where c.id = ${changeId} and c.table_name = 'update_templates'
+  `;
+  if (taken.length) return 0;
   const [row] = await sql<{ restored: number }[]>`select public.restore_deleted(${changeId}, ${restorer}) as restored`;
   return row!.restored;
+}
+
+/**
+ * Makes a template's title and body what they were before a logged update. This is itself a
+ * logged update, so the version it replaces can be brought back too. Returns how many templates
+ * changed: none when the change isn't a template's update, or the template is deleted.
+ */
+export async function restoreTemplateVersion(sql: Db, changeId: number): Promise<number> {
+  const rows = await sql`
+    update public.update_templates t
+    set title = c.old_row ->> 'title', body = c.old_row -> 'body', updated_at = now()
+    from public.change_log c
+    where c.id = ${changeId} and c.table_name = 'update_templates' and c.action = 'update' and t.id::text = c.row_id
+    returning t.id
+  `;
+  return rows.length;
 }

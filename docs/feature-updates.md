@@ -7,14 +7,28 @@ The Members area's Updates page (`/members/updates`) works like a blog: the Orga
 | Who | Can |
 | --- | --- |
 | Every member (ticket holders and admins) | Read posts, react to posts and comments, comment with an optional picture or GIF, edit and delete their own comments |
-| Roles with the `updates` privilege ("Post updates to the website") | Also add posts, edit their own posts, upload images and files into posts, and see edited comments |
-| Admin | Also edit and delete any post, and delete any comment |
+| Roles with the `updates` privilege ("Post updates to the website") | Also add posts, edit their own posts, save templates and update those they made, upload images and files into posts, and see edited comments |
+| Admin | Also edit and delete any post, delete any comment, and update and delete any template |
 
-Posters can't delete posts, matching the privilege's "add content but not remove it". The page checks each of these in its loader and action; nothing else reads the tables.
+Posters can't delete posts or templates, matching the privilege's "add content but not remove it". The page checks each of these in its loader and action; nothing else reads the tables.
 
 ## Posts
 
-People who can post see **+ Add new post** at the top of the page. A post has a title and a body written in the same rich text editor as the website's pages: formatting, headings, lists, links, images and files. **Start from** offers a blank post or a template; choosing one replaces what's written, after asking. Templates live in `POST_TEMPLATES` in `app/lib/updates.ts`. Newsletter is a placeholder until its layout is written.
+People who can post see **+ Add new post** at the top of the page. A post has a title and a body written in the same rich text editor as the website's pages: formatting, headings, lists, links, images and files. **Start from** offers a blank post or a [template](#templates); choosing one replaces what's written, after asking.
+
+## Templates
+
+Everyone who can post shares one list of templates, starts from any of them and can save new ones. They can update only those they made (`author_id`), so to change someone else's they save it as a new template. Admins can update or delete any, for example to delete an old one that a new one replaces. An admin's update doesn't change who made the template, so its maker can still update it. Nobody is recorded as Newsletter's maker, so only admins can update it. The server checks all of this (`updates-templates.ts`). The buttons are on the new post page:
+
+- **Save as template**, on a blank post or with a template open that they can't update, asks for the template's title, which is its name in the **Start from** list. No two templates can have the same name, ignoring case. The new template is then the one open.
+- **Update template** takes its place while a template they can update is open. It asks "Are you sure you want to update this template?" and says that Yes overwrites the previous version. The pop-up starts on No, so a stray Enter changes nothing. Yes replaces the template's post title and body, and keeps its name.
+- **Delete template**, beside **Start from** and only for admins, appears while a template is open. It asks first, also starting on No. Posts made from the template don't change, and what's written stays, as a blank post.
+
+Saving and updating keep the post title and body as they are now, without posting them or losing what's written. A template needs some writing in its body, but its post title can be empty.
+
+Every version is kept in the admins' [Archive](feature-admin-console.md#the-archive): choose **Updates templates** under **What**. Under each update, **See the earlier version** shows the version it replaced, and **Bring back this version** makes that the current one. The version it replaces is kept too, so this can be undone the same way. Deleted templates are there too, with **Restore**. One can't be restored while another template has its name, and has to be restored before its earlier versions can be brought back. Templates can't be renamed in the app.
+
+Templates are in `update_templates`. `update_posts.template` has the id of the one a post started from; changing or deleting a template never changes posts. Newsletter is a placeholder until its layout is written: an admin can open it, write the layout and choose **Update template**.
 
 ## New updates
 
@@ -34,5 +48,6 @@ Members can edit their own comments, which then show "edited". Each edit is kept
 
 - `app/routes/members/updates.tsx`: the page and its actions (react, comment, edit and delete comments, delete posts, mark edits seen).
 - `app/routes/members/updates-new.tsx`, `updates-edit.tsx` and `app/components/update-post-form.tsx`: writing and editing posts.
-- `app/lib/updates.ts` (form checks, templates) and `app/lib/updates.server.ts` (queries).
-- `supabase/migrations/20261119070000_updates_posts.sql` and `20261202012000_updates_reactions_pictures.sql`: the tables.
+- `app/routes/members/updates-templates.ts`: saving, updating and deleting templates.
+- `app/lib/updates.ts` (form checks) and `app/lib/updates.server.ts` (queries).
+- `supabase/migrations/20261119070000_updates_posts.sql`, `20261202012000_updates_reactions_pictures.sql` and `20261201210000_update_templates.sql`: the tables.

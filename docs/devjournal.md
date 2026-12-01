@@ -14,6 +14,11 @@ Community and Updates likes are now emoji reactions, on comments and chat messag
 
 `/tickets` goes email, details and ticket, questions, payment, then the profile and a tour. `registrations` keeps each person's place (`nextStep`). Agreements are made again each edition. Comp holders do every step but choosing a ticket and paying, before the Members area opens. Update `TOUR_STOPS` when it changes. See `docs/feature-tickets.md`.
 
+## 2026-12-01 | Lauren (with Opus 5.5) | Updates templates are saved, updated and deleted in the app
+
+Templates moved from code to `update_templates`. Anyone who can post saves templates and updates their own; admins update and delete any. The Archive keeps every version and deleted templates, and admins can bring either back. Details: `docs/feature-updates.md`.
+
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Coupon codes, and one open Stripe page per buyer
 
 Admins add coupon codes in Settings, in $ or % off with an optional limit, and buyers apply one at `/tickets`. Checkout holds a limited use for 35 minutes. Starting checkout again first closes the buyer's earlier Stripe page (`closeEarlierCheckout`). `docs/feature-tickets.md` covers the rules.

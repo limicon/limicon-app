@@ -388,6 +388,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |
 | faq\_entries | The public FAQ, edited in the console | question, answer, published, sort order, updated\_by |
 | update\_posts, update\_post\_likes, update\_comment\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; emoji reactions; comments, with an optional picture; each comment edit's text and picture before and after, reviewed\_at; when each member last opened Updates |
+| update\_templates | Templates for Updates posts; the Archive keeps earlier versions | author, name, post title, body (rich text), updated\_at |
 | mailing\_list | Public sign-ups | email, source, subscribed\_at |
 
 **Rules**

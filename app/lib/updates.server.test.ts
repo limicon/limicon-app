@@ -8,12 +8,16 @@ import {
   addComment,
   countUnseenPosts,
   createPost,
+  createTemplate,
   markUpdatesSeen,
   deleteComment,
+  deleteTemplate,
   editComment,
   listPosts,
+  listTemplates,
   listUnreviewedEdits,
   markEditsReviewed,
+  updateTemplate,
 } from "./updates.server";
 import { connectTestDb } from "./test-db";
 
@@ -181,6 +185,59 @@ describe("updates", () => {
       const member = await account(tx);
       expect(await getOwnSettings(tx, member)).toMatchObject({ emailNotifications: true, emailNotify: ["update_post"] });
       await expect(tx`update public.profiles set email_notify = '{nonsense}' where id = ${member}`).rejects.toThrow();
+    });
+  });
+});
+
+describe("templates", () => {
+  test("anyone updates only their own, and admins anyone's, without changing who made it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx);
+      const grace = await account(tx, "Grace");
+      const name = `Weekly ${crypto.randomUUID()}`;
+      const team = `Team ${crypto.randomUUID()}`;
+      const id = (await createTemplate(tx, { userId: ada, name, title: "", body: plainToRichText("Hello") }))!;
+      expect(await createTemplate(tx, { userId: grace, name: name.toUpperCase(), title: "", body: plainToRichText("Other") })).toBeNull();
+      // One nobody is recorded as making, like Newsletter.
+      const [unowned] = await tx<{ id: string }[]>`
+        insert into public.update_templates (name, body) values (${team}, ${tx.json(plainToRichText("Ours") as never)}) returning id
+      `;
+      const update = (template: string, userId: string, isAdmin: boolean, text: string) =>
+        updateTemplate(tx, template, { userId, isAdmin, title: "This week", body: plainToRichText(text) });
+      const canUpdate = async (userId: string, isAdmin: boolean) => {
+        const templates = await listTemplates(tx, { userId, isAdmin });
+        return [id, unowned!.id].map((t) => templates.find((found) => found.id === t)!.canUpdate);
+      };
+
+      expect(await canUpdate(ada, false)).toEqual([true, false]);
+      expect(await canUpdate(grace, false)).toEqual([false, false]);
+      expect(await canUpdate(grace, true)).toEqual([true, true]);
+      expect(await update(id, grace, false, "Not hers")).toBe(false);
+      expect(await update(unowned!.id, ada, false, "Not hers")).toBe(false);
+      expect(await update(unowned!.id, grace, true, "Admin's")).toBe(true);
+      expect(await update(id, grace, true, "Admin's")).toBe(true);
+      expect(await update(id, ada, false, "Ada's")).toBe(true);
+      expect((await listTemplates(tx, { userId: ada, isAdmin: false })).find((t) => t.id === id)).toEqual({
+        id, name, title: "This week", body: plainToRichText("Ada's"), canUpdate: true,
+      });
+      expect(await update(crypto.randomUUID(), ada, true, "Nothing")).toBe(false);
+    });
+  });
+
+  test("posts note the template they started from, and stay when it's deleted", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const author = await account(tx);
+      const id = (await createTemplate(tx, { userId: author, name: `Weekly ${crypto.randomUUID()}`, title: "", body: plainToRichText("Hi") }))!;
+      const start = (template: string) => createPost(tx, { authorId: author, title: "News", body: plainToRichText("Hi"), template });
+      const started = async (postId: string) =>
+        (await tx<{ template: string | null }[]>`select template from public.update_posts where id = ${postId}`)[0]!.template;
+      const postId = await start(id);
+      expect(await started(postId)).toBe(id);
+      expect(await started(await start(crypto.randomUUID()))).toBeNull();
+
+      expect(await deleteTemplate(tx, id)).toBe(true);
+      expect(await deleteTemplate(tx, id)).toBe(false);
+      expect(await started(postId)).toBe(id);
     });
   });
 });

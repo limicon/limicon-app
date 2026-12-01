@@ -1,8 +1,10 @@
 import { data, Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 
 import { card, formatWhen, inputClass, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
+import { RichText } from "~/components/rich-text";
 import { servicesContext } from "~/context";
-import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted } from "~/lib/change-log.server";
+import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted, restoreTemplateVersion } from "~/lib/change-log.server";
 import { IMAGE_KEY, mediaUrl } from "~/lib/media";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/archive";
@@ -22,13 +24,16 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   return { filters, entries, more, actors, kinds: ARCHIVE_KINDS, restored: query.get("restored") };
 }
 
-/** Puts a deleted item back, with whatever was deleted along with it. */
+/** Puts a deleted item back, with whatever was deleted along with it, or brings back a template's earlier version. */
 export async function action({ context, request }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
   const changeId = Number(form.get("changeId"));
   if (!Number.isInteger(changeId) || changeId <= 0) throw data("Not found", { status: 404 });
-  const restored = await restoreDeleted(services.db(), changeId, services.viewer!.userId);
+  const restored =
+    form.get("intent") === "version"
+      ? await restoreTemplateVersion(services.db(), changeId)
+      : await restoreDeleted(services.db(), changeId, services.viewer!.userId);
   const back = new URL(request.url).searchParams;
   back.set("restored", String(restored));
   throw redirect(`/admin/archive?${back}`);
@@ -70,7 +75,8 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
         <p>
           Every change to the event, tickets, sessions, the website, roles and accounts, with when and who made it.
           Deleting keeps a full copy here, and <strong>Restore</strong> puts it back with whatever went with it, such as
-          a session's hosts.
+          a session's hosts. Each change to an Updates template keeps the version before it, under{" "}
+          <strong>See the earlier version</strong>, where you can bring it back.
         </p>
         <p className="mt-2">
           It also keeps what members change or delete: posts, comments, session feedback, registration answers and
@@ -80,7 +86,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
       </PageHeading>
       {restored !== null && (
         <Notice tone={restored === "0" ? "problem" : undefined}>
-          {restored === "0" ? "Nothing was restored: it's already back, or it can't be restored." : "Restored. It's back where it was."}
+          {restored === "0" ? "Nothing was restored. It may already be back, or another template may have its name. A deleted template has to be restored before you can bring back its earlier versions." : "Restored. It's back where it was."}
         </Notice>
       )}
 
@@ -155,6 +161,26 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {line.earlierVersion && (
+                      <details className="mt-2 text-sm">
+                        <summary className="cursor-pointer underline">See the earlier version</summary>
+                        <div className="mt-2 border-l-4 border-[#C9DADC] pl-3 dark:border-[#24363B]">
+                          <p className="font-semibold">{line.earlierVersion.title || "(no post title)"}</p>
+                          <RichText doc={line.earlierVersion.body} className="mt-2" />
+                          <Form method="post" className="mt-3">
+                            <input type="hidden" name="intent" value="version" />
+                            <input type="hidden" name="changeId" value={line.id} />
+                            <ConfirmButton
+                              message={`Bring back this version of ${line.label ?? "the template"}? It will replace the current version, which stays in the Archive.`}
+                              disabled={busy}
+                              className={secondaryButton}
+                            >
+                              Bring back this version
+                            </ConfirmButton>
+                          </Form>
+                        </div>
+                      </details>
                     )}
                     {line.records.map((r) => (
                       <div key={r.id} className="mt-2 border-l-4 border-[#C9DADC] pl-3 text-sm dark:border-[#24363B]">

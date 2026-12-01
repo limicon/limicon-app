@@ -8,6 +8,7 @@ import type { Db } from "~/lib/db.server";
 import type { Mention } from "~/lib/mentions";
 import type { Reactions } from "~/lib/reactions";
 import type { RichDoc } from "~/lib/rich-text";
+import type { UpdateTemplate } from "~/lib/updates";
 
 export type UpdateComment = {
   id: string;
@@ -73,10 +74,12 @@ export async function getPost(sql: Db, postId: string): Promise<{ id: string; au
   return row ?? null;
 }
 
+/** Adds a post. `template` is the id of the one it started from, kept only if there is such a template. */
 export async function createPost(sql: Db, args: { authorId: string; title: string; body: RichDoc; template: string | null }): Promise<string> {
   const [row] = await sql<{ id: string }[]>`
     insert into public.update_posts (author_id, title, body, template)
-    values (${args.authorId}, ${args.title}, ${sql.json(args.body as never)}, ${args.template})
+    values (${args.authorId}, ${args.title}, ${sql.json(args.body as never)},
+            (select id::text from public.update_templates where id = ${args.template}::uuid))
     returning id
   `;
   return row!.id;
@@ -94,6 +97,50 @@ export async function updatePost(sql: Db, postId: string, args: { title: string;
 
 export async function deletePost(sql: Db, postId: string): Promise<boolean> {
   return (await sql`delete from public.update_posts where id = ${postId} returning id`).length > 0;
+}
+
+/** Who's using templates, and whether they're an admin, who can update and delete anyone's. */
+type TemplateUser = { userId: string; isAdmin: boolean };
+
+/** Every template, by name. */
+export async function listTemplates(sql: Db, { userId, isAdmin }: TemplateUser): Promise<UpdateTemplate[]> {
+  return sql<UpdateTemplate[]>`
+    select id, name, title, body, (${isAdmin} or author_id is not distinct from ${userId}::uuid) as "canUpdate"
+    from public.update_templates
+    order by lower(name)
+  `;
+}
+
+/** Saves a new template, made by `userId`. Returns its id, or null when another has that name, in any case. */
+export async function createTemplate(sql: Db, args: { userId: string; name: string; title: string; body: RichDoc }): Promise<string | null> {
+  const [row] = await sql<{ id: string }[]>`
+    insert into public.update_templates (author_id, name, title, body)
+    values (${args.userId}, ${args.name}, ${args.title}, ${sql.json(args.body as never)})
+    on conflict (lower(name)) do nothing
+    returning id
+  `;
+  return row?.id ?? null;
+}
+
+/**
+ * Overwrites a template's title and body, keeping its name and who made it: the member's own, or
+ * anyone's for an admin. The change log keeps the version it replaces. Returns false for any other.
+ */
+export async function updateTemplate(sql: Db, id: string, args: TemplateUser & { title: string; body: RichDoc }): Promise<boolean> {
+  const rows = await sql`
+    update public.update_templates set title = ${args.title}, body = ${sql.json(args.body as never)}, updated_at = now()
+    where id = ${id} and (${args.isAdmin} or author_id = ${args.userId})
+    returning id
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Deletes a template, which the change log keeps. Callers check it's an admin. Posts started from
+ * it stay as they are. Returns false when there's no such template.
+ */
+export async function deleteTemplate(sql: Db, id: string): Promise<boolean> {
+  return (await sql`delete from public.update_templates where id = ${id} returning id`).length > 0;
 }
 
 /**

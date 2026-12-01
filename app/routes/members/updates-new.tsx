@@ -2,8 +2,9 @@ import { data, Link, redirect } from "react-router";
 
 import { UpdatePostForm } from "~/components/update-post-form";
 import { servicesContext } from "~/context";
+import { isUuid } from "~/lib/admin.server";
 import { checkPostForm } from "~/lib/updates";
-import { createPost } from "~/lib/updates.server";
+import { createPost, listTemplates } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-new";
 
 export function meta({}: Route.MetaArgs) {
@@ -18,19 +19,24 @@ async function requirePoster(context: Route.LoaderArgs["context"]) {
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
-  await requirePoster(context);
-  return null;
+  const services = await requirePoster(context);
+  const isAdmin = (await services.privileges()).has("admin");
+  // updates-templates.ts checks who may save, update and delete them.
+  return { templates: await listTemplates(services.db(), { userId: services.viewer!.userId, isAdmin }), isAdmin };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   const services = await requirePoster(context);
-  const checked = checkPostForm(await request.formData());
+  const form = await request.formData();
+  const checked = checkPostForm(form);
   if (!checked.ok) return data(checked, { status: 400 });
-  await createPost(services.db(), { authorId: services.viewer!.userId, title: checked.title, body: checked.body, template: checked.template });
+  const chosen = form.get("template");
+  const template = isUuid(chosen) ? chosen : null;
+  await createPost(services.db(), { authorId: services.viewer!.userId, title: checked.title, body: checked.body, template });
   throw redirect("/members/updates");
 }
 
-export default function NewUpdate({ actionData }: Route.ComponentProps) {
+export default function NewUpdate({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <section>
       <p>
@@ -38,7 +44,8 @@ export default function NewUpdate({ actionData }: Route.ComponentProps) {
       </p>
       <h1 className="mt-4 text-3xl font-semibold">New post</h1>
       <p className="mt-2 mb-6 max-w-[68ch]">Write a post from scratch, or start from a template. Every member sees it on Updates once you post it.</p>
-      <UpdatePostForm initial={{ title: "", body: null }} errors={actionData?.errors} submitLabel="Post" chooseTemplate />
+      <UpdatePostForm initial={{ title: "", body: null }} errors={actionData?.errors} submitLabel="Post"
+        templates={loaderData.templates} canDeleteTemplates={loaderData.isAdmin} />
     </section>
   );
 }

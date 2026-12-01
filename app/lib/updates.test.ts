@@ -1,15 +1,14 @@
 import { describe, expect, test } from "vitest";
 
 import { plainToRichText } from "./rich-text";
-import { checkComment, checkPostForm, COMMENT_MAX } from "./updates";
+import { checkComment, checkPostForm, checkTemplate, checkTemplateName, COMMENT_MAX, POST_TITLE_MAX, TEMPLATE_NAME_MAX } from "./updates";
 
 const form = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
 
 describe("checkPostForm", () => {
-  test("accepts a title and body, and a known template", () => {
+  test("accepts a title and body", () => {
     const body = JSON.stringify(plainToRichText("Hello"));
-    expect(checkPostForm(form({ title: " News ", body, template: "newsletter" }))).toMatchObject({ ok: true, title: "News", template: "newsletter" });
-    expect(checkPostForm(form({ title: "News", body, template: "made-up" }))).toMatchObject({ ok: true, template: null });
+    expect(checkPostForm(form({ title: " News ", body }))).toMatchObject({ ok: true, title: "News" });
   });
 
   test("needs a title and some writing", () => {
@@ -17,6 +16,21 @@ describe("checkPostForm", () => {
       ok: false,
       errors: { title: "Give the post a title.", body: "Write something in the post." },
     });
+  });
+});
+
+describe("templates", () => {
+  test("need some writing, but not a title for the post", () => {
+    const body = JSON.stringify(plainToRichText("Hello"));
+    expect(checkTemplate(form({ title: " ", body }))).toMatchObject({ ok: true, title: "" });
+    expect(checkTemplate(form({ title: "News", body: "" }))).toMatchObject({ ok: false });
+    expect(checkTemplate(form({ title: "x".repeat(POST_TITLE_MAX + 1), body }))).toMatchObject({ ok: false });
+  });
+
+  test("need a name that isn't too long", () => {
+    expect(checkTemplateName("  Weekly \n news ")).toEqual({ ok: true, name: "Weekly news" });
+    expect(checkTemplateName("  ")).toMatchObject({ ok: false });
+    expect(checkTemplateName("x".repeat(TEMPLATE_NAME_MAX + 1))).toMatchObject({ ok: false });
   });
 });
 
