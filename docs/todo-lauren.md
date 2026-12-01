@@ -10,3 +10,15 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
   - how long answers and voice notes are kept. The admins' Archive keeps earlier versions of submitted forms, and voice notes submitted with them, with no end date
   - whether the Privacy Policy needs to change to match
 - [ ] **Make sure the team hears about reported tensions.** Nobody is told yet when a host asks for support. Details: [`feature-sessions.md`](feature-sessions.md#to-do).
+
+## FAQ
+
+Edit answers in Admin > FAQ.
+
+- [ ] **Answer "Why can't I access the Limicon 2026 Calendar?"** It's a draft that says "To be written." Write the answer, update the year if needed, then tick **Show on the public FAQ page** and save. How members get the calendar: [`feature-calendaring.md`](feature-calendaring.md#google-calendar).
+- [ ] **Check the answers carried over from limicon.org.** The ones most likely to be out of date:
+  - "How can I propose a session?" says people get an email about it after registering, and links to the old Co-Create page. In the app, members use **Host a session** in the Members area
+  - "How is my personal data used?" compares with "last year" and mentions the network map and Miro
+  - "Can I bring a friend?" mentions the network map
+  - "Will the sessions be recorded?" says "Limicon 2026"
+  - "Where does the money from ticket sales go?" names Zoom, Miro and website hosting. Check that the list is right
