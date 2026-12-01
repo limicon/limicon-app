@@ -110,9 +110,11 @@ const what: Record<Notification["kind"], string> = {
   comment: "commented on your post",
   reply: "replied to your comment",
   report: "reported a comment",
+  incident: "sent an incident report",
 };
 
 function where(n: Notification) {
+  if (n.incident) return "";
   if (n.report) return ` by ${n.report.subjectName}`;
   const place = n.place === "updates" ? " on Updates" : "";
   if (n.kind === "comment" || n.kind === "reply") return place;
@@ -121,6 +123,7 @@ function where(n: Notification) {
 
 /** Community notifications open the post alone, Updates ones the Updates page at the comment, and reports the console. */
 function href(n: Notification) {
+  if (n.incident) return `/admin/incidents#incident-${n.incident.id}`;
   if (n.report) return `/admin/reports#report-${n.report.id}`;
   const anchor = n.commentId ? `#comment-${n.commentId}` : "";
   return n.place === "updates" ? `/members/updates${anchor || `#post-${n.postId}`}` : `/members/community?post=${n.postId}${anchor}`;
@@ -190,7 +193,7 @@ export function NotificationBell({ count, onSeen, tone = "light" }: { count: num
           {loaded && list.length === 0 && <p className="px-4 py-6">Nothing yet. You'll hear here when someone comments on your post, replies to you or mentions you.</p>}
           {list.length > 0 && (
             <ul className="max-h-[min(32rem,70vh)] overflow-y-auto py-1">
-              {list.map((n) => (
+              {list.map((n) => [n, n.report ?? n.incident] as const).map(([n, reported]) => (
                 <li key={n.id}>
                   <Link
                     to={href(n)}
@@ -209,9 +212,9 @@ export function NotificationBell({ count, onSeen, tone = "light" }: { count: num
                         {!n.read && <span className="sr-only"> (new)</span>}
                       </span>
                       {n.excerpt && <span className="mt-0.5 line-clamp-2 break-words opacity-80">“{n.excerpt}”</span>}
-                      {n.report && (
+                      {reported && (
                         <span className="mt-0.5 block font-semibold">
-                          {n.report.addressedAt ? `✓ Addressed by ${n.report.addressedByName} on ${when(n.report.addressedAt)}` : "Not addressed yet"}
+                          {reported.addressedAt ? `✓ Addressed by ${reported.addressedByName} on ${when(reported.addressedAt)}` : "Not addressed yet"}
                         </span>
                       )}
                       <span className="mt-0.5 block opacity-70">{when(n.createdAt)}</span>

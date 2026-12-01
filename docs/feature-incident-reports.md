@@ -1,0 +1,31 @@
+# Incident reports
+
+Members tell the Organizing Team when someone was hurt or felt unsafe, property was damaged, or something went against the Code of Conduct, online or in person. Reporting a Community comment is separate ([`feature-community.md`](feature-community.md#reports)).
+
+## The form
+
+**Incident Report** is always the last box on the Members home page, and opens `/members/incident`. Anyone who can open the Members area can send one.
+
+- Above the questions, the form says to contact emergency services first in immediate danger, who can read the report, and that it's kept. It then shows the whole Code of Conduct, from the same source as `/conduct`, so edits in the console show in both.
+- The questions follow the West Suburban Homeschool Nature Group's [incident report](https://www.wshng.org/contact/incident-report), adapted to Limicon: following up, when and where, the kind of incident, the people involved, what happened and what happens next. Questions about children, guardians and supervision are about hosts, participants and witnesses here.
+- The app knows who is reporting, so the form doesn't ask for a name or email, and reports can't be anonymous to admins. Reporters can ask that the people involved not be told who reported it.
+- The kinds of incident are the Code of Conduct's examples, then conflict, injury, property damage and Other. They're in `app/lib/incidents.ts`, so **editing the Code of Conduct in the console doesn't change them**.
+- The role questions ask what each person was doing **at the time**, since everyone is a member and any member can host. Host and participant apply to the session or gathering where it happened, so they aren't offered for something in Community, Updates or a private chat (`rolesAt`).
+- The date can't be in the future where the reporter is. The time is optional and kept with their time zone.
+- Text over its limit is refused, not cut. Members can't save a draft, attach files, or see, edit or delete a report they sent. The confirmation says to email team@limicon.org with changes.
+
+`app/lib/incidents.ts` holds the wording, choices and checks, for both the form and the console. When a choice is dropped, older reports show its key.
+
+## Addressing reports
+
+Every other active admin gets a notification on the bell. It names the reporter, holds none of the answers, and says whether the report has been addressed, and by whom. People who stop being admins stop seeing it. No email is sent.
+
+Admins read reports at `/admin/incidents` (**Incident reports**), whose menu item says how many are left to address. What the reporter wants comes first. An admin writes how it was addressed, ticks "This has been addressed" and saves. The first to do so is recorded, and nobody can change it in the app.
+
+**Every admin sees every report, including one about them**, and the form says so.
+
+## Data
+
+`incident_reports` has one row per report, with the names and the reporter's email copied in, so it stays whole if an account is deleted. `change_log` keeps new reports and changes in full, so the admins' Archive has them too. `app/lib/incidents.server.ts` reads and writes the table; its callers check who may. `notifications.incident_id` links each notification to its report.
+
+The migration, `20261130220000_incident_reports.sql`, must run after `20261130010000_community_reports.sql`, because both set the kinds of notification allowed.

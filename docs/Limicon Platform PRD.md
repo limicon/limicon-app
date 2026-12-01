@@ -249,6 +249,7 @@ These in-app forms replace the Google Forms. Admins can edit their questions.
 - **FRM-5** Admins see all responses in the console and export them as CSV.
 - **FRM-6** Members can save the harvest and host feedback forms as drafts, which keep their notification until submitted, and can view and edit what they submitted. Both forms take a voice note.
 - **FRM-7** The harvest and host feedback forms tell members how their information is used, once the team decides.
+- **FRM-8 Incident Report.** Any member can send one from the Members home page. The form shows the Code of Conduct and says who can read the report. Admins are notified in the app, read it in the console and record how it was addressed.
 
 ### Members area
 
@@ -380,6 +381,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | chats, chat\_messages | Private chats between two members | both members, last message each has read; sender, body, created\_at |
 | conversations, conversation\_members, reactions | Group messaging (planned) | type, title, body, author, created\_at |
 | community\_reports | Code of Conduct reports of Community posts and comments, with the text, photo and names copied in | kind, reporter, subject, text, when written, how addressed, by whom, when |
+| incident\_reports | Incident reports, with names and the reporter's email copied in | reporter, contact choice, the form's answers, how addressed, by whom, when |
 | stitchfest\_submissions | Stitchfest portal | profile, edition, project fields, status, presentation slot |
 | site\_pages | The public website's pages, built from sections | slug, title, menu label, in menu, menu position, published, sections (text, image, image and text, columns, buttons, event) |
 | site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |

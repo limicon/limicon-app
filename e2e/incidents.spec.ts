@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+
+import { giveTicket, newEmail, setName, signIn, withDb } from "./support";
+
+test("a member sends an incident report, and an admin is notified and records how it was addressed", async ({ page, request, browser }) => {
+  // Two people sign in.
+  test.slow();
+  const member = newEmail();
+  const admin = newEmail();
+  await signIn(page, request, member);
+  await giveTicket(member);
+  await setName(member, "Ada", "Member");
+  const adminContext = await browser.newContext();
+  const adminPage = await adminContext.newPage();
+  await signIn(adminPage, request, admin);
+  await setName(admin, "Lin", "Admin");
+  await withDb((sql) => sql`insert into public.admin_permissions (profile_id, permission) select id, 'full' from auth.users where email = ${admin}`);
+  const what = `They kept shouting ${crypto.randomUUID()}`;
+
+  await page.goto("/members");
+  await page.getByRole("link", { name: /^Incident Report/ }).click();
+  await expect(page.getByRole("heading", { name: "Incident Report", level: 1 })).toBeVisible();
+  await expect(page.getByText("harassment of participants in any form is not tolerated")).toBeVisible();
+  await page.locator("html[data-hydrated]").waitFor();
+
+  const group = (name: string) => page.getByRole("group", { name });
+  await group("How should we follow up").getByLabel("Phone").check();
+  // Other questions' names contain this one's.
+  const description = page.getByRole("textbox", { name: "What happened?", exact: true });
+  await description.fill(what);
+  await group("What kind of incident").getByRole("textbox").fill("Something new");
+  await expect(group("What kind of incident").getByLabel("Other:")).toBeChecked();
+  await page.getByRole("button", { name: "Send report" }).click();
+
+  // Nothing is sent or lost while answers are missing.
+  const alert = page.getByRole("alert").filter({ hasText: "Your report hasn't been sent yet" });
+  await expect(alert).toBeFocused();
+  await expect(description).toHaveValue(what);
+  await expect(page.getByText("Enter your phone number, or choose another way to follow up.")).toBeVisible();
+
+  await page.getByLabel("Your phone number").fill("555 0100");
+  await page.getByLabel("Date of the incident").fill("2026-01-02");
+  await page.getByLabel("Time of the incident").fill("15:30");
+  // Nobody is a host in Community, so that role is offered only elsewhere.
+  const host = page.getByLabel("Host or co-host of that session or gathering");
+  await group("Where did it happen?").getByLabel("In Community or Updates").check();
+  await expect(host).toHaveCount(0);
+  await group("Where did it happen?").getByRole("textbox").fill("On Miro");
+  await expect(host).toHaveCount(2);
+  await group("Where did it happen?").getByLabel("During a session").check();
+  await expect(host).toHaveCount(2);
+  await group("What kind of incident").getByLabel("Deliberate intimidation").check();
+  await group("Who was harmed or affected?").getByLabel("Me", { exact: true }).check();
+  await group("role of each person harmed or affected").getByLabel("Participant in that session").check();
+  await group("role of each other person involved").getByLabel("Host or co-host").check();
+  await group("Has anyone tried to resolve it?").getByLabel("No", { exact: true }).check();
+  await group("Has it been resolved?").getByLabel("No", { exact: true }).check();
+  await group("What would you like to happen next?").getByLabel("I'd like to talk with the Organizing Team").check();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you. Your report was sent." })).toBeVisible();
+
+  // Members can't open the console's page.
+  await page.goto("/admin/incidents");
+  await expect(page.getByRole("heading", { name: "Incident reports" })).toHaveCount(0);
+  await expect(page.getByText(what)).toHaveCount(0);
+
+  await adminPage.goto("/members");
+  await adminPage.locator("html[data-hydrated]").waitFor();
+  await adminPage.getByRole("button", { name: /^Notifications, \d+ new$/ }).click();
+  const notification = adminPage.getByRole("link", { name: /Ada Member sent an incident report/ }).first();
+  await expect(notification).toContainText("Not addressed yet");
+  await expect(notification).not.toContainText(what);
+  await notification.click();
+
+  const report = adminPage.getByRole("listitem").filter({ hasText: what });
+  for (const text of ["Ada Member", "Phone: 555 0100", "Jan 2, 2026, 3:30", "Deliberate intimidation", "Other: Something new", "Participant in that session", "Host or co-host of that session"]) {
+    await expect(report).toContainText(text);
+  }
+  await report.getByLabel("How was it addressed?").fill("Spoke with everyone");
+  await report.getByLabel("This has been addressed").check();
+  await report.getByRole("button", { name: "Save" }).click();
+
+  await expect(report).toContainText("Addressed by Lin Admin");
+  await expect(report).toContainText("Spoke with everyone");
+  await report.getByText("Read the report").click();
+  await expect(report.getByText(what)).toBeVisible();
+  await adminContext.close();
+});
+
+test("the incident report fits a phone", async ({ page, request }) => {
+  const member = newEmail();
+  await signIn(page, request, member);
+  await giveTicket(member);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/members/incident");
+  await expect(page.getByRole("button", { name: "Send report" })).toBeVisible();
+  expect(await page.evaluate<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(375);
+});

@@ -28,6 +28,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   session_hosts: { one: "session host", many: "session hosts", label: (r, p) => person(r.profile_id, p) },
   update_posts: { one: "Updates post", many: "Updates posts", label: (r) => text(r.title) },
   community_reports: { one: "Code of Conduct report", many: "Code of Conduct reports", label: (r) => text(r.subject_name) && `about ${text(r.subject_name)}` },
+  incident_reports: { one: "incident report", many: "incident reports", label: (r) => text(r.reporter_name) && `from ${text(r.reporter_name)}` },
   profiles: { one: "account", many: "accounts", label: (r, p) => person(r.id, p) },
   session_rsvps: { one: "RSVP", many: "RSVPs", label: (r, p) => person(r.profile_id, p) },
   community_posts: { one: "Community post", many: "Community posts", label: (r, p) => person(r.author_id, p) },

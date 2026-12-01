@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-11-30 | Lauren (with Opus 5.5) | Members send incident reports
+
+The Incident Report form shows the Code of Conduct. Its types of incident are in `app/lib/incidents.ts` and don't change when the policy is edited. Reports stay in `incident_reports`; every admin can read each one at /admin/incidents, including one about them, and the form says so. Notifications hold none of the answers.
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Private chats, notification pop-ups and formatted Community posts
 
 Chats are one to one, readable only by the two members (never admins, and not in `change_log`), and messages can't be edited or deleted. The bell opens a pop-up; `/members/notifications` is gone. Posts and comments keep plain text in `body` and formatting in `body_doc`. Posts sort by latest comment.

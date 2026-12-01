@@ -34,6 +34,13 @@ const areas: Area[] = [
   { to: "/members/community", title: "Community", text: "Talk with other members, and find people who share your interests." },
 ];
 
+/** Always the last box, so it's in the same place whichever feedback boxes show. */
+const incidentArea: Area = {
+  to: "/members/incident",
+  title: "Incident Report",
+  text: "Tell the Organizing Team if someone was hurt or felt unsafe, or if something went against our Code of Conduct.",
+};
+
 export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   // The Members layout counts the posts this member hasn't seen.
@@ -46,7 +53,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
       <h1 className="text-3xl font-semibold">Welcome to {name}</h1>
       <p className="mt-3">Everything for members is here.</p>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-        {[...areas, ...feedbackAreas].map((area) => (
+        {[...areas, ...feedbackAreas, incidentArea].map((area) => (
           <li key={area.to}>
             <Link
               to={area.to}

@@ -1,0 +1,112 @@
+import { describe, expect, test } from "vitest";
+
+import { countUnseenNotifications, listNotifications } from "./community.server";
+import type { Db } from "./db.server";
+import type { IncidentAnswers } from "./incidents";
+import { addressIncident, countOpenIncidents, listIncidents, submitIncident } from "./incidents.server";
+import { connectTestDb } from "./test-db";
+
+const { inRolledBackTransaction } = connectTestDb();
+
+async function account(tx: Db, firstName: string, admin = false) {
+  const email = `u-${crypto.randomUUID()}@example.org`;
+  const [user] = await tx<{ id: string }[]>`
+    insert into auth.users (id, email, aud, role)
+    values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated')
+    returning id
+  `;
+  await tx`update public.profiles set first_name = ${firstName} where id = ${user!.id}`;
+  if (admin) await tx`insert into public.admin_permissions (profile_id, permission) values (${user!.id}, 'full')`;
+  return { id: user!.id, email };
+}
+
+const answers: IncidentAnswers = {
+  contactBy: "phone",
+  phone: "555 0100",
+  occurredOn: "2027-03-20",
+  occurredTime: "15:30",
+  occurredZone: "America/Toronto",
+  place: "other",
+  placeOther: "On Miro",
+  placeDetails: "The shared board",
+  types: ["intimidation", "did_not_stop"],
+  typesOther: "Spam",
+  affected: "me_and_others",
+  affectedNames: "Ada",
+  affectedRoles: ["participant", "host"],
+  othersNames: "Someone, with a comma",
+  othersRoles: ["unsure"],
+  witnesses: null,
+  description: "First line\nSecond line",
+  leadUp: "Earlier messages",
+  askedToStop: "continued",
+  actionTaken: null,
+  evidence: "The chat log",
+  resolutionAttempted: "yes",
+  resolved: "no",
+  preferences: ["talk_first", "unnamed"],
+  comments: null,
+};
+
+const find = async (tx: Db, id: string) => (await listIncidents(tx)).find((incident) => incident.id === id);
+
+describe("incident reports", () => {
+  test("a report keeps every answer and notifies only other active admins, without its answers", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const alan = await account(tx, "Alan");
+      const ada = await account(tx, "Ada");
+      const lin = await account(tx, "Lin", true);
+      const mae = await account(tx, "Mae", true);
+      await tx`update public.profiles set deactivated_at = now() where id = ${mae.id}`;
+      const before = await countOpenIncidents(tx);
+
+      const id = await submitIncident(tx, alan.id, answers);
+      expect(await countOpenIncidents(tx)).toBe(before + 1);
+      expect(await find(tx, id)).toMatchObject({ ...answers, reporterId: alan.id, reporterName: "Alan", reporterEmail: alan.email, addressedAt: null });
+
+      expect(await listNotifications(tx, lin.id)).toMatchObject([
+        { kind: "incident", actorName: "Alan", excerpt: "", report: null, incident: { id, addressedAt: null } },
+      ]);
+      expect(await countUnseenNotifications(tx, lin.id)).toBe(1);
+      for (const other of [alan, ada, mae]) expect(await listNotifications(tx, other.id)).toEqual([]);
+
+      const own = await submitIncident(tx, lin.id, answers);
+      expect((await listNotifications(tx, lin.id)).some((n) => n.incident?.id === own)).toBe(false);
+
+      // Someone who stops being an admin stops seeing them.
+      await tx`delete from public.admin_permissions where profile_id = ${lin.id}`;
+      expect(await listNotifications(tx, lin.id)).toEqual([]);
+      expect(await countUnseenNotifications(tx, lin.id)).toBe(0);
+    });
+  });
+
+  test("the first admin to address a report is recorded, and the Archive logs both steps", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const alan = await account(tx, "Alan");
+      const lin = await account(tx, "Lin", true);
+      const mae = await account(tx, "Mae", true);
+      const id = await submitIncident(tx, alan.id, answers);
+
+      expect(await addressIncident(tx, { incidentId: id, adminId: mae.id, how: "Spoke with everyone" })).toBe(true);
+      expect(await addressIncident(tx, { incidentId: id, adminId: lin.id, how: "Something else" })).toBe(false);
+      expect(await find(tx, id)).toMatchObject({ addressedByName: "Mae", howAddressed: "Spoke with everyone" });
+      expect((await listNotifications(tx, lin.id))[0]!.incident).toMatchObject({ addressedByName: "Mae" });
+
+      const [log] = await tx`select count(*)::int as count from public.change_log where row_id = ${id}`;
+      expect(log!.count).toBe(2);
+    });
+  });
+
+  test("the record outlasts the accounts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const alan = await account(tx, "Alan");
+      const mae = await account(tx, "Mae", true);
+      const id = await submitIncident(tx, alan.id, answers);
+      await addressIncident(tx, { incidentId: id, adminId: mae.id, how: "Spoke with everyone" });
+      await tx`delete from auth.users where id in ${tx([alan.id, mae.id])}`;
+      expect(await find(tx, id)).toMatchObject({
+        ...answers, reporterId: null, reporterName: "Alan", reporterEmail: alan.email, addressedByName: "Mae", howAddressed: "Spoke with everyone",
+      });
+    });
+  });
+});

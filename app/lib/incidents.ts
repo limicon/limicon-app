@@ -1,0 +1,260 @@
+/**
+ * The Incident Report form (docs/feature-incident-reports.md): its questions, choices and checks.
+ * The app already knows who is reporting, so it doesn't ask for their name or email. The first
+ * types of incident are the Code of Conduct's own examples; keep them in step with it. Shared by
+ * server and page code.
+ */
+import { instantToZoned } from "~/lib/zoned-time";
+
+export type Option = { key: string; label: string };
+
+export const CONTACT_OPTIONS = [
+  { key: "email", label: "Email" },
+  { key: "phone", label: "Phone" },
+  { key: "none", label: "Please don't contact me unless you need to" },
+] as const satisfies readonly Option[];
+
+export const PLACE_OPTIONS: readonly Option[] = [
+  { key: "session", label: "During a session" },
+  { key: "around_session", label: "Just before or after a session" },
+  { key: "in_person", label: "At an in-person gathering" },
+  { key: "community", label: "In Community or Updates" },
+  { key: "chat", label: "In a private chat or message" },
+];
+
+export const TYPE_OPTIONS: readonly Option[] = [
+  {
+    key: "disparaging_comments",
+    label:
+      "Disparaging comments about someone's gender identity or expression, sexual orientation, disability, appearance, body size, race, ethnicity, age, religion, nationality or similar",
+  },
+  { key: "intimidation", label: "Deliberate intimidation" },
+  { key: "stalking", label: "Stalking" },
+  { key: "disruption", label: "Sustained disruption of a session or event" },
+  { key: "recording", label: "Harassing photography or recording" },
+  { key: "physical_contact", label: "Inappropriate physical contact" },
+  { key: "sexual_attention", label: "Unwelcome sexual attention" },
+  { key: "did_not_stop", label: "Not stopping when asked to stop" },
+  { key: "confidentiality", label: "Sharing someone's personal information from a session" },
+  { key: "conflict", label: "Conflict or tension between people" },
+  { key: "injury", label: "Accident, injury or medical emergency" },
+  { key: "property", label: "Damage to property" },
+];
+
+export const AFFECTED_OPTIONS: readonly Option[] = [
+  { key: "me", label: "Me" },
+  { key: "someone_else", label: "Someone else, or several other people" },
+  { key: "me_and_others", label: "Me and other people" },
+];
+
+/**
+ * What someone was doing at the time, not what kind of member they are: any member can host, so
+ * someone is a host only in a session or gathering they were hosting.
+ */
+export const ROLE_OPTIONS: readonly Option[] = [
+  { key: "host", label: "Host or co-host of that session or gathering" },
+  { key: "participant", label: "Participant in that session or gathering" },
+  { key: "member", label: "Member, not in a session or gathering at the time" },
+  { key: "organizer", label: "Acting for the Organizing Team" },
+  { key: "outside", label: "Not a Limicon member" },
+  { key: "unsure", label: "I'm not sure" },
+];
+
+export const OTHERS_ROLE_OPTIONS: readonly Option[] = [...ROLE_OPTIONS, { key: "nobody", label: "Nobody else was involved" }];
+
+/** The roles someone could have had in that place: nobody hosts or takes part in a session in Community or a chat. */
+export function rolesAt(options: readonly Option[], place: string | null): readonly Option[] {
+  const online = place === "community" || place === "chat";
+  return online ? options.filter((option) => option.key !== "host" && option.key !== "participant") : options;
+}
+
+export const STOP_OPTIONS: readonly Option[] = [
+  { key: "stopped", label: "Yes, and they stopped" },
+  { key: "continued", label: "Yes, and they didn't stop" },
+  { key: "not_asked", label: "No" },
+  { key: "unsure", label: "I'm not sure, or this doesn't apply" },
+];
+
+export const YES_NO_OPTIONS: readonly Option[] = [
+  { key: "yes", label: "Yes" },
+  { key: "no", label: "No" },
+  { key: "unsure", label: "I'm not sure" },
+];
+
+export const PREFERENCE_OPTIONS: readonly Option[] = [
+  { key: "talk_first", label: "I'd like to talk with the Organizing Team before anything else happens." },
+  { key: "mediation", label: "I'm open to a mediated conversation with the people involved." },
+  { key: "unnamed", label: "I'd like Limicon to take action without telling the people involved that I reported it." },
+  {
+    key: "record_only",
+    label: "I'm only letting you know, and would prefer no further action. I understand Limicon may still need to act to keep people safe.",
+  },
+  { key: "unsure", label: "I'm not sure yet." },
+];
+
+/** Each question's wording, on the form and in the console. */
+export const INCIDENT_QUESTIONS = {
+  contactBy: "How should we follow up with you?",
+  phone: "Your phone number",
+  occurredOn: "Date of the incident",
+  occurredTime: "Time of the incident",
+  place: "Where did it happen?",
+  placeDetails: "Which session, post, gathering or place?",
+  types: "What kind of incident was it?",
+  affected: "Who was harmed or affected?",
+  affectedNames: "Names of the people harmed or affected, besides you",
+  affectedRoles: "At the time, what was the role of each person harmed or affected?",
+  othersNames: "Names of anyone else involved",
+  othersRoles: "At the time, what was the role of each other person involved?",
+  witnesses: "Who was hosting, and who else saw or heard what happened?",
+  description: "What happened?",
+  leadUp: "What led up to it?",
+  askedToStop: "Was anyone asked to stop?",
+  actionTaken: "What was done at the time, if anything?",
+  evidence: "Is there a recording, chat log, screenshot or anything else that shows what happened?",
+  resolutionAttempted: "Has anyone tried to resolve it?",
+  resolved: "Has it been resolved?",
+  preferences: "What would you like to happen next?",
+  comments: "Anything else you'd like us to know, ask or do?",
+} as const;
+
+export type IncidentAnswers = {
+  contactBy: "email" | "phone" | "none";
+  phone: string | null;
+  /** "2027-03-21", and "15:30" or null, in `occurredZone`. */
+  occurredOn: string;
+  occurredTime: string | null;
+  occurredZone: string;
+  place: string;
+  placeOther: string | null;
+  placeDetails: string | null;
+  types: string[];
+  typesOther: string | null;
+  affected: string;
+  affectedNames: string | null;
+  affectedRoles: string[];
+  othersNames: string | null;
+  othersRoles: string[];
+  witnesses: string | null;
+  description: string;
+  leadUp: string | null;
+  askedToStop: string | null;
+  actionTaken: string | null;
+  evidence: string | null;
+  resolutionAttempted: string;
+  resolved: string;
+  preferences: string[];
+  comments: string | null;
+};
+
+export const SHORT_MAX = 500;
+export const LONG_MAX = 10000;
+
+/** A choice's wording, or its key if the choice is no longer offered. */
+export function optionLabel(options: readonly Option[], key: string): string {
+  return options.find((option) => option.key === key)?.label ?? key;
+}
+
+function isRealDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/**
+ * Reads and checks the form. `zone` is the reporter's time zone, which the date and time are in.
+ * Text that's too long is refused rather than cut, so a report is never saved with part missing.
+ */
+export function parseIncident(
+  form: FormData,
+  zone: string,
+  now = new Date(),
+): { ok: true; value: IncidentAnswers } | { ok: false; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+
+  const text = (name: string, max: number) => {
+    // Browsers count a line break as one character but send two.
+    const value = String(form.get(name) ?? "").replace(/\r\n/g, "\n").trim();
+    if (value.length > max) errors[name] = `Keep it to ${max.toLocaleString("en-US")} characters.`;
+    return value || null;
+  };
+  const one = (name: string, options: readonly Option[]) => {
+    const value = String(form.get(name) ?? "");
+    return options.some((option) => option.key === value) ? value : null;
+  };
+  const needOne = (name: string, options: readonly Option[]) => {
+    const value = one(name, options);
+    if (value === null) errors[name] = "Choose one.";
+    return value ?? "";
+  };
+  const many = (name: string, options: readonly Option[]) => {
+    const values = new Set(form.getAll(name).map(String));
+    return options.filter((option) => values.has(option.key)).map((option) => option.key);
+  };
+  const needMany = (name: string, options: readonly Option[]) => {
+    const values = many(name, options);
+    if (values.length === 0) errors[name] = "Choose at least one.";
+    return values;
+  };
+
+  const contactBy = needOne("contactBy", CONTACT_OPTIONS) as IncidentAnswers["contactBy"];
+  // A number typed and then hidden by another choice isn't kept.
+  const phone = contactBy === "phone" ? text("phone", 50) : null;
+  if (contactBy === "phone" && !phone) errors.phone = "Enter your phone number, or choose another way to follow up.";
+
+  const occurredOn = String(form.get("occurredOn") ?? "");
+  if (!isRealDate(occurredOn)) errors.occurredOn = "Enter the date. If you're not sure, give your best guess and say so below.";
+  else if (occurredOn < "2000-01-01") errors.occurredOn = "Check the year.";
+  else if (occurredOn > instantToZoned(now, zone).date) errors.occurredOn = "The date can't be in the future.";
+  const occurredTime = String(form.get("occurredTime") ?? "") || null;
+  if (occurredTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(occurredTime)) errors.occurredTime = "Enter a time, such as 3:30 PM, or leave it blank.";
+
+  const place = needOne("place", [...PLACE_OPTIONS, { key: "other", label: "Other" }]);
+  const placeOther = place === "other" ? text("placeOther", SHORT_MAX) : null;
+  if (place === "other" && !placeOther) errors.place = "Say where it happened.";
+
+  // "Other" counts only with something written beside it.
+  const typesOther = form.get("typesOtherOn") === "on" ? text("typesOther", SHORT_MAX) : null;
+  const types = many("types", TYPE_OPTIONS);
+  if (types.length === 0 && !typesOther) errors.types = "Choose at least one, or describe it beside Other.";
+  // These two sit inside their question, which shows their problem.
+  if (errors.placeOther) errors.place = errors.placeOther;
+  if (errors.typesOther) errors.types = errors.typesOther;
+
+  const othersRoles = needMany("othersRoles", rolesAt(OTHERS_ROLE_OPTIONS, place));
+  if (othersRoles.length > 1 && othersRoles.includes("nobody")) {
+    errors.othersRoles = "Choose “Nobody else was involved” on its own, or untick it.";
+  }
+
+  const description = text("description", LONG_MAX);
+  if (!description) errors.description = "Describe what happened, in as much or as little detail as you can.";
+
+  const value: IncidentAnswers = {
+    contactBy,
+    phone,
+    occurredOn,
+    occurredTime,
+    occurredZone: zone,
+    place,
+    placeOther,
+    placeDetails: text("placeDetails", SHORT_MAX),
+    types,
+    typesOther,
+    affected: needOne("affected", AFFECTED_OPTIONS),
+    affectedNames: text("affectedNames", SHORT_MAX),
+    affectedRoles: needMany("affectedRoles", rolesAt(ROLE_OPTIONS, place)),
+    othersNames: text("othersNames", SHORT_MAX),
+    othersRoles,
+    witnesses: text("witnesses", SHORT_MAX),
+    description: description ?? "",
+    leadUp: text("leadUp", LONG_MAX),
+    askedToStop: one("askedToStop", STOP_OPTIONS),
+    actionTaken: text("actionTaken", LONG_MAX),
+    evidence: text("evidence", LONG_MAX),
+    resolutionAttempted: needOne("resolutionAttempted", YES_NO_OPTIONS),
+    resolved: needOne("resolved", YES_NO_OPTIONS),
+    preferences: needMany("preferences", PREFERENCE_OPTIONS),
+    comments: text("comments", LONG_MAX),
+  };
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
+}

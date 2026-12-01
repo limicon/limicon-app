@@ -137,6 +137,13 @@ describe("row-level security backstop", () => {
         insert into public.community_reports (kind, comment_id, body, written_at, subject_name, reporter_name)
         values ('comment', ${communityComment!.id}, 'Hi', now(), 'Ada', 'Grace')
       `;
+      await tx`
+        insert into public.incident_reports (
+          reporter_name, contact_by, occurred_on, occurred_zone, place, types, affected, affected_roles, others_roles,
+          description, resolution_attempted, resolved, preferences
+        )
+        values ('Grace', 'email', '2026-01-01', 'UTC', 'session', '{conflict}', 'me', '{host}', '{unsure}', 'Hi', 'no', 'no', '{unsure}')
+      `;
       await tx`insert into public.notifications (recipient_id, actor_id, kind, post_id) values (${user!.id}, ${user!.id}, 'mention', ${communityPost!.id})`;
       await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${session!.id}, ${user!.id}, '{energizing}', false)`;
       await tx`insert into public.session_harvests (session_id, profile_id, one_word) values (${session!.id}, ${user!.id}, 'Alive')`;

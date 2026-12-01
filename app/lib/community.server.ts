@@ -374,8 +374,8 @@ export async function deleteCommunityComment(sql: Db, args: { commentId: string;
 
 export type Notification = {
   id: number;
-  /** `report` is for admins: a member reported a post or comment. */
-  kind: Kind | "report";
+  /** `report` and `incident` are for admins: a member reported a post or comment, or sent an incident report. */
+  kind: Kind | "report" | "incident";
   /** Community, the members' group, or Updates, the Organizing Team's news. */
   place: "community" | "updates";
   actorId: string | null;
@@ -390,10 +390,12 @@ export type Notification = {
   read: boolean;
   /** For a report: who it's about, and who addressed it and when, once someone has. */
   report: { id: string; kind: "comment" | "post"; subjectName: string; addressedByName: string | null; addressedAt: string | null } | null;
+  /** The same for an incident report, with none of its answers. */
+  incident: { id: string; addressedByName: string | null; addressedAt: string | null } | null;
 };
 
-/** Reports are for current admins only, so someone who has left the role stops seeing them. */
-const maySeeNotification = `(n.kind <> 'report' or exists (
+/** Both kinds of report are for current admins only, so someone who has left the role stops seeing them. */
+const maySeeNotification = `(n.kind not in ('report', 'incident') or exists (
   select 1 from public.admin_permissions ap where ap.profile_id = n.recipient_id and ap.permission = 'full'
 ))`;
 
@@ -407,7 +409,10 @@ export async function listNotifications(sql: Db, userId: string, limit = 50): Pr
            left(coalesce(r.body, c.body, uc.body, p.body, up.title, ''), 140) as excerpt, n.created_at as "createdAt", n.read_at is not null as read,
            case when r.id is not null then json_build_object(
              'id', r.id, 'kind', r.kind, 'subjectName', r.subject_name, 'addressedByName', r.addressed_by_name, 'addressedAt', r.addressed_at
-           ) end as report
+           ) end as report,
+           case when i.id is not null then json_build_object(
+             'id', i.id, 'addressedByName', i.addressed_by_name, 'addressedAt', i.addressed_at
+           ) end as incident
     from public.notifications n
     left join public.profiles a on a.id = n.actor_id
     left join public.community_posts p on p.id = n.post_id
@@ -415,6 +420,7 @@ export async function listNotifications(sql: Db, userId: string, limit = 50): Pr
     left join public.update_posts up on up.id = n.update_post_id
     left join public.update_comments uc on uc.id = n.update_comment_id
     left join public.community_reports r on r.id = n.report_id
+    left join public.incident_reports i on i.id = n.incident_id
     where n.recipient_id = ${userId} and ${sql.unsafe(maySeeNotification)}
     order by n.created_at desc
     limit ${limit}

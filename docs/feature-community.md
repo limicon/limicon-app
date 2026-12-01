@@ -48,7 +48,7 @@ A bell at the top right of every Members page, with the chat icon and the member
 - comments on their post, in Community or on Updates (the post's author is notified automatically, without being typed in; replies to other people's comments don't notify them, as on Facebook), or
 - replies to their comment.
 
-Admins are also notified of each [report](#reports), except one they made. That notification says who addressed the report and when, or that nobody has yet. It points only at the report, so it stays when the comment is deleted, and people who stop being admins stop seeing it.
+Admins are also notified of each [report](#reports) and [incident report](feature-incident-reports.md), except one they made. That notification says who addressed the report and when, or that nobody has yet. It points only at the report, so it stays when the comment is deleted, and people who stop being admins stop seeing it.
 
 Each person gets one notification per post or comment, for the most specific reason (a mention, then a reply, then a comment on their post, then @everyone), and never for their own. Editing a post or comment notifies only people newly mentioned. Each links to its post, scrolled to the comment. Deleting a post or comment removes its notifications.
 
