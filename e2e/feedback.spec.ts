@@ -109,7 +109,7 @@ test("members who RSVP'd fill in a Session Harvest after the session ends", asyn
   expect((await request.get(src!, { maxRedirects: 0 })).status()).not.toBe(200);
 });
 
-test("members harvest a session they joined without RSVPing, from its page or the harvest page", async ({ page, request }) => {
+test("members harvest a session they joined without RSVPing from its own page, and the harvest page lists only those they start", async ({ page, request }) => {
   const run = crypto.randomUUID().slice(0, 8);
   const host = newEmail();
   await createAccount(host);
@@ -119,7 +119,12 @@ test("members harvest a session they joined without RSVPing, from its page or th
   const first = await publishSession({ hostEmail: host, title: `Drop-in ${run}`, theme: "Consciousness Exploration", startsAt: "2026-01-12T16:00:00Z", minutes: 60, timeZone: "UTC" });
   const second = await publishSession({ hostEmail: host, title: `Walk-in ${run}`, theme: "Consciousness Exploration", startsAt: "2026-01-13T16:00:00Z", minutes: 60, timeZone: "UTC" });
 
-  // From the session's own page.
+  // The harvest page doesn't list sessions they didn't RSVP to.
+  await page.goto("/members/feedback/harvest");
+  await expect(page.getByRole("heading", { name: "Forms to complete" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Fill in the form/ })).toHaveCount(0);
+
+  // They harvest one from its own page.
   await page.goto(`/members/schedule/${first}`);
   await page.getByRole("link", { name: "Share your Session Harvest" }).click();
   await expect(page).toHaveURL(`/members/feedback/harvest/${first}`);
@@ -127,13 +132,12 @@ test("members harvest a session they joined without RSVPing, from its page or th
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("region", { name: "Submitted forms" })).toContainText(`Drop-in ${run}`);
 
-  // From the harvest page, which no longer offers the one already submitted.
-  const others = page.getByRole("region", { name: "Other sessions" });
-  await expect(others.getByText(`Drop-in ${run}`)).toHaveCount(0);
-  await others.getByRole("link", { name: `Fill in the form for Walk-in ${run}` }).click();
-  await expect(page).toHaveURL(`/members/feedback/harvest/${second}`);
+  await expect(page.getByText(`Walk-in ${run}`)).toHaveCount(0);
 
-  // A draft moves it up to the forms to complete, and turns the badge on.
+  // A draft adds it to the forms to complete, and turns the badge on.
+  await page.goto(`/members/schedule/${second}`);
+  await page.getByRole("link", { name: "Share your Session Harvest" }).click();
+  await expect(page).toHaveURL(`/members/feedback/harvest/${second}`);
   await page.getByLabel("What is one take away from this session?").fill("Come back to this");
   await page.getByRole("button", { name: "Save as draft" }).click();
   await expect(page.getByRole("region", { name: "Forms to complete" })).toContainText(`Walk-in ${run}`);

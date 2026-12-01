@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import type { HostFeedback } from "./feedback";
-import { countFeedback, getDraft, getHarvest, getHostFeedback, listFeedback, listOtherHarvestSessions, saveDraft, saveHarvest, saveHostFeedback } from "./feedback.server";
+import { countFeedback, getDraft, getHarvest, getHostFeedback, listFeedback, saveDraft, saveHarvest, saveHostFeedback } from "./feedback.server";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -72,10 +72,7 @@ describe("session feedback", () => {
       expect(await countFeedback(tx, waitlisted, editionId)).toEqual({ host: { sessions: 0, pending: 0 }, harvest: { sessions: 1, pending: 0 } });
       expect((await listFeedback(tx, "host", host, editionId)).map((s) => s.sessionId)).toEqual([ended]);
       expect((await listFeedback(tx, "harvest", guest, editionId)).map((s) => s.sessionId)).toEqual([ended]);
-      expect(await listOtherHarvestSessions(tx, guest, editionId)).toEqual([]);
       expect(await listFeedback(tx, "harvest", waitlisted, editionId)).toEqual([]);
-      expect((await listOtherHarvestSessions(tx, waitlisted, editionId)).map((s) => s.sessionId)).toEqual([ended]);
-      expect(await listOtherHarvestSessions(tx, host, editionId)).toEqual([]);
     });
   });
 
@@ -106,7 +103,6 @@ describe("session feedback", () => {
       const id = await session(tx, editionId);
       expect(await saveHarvest(tx, member, editionId, id, { takeaway: "x", feedBack: null, attractedRepelled: null, oneWord: null, voiceNoteKey: null })).toBe(true);
       expect((await listFeedback(tx, "harvest", member, editionId)).map((s) => s.sessionId)).toEqual([id]);
-      expect(await listOtherHarvestSessions(tx, member, editionId)).toEqual([]);
     });
   });
 
@@ -143,7 +139,6 @@ describe("session feedback", () => {
       const id = await session(tx, editionId);
       const harvest = { takeaway: "So far", feedBack: null, attractedRepelled: null, oneWord: null, voiceNoteKey: null };
       expect(await saveDraft(tx, "harvest", member, editionId, id, harvest)).toBe("saved");
-      expect(await listOtherHarvestSessions(tx, member, editionId)).toEqual([]);
       expect(await listFeedback(tx, "harvest", member, editionId)).toMatchObject([{ sessionId: id, draft: true }]);
       expect(await countFeedback(tx, member, editionId)).toMatchObject({ harvest: { pending: 1 } });
       expect(await saveHarvest(tx, member, editionId, id, harvest)).toBe(true);

@@ -3,7 +3,7 @@ import { data, Link } from "react-router";
 import { card, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { FEEDBACK_KINDS, isFeedbackKind } from "~/lib/feedback";
-import { listFeedback, listOtherHarvestSessions } from "~/lib/feedback.server";
+import { listFeedback } from "~/lib/feedback.server";
 import { fullTimeRange } from "~/lib/format-time";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/feedback";
@@ -18,21 +18,21 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { edition } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
-  const [sessions, others, { zone }] = await Promise.all([
+  const [sessions, { zone }] = await Promise.all([
     edition ? listFeedback(db, params.kind, userId, edition.id) : Promise.resolve([]),
-    edition && params.kind === "harvest" ? listOtherHarvestSessions(db, userId, edition.id) : Promise.resolve([]),
     getViewerZone(db, userId, request.headers.get("Cookie")),
   ]);
   const query = new URL(request.url).searchParams;
-  return { kind: params.kind, sessions, others, zone, saved: query.has("sent") ? "submitted" : query.has("draft") ? "draft" : null };
+  return { kind: params.kind, sessions, zone, saved: query.has("sent") ? "submitted" : query.has("draft") ? "draft" : null };
 }
 
 /**
  * A member's forms of one kind: the ones to complete, drafts included, then the ones they've
- * submitted. Session Harvest adds the other sessions they could harvest, in the same rows.
+ * submitted. A session they didn't RSVP to shows here only once they've started its harvest,
+ * from the session's own page.
  */
 export default function FeedbackList({ loaderData }: Route.ComponentProps) {
-  const { kind, sessions, others, zone, saved } = loaderData;
+  const { kind, sessions, zone, saved } = loaderData;
   const info = FEEDBACK_KINDS[kind];
   const toComplete = sessions.filter((session) => !session.submittedAt);
   const submitted = sessions.filter((session) => session.submittedAt);
@@ -78,19 +78,11 @@ export default function FeedbackList({ loaderData }: Route.ComponentProps) {
         </FormSection>
       )}
 
-      {others.length > 0 && (
-        <FormSection id="others" title="Other sessions">
-          <p className="-mt-1 mb-3 text-sm opacity-80">Joined a session without RSVPing? You can share a harvest for it here.</p>
-          <ul className="grid gap-3">
-            {others.map((session) => (
-              <SessionRow key={session.sessionId} session={session} zone={zone}>
-                <Link to={form(session.sessionId)} aria-label={`Fill in the form for ${session.title}`} className={primaryButton}>
-                  Fill in the form
-                </Link>
-              </SessionRow>
-            ))}
-          </ul>
-        </FormSection>
+      {kind === "harvest" && (
+        <p className="mt-8 text-sm">
+          Joined a session without RSVPing? Open it on the <Link to="/members/schedule" className="underline">Schedule</Link> and choose
+          Share your Session Harvest.
+        </p>
       )}
     </div>
   );

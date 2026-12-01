@@ -91,18 +91,6 @@ export async function listFeedback(sql: Db, kind: FeedbackKind, userId: string, 
   `;
 }
 
-/** Ended sessions a member may harvest beyond the ones `listFeedback` shows, latest first. */
-export async function listOtherHarvestSessions(sql: Db, userId: string, editionId: number) {
-  return await sql<{ sessionId: string; title: string; startsAt: Date; endsAt: Date }[]>`
-    select s.id as "sessionId", s.title, s.starts_at as "startsAt", s.ends_at as "endsAt"
-    from public.sessions s
-    where ${ended(sql, editionId)} and ${mayAnswer(sql, "harvest", userId)} and not ${registered(sql, userId)}
-      and not ${drafted(sql, "harvest", userId)}
-      and not exists (select 1 from public.session_harvests a where a.session_id = s.id and a.profile_id = ${userId})
-    order by s.starts_at desc
-  `;
-}
-
 /** One session a member may fill in this form for, or null when they may not. */
 export async function getOwedSession(sql: Db, kind: FeedbackKind, userId: string, editionId: number, sessionId: string) {
   if (!UUID.test(sessionId)) return null;
