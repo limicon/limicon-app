@@ -25,7 +25,8 @@ The repository is public: no secret goes in it, or in `wrangler.jsonc` `vars`.
 
 | Secret | Lives in | Reaches | Replacing it |
 |---|---|---|---|
-| Database password | Supabase, and Hyperdrive's `limicon-db` configuration | All data, past row-level security | [`config-supabase.md`](config-supabase.md) → Changing the database password |
+| Database password | Supabase, Hyperdrive's `limicon-db` configuration, and `SUPABASE_DB_URL` in GitHub's `production` environment | All data, past row-level security | [`config-supabase.md`](config-supabase.md) → Changing the database password, then `SUPABASE_DB_URL` |
+| Cloudflare API token for deploys | `CLOUDFLARE_API_TOKEN` in GitHub's `production` environment | Deploying and changing the account's Workers, so running code with the Worker's secrets; routing any of the account's domains to a Worker; the account's KV and R2 storage; reading Workers logs and Hyperdrive settings; creating Pages projects, containers, Agents and Git-connected builds. Full list in [`config-cloudflare.md`](config-cloudflare.md) → Deploy token | Cloudflare's API token settings |
 | Google sign-in client secret | Supabase's Google provider settings, and developers' `supabase/.env` for local Google sign-in | Acting as the sign-in client | [`config-googlecloud.md`](config-googlecloud.md) |
 | Calendar client ID, secret and team@'s refresh token | Worker secrets | Reading and changing all of team@'s calendars | `npm run calendar:connect`; revoking the app under team@'s Google Account stops it ([`config-googlecloud.md`](config-googlecloud.md)) |
 | Claude API key (`ANTHROPIC_API_KEY`) | Worker secrets | Spending Limicon's Claude API credit. Member matching sends Anthropic listed members' profiles, never emails or links (docs/feature-profiles.md → Finding members) | The Claude Console's API keys page, then `npx wrangler secret put ANTHROPIC_API_KEY` |
@@ -38,7 +39,7 @@ Public by design: the Supabase URL and publishable key, and the calendar ids.
 
 ## Accounts
 
-The services above sit in Limicon's Cloudflare account, Supabase organization, GitHub organization and Google organization. team@limicon.org owns the Google Cloud project and both calendars, holds the calendar sync's grant, and will own Postmark. Anyone who can deploy the Worker can run code that uses its secrets.
+The services above sit in Limicon's Cloudflare account, Supabase organization, GitHub organization and Google organization. team@limicon.org owns the Google Cloud project and both calendars, holds the calendar sync's grant, and will own Postmark. Anyone who can deploy the Worker can run code that uses its secrets, and every push to `main` that passes CI deploys, so anyone who can push or merge to `main` can too. GitHub's `production` environment gives the deploy secrets only to jobs running on `main`.
 
 ## Reachable without signing in
 

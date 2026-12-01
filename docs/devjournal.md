@@ -50,6 +50,10 @@ Session pages send the meeting link only to members with a place and hosts; from
 
 Every search sends all listed profiles, so member matching uses the low-cost model, with no limit on how often members search. It can't fall back to another model, so a declined search matches words instead. Prompts over 100,000 tokens cost five times the rate.
 
+## 2026-11-28 | James (with Opus 5.5) | Auto-deploy: every push to main that passes CI goes live
+
+Once the test jobs pass, CI applies the push's new migrations to the hosted database, then deploys the Worker, so schema and code change together. Merging a migration is now a production write. Deploy by hand only when CI can't.
+
 ## 2026-11-28 | Lauren (with Opus 5.5) | Ticket checkout through Stripe
 
 Members pick a tier on /tickets; the app records a pending order at the tier's price and sends only that total to Stripe Checkout. The return page and the signed webhook at /stripe/webhook each complete the order once. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (test mode first).

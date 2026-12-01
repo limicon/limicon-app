@@ -68,7 +68,13 @@ Automated jobs, such as tests and scheduled maintenance, that run on GitHub's se
 
 ### Environments
 
-A way to lock production passwords behind an approval step. None yet. An environment with a required reviewer is an option for production credentials: any workflow using them then waits for approval, which repo secrets don't do.
+Settings → Environments. An environment's secrets reach only jobs that name it, and only from the branches it admits.
+
+| Environment | Deployment branches | Secrets | Used by |
+|---|---|---|---|
+| `production` | `main` only | `CLOUDFLARE_API_TOKEN` ([`config-cloudflare.md`](config-cloudflare.md) → Deploy token), `SUPABASE_DB_URL` ([`config-supabase.md`](config-supabase.md) → Changing the database password) | CI's **Migrate and deploy** job |
+
+Adding a required reviewer would make each deploy wait for approval.
 
 ### Security
 
