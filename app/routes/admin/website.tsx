@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Badge, card, dangerButton, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { pagePath } from "~/lib/site-pages";
 import { deletePage, listPages, movePage, setPageFlags } from "~/lib/site-pages.server";
@@ -119,12 +120,12 @@ export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
                     <input type="hidden" name="slug" value={p.slug} />
                     <button type="submit" name="intent" value="up" disabled={busy || index === 0} aria-label={`Move ${p.title} up the menu`} className={`${secondaryButton} disabled:opacity-40`}>↑</button>
                     <button type="submit" name="intent" value="down" disabled={busy || index === others.length - 1} aria-label={`Move ${p.title} down the menu`} className={`${secondaryButton} disabled:opacity-40`}>↓</button>
-                    <button type="submit" name="intent" value={p.inMenu ? "hide" : "show"} disabled={busy} onClick={(event) => { if (p.inMenu && !confirm(`Take “${p.title}” out of the site menu?`)) event.preventDefault(); }} className={secondaryButton}>
+                    <ConfirmButton message={p.inMenu ? `Take “${p.title}” out of the site menu?` : null} name="intent" value={p.inMenu ? "hide" : "show"} disabled={busy} className={secondaryButton}>
                       {p.inMenu ? "Take out of menu" : "Put in menu"}
-                    </button>
-                    <button type="submit" name="intent" value={p.published ? "unpublish" : "publish"} disabled={busy} onClick={(event) => { if (p.published && !confirm(`Unpublish “${p.title}”? Only admins will be able to see it.`)) event.preventDefault(); }} className={secondaryButton}>
+                    </ConfirmButton>
+                    <ConfirmButton message={p.published ? `Unpublish “${p.title}”? Only admins will be able to see it.` : null} name="intent" value={p.published ? "unpublish" : "publish"} disabled={busy} className={secondaryButton}>
                       {p.published ? "Unpublish" : "Publish"}
-                    </button>
+                    </ConfirmButton>
                     <DeleteButton title={p.title} busy={busy} />
                   </Form>
                 )}
@@ -140,17 +141,14 @@ export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
 /** Delete, after a browser confirmation, since a deleted page can't be brought back. */
 function DeleteButton({ title, busy }: { title: string; busy: boolean }) {
   return (
-    <button
-      type="submit"
+    <ConfirmButton
+      message={`Delete “${title}” for good? This can't be undone.`}
       name="intent"
       value="delete"
       disabled={busy}
-      onClick={(event) => {
-        if (!window.confirm(`Delete “${title}” for good? This can't be undone.`)) event.preventDefault();
-      }}
       className={dangerButton}
     >
       Delete
-    </button>
+    </ConfirmButton>
   );
 }

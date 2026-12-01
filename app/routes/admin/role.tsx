@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { dangerButton, FieldError, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { checkRoleForm, ADMIN_ROLE, PRIVILEGES, ROLE_NAME_MAX } from "~/lib/admin-roles";
 import { createRole, deleteRole, getRole, updateRole } from "~/lib/admin-roles.server";
@@ -99,18 +100,15 @@ export default function AdminRole({ loaderData, actionData }: Route.ComponentPro
           <button type="submit" disabled={busy} className={primaryButton}>{isNew ? "Add role" : "Save role"}</button>
           <Link to="/admin/team" className={secondaryButton}>Cancel</Link>
           {!isNew && (
-            <button
-              type="submit"
+            <ConfirmButton
+              message={`Delete the role “${loaderData.name}”?`}
               name="intent"
               value="delete"
               disabled={busy}
-              onClick={(event) => {
-                if (!window.confirm(`Delete the role “${loaderData.name}”?`)) event.preventDefault();
-              }}
               className={`${dangerButton} ml-auto`}
             >
               Delete role
-            </button>
+            </ConfirmButton>
           )}
         </div>
       </Form>

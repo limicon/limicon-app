@@ -1,6 +1,7 @@
 import { data, Form, Link } from "react-router";
 
 import { Badge, card, formatWhen, Notice } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getAdminSessionMeta, isUuid } from "~/lib/admin.server";
@@ -125,9 +126,9 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
           the calendar and kept as a draft instead, so there's a record of who was going.
         </p>
         <Form method="post" className="mt-3">
-          <button type="submit" name="intent" value="delete" onClick={(event) => { if (!confirm("Delete this session? An admin can restore it from the Archive.")) event.preventDefault(); }} className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
+          <ConfirmButton name="intent" value="delete" message="Delete this session? An admin can restore it from the Archive." className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
             Delete session
-          </button>
+          </ConfirmButton>
         </Form>
       </details>
     </>

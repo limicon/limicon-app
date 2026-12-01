@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { data, Link, useFetcher, useLocation } from "react-router";
 
+import { ConfirmButton } from "~/components/confirm-button";
 import { MentionText } from "~/components/mention-text";
 import { MentionTextarea } from "~/components/mention-textarea";
 import { AdminTag } from "~/components/profile-ui";
@@ -171,16 +172,11 @@ function Post({ post, zone, userId, canEdit, isAdmin }: { post: UpdatePost; zone
           <div className="mt-2 flex flex-wrap gap-2">
             {canEdit && <Link to={`/members/updates/${post.id}/edit`} className={small}>Edit</Link>}
             {isAdmin && (
-              <remove.Form
-                method="post"
-                onSubmit={(event) => {
-                  if (!confirm(`Delete "${post.title}" and its comments? This can't be undone.`)) event.preventDefault();
-                }}
-              >
+              <remove.Form method="post">
                 <input type="hidden" name="id" value={post.id} />
-                <button type="submit" name="intent" value="delete-post" className={`${small} text-[#B3261E] dark:text-[#F2B8B5]`}>
+                <ConfirmButton message={`Delete "${post.title}" and its comments? This can't be undone.`} name="intent" value="delete-post" className={`${small} text-[#B3261E] dark:text-[#F2B8B5]`}>
                   Delete
-                </button>
+                </ConfirmButton>
               </remove.Form>
             )}
           </div>
@@ -369,14 +365,9 @@ function Comment({ comment, zone, mine, isAdmin, onReply }: {
           <button type="button" className={small} onClick={onReply}>Reply</button>
           {mine && <button type="button" className={small} onClick={() => setEditing(true)}>Edit</button>}
           {(mine || isAdmin) && (
-            <remove.Form
-              method="post"
-              onSubmit={(event) => {
-                if (!confirm(mine ? "Delete your comment?" : `Delete ${comment.authorName}'s comment?`)) event.preventDefault();
-              }}
-            >
+            <remove.Form method="post">
               <input type="hidden" name="id" value={comment.id} />
-              <button type="submit" name="intent" value="delete-comment" className={`${small} text-[#B3261E] dark:text-[#F2B8B5]`}>Delete</button>
+              <ConfirmButton message={mine ? "Delete your comment?" : `Delete ${comment.authorName}'s comment?`} name="intent" value="delete-comment" className={`${small} text-[#B3261E] dark:text-[#F2B8B5]`}>Delete</ConfirmButton>
             </remove.Form>
           )}
         </div>

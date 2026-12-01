@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RegistrationFields } from "~/components/registration-fields";
 import { RichTextEditor } from "~/components/rich-text-editor";
@@ -280,7 +281,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                 {tier.tickets === 0 && (
                   <Form method="post">
                     <input type="hidden" name="tierId" value={tier.id} />
-                    <button type="submit" name="intent" value="delete-tier" onClick={(event) => { if (!confirm(`Remove the ${tier.name} tier?`)) event.preventDefault(); }} className={dangerButton}>Remove tier</button>
+                    <ConfirmButton name="intent" value="delete-tier" message={`Remove the ${tier.name} tier?`} className={dangerButton}>Remove tier</ConfirmButton>
                   </Form>
                 )}
               </div>
@@ -678,9 +679,9 @@ function CompTickets({
                 </span>
                 <Form method="post" className="ml-auto">
                   <input type="hidden" name="email" value={i.email} />
-                  <button type="submit" name="intent" value="cancel-comp" disabled={busy} className="text-sm underline">
+                  <ConfirmButton message={`Cancel the comp ticket for ${i.email}?`} name="intent" value="cancel-comp" disabled={busy} className="text-sm underline">
                     Cancel
-                  </button>
+                  </ConfirmButton>
                 </Form>
               </li>
             ))}

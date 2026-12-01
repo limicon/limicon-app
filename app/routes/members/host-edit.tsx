@@ -1,5 +1,6 @@
 import { data, Form, Link, redirect } from "react-router";
 
+import { ConfirmButton } from "~/components/confirm-button";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { saveSessionForm } from "~/lib/session-actions.server";
@@ -112,9 +113,9 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
           record of who was going.
         </p>
         <Form method="post" className="mt-3">
-          <button type="submit" name="intent" value="delete" onClick={(event) => { if (!confirm("Delete this session? You can't undo this yourself.")) event.preventDefault(); }} className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
+          <ConfirmButton name="intent" value="delete" message="Delete this session? You can't undo this yourself." className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
             Delete session
-          </button>
+          </ConfirmButton>
         </Form>
       </details>
     </>

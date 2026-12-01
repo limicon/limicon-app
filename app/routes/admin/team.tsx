@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useLocation, useNavigation } from "react-router";
 
+import { ConfirmButton } from "~/components/confirm-button";
 import { RemoveRoleDialog } from "~/components/remove-role-dialog";
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
@@ -227,7 +228,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
                 <Form method="post">
                   <input type="hidden" name="email" value={invite.email} />
                   <input type="hidden" name="permission" value={role.key} />
-                  <button type="submit" name="intent" value="cancel" disabled={busy} onClick={(event) => { if (!confirm(`Cancel the invitation to ${invite.email}?`)) event.preventDefault(); }} className={dangerButton}>Cancel invitation</button>
+                  <ConfirmButton name="intent" value="cancel" disabled={busy} message={`Cancel the invitation to ${invite.email}?`} className={dangerButton}>Cancel invitation</ConfirmButton>
                 </Form>
               </li>
             ))}

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-11-30 | Lauren (with Opus 5.5) | Buttons that ask first wait for the page to load
+
+Submit buttons that ask "are you sure" use `ConfirmButton` (`app/components/confirm-button.tsx`). It stays off until React takes over the page, since an earlier click would skip the question. Use it for any new one. A `type="button"` that only changes the form can call `confirm()` itself.
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Members send incident reports
 
 The Incident Report form shows the Code of Conduct. Its types of incident are in `app/lib/incidents.ts` and don't change when the policy is edited. Reports stay in `incident_reports`; every admin can read each one at /admin/incidents, including one about them, and the form says so. Notifications hold none of the answers.
@@ -92,7 +96,7 @@ Hosting shows a Drafts section when the member has unpublished sessions, each wi
 
 ## 2026-11-20 | Lauren (with Opus 5.5) | Every remove or delete asks first
 
-Each button that removes, deletes, cancels or unpublishes something, from a photo or keyword to a session or account, now opens an "are you sure" box before it acts. New removal buttons should do the same, with `confirm()` as the existing ones do. A click before the page's scripts load can still go through unasked.
+Each button that removes, deletes, cancels or unpublishes something, from a photo or keyword to a session or account, now opens an "are you sure" box before it acts. New removal buttons should do the same.
 
 ## 2026-11-20 | Lauren (with Opus 5.5) | Members and admin pages share one content width
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 
+import { ConfirmButton } from "~/components/confirm-button";
+
 type Status = "registered" | "waitlisted" | "hosting" | null;
 
 type RsvpResult = { outcome?: string; invite?: boolean; meetingLink?: string | null };
@@ -57,9 +59,9 @@ export function RsvpButton({
         {shown === "registered" && fetcher.data?.invite && (
           <span role="status" className="text-sm">A calendar invite is on its way to your email.</span>
         )}
-        <button type="submit" name="intent" value="cancel" onClick={(event) => { if (!confirm(shown === "registered" ? `Cancel your RSVP to ${title}?` : `Leave the waitlist for ${title}?`)) event.preventDefault(); }} className={secondary} aria-label={`Cancel your RSVP to ${title}`}>
+        <ConfirmButton name="intent" value="cancel" message={shown === "registered" ? `Cancel your RSVP to ${title}?` : `Leave the waitlist for ${title}?`} className={secondary} aria-label={`Cancel your RSVP to ${title}`}>
           Cancel
-        </button>
+        </ConfirmButton>
       </fetcher.Form>
     );
   }

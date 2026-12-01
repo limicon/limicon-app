@@ -31,7 +31,7 @@ Some teams put unit tests in a dedicated suite with DB/DOM access disabled. We a
 ### Writing tests for this app
 
 - **"Are you sure?" boxes.** Playwright dismisses a browser `confirm()` unless told otherwise, so the action never happens. Accept it just before the click: `page.once("dialog", (dialog) => dialog.accept())`. The app's own pop-ups are page elements instead; find those with `getByRole("dialog")`.
-- **Clicks before the page's scripts load.** Until React hydrates the page, a submit button posts its form without running its `onClick`, so a `confirm()` there doesn't appear. Wait for hydration before testing one.
+- **Clicks before the page's scripts load.** Until React hydrates the page, pop-ups don't open, and an ordinary submit button posts its form without running its `onClick`. Where a test depends on either, wait first: `page.locator("html[data-hydrated]").waitFor()`. `ConfirmButton` stays off until then, and Playwright waits for a button to turn on before clicking it.
 - **Comment boxes with @mentions** (`MentionTextarea`) have the role `combobox`, not `textbox`.
 - **New tables.** Add a row for each to `supabase/tests/rls-backstop.test.ts`. CI's database starts empty, so leaving one out fails there, yet can pass locally if earlier runs left rows behind.
 

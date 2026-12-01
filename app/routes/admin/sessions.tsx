@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Badge, card, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { isUuid, listAllSessions, unpublishSession, type AdminSession } from "~/lib/admin.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -122,9 +123,9 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                   <Form method="post" className="contents">
                     <input type="hidden" name="sessionId" value={session.id} />
                     {session.published && (
-                      <button type="submit" name="intent" value="unpublish" disabled={busy} onClick={(event) => { if (!confirm(`Take “${session.title}” off the calendar? Its hosts keep it as a draft, and everyone who RSVPed is uninvited and notified that it was cancelled.`)) event.preventDefault(); }} className={secondaryButton}>
+                      <ConfirmButton name="intent" value="unpublish" disabled={busy} message={`Take “${session.title}” off the calendar? Its hosts keep it as a draft, and everyone who RSVPed is uninvited and notified that it was cancelled.`} className={secondaryButton}>
                         Take off calendar
-                      </button>
+                      </ConfirmButton>
                     )}
                   </Form>
                 </div>
