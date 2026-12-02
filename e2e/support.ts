@@ -56,8 +56,20 @@ export async function createAccount(email: string) {
   `);
 }
 
-/** Gives the account for `email` a comp ticket for the current edition, in the local database. */
-export async function giveTicket(email: string) {
+/**
+ * Gives the account for `email` a comp ticket for the current edition, in the local database. Its
+ * registration is already finished, unless `registered` is false, so the Members area opens.
+ */
+export async function giveTicket(email: string, { registered = true } = {}) {
+  if (registered) {
+    await withDb((sql) => sql`
+      insert into public.registrations (profile_id, edition_id, welcome_step)
+      select u.id, (select id from public.editions order by year desc limit 1), 'done'
+      from auth.users u
+      where u.email = ${email}
+      on conflict (profile_id, edition_id) do update set welcome_step = 'done'
+    `);
+  }
   await withDb((sql) => sql`
     insert into public.tickets (profile_id, edition_id, status)
     select u.id, (select id from public.editions order by year desc limit 1), 'comp'

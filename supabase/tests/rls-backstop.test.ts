@@ -58,6 +58,10 @@ describe("row-level security backstop", () => {
         values (${user!.id}, ${edition!.id}, ${tier!.id}, 'paid', 5000)
       `;
       await tx`
+        insert into public.registrations (profile_id, edition_id, tier_id)
+        values (${user!.id}, ${edition!.id}, ${tier!.id})
+      `;
+      await tx`
         insert into public.admin_invitations (email, permission)
         values ('invited-admin@example.org', 'full')
       `;

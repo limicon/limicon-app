@@ -286,7 +286,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-semibold">What registrants see</h3>
-            <p className="text-sm opacity-80">The registration form on the tickets page, before choosing a ticket. This preview can't be filled in.</p>
+            <p className="text-sm opacity-80">The registration form. Contact details share a page with the ticket tiers, and the other questions come next, before paying. This preview shows it all together and can't be filled in.</p>
           </div>
           <Link to="/admin/settings/form" className={primaryButton}>Edit</Link>
         </div>
@@ -680,7 +680,8 @@ function CompTickets({
         <FieldError id="comp-email-error" message={problem?.error} />
         <p className="text-sm opacity-80">
           Up to {COMP_EMAILS_MAX} at a time. Someone without an account gets the ticket the first time they sign in with
-          that address. No email goes out yet, so let them know yourself; once the app sends email, each person will get
+          that address. Before the Members area opens, everyone with a comp ticket fills in the registration form and
+          accepts its agreements, without paying. No email goes out yet, so let them know yourself; once the app sends email, each person will get
           an "Activate your free ticket" email. Remove a comp from the person's page under Users.
         </p>
       </Form>

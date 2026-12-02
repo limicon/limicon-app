@@ -7,7 +7,7 @@ import { membershipStatus, type Membership } from "~/lib/membership";
  */
 export async function getMembership(sql: Db, userId: string | null): Promise<Membership> {
   const [row] = await sql<
-    { id: number; year: number; firstDay: string | null; lastDay: string | null; hasTicket: boolean; isAdmin: boolean; deactivated: boolean; selfDeactivated: boolean }[]
+    { id: number; year: number; firstDay: string | null; lastDay: string | null; hasTicket: boolean; isAdmin: boolean; mustRegister: boolean; deactivated: boolean; selfDeactivated: boolean }[]
   >`
     select
       e.id,
@@ -18,6 +18,13 @@ export async function getMembership(sql: Db, userId: string | null): Promise<Mem
         select 1 from public.tickets t
         where t.profile_id = ${userId} and t.edition_id = e.id and t.status in ('paid', 'comp')
       ) as "hasTicket",
+      exists (
+        select 1 from public.tickets t
+        where t.profile_id = ${userId} and t.edition_id = e.id and t.status = 'comp'
+      ) and not exists (
+        select 1 from public.registrations r
+        where r.profile_id = ${userId} and r.edition_id = e.id and r.welcome_step is not null
+      ) as "mustRegister",
       exists (
         select 1 from public.admin_permissions a where a.profile_id = ${userId}
       ) as "isAdmin",
@@ -37,6 +44,7 @@ export async function getMembership(sql: Db, userId: string | null): Promise<Mem
   return {
     edition: row ? { id: Number(row.id), year: row.year, firstDay: row.firstDay, lastDay: row.lastDay } : null,
     isAdmin,
+    mustRegister: row?.mustRegister ?? false,
     selfDeactivated: row?.selfDeactivated ?? false,
     status: membershipStatus({ signedIn: userId !== null, hasTicket: row?.hasTicket ?? false, isAdmin, deactivated }),
   };

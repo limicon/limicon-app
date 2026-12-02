@@ -31,6 +31,7 @@ export default [
       route("community", "routes/members/community.tsx"),
       route("community/mentions", "routes/members/community-mentions.ts"),
       route("alerts", "routes/members/alerts.ts"),
+      route("tour", "routes/members/tour.ts"),
       route("chats", "routes/members/chats.tsx"),
       route("chats/people", "routes/members/chat-people.ts"),
       route("chats/:profileId", "routes/members/chat.tsx"),

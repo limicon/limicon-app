@@ -139,8 +139,12 @@ export function requirePrivilege(...anyOf: [Privilege, ...Privilege[]]): Middlew
   };
 }
 
-/** Route middleware for the Members area: anyone without access sees why instead. */
+/**
+ * Route middleware for the Members area, its form posts and data included: anyone without access
+ * sees why instead, and comp ticket holders finish registering first.
+ */
 export const requireMembership: MiddlewareFunction<Response> = async ({ context }) => {
-  const { status } = await context.get(servicesContext).membership();
+  const { status, mustRegister } = await context.get(servicesContext).membership();
   if (status !== "member") throw redirect("/members-only");
+  if (mustRegister) throw redirect("/tickets");
 };

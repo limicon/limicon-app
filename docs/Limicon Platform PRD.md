@@ -125,7 +125,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 
 ### Registration and ticketing
 
-- **REG-1** A visitor creates an account first, then buys a ticket. No guest checkout.
+- **REG-1** A visitor creates an account first, then buys a ticket. No guest checkout. The steps are: confirm an email; contact details and the ticket, filled in for returning attendees; the other questions; payment; the profile, which returning attendees can skip; and a welcome tour that includes features hidden until they're needed. Anyone who stops partway returns to their step.
 - **REG-2** The registration form collects:
   - first and last name, and email
   - address
@@ -147,7 +147,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **REG-6** Payment runs through Stripe Checkout. The app records the tier, amount paid, discount code and edition.
 - **REG-7** A completed ticket unlocks the Members area for that edition. A confirmation email goes out automatically, and Stripe sends the receipt.
 - **REG-8** Refunds are requested by email to team@limicon.org. Admins mark a ticket refunded in the console, and Stripe issues the refund.
-- **REG-9** Admins can view all registrations and issue comp tickets.
+- **REG-9** Admins can view all registrations and issue comp tickets. A comp ticket's holder goes through every registration step but choosing a ticket and paying. The Members area opens once they've answered the questions and accepted the agreements.
 - **REG-10** Admins can open and close registration. When it is closed, the page shows a message and a mailing list sign-up.
 
 ### Contacts and migration
@@ -369,6 +369,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | tickets | A person's registration for an edition | profile, edition, order (which holds the discount code), tier, amount\_paid, stripe\_session\_id, status, imported |
 | registration\_fields | The registration form's fields after the name, which admins edit | edition, key, kind (short, long, checkbox, headline or paragraph), label, help, required, link, sort order |
 | registration\_answers | Answers to registration questions, given before paying | profile, edition, question (a field's key), answer, answered\_at (when agreed, for agreements) |
+| registrations | Each person's place in registering for an edition | profile, edition, tier, questions\_saved\_at, welcome\_step, tour\_stop |
 | contacts, contact\_tags | Migrated and mailing list contacts | email, name, source, tags |
 | sessions | A session | edition, title, description, intention, theme, format, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
 | session\_hosts | Host and co-host link | session, profile, role |

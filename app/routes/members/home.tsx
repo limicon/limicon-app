@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link, useRouteLoaderData } from "react-router";
 
 import { UnseenCount } from "~/components/unseen-count";
+import { WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
 import { FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
 import { countFeedback } from "~/lib/feedback.server";
+import { getWelcome } from "~/lib/welcome.server";
 import type { loader as layoutLoader } from "./layout";
 import type { Route } from "./+types/home";
 
@@ -16,8 +19,23 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { edition } = await services.membership();
   // The Host Feedback box shows once a session the member hosted has ended, and the Harvest box once
   // any session they could harvest has. Each badge counts the forms still to submit, drafts included.
-  const feedback = edition ? await countFeedback(services.db(), services.viewer!.userId, edition.id) : null;
-  return { editionYear: edition?.year ?? null, feedback };
+  const db = services.db();
+  const userId = services.viewer!.userId;
+  const [feedback, welcome] = edition
+    ? await Promise.all([countFeedback(db, userId, edition.id), getWelcome(db, userId, edition.id)])
+    : [null, null];
+  return { editionYear: edition?.year ?? null, feedback, tourStop: welcome?.step === "tour" ? welcome.tourStop : null };
+}
+
+/**
+ * Saves the tour's place without reloading the page's data. It finishes even when the member has
+ * already followed a link.
+ */
+function saveTour(intent: "tour-stop" | "tour-end", stop = 0) {
+  const body = new FormData();
+  body.set("intent", intent);
+  body.set("stop", String(stop));
+  return fetch("/members/tour", { method: "POST", body, keepalive: true }).catch(() => null);
 }
 
 const feedbackText: Record<FeedbackKind, string> = {
@@ -43,6 +61,8 @@ const incidentArea: Area = {
 
 export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
+  // The tour opens by itself until it's finished or skipped. Taking it again saves nothing.
+  const [tour, setTour] = useState<"welcome" | "again" | null>(loaderData.tourStop === null ? null : "welcome");
   // The Members layout counts the posts this member hasn't seen.
   const unseenUpdates = useRouteLoaderData<typeof layoutLoader>("routes/members/layout")?.unseenUpdates ?? 0;
   const feedbackAreas = (["host", "harvest"] as const)
@@ -51,7 +71,20 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <h1 className="text-3xl font-semibold">Welcome to {name}</h1>
-      <p className="mt-3">Everything for members is here.</p>
+      <p className="mt-3">
+        Everything for members is here.{" "}
+        <button type="button" onClick={() => setTour("again")} className="underline">Take the tour</button>
+      </p>
+      {tour && (
+        <WelcomeTour
+          start={tour === "welcome" ? (loaderData.tourStop ?? 0) : 0}
+          onStop={tour === "welcome" ? (stop) => void saveTour("tour-stop", stop) : undefined}
+          onEnd={() => {
+            if (tour === "welcome") void saveTour("tour-end");
+            setTour(null);
+          }}
+        />
+      )}
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {[...areas, ...feedbackAreas, incidentArea].map((area) => (
           <li key={area.to}>

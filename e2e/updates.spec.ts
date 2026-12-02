@@ -75,8 +75,11 @@ test("a poster adds an update, and a member likes it and comments", async ({ bro
 
   // The member deletes their comment, and the link to comments goes away.
   member.on("dialog", (dialog) => dialog.accept());
+  // The page hides the comment before its delete is saved, so wait for the server's answer too.
+  // Reloading sooner could cancel the delete or beat it.
+  const deleted = member.waitForResponse((response) => response.request().method() === "POST" && response.url().includes("/members/updates"));
   await post.getByRole("button", { name: "Delete" }).click();
-  // Reloading before the delete finishes would cancel it.
+  expect((await deleted).ok()).toBe(true);
   await expect(post.getByText("Can't wait for Monday!")).toHaveCount(0);
   await member.reload();
   await expect(post.getByRole("button", { name: /View comments/ })).toHaveCount(0);

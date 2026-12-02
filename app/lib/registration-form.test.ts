@@ -6,7 +6,10 @@ import {
   checkRegistrationForm,
   DEFAULT_FIELDS,
   keyFromLabel,
+  nextStep,
   readRegistrationForm,
+  splitFields,
+  stepToShow,
   type RegistrationInput,
 } from "./registration-form";
 
@@ -130,4 +133,46 @@ test("keyFromLabel makes a unique, safe key", () => {
   expect(keyFromLabel("Dietary needs?", new Set(["dietary_needs"]), () => "x1")).toBe("dietary_needs_x1");
   expect(keyFromLabel("2027 plans", new Set())).toBe("f_2027_plans");
   expect(keyFromLabel("!!!", new Set())).toBe("field");
+});
+
+describe("the registration steps", () => {
+  const done = { tierId: 1, questionsSaved: true };
+  const step = (args: Partial<Parameters<typeof nextStep>[0]> = {}) =>
+    nextStep({ fields, saved: complete(), progress: done, tierIds: [1, 2], ...args });
+
+  test("contact sections go with the tickets, and the agreements come after", () => {
+    const { contact, questions } = splitFields(fields);
+    expect(contact.map((f) => f.key)).toEqual(["address", "location_heading", "location_note", "city", "region", "country"]);
+    expect(questions[0]!.key).toBe("hopes_heading");
+    expect(questions.map((f) => f.key)).toContain("agree_code_of_conduct");
+    expect([...contact, ...questions]).toEqual(fields);
+  });
+
+  test("go contact, questions, payment", () => {
+    expect(step({ progress: null })).toBe("contact");
+    expect(step({ progress: { tierId: 1, questionsSaved: false } })).toBe("questions");
+    expect(step()).toBe("payment");
+  });
+
+  test("a removed tier, or none chosen once there are some, goes back to the tickets", () => {
+    expect(step({ tierIds: [2] })).toBe("contact");
+    expect(step({ progress: { ...done, tierId: null } })).toBe("contact");
+    expect(step({ progress: { ...done, tierId: null }, tierIds: [] })).toBe("payment");
+  });
+
+  test("nobody reaches payment without every required answer and agreement", () => {
+    expect(step({ saved: complete({ agree_privacy_policy: false }) })).toBe("questions");
+    expect(step({ saved: complete({ city: "" }) })).toBe("contact");
+  });
+
+  test("a form with nothing more to answer skips the questions", () => {
+    expect(step({ fields: splitFields(fields).contact, progress: { tierId: 1, questionsSaved: false } })).toBe("payment");
+  });
+
+  test("people can go back to a step, but not ahead", () => {
+    expect(stepToShow("contact", "payment")).toBe("contact");
+    expect(stepToShow("payment", "questions")).toBe("questions");
+    expect(stepToShow("nonsense", "questions")).toBe("questions");
+    expect(stepToShow(null, "contact")).toBe("contact");
+  });
 });

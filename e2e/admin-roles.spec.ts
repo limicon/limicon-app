@@ -24,6 +24,8 @@ test("removing someone from a role asks why, and the reason shows in the role hi
 
   // From the Team page: Cancel changes nothing, and Remove waits for a reason.
   await page.goto("/admin/team");
+  // Remove does nothing until React takes over the page.
+  await page.locator("html[data-hydrated]").waitFor();
   const bookkeepers = page.getByRole("region", { name: "Bookkeeper", exact: true });
   const row = bookkeepers.getByRole("listitem").filter({ hasText: bo });
   await row.getByRole("button", { name: "Remove" }).click();

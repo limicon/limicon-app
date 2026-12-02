@@ -1,4 +1,4 @@
-import { Form, Link, NavLink, Outlet, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
+import { Form, Link, NavLink, Outlet, redirect, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
 import { ProfileMenu } from "~/components/profile-menu";
@@ -10,11 +10,13 @@ import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
 import { getOwnProfile } from "~/lib/profiles.server";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
+import { getWelcome } from "~/lib/welcome.server";
 import { requireMembership } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
 export const middleware: Route.MiddlewareFunction[] = [requireMembership];
 
+const onProfileEditor = (url: string) => /^\/members\/profile(\.data)?\/?$/.test(new URL(url).pathname);
 const onUpdates = (url: string | URL) => /^\/members\/updates(\.data)?\/?$/.test(new URL(url).pathname);
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -22,6 +24,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { edition, isAdmin } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
+  // Someone who's just registered sets up their profile before anything else here, even if they
+  // left and came back. Checked first, so a page they don't reach isn't counted as seen.
+  if (edition && !onProfileEditor(request.url)) {
+    const welcome = await getWelcome(db, userId, edition.id);
+    if (welcome?.step === "profile") throw redirect("/members/profile");
+  }
   // Opening Updates counts as seeing every post on it; elsewhere the menu counts posts since then.
   const unseen = onUpdates(request.url) ? markUpdatesSeen(db, userId).then(() => 0) : countUnseenPosts(db, userId);
   // Members see their own roles beside their name, so everyone knows who holds which.

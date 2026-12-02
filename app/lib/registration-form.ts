@@ -67,6 +67,59 @@ export const DEFAULT_FIELDS: RegistrationField[] = [
   field("confirm_faq", "checkbox", "I'll check the website and FAQ before emailing questions.", { required: true }),
 ];
 
+/** Contact details, by key. The sections holding them share a page with the ticket tiers. */
+const CONTACT_KEYS = new Set(["address", "city", "region", "country"]);
+
+/**
+ * Splits the form over its two pages. The fields before the first headline, and every section
+ * (a headline and what follows it) with a contact detail in it, go beside the ticket tiers. The
+ * rest, such as the agreements, come after. Both pages are done before paying.
+ */
+export function splitFields(fields: RegistrationField[]): { contact: RegistrationField[]; questions: RegistrationField[] } {
+  const sections: RegistrationField[][] = [[]];
+  for (const f of fields) {
+    if (f.kind === "headline") sections.push([f]);
+    else sections.at(-1)!.push(f);
+  }
+  const isContact = (section: RegistrationField[], i: number) => i === 0 || section.some((f) => CONTACT_KEYS.has(f.key));
+  return {
+    contact: sections.filter(isContact).flat(),
+    questions: sections.filter((section, i) => !isContact(section, i)).flat(),
+  };
+}
+
+/** What a person has saved towards registering, besides their answers. */
+export type RegistrationProgress = { tierId: number | null; questionsSaved: boolean };
+
+export const REGISTRATION_STEPS = ["contact", "questions", "payment"] as const;
+export type RegistrationStep = (typeof REGISTRATION_STEPS)[number];
+
+/**
+ * The first step a person still has to do. `saved` holds only saved answers, never ones filled in
+ * from an earlier edition, and `progress` is null until they save their contact details. A field
+ * made required or a tier removed since they answered takes them back to its step.
+ */
+export function nextStep(args: {
+  fields: RegistrationField[];
+  saved: RegistrationInput;
+  progress: RegistrationProgress | null;
+  tierIds: number[];
+}): RegistrationStep {
+  const { fields, saved, progress, tierIds } = args;
+  const { contact, questions } = splitFields(fields);
+  if (!progress || !checkRegistrationForm(saved, contact).ok) return "contact";
+  if (tierIds.length > 0 && (progress.tierId === null || !tierIds.includes(progress.tierId))) return "contact";
+  const asks = questions.some((f) => isAnswered(f.kind));
+  if (asks && (!progress.questionsSaved || !checkRegistrationForm(saved, questions).ok)) return "questions";
+  return "payment";
+}
+
+/** The step to show: the one asked for if it's been reached, or else the first one left to do. */
+export function stepToShow(asked: string | null, next: RegistrationStep): RegistrationStep {
+  const wanted = REGISTRATION_STEPS.findIndex((step) => step === asked);
+  return wanted >= 0 && wanted <= REGISTRATION_STEPS.indexOf(next) ? REGISTRATION_STEPS[wanted]! : next;
+}
+
 export function isAnswered(kind: FieldKind) {
   return kind === "short" || kind === "long" || kind === "checkbox";
 }

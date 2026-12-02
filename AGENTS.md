@@ -38,7 +38,7 @@ Each entry names the work that calls for reading the doc.
 - [`feature-incident-reports.md`](docs/feature-incident-reports.md): the Members area's Incident Report form, its questions, who can read reports, or addressing them in the console. Also read it when the Code of Conduct changes.
 - [`feature-profiles.md`](docs/feature-profiles.md): members' profiles, their links and keywords, recent activity, All members, or member Settings, including the time zone, email notification choices and Deactivate my account.
 - [`feature-sessions.md`](docs/feature-sessions.md): hosting sessions, session times and time zones, the session lifecycle, repeating sessions, the schedule and its live updates, session type colors, RSVPs, who gets the meeting link, hosts viewing and emailing their RSVPs, the waitlist, My Schedule, or the Host Feedback and Harvest forms after a session, with drafts and voice notes.
-- [`feature-tickets.md`](docs/feature-tickets.md): buying a ticket: the tier picker, Stripe Checkout, the webhook, or setting up Stripe's keys.
+- [`feature-tickets.md`](docs/feature-tickets.md): registering and buying a ticket: the steps from email to the welcome tour, the tour's text, returning attendees, the tier picker, Stripe Checkout, the webhook, or setting up Stripe's keys.
 - [`feature-updates.md`](docs/feature-updates.md): the Members area's Updates page: posts, templates, likes, comments and replies, and edited-comment notices.
 - [`process-commit.md`](docs/process-commit.md): making a commit.
 - [`process-deploy.md`](docs/process-deploy.md): how changes go live, a failed deploy or rollback, or deploying by hand.

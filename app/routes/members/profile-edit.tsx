@@ -10,6 +10,7 @@ import { servicesContext } from "~/context";
 import { countWords, LIMITS, parseProfileForm, type ProfileErrors } from "~/lib/profile-form";
 import { MAX_LINKS, PLATFORMS, platformById } from "~/lib/profile-links";
 import { getProfileForEdit, saveProfile } from "~/lib/profiles.server";
+import { finishProfileStep, getWelcome, isReturning } from "~/lib/welcome.server";
 import type { Route } from "./+types/profile-edit";
 
 export function meta({}: Route.MetaArgs) {
@@ -18,19 +19,37 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const profile = await getProfileForEdit(services.db(), services.viewer!.userId);
+  const db = services.db();
+  const userId = services.viewer!.userId;
+  const { edition } = await services.membership();
+  const [profile, welcome] = await Promise.all([
+    getProfileForEdit(db, userId),
+    edition ? getWelcome(db, userId, edition.id) : null,
+  ]);
   if (!profile) throw data("Profile not found", { status: 404 });
-  return { profile, email: services.viewer!.email, userId: services.viewer!.userId };
+  // This is registration's last step until it's saved or, for someone returning, skipped.
+  const setup = edition && welcome?.step === "profile" ? { returning: await isReturning(db, userId, edition.id, profile) } : null;
+  return { profile, email: services.viewer!.email, userId, setup };
 }
 
 /** Saves the signed-in member's own profile, and only theirs. */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
-  const { edit, errors } = parseProfileForm(await request.formData());
-  if (Object.keys(errors).length) return data({ errors }, { status: 400 });
+  const form = await request.formData();
   const userId = services.viewer!.userId;
   const db = services.db();
-  const before = (await getProfileForEdit(db, userId))?.musicKey ?? null;
+  const { edition } = await services.membership();
+  const settingUp = edition && (await getWelcome(db, userId, edition.id))?.step === "profile" ? edition : null;
+  const current = await getProfileForEdit(db, userId);
+  if (form.get("intent") === "skip") {
+    if (settingUp && current && (await isReturning(db, userId, settingUp.id, current))) {
+      await finishProfileStep(db, userId, settingUp.id);
+    }
+    throw redirect("/members");
+  }
+  const { edit, errors } = parseProfileForm(form);
+  if (Object.keys(errors).length) return data({ errors }, { status: 400 });
+  const before = current?.musicKey ?? null;
   if (edit.musicKey && edit.musicKey !== before) {
     // Only a song this member uploaded may go on their profile.
     const song = await services.media.head(edit.musicKey);
@@ -42,6 +61,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   await saveProfile(db, userId, edit);
   // Old songs aren't kept. The archive logs that the song changed, without the recording.
   if (before && before !== edit.musicKey) await services.media.delete(before);
+  if (settingUp) {
+    await finishProfileStep(db, userId, settingUp.id);
+    throw redirect("/members");
+  }
   throw redirect(`/members/people/${userId}`);
 }
 
@@ -77,7 +100,7 @@ function BioField({ initial, error }: { initial: string; error?: string }) {
 }
 
 export default function ProfileEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { profile, email, userId } = loaderData;
+  const { profile, email, userId, setup } = loaderData;
   const errors: ProfileErrors = actionData?.errors ?? {};
   const busy = useNavigation().state !== "idle";
   const [titles, setTitles] = useState(() => withKeys((profile.titles.length ? profile.titles : [""]).map((value) => ({ value }))));
@@ -88,7 +111,19 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
   return (
     <div>
       <header className="mb-6">
-        <h1 className="text-3xl font-semibold">Edit your profile</h1>
+        <h1 className="text-3xl font-semibold">{setup ? (setup.returning ? "Welcome back! Is your profile up to date?" : "Set up your profile") : "Edit your profile"}</h1>
+        {setup && (
+          <p className="mt-2 max-w-[68ch]">
+            {setup.returning
+              ? "Here's what we have for you. Would you like to update anything? Make your changes and save them, or skip this step."
+              : "This is the last step of registering. Introduce yourself to other members, starting with your bio. You only need your first name to continue, and you can add to your profile at any time."}
+          </p>
+        )}
+        {setup?.returning && (
+          <Form method="post" className="mt-4">
+            <button type="submit" name="intent" value="skip" disabled={busy} className={secondaryButton}>Skip</button>
+          </Form>
+        )}
         <p className="mt-2 max-w-[68ch]">Other Limicon members see your profile. It's never shown to the public.</p>
       </header>
       {Object.keys(errors).length > 0 && <Notice tone="problem">Some fields need a change. They're marked below.</Notice>}
@@ -310,8 +345,11 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
         </fieldset>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save profile"}</button>
-          <Link to={`/members/people/${userId}`} className="underline">Cancel</Link>
+          <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : setup ? "Save and continue" : "Save profile"}</button>
+          {!setup && <Link to={`/members/people/${userId}`} className="underline">Cancel</Link>}
+          {setup?.returning && (
+            <button type="submit" name="intent" value="skip" formNoValidate disabled={busy} className={secondaryButton}>Skip</button>
+          )}
         </div>
       </Form>
     </div>

@@ -118,6 +118,13 @@ export async function completeOrder(sql: Db, args: { orderId: number; amountCent
       insert into public.tickets (profile_id, edition_id, tier_id, status, amount_paid_cents, order_id, stripe_checkout_session_id)
       values (${order.buyerId}, ${order.editionId}, ${order.tierId}, 'paid', ${args.amountCents}, ${args.orderId}, ${args.sessionId})
     `;
+    // Profile setup and the tour come next, once per edition.
+    await db`
+      insert into public.registrations (profile_id, edition_id, tier_id, welcome_step)
+      values (${order.buyerId}, ${order.editionId}, ${order.tierId}, 'profile')
+      on conflict (profile_id, edition_id) do update
+      set welcome_step = coalesce(registrations.welcome_step, 'profile'), updated_at = now()
+    `;
     return "completed" as const;
   }) as Promise<CompleteResult>;
 }

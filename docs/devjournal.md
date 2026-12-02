@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-01 | Lauren (with Opus 5.5) | Registration goes step by step, from email to a welcome tour
+
+`/tickets` goes email, details and ticket, questions, payment, then the profile and a tour. `registrations` keeps each person's place (`nextStep`). Agreements are made again each edition. Comp holders do every step but choosing a ticket and paying, before the Members area opens. Update `TOUR_STOPS` when it changes. See `docs/feature-tickets.md`.
+
 ## 2026-11-30 | Lauren (with Opus 5.5) | Coupon codes, and one open Stripe page per buyer
 
 Admins add coupon codes in Settings, in $ or % off with an optional limit, and buyers apply one at `/tickets`. Checkout holds a limited use for 35 minutes. Starting checkout again first closes the buyer's earlier Stripe page (`closeEarlierCheckout`). `docs/feature-tickets.md` covers the rules.

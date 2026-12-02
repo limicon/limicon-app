@@ -12,6 +12,11 @@ export type Membership = {
   edition: { id: number; year: number; firstDay: string | null; lastDay: string | null } | null;
   /** Holds an admin permission and isn't deactivated. */
   isAdmin: boolean;
+  /**
+   * Holds a comp ticket but hasn't finished the registration questions and agreements, which
+   * ticket buyers do before paying. The Members area stays closed until they're done, even to admins.
+   */
+  mustRegister: boolean;
   /** Deactivated by the member, not by an admin. */
   selfDeactivated: boolean;
 };

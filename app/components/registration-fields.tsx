@@ -37,20 +37,23 @@ const autoComplete: Record<string, string> = {
 
 /**
  * The registration form's fields as registrants see them: the name and email, then each field
- * admins set up, with a headline starting a new section. `preview` draws it for admins, with
- * nothing to fill in.
+ * admins set up, with a headline starting a new section. `withName` leaves the name and email
+ * out, for the page after they're given. `preview` draws the form for admins, with nothing to
+ * fill in.
  */
 export function RegistrationFields({
   fields,
   input,
   errors = {},
   email,
+  withName = true,
   preview = false,
 }: {
   fields: RegistrationField[];
   input: RegistrationInput;
   errors?: RegistrationErrors;
   email: string | null;
+  withName?: boolean;
   preview?: boolean;
 }) {
   const err = (name: string) => (errors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
@@ -123,7 +126,7 @@ export function RegistrationFields({
   return (
     <>
       {sections.map((section, i) =>
-        i === 0 ? (
+        i === 0 ? withName && (
           <Section key="about-you" legend={section.legend}>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
