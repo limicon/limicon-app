@@ -2,6 +2,10 @@
 
 Decisions and follow-ups for Lauren. Tick an item when it's done. This repository is public, so keep private details out.
 
+## Google Calendar
+
+- [ ] **At launch, switch from the old Google calendar to Limicon Schedule.** Steps: [`feature-calendaring.md`](feature-calendaring.md#before-and-at-launch).
+
 ## Community
 
 - [ ] **Decide with the team who handles a Community report about an admin.** For now every admin sees every report, so that admin can see who reported them and mark the report addressed. Details: [`feature-community.md`](feature-community.md#reports).

@@ -13,7 +13,7 @@ What's built. Sessions reach members' calendars through two calendars owned by t
 | **Limicon Schedule** (public) | One event per published session: title, time, hosts, "Online" or the city, and a link to the session page | Anyone with its address. The schedule's "New To Limicon This Year" note links to how to subscribe. |
 | **Limicon** (private) | One event per member per session they're going to, with that member as the only guest: the meeting link or venue, and the session page | team@ only. Each member sees just their own invite. team@ can hide this calendar. |
 
-- **Subscribing.** The schedule's "New To Limicon This Year" note says that each RSVP brings a personal calendar invitation, once invites are set up. Its "click here to subscribe" link, shown once the calendar is, opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. It says "subscribe", never "add": members who imported a copy of the calendar in past years were left with events that never updated. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
+- **Subscribing.** The schedule's "New To Limicon This Year" note says that each RSVP brings a personal calendar invitation, once invites are set up. Its "click here to subscribe" link, shown once the calendar is, opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. It says "subscribe", never "add": in past years some members added the calendar instead of subscribing, which caused serious problems. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
 - **The public calendar leaves out the meeting link and description.** The app shows descriptions only to members, and the link only to members with a place and the hosts. Its events link to the session page.
 - **Invites.** A member who RSVPs and gets a place, or hosts or co-hosts, gets a Google invite at their sign-in email, marked accepted. Moving the session, or changing its title, link or venue, updates the invite and Google emails the member. Cancelling the RSVP, losing a co-host spot, deactivation, unpublishing or deleting the session cancels it. Waitlisted members get theirs when promoted. Sessions that have ended keep their invites as they are. One event per member, rather than one event with every member as a guest, means no member sees another's address, and adding a member emails nobody else.
 - **Overlaps.** A member who subscribes and RSVPs sees a session twice; the panel says so.
@@ -25,7 +25,7 @@ What's built. Sessions reach members' calendars through two calendars owned by t
 - Runs start after each form post (`waitUntil`, up to 5 sessions) and every minute from the Worker's Cron Trigger. A session that fails stays queued with `last_error`, and is retried after 1, 2, 4… minutes, up to an hour. A run stops at 40 Google calls, under Workers' limit per invocation, and leaves the rest queued.
 - If Google refuses the app's access (401 or 403), the run stops and every session stays queued until access is fixed: run `npm run calendar:connect` again.
 - The shared calendar's changes email no one (`sendUpdates=none`); invites email their member (`sendUpdates=all`).
-- Don't edit either calendar's events in Google Calendar: the next change to the session overwrites them, and an event deleted there comes back.
+- **Sessions are created and changed in the app, never in Google Calendar.** The sync doesn't watch Google. A hand edit, or a hand deletion, stays until the event's own content next changes in the app; then the sync sends it again. An event added by hand stays on the calendar, but isn't on the schedule and takes no RSVPs.
 
 ### Setup
 
@@ -37,7 +37,28 @@ The sync does nothing until all of these are set. Locally they're unset, so it s
 | `APP_URL` | `wrangler.jsonc` vars | The app's address, for session page links |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REFRESH_TOKEN` | Worker secrets | The OAuth client and team@'s refresh token |
 
-`npm run calendar:connect` (`scripts/connect-google-calendar.mjs`) sets them all. It asks for the OAuth client's ID and secret ([`config-googlecloud.md`](config-googlecloud.md) → Calendar client), opens Google to sign in as team@limicon.org, finds or creates both calendars, makes Limicon Schedule public, writes the ids into `wrangler.jsonc`, and saves the secrets with `wrangler secret put`. `--dry-run` stops before creating or saving anything. When the sync first runs, it adds every published session, and invites everyone already going to an upcoming one.
+`npm run calendar:connect` (`scripts/connect-google-calendar.mjs`) sets them all. It asks for the OAuth client's ID and secret ([`config-googlecloud.md`](config-googlecloud.md) → Calendar client), opens Google to sign in as team@limicon.org, finds or creates both calendars, makes Limicon Schedule public, writes the ids into `wrangler.jsonc`, and saves the secrets with `wrangler secret put`. `--dry-run` stops before creating or saving anything. **Every run except `--dry-run` makes Limicon Schedule public again**, so if it's being kept private, turn that off again afterwards. When the sync first runs, it adds every published session, and invites everyone already going to an upcoming one.
+
+### Who can see Limicon Schedule
+
+Its sharing is set in Google Calendar, not the app: signed in as team@limicon.org, **Limicon Schedule → Settings and sharing → Access permissions for events → Make available to public**. While it's on, anyone with the calendar's id can read every published session's title, time, hosts and city, practice ones included. The id is in `wrangler.jsonc`, in this public repository, so it isn't hidden.
+
+With it off, the sync and RSVP invites don't need public access, but members can't subscribe. The app shows the subscribe link whenever `GOOGLE_CALENDAR_ID` is set, whether or not the calendar is public. To check from outside, open the calendar's public iCal address signed out: it loads only while the calendar is public.
+
+### Before and at launch
+
+Until launch, the team keeps using its existing Google calendar, which the app's code doesn't write to, and Limicon Schedule holds practice sessions. At launch the team switches to Limicon Schedule. Suggested steps:
+
+1. Delete the practice sessions in the app, which takes their events off Limicon Schedule and cancels their invites, ended ones included. Google emails each person who had one.
+2. Create the existing calendar's upcoming events in the app.
+3. Check that Limicon Schedule is public by opening its address signed out.
+4. Ask members to subscribe to Limicon Schedule and remove the old calendar, then decide whether to stop sharing the old one.
+
+### Checking the sync
+
+`calendar_sync_queue` empty means everything queued has been sent. Rows with `last_error` say what failed, and rows that stay at 0 attempts mean no run is picking them up: check the Cron Trigger ([`process-deploy.md`](process-deploy.md#cron-triggers)). `calendar_events` counts what was sent: `profile_id` is null for Limicon Schedule's events and set for invites. Google accepting an invite doesn't show that its email arrived.
+
+RSVP invite emails arrive. Not yet confirmed in Google: update and cancellation emails, how an event deleted there behaves when the sync next sends it, and the subscribe links in Google Calendar, Apple Calendar and Outlook.
 
 ### Limits to watch
 

@@ -33,6 +33,8 @@ Some teams put unit tests in a dedicated suite with DB/DOM access disabled. We a
 - **"Are you sure?" boxes.** Playwright dismisses a browser `confirm()` unless told otherwise, so the action never happens. Accept it just before the click: `page.once("dialog", (dialog) => dialog.accept())`. The app's own pop-ups are page elements instead; find those with `getByRole("dialog")`.
 - **Clicks before the page's scripts load.** Until React hydrates the page, pop-ups don't open, and an ordinary submit button posts its form without running its `onClick`. Where a test depends on either, wait first: `page.locator("html[data-hydrated]").waitFor()`. `ConfirmButton` stays off until then, and Playwright waits for a button to turn on before clicking it.
 - **Comment boxes with @mentions** (`MentionTextarea`) have the role `combobox`, not `textbox`.
+- **Only the test's own data.** The local database keeps what earlier e2e runs made, so a page that lists everything, such as the unfiltered schedule, gets slower with every run and can hold up tests running beside it. Narrow the page with the test's own search text or account, such as `?q=${run}` or `?view=mine`.
+- **Text that differs between the server and the browser.** React reports it as a page error (#418 in a build) and rebuilds the page in the browser, which can still pass a test's other checks. To catch it, collect `page.on("pageerror")` messages and expect none, as the time zone test in `e2e/schedule.spec.ts` does.
 - **New tables.** Add a row for each to `supabase/tests/rls-backstop.test.ts`. CI's database starts empty, so leaving one out fails there, yet can pass locally if earlier runs left rows behind.
 
 ### Reliability

@@ -58,4 +58,4 @@ Settings asks "Email me notifications" (on by default), and under it which ones:
 
 ## Data
 
-New `profiles` columns: `headline`, `bio`, `location`, `business_name`, `titles`, `show_email`, `show_rsvps`, `show_activity` and `music_key`. `profile_links`, `profile_keywords` and `profile_projects` hold the lists, each in the member's order. Saving the editor replaces the member's whole profile in one transaction, leaving alone the choices that are only in Settings. `app/lib/profiles.server.ts` reads and writes them, and `app/lib/profile-form.ts` checks the editor's form.
+New `profiles` columns: `headline`, `bio`, `location`, `business_name`, `titles`, `show_email`, `show_rsvps`, `show_activity` and `music_key`. `profile_links`, `profile_keywords` and `profile_projects` hold the lists, each in the member's order. Saving the editor updates the member's profile in one transaction, leaving alone the choices that are only in Settings. It replaces the links, the keywords or the projects only when that list changed, so the archive logs real changes. `app/lib/profiles.server.ts` reads and writes them, and `app/lib/profile-form.ts` checks the editor's form.

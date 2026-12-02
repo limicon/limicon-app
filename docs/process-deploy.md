@@ -14,6 +14,10 @@ CI runs for `main` go one at a time, in push order. A newer push replaces a run 
 
 If an out-of-order migration reaches `main` anyway, its deploy fails at `db push`, before anything changes. Commit the migration renamed with a new timestamp; the next run applies it.
 
+### Cron Triggers
+
+After a push that adds or changes a Cron Trigger (`triggers` in `wrangler.jsonc`), check that it runs: `npx wrangler tail` shows each run. It can take several minutes to start. If it doesn't, `npx wrangler triggers deploy` sends the triggers again without a new version of the app. That command reads the last build, so run it from a clean copy of the deployed commit, after `npm run build`.
+
 ### When things go wrong
 
 - **A failed deploy.** When the migrations applied but the deploy failed, the old code is serving the new schema. Fix the cause and re-run the job: `db push` skips migrations already applied. Re-run only the latest `main` run: an older run's deploy skips, and re-running it while a newer run waits cancels the newer one.
