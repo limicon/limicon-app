@@ -56,6 +56,16 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
 
   await listed.click();
 
+  // A published session's Delete points to Take off the calendar for keeping a draft.
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const deletePublished = page.getByRole("dialog", { name: "Delete this session?" });
+  await expect(deletePublished).toContainText("Your session will be removed from the calendar. You won't be able to undo this.");
+  await expect(deletePublished).toContainText("No members have RSVPed. Google will also email any hosts and co-hosts who have a calendar invite.");
+  await expect(deletePublished).not.toContainText("Archive");
+  await expect(deletePublished).toContainText("click the Take off the calendar button instead");
+  await deletePublished.getByRole("button", { name: "Cancel" }).click();
+  await expect(deletePublished).toBeHidden();
+
   // Taking it off the calendar warns first, and Keep leaves it published.
   await page.getByRole("button", { name: "Take off the calendar" }).click();
   const warning = page.getByRole("dialog", { name: "Take this session off the calendar?" });
@@ -67,9 +77,14 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
   await warning.getByRole("button", { name: "Take it off" }).click();
   await expect(page.getByText("Saved as a draft. Only you can see it.")).toBeVisible();
 
-  await page.getByText("Delete this session").click();
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Delete session" }).click();
+  // A draft's Delete asks first, and Cancel keeps it.
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirmDelete = page.getByRole("dialog", { name: "Delete this session?" });
+  await expect(confirmDelete).toContainText("Your draft will be deleted. You won't be able to undo this.");
+  await confirmDelete.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmDelete).toBeHidden();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await confirmDelete.getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/\/members\/host/);
   await expect(page.getByText("You haven't created a session yet.")).toBeVisible();
 });

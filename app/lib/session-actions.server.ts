@@ -60,8 +60,8 @@ export async function saveSessionForm(
   if (!edition) throw data("No Limicon edition is set up yet.", { status: 409 });
 
   if (intent === "delete" && sessionId) {
-    const result = await deleteSession(services.db(), sessionId);
-    throw redirect(result === "deleted" ? `${paths.list}?deleted=1` : `${paths.session(sessionId)}?saved=kept`);
+    await deleteSession(services.db(), sessionId);
+    throw redirect(`${paths.list}?deleted=1`);
   }
 
   const publish = intent === "publish";

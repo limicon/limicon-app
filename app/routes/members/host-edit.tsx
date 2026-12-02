@@ -1,6 +1,5 @@
-import { data, Form, Link, redirect } from "react-router";
+import { data, Link, redirect } from "react-router";
 
-import { ConfirmButton } from "~/components/confirm-button";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { saveSessionForm } from "~/lib/session-actions.server";
@@ -69,11 +68,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
       {saved && !actionData && (
         <div role="status" className="mb-6 rounded-lg border border-[#8CC7D3] bg-[#E6F5F6] p-4 text-[#15383F]">
           <p className="font-semibold">
-            {saved === "published"
-              ? "Saved, and on the calendar."
-              : saved === "kept"
-                ? "Members had RSVPed, so the session is off the calendar but kept as a draft, with its RSVPs. Only you can see it."
-                : "Saved as a draft. Only you can see it."}
+            {saved === "published" ? "Saved, and on the calendar." : "Saved as a draft. Only you can see it."}
             {repeats > 0 && ` We also made ${repeats === 1 ? "a session" : `${repeats} sessions`} for the other ${repeats === 1 ? "date" : "dates"}, listed below.`}
           </p>
           {warning && <p className="mt-1">{warning}</p>}
@@ -104,20 +99,8 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
         takeOff={loaderData.takeOff}
+        deleteBy="host"
       />
-      <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
-        <summary className="cursor-pointer font-semibold">Delete this session</summary>
-        <p className="mt-3">
-          This removes the session, and you can't undo it yourself. The Organizing Team keeps a copy in its
-          records. If members have RSVPed, it's taken off the calendar and kept as a draft instead, so there's a
-          record of who was going.
-        </p>
-        <Form method="post" className="mt-3">
-          <ConfirmButton name="intent" value="delete" message="Delete this session? You can't undo this yourself." className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
-            Delete session
-          </ConfirmButton>
-        </Form>
-      </details>
     </>
   );
 }

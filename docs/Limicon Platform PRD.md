@@ -290,7 +290,7 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 
 - Save draft: stores the session unpublished and skips publish-only validation.
 - Publish to calendar: validates the publish-required fields, then sets the status to published.
-- Delete session: hosts can delete their own sessions after a confirmation. If members have RSVPed, the app notifies them and unpublishes the session instead of removing it. Cancelling a session means taking it off the calendar, which unpublishes it. A warning comes first, and if the session hasn't ended, its RSVPs and waitlist are removed.
+- Delete session: hosts can delete their own sessions after a confirmation, which says they won't be able to undo it, says who loses their place, and points to taking the session off the calendar to keep a draft. Members holding a calendar invite get Google's cancellation. Cancelling a session means taking it off the calendar, which unpublishes it. A warning comes first, and if the session hasn't ended, its RSVPs and waitlist are removed.
 
 ## Phase 2 requirements
 

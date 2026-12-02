@@ -1,6 +1,20 @@
 import { describe, expect, test } from "vitest";
 
-import { takeOffNotice } from "./take-off";
+import { deleteNotice, takeOffNotice } from "./take-off";
+
+describe("deleteNotice", () => {
+  test("says who loses their place and who is emailed, without asking members to RSVP again", () => {
+    expect(deleteNotice({ registered: 5, waitlisted: 2, ended: false })).toBe(
+      "The 5 members with a place will be uninvited, and Google will email those with a calendar invite that it was cancelled. " +
+        "The 2 members on the waitlist will lose their spots, but won't get an email. " +
+        "Google will also email any hosts and co-hosts who have a calendar invite.",
+    );
+  });
+
+  test("says an ended session's RSVPs go with it", () => {
+    expect(deleteNotice({ registered: 5, waitlisted: 0, ended: true })).toContain("Its RSVPs are deleted with it");
+  });
+});
 
 describe("takeOffNotice", () => {
   test("counts places and the waitlist separately, and promises the waitlist no email", () => {

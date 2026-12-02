@@ -225,20 +225,13 @@ export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
 }
 
 /**
- * Deletes a session, or, when members have RSVPed, unpublishes it instead, so the RSVPs stay as a
- * record of who was told (docs/feature-sessions.md → Lifecycle). Returns which happened. Callers
+ * Deletes a session with its RSVPs and forms. The calendar sync still cancels its invites, since
+ * `calendar_events` has no foreign key, and an admin can restore it all from the Archive. Hosts who
+ * want to keep it take it off the calendar instead (docs/feature-sessions.md → Lifecycle). Callers
  * check permission first.
  */
-export async function deleteSession(sql: Db, sessionId: string): Promise<"deleted" | "unpublished"> {
-  const [unpublished] = await sql`
-    update public.sessions set published = false, updated_at = now()
-    where id = ${sessionId}
-      and exists (select 1 from public.session_rsvps r where r.session_id = ${sessionId})
-    returning id
-  `;
-  if (unpublished) return "unpublished";
+export async function deleteSession(sql: Db, sessionId: string) {
   await sql`delete from public.sessions where id = ${sessionId}`;
-  return "deleted";
 }
 
 /**

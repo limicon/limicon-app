@@ -81,7 +81,7 @@ describe("the archive", () => {
       expect(before.map((rows) => rows.length)).toEqual([2, 2, 1, 2, 2]);
 
       // The app's own delete, then one straight from the database that takes an RSVP with it.
-      expect(await deleteSession(tx, first)).toBe("deleted");
+      await deleteSession(tx, first);
       await tx`delete from public.sessions where id = ${second}`;
       expect((await everything()).flat()).toEqual([]);
 

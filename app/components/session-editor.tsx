@@ -21,7 +21,7 @@ import {
 } from "~/lib/session-form";
 import { dayHeading } from "~/lib/format-time";
 import { plainToRichText, type RichDoc } from "~/lib/rich-text";
-import { takeOffNotice, type TakeOffImpact } from "~/lib/take-off";
+import { deleteNotice, takeOffNotice, type TakeOffImpact } from "~/lib/take-off";
 
 export type EditorStatus = "new" | "draft" | "published";
 
@@ -104,6 +104,7 @@ export function SessionEditor({
   hostId,
   lastDay = null,
   takeOff = { registered: 0, waitlisted: 0, ended: false },
+  deleteBy,
 }: {
   initial: SessionFormInput;
   errors?: FieldErrors;
@@ -116,6 +117,8 @@ export function SessionEditor({
   lastDay?: string | null;
   /** For a published session, what the take-off warning describes. */
   takeOff?: TakeOffImpact;
+  /** Who is editing a saved session, which shapes its Delete pop-up. A new session has no Delete. */
+  deleteBy?: DeleteBy;
 }) {
   const busy = useNavigation().state !== "idle";
   const formRef = useRef<HTMLFormElement>(null);
@@ -130,6 +133,7 @@ export function SessionEditor({
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start);
   const [confirmTakeOff, setConfirmTakeOff] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // A new session starts in the host's own time zone, which only the browser knows.
   useEffect(() => {
@@ -383,6 +387,17 @@ export function SessionEditor({
             >
               {status === "draft" && !changed ? <><span aria-hidden="true">✓ </span>Draft saved</> : "Save draft"}
             </button>
+          </>
+        )}
+        {deleteBy && status !== "new" && (
+          <>
+            <button
+              type="button" onClick={() => setConfirmDelete(true)} disabled={busy} aria-haspopup="dialog"
+              className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+            >
+              Delete
+            </button>
+            <DeleteDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} by={deleteBy} published={status === "published"} impact={takeOff} busy={busy} />
           </>
         )}
         {Object.keys(errors).length > 0 && (
@@ -644,6 +659,61 @@ function MultiSelect({
         ))}
       </div>
     </div>
+  );
+}
+
+type DeleteBy = "host" | "admin";
+
+/**
+ * Asks before deleting a session. Hosts are told they can't undo it, and nothing mentions that
+ * admins can restore it from the Archive, so hosts keep drafts with Take off the calendar rather
+ * than asking the team. The console's version says admins can. A published session also says who
+ * loses their place (`deleteNotice`). Its submit button skips the browser's field checks, since the
+ * server deletes without reading the fields.
+ */
+function DeleteDialog({ open, onClose, by, published, impact, busy }: { open: boolean; onClose: () => void; by: DeleteBy; published: boolean; impact: TakeOffImpact; busy: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) el.showModal();
+    else if (!open && el.open) el.close();
+  }, [open]);
+  const what = by === "host" ? (published ? "Your session" : "Your draft") : published ? "This session" : "This draft";
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="delete-title"
+      aria-describedby="delete-body"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id="delete-title" className="text-lg font-semibold">Delete this session?</h2>
+      <div id="delete-body" className="mt-2 grid gap-2">
+        <p>
+          {what} will be {published ? "removed from the calendar" : "deleted"}.{" "}
+          {by === "host" ? "You won't be able to undo this." : "An admin can restore it from the Archive."}
+        </p>
+        {published && <p className="font-medium">{deleteNotice(impact)}</p>}
+        {published && (
+          <p>If you would like to save a draft of {by === "host" ? "your" : "this"} session, click the Take off the calendar button instead.</p>
+        )}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button
+          type="submit" name="intent" value="delete" formNoValidate disabled={busy}
+          className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+        >
+          Delete
+        </button>
+        <button type="button" onClick={onClose} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+          Cancel
+        </button>
+      </div>
+    </dialog>
   );
 }
 

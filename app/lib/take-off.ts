@@ -11,6 +11,23 @@ export function takeOffNotice({ registered, waitlisted, ended }: TakeOffImpact):
   if (ended) {
     return "This session has ended, so its RSVPs are kept. Its calendar invites are cancelled, and Google may email the people who have them.";
   }
+  const sentences = whoHears(registered, waitlisted);
+  if (registered + waitlisted > 0) sentences.push("If the session is published again, members will need to RSVP again.");
+  return sentences.join(" ");
+}
+
+/**
+ * Who loses their place, and who hears about it, when a published session is deleted. Its RSVPs
+ * go with it, ended or not, and the calendar sync cancels every invite.
+ */
+export function deleteNotice({ registered, waitlisted, ended }: TakeOffImpact): string {
+  if (ended) {
+    return "This session has ended. Its RSVPs are deleted with it, and its calendar invites are cancelled, so Google may email the people who have them.";
+  }
+  return whoHears(registered, waitlisted).join(" ");
+}
+
+function whoHears(registered: number, waitlisted: number): string[] {
   const sentences: string[] = [];
   if (registered > 0) {
     sentences.push(
@@ -28,6 +45,5 @@ export function takeOffNotice({ registered, waitlisted, ended }: TakeOffImpact):
   }
   if (sentences.length === 0) sentences.push("No members have RSVPed.");
   sentences.push("Google will also email any hosts and co-hosts who have a calendar invite.");
-  if (registered + waitlisted > 0) sentences.push("If the session is published again, members will need to RSVP again.");
-  return sentences.join(" ");
+  return sentences;
 }

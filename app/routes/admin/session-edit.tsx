@@ -1,7 +1,6 @@
-import { data, Form, Link } from "react-router";
+import { data, Link } from "react-router";
 
 import { Badge, card, formatWhen, Notice } from "~/components/admin-ui";
-import { ConfirmButton } from "~/components/confirm-button";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getAdminSessionMeta, isUuid } from "~/lib/admin.server";
@@ -61,7 +60,6 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 const savedMessages: Record<string, string> = {
   published: "Saved, and on the calendar.",
   draft: "Saved as a draft. Only its hosts and admins can see it.",
-  kept: "Members had RSVPed, so the session is off the calendar but kept as a draft, with its RSVPs.",
 };
 
 /** The hosts' session editor, inside the console, with what only admins see and set. */
@@ -119,19 +117,8 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
         takeOff={loaderData.takeOff}
+        deleteBy="admin"
       />
-      <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
-        <summary className="cursor-pointer font-semibold">Delete this session</summary>
-        <p className="mt-3">
-          This removes the session. An admin can restore it from the Archive. If members have RSVPed, it's taken off
-          the calendar and kept as a draft instead, so there's a record of who was going.
-        </p>
-        <Form method="post" className="mt-3">
-          <ConfirmButton name="intent" value="delete" message="Delete this session? An admin can restore it from the Archive." className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
-            Delete session
-          </ConfirmButton>
-        </Form>
-      </details>
     </>
   );
 }

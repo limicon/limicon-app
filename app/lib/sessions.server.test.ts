@@ -116,24 +116,25 @@ describe("sessions", () => {
         published: true,
       });
 
-      expect(await deleteSession(tx, id)).toBe("deleted");
+      await deleteSession(tx, id);
       expect(await listHostedSessions(tx, host, editionId)).toEqual([]);
     });
   });
 
-  test("deleting a session members RSVPed to unpublishes it and keeps the RSVPs", async () => {
+  test("deleting a session members RSVPed to deletes it and its RSVPs, and queues its invites to be cancelled", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'registered')`;
 
-      expect(await deleteSession(tx, id)).toBe("unpublished");
-      expect(await getEditableSession(tx, id, { userId: host, isAdmin: false })).toMatchObject({ published: false });
-      expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(1);
+      await deleteSession(tx, id);
+      expect(await getEditableSession(tx, id, { userId: host, isAdmin: true })).toBeNull();
+      expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(0);
+      expect(await tx`select 1 from public.calendar_sync_queue where session_id = ${id}`).toHaveLength(1);
     });
   });
 
-  test("taking an upcoming session off the calendar uninvites its RSVPs, and saving a draft keeps a kept draft's", async () => {
+  test("taking an upcoming session off the calendar uninvites its RSVPs", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, ada, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
@@ -144,13 +145,6 @@ describe("sessions", () => {
       await updateSession(tx, id, values(), false);
       expect(await getEditableSession(tx, id, { userId: host, isAdmin: false })).toMatchObject({ published: false });
       expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(0);
-
-      // A draft kept by deleting keeps its RSVPs when saved again as a draft.
-      const kept = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
-      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${kept}, ${other}, 'registered')`;
-      expect(await deleteSession(tx, kept)).toBe("unpublished");
-      await updateSession(tx, kept, values({ title: "Renamed" }), false);
-      expect(await tx`select 1 from public.session_rsvps where session_id = ${kept}`).toHaveLength(1);
     });
   });
 
