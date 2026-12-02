@@ -50,4 +50,4 @@ Members can edit their own comments, which then show "edited". Each edit is kept
 - `app/routes/members/updates-new.tsx`, `updates-edit.tsx` and `app/components/update-post-form.tsx`: writing and editing posts.
 - `app/routes/members/updates-templates.ts`: saving, updating and deleting templates.
 - `app/lib/updates.ts` (form checks) and `app/lib/updates.server.ts` (queries).
-- `supabase/migrations/20261119070000_updates_posts.sql`, `20261202012000_updates_reactions_pictures.sql` and `20261201210000_update_templates.sql`: the tables.
+- `supabase/migrations/20261119070000_updates_posts.sql`, `20261202012000_updates_reactions_pictures.sql` and `20261202020000_update_templates.sql`: the tables.
