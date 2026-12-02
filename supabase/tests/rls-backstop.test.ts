@@ -42,7 +42,7 @@ describe("row-level security backstop", () => {
         returning id
       `;
       const [edition] = await tx<{ id: number }[]>`
-        insert into public.editions (year) values (2099) returning id
+        insert into public.editions (year) values (2107) returning id
       `;
       await tx`
         insert into public.admin_permissions (profile_id, permission)

@@ -31,7 +31,7 @@ async function newAccount(tx: Db, firstName = "Pat") {
 
 /** A fresh edition of its own, so counts don't depend on what else is in the database. */
 async function newEdition(tx: Db) {
-  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2099) returning id`;
+  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2090) returning id`;
   return Number(edition!.id);
 }
 

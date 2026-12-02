@@ -30,7 +30,7 @@ async function setUp(tx: Db) {
     `;
     return user!.id;
   };
-  const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2098) returning id`;
+  const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2104) returning id`;
   const editionId = Number(edition!.id);
   const ticket = async (profileId: string) => {
     await tx`insert into public.tickets (profile_id, edition_id, status) values (${profileId}, ${editionId}, 'comp')`;

@@ -23,7 +23,7 @@ async function newAccount(tx: Db, firstName: string) {
 }
 
 async function newEdition(tx: Db) {
-  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2097) returning id`;
+  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2096) returning id`;
   return Number(edition!.id);
 }
 

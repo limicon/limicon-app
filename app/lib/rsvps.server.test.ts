@@ -18,7 +18,7 @@ async function account(tx: Db) {
 async function session(tx: Db, opts: { capacity?: number; waitlist?: boolean; published?: boolean; past?: boolean } = {}) {
   // One test edition, shared by every session a test makes.
   const [edition] = await tx<{ id: number }[]>`
-    insert into public.editions (year) values (2098)
+    insert into public.editions (year) values (2103)
     on conflict (year) do update set year = excluded.year
     returning id
   `;

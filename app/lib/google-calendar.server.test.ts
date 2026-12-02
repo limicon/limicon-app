@@ -38,7 +38,7 @@ async function account(tx: Db) {
 
 async function session(tx: Db) {
   const [edition] = await tx<{ id: number }[]>`
-    insert into public.editions (year) values (2098)
+    insert into public.editions (year) values (2102)
     on conflict (year) do update set year = excluded.year
     returning id
   `;

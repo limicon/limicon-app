@@ -25,7 +25,7 @@ async function setUp(tx: Db) {
     values (gen_random_uuid(), ${`reg-${crypto.randomUUID()}@example.org`}, 'authenticated', 'authenticated')
     returning id
   `;
-  const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2098) returning id`;
+  const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2095) returning id`;
   return { userId: user!.id, editionId: Number(edition!.id) };
 }
 

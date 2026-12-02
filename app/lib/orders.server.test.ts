@@ -25,7 +25,7 @@ async function person(tx: Db, first: string, last: string) {
 }
 
 async function edition(tx: Db) {
-  const [row] = await tx<{ id: string }[]>`insert into public.editions (year) values (2099) returning id`;
+  const [row] = await tx<{ id: string }[]>`insert into public.editions (year) values (2105) returning id`;
   return Number(row!.id);
 }
 

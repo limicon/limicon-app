@@ -31,7 +31,7 @@ async function setUp(tx: Db) {
   };
   const host = await account("Ada", "Lovelace");
   const coHost = await account("Grace", "Hopper");
-  const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2098) returning id`;
+  const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2108) returning id`;
   const editionId = Number(edition!.id);
 
   const session = async (title: string, startsAt: string, opts: { published?: boolean; theme?: string; types?: string[]; description?: string } = {}) => {
