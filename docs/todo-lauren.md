@@ -2,6 +2,10 @@
 
 Decisions and follow-ups for Lauren. Tick an item when it's done. This repository is public, so keep private details out.
 
+## Community
+
+- [ ] **Decide with the team who handles a Community report about an admin.** For now every admin sees every report, so that admin can see who reported them and mark the report addressed. Details: [`feature-community.md`](feature-community.md#reports).
+
 ## Session forms
 
 - [ ] **Say how people's information is used on the Session Host Feedback and Session Harvest forms.** First the team decides how it will use, share and keep answers and voice notes, including reports of tensions. Then both forms say so, where members see it before they submit. The decisions should cover:

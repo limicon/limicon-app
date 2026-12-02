@@ -56,8 +56,13 @@ test("a member sends an incident report, and an admin is notified and records ho
   await group("Has anyone tried to resolve it?").getByLabel("No", { exact: true }).check();
   await group("Has it been resolved?").getByLabel("No", { exact: true }).check();
   await group("What would you like to happen next?").getByLabel("I'd like to talk with the Organizing Team").check();
+  // Screenshots go by email, since the form takes no attachments and admins can't see private chats.
+  await expect(page.getByLabel("Is there a recording, chat log, screenshot")).toHaveAccessibleDescription(
+    /email screenshots to team@limicon\.org.*Admins can't see private chats/,
+  );
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.getByRole("heading", { name: "Thank you. Your report was sent." })).toBeVisible();
+  await expect(page.getByText("To send screenshots")).toContainText("team@limicon.org");
 
   // Members can't open the console's page.
   await page.goto("/admin/incidents");

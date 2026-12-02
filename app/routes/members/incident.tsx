@@ -86,7 +86,7 @@ function Sent() {
     <section className={`${card} mt-6 grid gap-3`}>
       <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">Thank you. Your report was sent.</h2>
       <p>Limicon's admins can now read it. Your account helps us keep Limicon welcoming and safe.</p>
-      <p>To add or correct something, email {teamLink}.</p>
+      <p>To send screenshots, or to add or correct something, email {teamLink} and say it's about your incident report.</p>
       <p><Link to="/members" className="underline">Back to Home</Link></p>
     </section>
   );
@@ -208,7 +208,19 @@ function IncidentForm({ loaderData, errors }: { loaderData: Route.ComponentProps
           errors={errors}
         />
         <LongText name="actionTaken" label={Q.actionTaken} help="For example, a host stepped in or someone left." errors={errors} />
-        <LongText name="evidence" label={Q.evidence} help="Tell us what there is and where it's kept. You can't attach files here." rows={3} errors={errors} />
+        <LongText
+          name="evidence"
+          label={Q.evidence}
+          help={
+            <>
+              Tell us what there is and where it's kept. You can't attach files here, so email screenshots to {teamLink}{" "}
+              and say they're for your incident report. Anyone on the team who can open that inbox can see them.
+              Admins can't see private chats, so they'll need a screenshot to see a message.
+            </>
+          }
+          rows={3}
+          errors={errors}
+        />
 
         <Heading>What happens next</Heading>
         <Choices name="resolutionAttempted" legend={Q.resolutionAttempted} options={YES_NO_OPTIONS} errors={errors} required />
@@ -233,7 +245,7 @@ function Heading({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-2 text-xl font-semibold">{children}</h2>;
 }
 
-type Question = { name: string; help?: string; errors: Errors; required?: boolean };
+type Question = { name: string; help?: React.ReactNode; errors: Errors; required?: boolean };
 
 /** Ties a question's help and problem to its answer box, for screen readers. */
 function describe({ name, help, errors }: Question) {

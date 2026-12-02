@@ -307,8 +307,8 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 - **MSG-1** One-to-one direct messages between members who allow messages, with unread indicators and email notification preferences.
 - **MSG-2** Group conversations that any member can create, with a title, replies and emoji reactions.
 - **MSG-3** A discussion feed with an admin-only announcements channel and a member channel for requests and offers.
-- **MSG-4** The Organizing Team moderates together and informally, guided by the Code of Conduct. Members can report a message or member, and every admin sees the report. Admins can mute or deactivate an account.
-- **MSG-5** Message content is visible only to the people in the thread. Admins see a message only when someone reports it.
+- **MSG-4** The Organizing Team moderates together and informally, guided by the Code of Conduct. Members can report Community posts and comments, and send incident reports. Private messages can't be reported; a member who wants the team to see one emails a screenshot to team@limicon.org. Admins can mute or deactivate an account.
+- **MSG-5** Private messages are visible only to the people in the chat. The app never shows them to admins.
 - **MSG-6** Alumni keep their own messages and contacts from the editions they attended.
 
 ### Content tab

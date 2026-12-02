@@ -12,7 +12,7 @@ Members tell the Organizing Team when someone was hurt or felt unsafe, property 
 - The kinds of incident are the Code of Conduct's examples, then conflict, injury, property damage and Other. They're in `app/lib/incidents.ts`, so **editing the Code of Conduct in the console doesn't change them**.
 - The role questions ask what each person was doing **at the time**, since everyone is a member and any member can host. Host and participant apply to the session or gathering where it happened, so they aren't offered for something in Community, Updates or a private chat (`rolesAt`).
 - The date can't be in the future where the reporter is. The time is optional and kept with their time zone.
-- Text over its limit is refused, not cut. Members can't save a draft, attach files, or see, edit or delete a report they sent. The confirmation says to email team@limicon.org with changes.
+- Text over its limit is refused, not cut. Members can't save a draft, attach files, or see, edit or delete a report they sent. The form asks for screenshots to be emailed to team@limicon.org, and says who can see them there and that admins can't see private chats ([`feature-community.md`](feature-community.md#chats)). The confirmation gives that address again, for screenshots and changes. Emailed screenshots stay in the inbox, apart from the report.
 
 `app/lib/incidents.ts` holds the wording, choices and checks, for both the form and the console. When a choice is dropped, older reports show its key.
 
