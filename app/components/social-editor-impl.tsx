@@ -31,6 +31,7 @@ export default function SocialEditorImpl({
   initialMentions = [],
   mentions: mentionable,
   submitOnEnter = false,
+  canSendEmpty = false,
   autoFocus = false,
   emojiAbove = false,
   background = null,
@@ -115,7 +116,7 @@ export default function SocialEditorImpl({
       const form = field.current?.form;
       // One send at a time: the form's button is off while a message is on its way.
       const busy = form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled;
-      if (text && !busy) form?.requestSubmit();
+      if ((text || canSendEmpty) && !busy) form?.requestSubmit();
       return true;
     }
     return false;

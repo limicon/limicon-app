@@ -5,9 +5,9 @@ const CHECK_EVERY_MS = 5_000;
 
 /**
  * Keeps an open chat page current: while the tab is visible, asks `url` every five seconds for
- * the number `field`, and reloads the page's data when it isn't `current`.
+ * the value `field`, and reloads the page's data when it isn't `current`.
  */
-export function useReloadOn(url: string, field: string, current: number) {
+export function useReloadOn(url: string, field: string, current: number | string) {
   const revalidator = useRevalidator();
   useEffect(() => {
     let stopped = false;
@@ -16,7 +16,7 @@ export function useReloadOn(url: string, field: string, current: number) {
       try {
         const response = await fetch(url, { headers: { Accept: "application/json" } });
         if (!response.ok) return;
-        const latest = ((await response.json()) as Record<string, number>)[field];
+        const latest = ((await response.json()) as Record<string, number | string>)[field];
         if (!stopped && latest !== current) await revalidator.revalidate();
       } catch {
         // Offline or between deploys: the next check tries again.

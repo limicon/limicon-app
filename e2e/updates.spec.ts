@@ -50,10 +50,10 @@ test("a poster adds an update, and a member likes it and comments", async ({ bro
   const post = member.getByRole("article", { name: title });
 
   await post.getByRole("button", { name: `Like ${title}` }).click();
-  await expect(post.getByRole("button", { name: `Unlike ${title}` })).toContainText("Liked · 1");
+  await expect(post.getByRole("button", { name: `Reactions to ${title}: 👍 1. See who reacted` })).toBeVisible();
 
   await post.getByRole("combobox", { name: `Comment on ${title}` }).fill("Can't wait!");
-  await post.getByRole("button", { name: "Comment" }).click();
+  await post.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(post.getByRole("button", { name: "Hide comments" })).toBeVisible();
   await expect(post.getByRole("listitem")).toContainText("Can't wait!");
   await expect(post.getByRole("combobox", { name: `Comment on ${title}` })).toHaveValue("");

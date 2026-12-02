@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { listNotifications } from "./community.server";
+import { listNotifications, listReactors, setReaction } from "./community.server";
 import type { Db } from "./db.server";
 import { getOwnSettings } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
@@ -14,7 +14,6 @@ import {
   listPosts,
   listUnreviewedEdits,
   markEditsReviewed,
-  setLike,
 } from "./updates.server";
 import { connectTestDb } from "./test-db";
 
@@ -34,25 +33,27 @@ const post = (tx: Db, authorId: string, title = "Hello") =>
   createPost(tx, { authorId, title, body: plainToRichText("Welcome"), template: null });
 
 describe("updates", () => {
-  test("lists posts newest first with likes and comments", async () => {
+  test("lists posts newest first with reactions and comments", async () => {
     await inRolledBackTransaction(async (tx) => {
       const author = await account(tx, "Lauren");
       const member = await account(tx, "Grace");
       const older = await post(tx, author, "Older");
       await tx`update public.update_posts set created_at = now() - interval '1 day' where id = ${older}`;
       const newer = await post(tx, author, "Newer");
-      await setLike(tx, { postId: newer, userId: member, liked: true });
-      await setLike(tx, { postId: newer, userId: member, liked: true });
+      const react = (reaction: string | null) => setReaction(tx, { target: "update-post", id: newer, userId: member, reaction });
+      await react("👍");
+      await react("❤️");
       await addComment(tx, { postId: newer, userId: member, body: "Great news" });
 
       const posts = (await listPosts(tx, member)).filter((p) => [older, newer].includes(p.id));
       expect(posts.map((p) => p.title)).toEqual(["Newer", "Older"]);
-      expect(posts[0]).toMatchObject({ authorName: "Lauren", likes: 1, likedByViewer: true });
+      expect(posts[0]).toMatchObject({ authorName: "Lauren", reactions: { counts: [{ emoji: "❤️", count: 1 }], mine: "❤️" } });
       expect(posts[0]!.comments).toMatchObject([{ authorName: "Grace", body: "Great news", editedAt: null }]);
-      expect(posts[1]).toMatchObject({ likes: 0, likedByViewer: false, comments: [] });
+      expect(posts[1]).toMatchObject({ reactions: { counts: [], mine: null }, comments: [] });
 
-      await setLike(tx, { postId: newer, userId: member, liked: false });
-      expect((await listPosts(tx, member)).find((p) => p.id === newer)).toMatchObject({ likes: 0 });
+      expect(await listReactors(tx, "update-post", newer)).toMatchObject([{ name: "Grace", emoji: "❤️" }]);
+      await react(null);
+      expect((await listPosts(tx, member)).find((p) => p.id === newer)).toMatchObject({ reactions: { counts: [], mine: null } });
     });
   });
 
@@ -75,6 +76,27 @@ describe("updates", () => {
 
       await markEditsReviewed(tx, edits.map((e) => e.id), author);
       expect((await listUnreviewedEdits(tx)).filter((e) => e.commentId === comment!.id)).toEqual([]);
+    });
+  });
+
+  test("comments take reactions, and can be a picture alone, whose changes the team sees", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const author = await account(tx);
+      const member = await account(tx, "Grace");
+      const postId = await post(tx, author);
+      const imageKey = `${crypto.randomUUID()}.gif`;
+      await addComment(tx, { postId, userId: member, body: "", imageKey });
+      const comment = async () => (await listPosts(tx, author)).find((p) => p.id === postId)!.comments[0]!;
+      const { id: commentId } = await comment();
+      await setReaction(tx, { target: "update-comment", id: commentId, userId: author, reaction: "🌱" });
+      expect(await comment()).toMatchObject({ body: "", imageKey, reactions: { counts: [{ emoji: "🌱", count: 1 }], mine: "🌱" } });
+
+      expect(await editComment(tx, { commentId, userId: member, body: "", imageKey })).toBe("unchanged");
+      expect(await editComment(tx, { commentId, userId: member, body: "Words", imageKey: null })).toBe("saved");
+      expect(await comment()).toMatchObject({ body: "Words", imageKey: null });
+      expect((await listUnreviewedEdits(tx)).filter((e) => e.commentId === commentId)).toMatchObject([
+        { previousBody: "", previousImageKey: imageKey, newBody: "Words", newImageKey: null },
+      ]);
     });
   });
 

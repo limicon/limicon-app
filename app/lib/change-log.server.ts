@@ -34,9 +34,27 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   session_rsvps: { one: "RSVP", many: "RSVPs", label: (r, p) => person(r.profile_id, p) },
   community_posts: { one: "Community post", many: "Community posts", label: (r, p) => person(r.author_id, p) },
   community_comments: { one: "Community comment", many: "Community comments", label: (r, p) => person(r.author_id, p) },
-  community_post_likes: { one: "Community like", many: "Community likes", label: (r, p) => person(r.profile_id, p) },
+  community_post_likes: {
+    one: "Community post reaction",
+    many: "Community post reactions",
+    label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
+  },
+  community_comment_likes: {
+    one: "Community comment reaction",
+    many: "Community comment reactions",
+    label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
+  },
   update_comments: { one: "Updates comment", many: "Updates comments", label: (r, p) => person(r.author_id, p) },
-  update_post_likes: { one: "Updates like", many: "Updates likes", label: (r, p) => person(r.profile_id, p) },
+  update_post_likes: {
+    one: "Updates post reaction",
+    many: "Updates post reactions",
+    label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
+  },
+  update_comment_likes: {
+    one: "Updates comment reaction",
+    many: "Updates comment reactions",
+    label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
+  },
   host_feedback: { one: "host feedback form", many: "host feedback forms", label: (r, p) => person(r.profile_id, p) },
   session_harvests: { one: "session harvest", many: "session harvests", label: (r, p) => person(r.profile_id, p) },
   registration_answers: {
@@ -54,11 +72,12 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
  * session's RSVPs, the page counts it there. Deleted or changed on its own, it's its own line.
  */
 const DEPENDENT = new Set([
-  "session_rsvps", "host_feedback", "session_harvests", "registration_answers", "update_post_likes", "community_post_likes", "session_hosts",
+  "session_rsvps", "host_feedback", "session_harvests", "registration_answers", "update_post_likes", "update_comment_likes", "community_post_likes",
+  "community_comment_likes", "session_hosts",
 ]);
 
 /** Frequent, small changes, shown only when the page is filtered to them. */
-const QUIET = new Set(["session_rsvps", "update_post_likes", "community_post_likes"]);
+const QUIET = new Set(["session_rsvps", "update_post_likes", "update_comment_likes", "community_post_likes", "community_comment_likes"]);
 
 /** Tables a save replaces wholesale, so their deletes aren't items to restore one by one. */
 const REPLACED = new Set(["registration_fields", "edition_links"]);
@@ -81,8 +100,10 @@ const RESTORABLE = Object.keys(KINDS).filter((t) => !DEPENDENT.has(t) && !REPLAC
 const PARENTS: Record<string, { table: string; key: string; column: string }> = {
   community_comments: { table: "community_posts", key: "post_id", column: "body" },
   community_post_likes: { table: "community_posts", key: "post_id", column: "body" },
+  community_comment_likes: { table: "community_comments", key: "comment_id", column: "body" },
   update_comments: { table: "update_posts", key: "post_id", column: "title" },
   update_post_likes: { table: "update_posts", key: "post_id", column: "title" },
+  update_comment_likes: { table: "update_comments", key: "comment_id", column: "body" },
   session_hosts: { table: "sessions", key: "session_id", column: "title" },
   session_rsvps: { table: "sessions", key: "session_id", column: "title" },
   host_feedback: { table: "sessions", key: "session_id", column: "title" },
@@ -136,7 +157,7 @@ export type ArchiveRecord = {
   imageKey: string | null;
   voiceKey: string | null;
   /** Newest first. `until` is when the next version replaced it, when that's what was kept. */
-  earlier: { text: string; writtenAt: Date | null; until: Date | null }[];
+  earlier: { text: string; imageKey?: string | null; writtenAt: Date | null; until: Date | null }[];
 };
 
 export type ArchiveLine = {
@@ -296,10 +317,10 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
       ...postEdits.filter((e) => e.id === r.id).map((e) => ({ text: e.text, writtenAt: when(e.writtenAt), until: e.until })),
       ...edits
         .filter((e) => e.tableName === "community_comment_versions")
-        .map((e) => ({ text: String(e.oldRow?.body), writtenAt: when(e.oldRow?.written_at), until: null })),
+        .map((e) => ({ text: String(e.oldRow?.body), imageKey: text(e.oldRow?.image_key), writtenAt: when(e.oldRow?.written_at), until: null })),
       ...edits
         .filter((e) => e.tableName === "update_comment_edits")
-        .map((e) => ({ text: String(e.oldRow?.previous_body), writtenAt: null, until: when(e.oldRow?.edited_at) })),
+        .map((e) => ({ text: String(e.oldRow?.previous_body), imageKey: text(e.oldRow?.previous_image_key), writtenAt: null, until: when(e.oldRow?.edited_at) })),
     ].sort((x, y) => Number(y.until ?? y.writtenAt) - Number(x.until ?? x.writtenAt));
     const answers = Object.entries(r)
       .filter(([k, v]) => !NOT_WRITING.has(k) && !NOISY.has(k) && v !== null && !(Array.isArray(v) && v.length === 0))
@@ -309,7 +330,8 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
       by: person(r.author_id ?? r.profile_id, people),
       on: on(row.tableName, r),
       writtenAt: when(r.edited_at ?? r.updated_at ?? r.submitted_at ?? r.answered_at ?? r.created_at),
-      text: text(r.body) ?? answers.join("\n"),
+      // A comment that's only a picture has a body, with nothing in it.
+      text: typeof r.body === "string" ? r.body.trim() : answers.join("\n"),
       imageKey: text(r.image_key),
       voiceKey: text(r.voice_note_key),
       earlier,

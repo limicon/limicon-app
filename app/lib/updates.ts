@@ -45,10 +45,10 @@ export function checkPostForm(form: FormLike):
   return { ok: true, title, body: body!, template };
 }
 
-/** A comment's text, trimmed, or what's wrong with it. */
-export function checkComment(value: unknown): { ok: true; body: string } | { ok: false; problem: string } {
+/** A comment's text, trimmed, or what's wrong with it. With a picture, it needs no words. */
+export function checkComment(value: unknown, hasPicture = false): { ok: true; body: string } | { ok: false; problem: string } {
   const body = typeof value === "string" ? value.trim() : "";
-  if (!body) return { ok: false, problem: "Write a comment first." };
+  if (!body && !hasPicture) return { ok: false, problem: "Write a comment or add a picture first." };
   if ([...body].length > COMMENT_MAX) return { ok: false, problem: `Keep comments to ${COMMENT_MAX} characters.` };
   return { ok: true, body };
 }

@@ -21,6 +21,8 @@ export type SocialEditorProps = {
   mentions: "none" | "members" | "everyone";
   /** Enter sends the form, Shift+Enter starts a new line. */
   submitOnEnter?: boolean;
+  /** Enter sends even with no words, as there's a picture to send. */
+  canSendEmpty?: boolean;
   autoFocus?: boolean;
   /** Opens the emojis above the box, where there's no room below. */
   emojiAbove?: boolean;

@@ -7,6 +7,7 @@ import { FEED_PAGE, type FeedSort } from "~/lib/community";
 import type { Db } from "~/lib/db.server";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "~/lib/mentions";
 import { isCurrentMember } from "~/lib/profiles.server";
+import type { Reactions, ReactionTarget } from "~/lib/reactions";
 import type { RichDoc } from "~/lib/rich-text";
 
 export type CommunityComment = {
@@ -21,15 +22,18 @@ export type CommunityComment = {
   /** The body with its formatting, when it has any. Community only. */
   doc?: RichDoc | null;
   mentions: Mention[];
+  /** A picture or GIF, which may be all there is. */
+  imageKey: string | null;
   createdAt: Date;
   editedAt: Date | null;
+  reactions: Reactions;
   /** What an edited comment said before, newest first, each with when it was written. */
   versions: CommentVersion[];
   /** The viewer has reported this version of it. Community only. */
   reportedByViewer?: boolean;
 };
 
-export type CommentVersion = { body: string; doc?: RichDoc | null; mentions: Mention[]; writtenAt: Date };
+export type CommentVersion = { body: string; doc?: RichDoc | null; mentions: Mention[]; imageKey: string | null; writtenAt: Date };
 
 /** A top-level comment with its replies, oldest first. */
 export type CommentThread = CommunityComment & { replies: CommunityComment[] };
@@ -47,11 +51,10 @@ export type CommunityPost = {
   mentions: Mention[];
   imageKey: string | null;
   createdAt: Date;
-  /** When it was posted, or last commented on. Likes and edits don't count. */
+  /** When it was posted, or last commented on. Reactions and edits don't count. */
   activeAt: Date;
   editedAt: Date | null;
-  likes: number;
-  likedByViewer: boolean;
+  reactions: Reactions;
   /** The viewer has reported this version of it. */
   reportedByViewer: boolean;
   /** Every comment and reply. */
@@ -65,8 +68,32 @@ const personName = (alias: string) =>
 export type RawComment = Omit<CommunityComment, "createdAt" | "editedAt" | "versions"> & {
   createdAt: string;
   editedAt: string | null;
-  versions?: { body: string; doc?: RichDoc | null; mentions: Mention[]; writtenAt: string }[];
+  versions?: (Omit<CommentVersion, "writtenAt"> & { writtenAt: string })[];
 };
+
+/** Where reactions to each kind of post and comment are kept. */
+export const LIKES = {
+  post: { table: "public.community_post_likes", key: "post_id", items: "public.community_posts" },
+  comment: { table: "public.community_comment_likes", key: "comment_id", items: "public.community_comments" },
+  "update-post": { table: "public.update_post_likes", key: "post_id", items: "public.update_posts" },
+  "update-comment": { table: "public.update_comment_likes", key: "comment_id", items: "public.update_comments" },
+} satisfies Record<ReactionTarget, { table: string; key: string; items: string }>;
+
+/**
+ * SQL for the `Reactions` to the row in `alias`, the most common first, then the one given first.
+ * `table` holds them, and its `key` column says what each is to.
+ */
+export const reactionsTo = (sql: Db, { table, key }: { table: string; key: string }, alias: string, viewerId: string) =>
+  sql`json_build_object(
+    'counts', coalesce((
+      select json_agg(json_build_object('emoji', g.reaction, 'count', g.n) order by g.n desc, g.first)
+      from (
+        select l.reaction, count(*)::int as n, min(l.created_at) as first
+        from ${sql.unsafe(table)} l where l.${sql.unsafe(key)} = ${sql.unsafe(alias)}.id group by l.reaction
+      ) g
+    ), '[]'),
+    'mine', (select l.reaction from ${sql.unsafe(table)} l where l.${sql.unsafe(key)} = ${sql.unsafe(alias)}.id and l.profile_id = ${viewerId})
+  )`;
 
 export function threads(raw: RawComment[]): CommentThread[] {
   const comments = raw.map((c) => ({
@@ -82,7 +109,7 @@ export function threads(raw: RawComment[]): CommentThread[] {
 }
 
 /**
- * Posts with likes, comments and replies, the most recently posted or commented on first, or with
+ * Posts with reactions, comments and replies, the most recently posted or commented on first, or with
  * `sort` "newest" the most recently posted. `query` keeps posts whose text, comments or author's
  * name contain it; `before` pages on from a post's time in that order; `postId` picks one post.
  */
@@ -99,8 +126,7 @@ export async function listCommunityPosts(
     select p.id, p.author_id as "authorId", ${sql.unsafe(personName("a"))} as "authorName", a.avatar_key as "authorAvatarKey",
            p.body, p.body_doc as doc, p.background, p.mentions, p.image_key as "imageKey",
            p.created_at as "createdAt", activity.at as "activeAt", p.edited_at as "editedAt",
-           (select count(*) from public.community_post_likes l where l.post_id = p.id)::int as likes,
-           exists (select 1 from public.community_post_likes l where l.post_id = p.id and l.profile_id = ${viewerId}) as "likedByViewer",
+           ${reactionsTo(sql, LIKES.post, "p", viewerId)} as reactions,
            exists (
              select 1 from public.community_reports r
              where r.kind = 'post' and r.post_id = p.id and r.reporter_id = ${viewerId} and r.written_at = coalesce(p.edited_at, p.created_at)
@@ -109,13 +135,14 @@ export async function listCommunityPosts(
              select json_agg(json_build_object(
                'id', c.id, 'parentId', c.parent_id, 'authorId', c.author_id, 'authorName', ${sql.unsafe(personName("ca"))},
                'authorAvatarKey', ca.avatar_key, 'authorIsAdmin', ${sql.unsafe(holdsAdminRole("ca"))}, 'body', c.body, 'doc', c.body_doc, 'mentions', c.mentions,
-               'createdAt', c.created_at, 'editedAt', c.edited_at,
+               'imageKey', c.image_key, 'createdAt', c.created_at, 'editedAt', c.edited_at,
+               'reactions', ${reactionsTo(sql, LIKES.comment, "c", viewerId)},
                'reportedByViewer', exists (
                  select 1 from public.community_reports r
                  where r.comment_id = c.id and r.reporter_id = ${viewerId} and r.written_at = coalesce(c.edited_at, c.created_at)
                ),
                'versions', coalesce((
-                 select json_agg(json_build_object('body', v.body, 'doc', v.body_doc, 'mentions', v.mentions, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
+                 select json_agg(json_build_object('body', v.body, 'doc', v.body_doc, 'mentions', v.mentions, 'imageKey', v.image_key, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
                  from public.community_comment_versions v where v.comment_id = c.id
                ), '[]')
              ) order by c.created_at)
@@ -294,16 +321,34 @@ export async function deleteCommunityPost(sql: Db, args: { postId: string; userI
   return rows.length > 0;
 }
 
-export async function setCommunityLike(sql: Db, args: { postId: string; userId: string; liked: boolean }) {
-  if (args.liked) {
+/**
+ * Gives the member's reaction to a post or comment, replacing any they gave before, or with null
+ * takes it away. Callers check it's one emoji (`isEmoji`).
+ */
+export async function setReaction(sql: Db, args: { target: ReactionTarget; id: string; userId: string; reaction: string | null }) {
+  const { table, key, items } = LIKES[args.target];
+  if (args.reaction) {
     await sql`
-      insert into public.community_post_likes (post_id, profile_id)
-      select id, ${args.userId} from public.community_posts where id = ${args.postId}
-      on conflict do nothing
+      insert into ${sql.unsafe(table)} as l (${sql.unsafe(key)}, profile_id, reaction)
+      select id, ${args.userId}, ${args.reaction} from ${sql.unsafe(items)} where id = ${args.id}
+      on conflict (${sql.unsafe(key)}, profile_id) do update set reaction = excluded.reaction where l.reaction <> excluded.reaction
     `;
   } else {
-    await sql`delete from public.community_post_likes where post_id = ${args.postId} and profile_id = ${args.userId}`;
+    await sql`delete from ${sql.unsafe(table)} where ${sql.unsafe(key)} = ${args.id} and profile_id = ${args.userId}`;
   }
+}
+
+export type Reactor = { id: string; name: string; avatarKey: string | null; emoji: string };
+
+/** Who reacted to a post or comment, the latest first. */
+export async function listReactors(sql: Db, target: ReactionTarget, id: string): Promise<Reactor[]> {
+  const { table, key } = LIKES[target];
+  return sql<Reactor[]>`
+    select p.id, ${sql.unsafe(personName("p"))} as name, p.avatar_key as "avatarKey", l.reaction as emoji
+    from ${sql.unsafe(table)} l join public.profiles p on p.id = l.profile_id
+    where l.${sql.unsafe(key)} = ${id}
+    order by l.created_at desc, p.id
+  `;
 }
 
 /**
@@ -313,7 +358,7 @@ export async function setCommunityLike(sql: Db, args: { postId: string; userId: 
  */
 export async function addCommunityComment(
   sql: Db,
-  args: { postId: string; userId: string; body: string; doc?: RichDoc | null; parentId?: string | null; mentions?: Mention[] },
+  args: { postId: string; userId: string; body: string; doc?: RichDoc | null; imageKey?: string | null; parentId?: string | null; mentions?: Mention[] },
 ): Promise<string | null> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
@@ -328,8 +373,8 @@ export async function addCommunityComment(
       if (!parent) return null;
     }
     const [row] = await tx<{ id: string }[]>`
-      insert into public.community_comments (post_id, author_id, body, body_doc, parent_id, mentions)
-      values (${args.postId}, ${args.userId}, ${args.body}, ${docJson(tx, args.doc)}, ${parent?.id ?? null}, ${tx.json(mentions)})
+      insert into public.community_comments (post_id, author_id, body, body_doc, image_key, parent_id, mentions)
+      values (${args.postId}, ${args.userId}, ${args.body}, ${docJson(tx, args.doc)}, ${args.imageKey ?? null}, ${parent?.id ?? null}, ${tx.json(mentions)})
       returning id
     `;
     await notify(tx as unknown as Db, {
@@ -344,21 +389,33 @@ export async function addCommunityComment(
   }) as Promise<string | null>;
 }
 
-export async function editCommunityComment(sql: Db, args: { commentId: string; userId: string; body: string; doc?: RichDoc | null; mentions?: Mention[] }): Promise<boolean> {
+/** Changes the member's own comment, and its picture to `imageKey`. Returns false for a comment that isn't theirs. */
+export async function editCommunityComment(
+  sql: Db,
+  args: { commentId: string; userId: string; body: string; doc?: RichDoc | null; imageKey?: string | null; mentions?: Mention[] },
+): Promise<boolean> {
   const mentions = args.mentions ?? [];
+  const imageKey = args.imageKey ?? null;
   return sql.begin(async (tx) => {
     const [current] = await tx<{ same: boolean; mentions: Mention[]; postId: string }[]>`
-      select body = ${args.body} and body_doc is not distinct from ${docJson(tx, args.doc)}::jsonb as same, mentions, post_id as "postId" from public.community_comments
+      select body = ${args.body} and body_doc is not distinct from ${docJson(tx, args.doc)}::jsonb
+               and image_key is not distinct from ${imageKey}::text as same,
+             mentions, post_id as "postId"
+      from public.community_comments
       where id = ${args.commentId} and author_id = ${args.userId} for update
     `;
     if (!current) return false;
     if (current.same) return true;
-    // Keeps the text being replaced, so members can see each earlier version and when it was written.
+    // Keeps what's being replaced, so members can see each earlier version and when it was written.
     await tx`
-      insert into public.community_comment_versions (comment_id, body, body_doc, mentions, written_at)
-      select id, body, body_doc, mentions, coalesce(edited_at, created_at) from public.community_comments where id = ${args.commentId}
+      insert into public.community_comment_versions (comment_id, body, body_doc, image_key, mentions, written_at)
+      select id, body, body_doc, image_key, mentions, coalesce(edited_at, created_at) from public.community_comments where id = ${args.commentId}
     `;
-    await tx`update public.community_comments set body = ${args.body}, body_doc = ${docJson(tx, args.doc)}, mentions = ${tx.json(mentions)}, edited_at = now() where id = ${args.commentId}`;
+    await tx`
+      update public.community_comments
+      set body = ${args.body}, body_doc = ${docJson(tx, args.doc)}, image_key = ${imageKey}, mentions = ${tx.json(mentions)}, edited_at = now()
+      where id = ${args.commentId}
+    `;
     await notify(tx as unknown as Db, { actorId: args.userId, postId: current.postId, commentId: args.commentId, mentions: added(current.mentions, mentions) });
     return true;
   }) as Promise<boolean>;
@@ -383,7 +440,7 @@ export type Notification = {
   actorAvatarKey: string | null;
   postId: string | null;
   commentId: string | null;
-  /** The start of the comment, or of the post when there's no comment. */
+  /** The start of the comment, or of the post when there's no comment. Empty for a picture alone. */
   excerpt: string;
   createdAt: Date;
   /** Read ones have been opened, or marked read; the rest show a red dot. */

@@ -43,16 +43,20 @@ const isPlain = (doc: RichDoc) =>
 
 export type SocialText = { ok: true; body: string; doc: RichDoc | null } | { ok: false; problem: string };
 
-/** The text posted from a social editor's hidden field, or why it can't be saved. */
-export function readSocialText(value: unknown, options: { kind: SocialKind; max: number; empty: string }): SocialText {
+/**
+ * The text posted from a social editor's hidden field, or why it can't be saved. With
+ * `allowEmpty`, for a message with a picture, no words are fine.
+ */
+export function readSocialText(value: unknown, options: { kind: SocialKind; max: number; empty: string; allowEmpty?: boolean }): SocialText {
+  const empty: SocialText = options.allowEmpty ? { ok: true, body: "", doc: null } : { ok: false, problem: options.empty };
   const tooLong = { ok: false as const, problem: `Keep it to ${options.max.toLocaleString("en-US")} characters.` };
   // Formatting takes room too, but not this much for text within the limit.
   if (typeof value === "string" && value.length > 20_000 + options.max * 40) return tooLong;
   const read = readRichText(value);
-  if (!read) return { ok: false, problem: options.empty };
+  if (!read) return empty;
   const doc: RichDoc = { type: "doc", content: restrict(read.content, options.kind) };
   const body = richTextToPlain(doc);
-  if (!body) return { ok: false, problem: options.empty };
+  if (!body) return empty;
   if ([...body].length > options.max) return tooLong;
   return { ok: true, body, doc: isPlain(doc) ? null : doc };
 }

@@ -1,11 +1,12 @@
 /**
  * Data access for the Updates page (docs/feature-updates.md). Callers check the viewer may post
- * (the `updates` privilege) or moderate (`admin`); functions that act on a member's own likes and
- * comments take that member's id and touch only their rows.
+ * (the `updates` privilege) or moderate (`admin`); functions that act on a member's own comments
+ * take that member's id and touch only their rows.
  */
-import { holdsAdminRole, notify } from "~/lib/community.server";
+import { holdsAdminRole, LIKES, notify, reactionsTo } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 import type { Mention } from "~/lib/mentions";
+import type { Reactions } from "~/lib/reactions";
 import type { RichDoc } from "~/lib/rich-text";
 
 export type UpdateComment = {
@@ -18,6 +19,9 @@ export type UpdateComment = {
   authorIsAdmin: boolean;
   body: string;
   mentions: Mention[];
+  /** A picture or GIF, which may be all there is. */
+  imageKey: string | null;
+  reactions: Reactions;
   createdAt: Date;
   editedAt: Date | null;
 };
@@ -30,26 +34,24 @@ export type UpdatePost = {
   body: RichDoc;
   createdAt: Date;
   editedAt: Date | null;
-  likes: number;
-  likedByViewer: boolean;
+  reactions: Reactions;
   comments: UpdateComment[];
 };
 
 const personName = (alias: string, fallback: string) =>
   `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), '${fallback}')`;
 
-/** Every post, newest first, with its likes and comments (oldest comment first). */
+/** Every post, newest first, with its reactions and comments (oldest comment first). */
 export async function listPosts(sql: Db, viewerId: string): Promise<UpdatePost[]> {
   const rows = await sql<(Omit<UpdatePost, "comments"> & { comments: (Omit<UpdateComment, "createdAt" | "editedAt"> & { createdAt: string; editedAt: string | null })[] })[]>`
     select p.id, p.author_id as "authorId", ${sql.unsafe(personName("a", "The Organizing Team"))} as "authorName",
            p.title, p.body, p.created_at as "createdAt", p.edited_at as "editedAt",
-           (select count(*) from public.update_post_likes l where l.post_id = p.id)::int as likes,
-           exists (select 1 from public.update_post_likes l where l.post_id = p.id and l.profile_id = ${viewerId}) as "likedByViewer",
+           ${reactionsTo(sql, LIKES["update-post"], "p", viewerId)} as reactions,
            coalesce((
              select json_agg(json_build_object(
                'id', c.id, 'parentId', c.parent_id, 'authorId', c.author_id, 'authorName', ${sql.unsafe(personName("ca", "A member"))},
                'authorIsAdmin', ${sql.unsafe(holdsAdminRole("ca"))}, 'mentions', c.mentions,
-               'body', c.body, 'createdAt', c.created_at, 'editedAt', c.edited_at
+               'body', c.body, 'imageKey', c.image_key, 'reactions', ${reactionsTo(sql, LIKES["update-comment"], "c", viewerId)}, 'createdAt', c.created_at, 'editedAt', c.edited_at
              ) order by c.created_at)
              from public.update_comments c left join public.profiles ca on ca.id = c.author_id
              where c.post_id = p.id
@@ -94,19 +96,6 @@ export async function deletePost(sql: Db, postId: string): Promise<boolean> {
   return (await sql`delete from public.update_posts where id = ${postId} returning id`).length > 0;
 }
 
-/** Likes or unlikes a post for the member. */
-export async function setLike(sql: Db, args: { postId: string; userId: string; liked: boolean }) {
-  if (args.liked) {
-    await sql`
-      insert into public.update_post_likes (post_id, profile_id)
-      select id, ${args.userId} from public.update_posts where id = ${args.postId}
-      on conflict do nothing
-    `;
-  } else {
-    await sql`delete from public.update_post_likes where post_id = ${args.postId} and profile_id = ${args.userId}`;
-  }
-}
-
 /**
  * Adds the member's comment to a post, or with `parentId` a reply, which joins that comment's
  * thread one level deep. A comment tells the post's author, a reply only the member answered. Returns false when there's
@@ -114,7 +103,7 @@ export async function setLike(sql: Db, args: { postId: string; userId: string; l
  */
 export async function addComment(
   sql: Db,
-  args: { postId: string; userId: string; body: string; parentId?: string | null; mentions?: Mention[] },
+  args: { postId: string; userId: string; body: string; imageKey?: string | null; parentId?: string | null; mentions?: Mention[] },
 ): Promise<boolean> {
   const mentions = args.mentions ?? [];
   return sql.begin(async (tx) => {
@@ -128,8 +117,8 @@ export async function addComment(
       if (!parent) return false;
     }
     const [row] = await tx<{ id: string; postAuthorId: string | null }[]>`
-      insert into public.update_comments (post_id, author_id, body, parent_id, mentions)
-      select id, ${args.userId}, ${args.body}, ${parent?.id ?? null}, ${tx.json(mentions)} from public.update_posts where id = ${args.postId}
+      insert into public.update_comments (post_id, author_id, body, image_key, parent_id, mentions)
+      select id, ${args.userId}, ${args.body}, ${args.imageKey ?? null}, ${parent?.id ?? null}, ${tx.json(mentions)} from public.update_posts where id = ${args.postId}
       returning id, (select author_id from public.update_posts where id = ${args.postId}) as "postAuthorId"
     `;
     if (!row) return false;
@@ -147,25 +136,31 @@ export async function addComment(
 }
 
 /**
- * Changes the member's own comment, recording the text before and after so the team is told.
+ * Changes the member's own comment, and its picture to `imageKey`, recording both before and
+ * after so the team is told.
  * Returns "not-found" for a comment that isn't theirs.
  */
 export async function editComment(
   sql: Db,
-  args: { commentId: string; userId: string; body: string; mentions?: Mention[] },
+  args: { commentId: string; userId: string; body: string; imageKey?: string | null; mentions?: Mention[] },
 ): Promise<"saved" | "unchanged" | "not-found"> {
   const mentions = args.mentions ?? [];
+  const imageKey = args.imageKey ?? null;
   return sql.begin(async (tx) => {
-    const [current] = await tx<{ body: string; mentions: Mention[]; postId: string }[]>`
-      select body, mentions, post_id as "postId" from public.update_comments
+    const [current] = await tx<{ body: string; imageKey: string | null; mentions: Mention[]; postId: string }[]>`
+      select body, image_key as "imageKey", mentions, post_id as "postId" from public.update_comments
       where id = ${args.commentId} and author_id = ${args.userId} for update
     `;
     if (!current) return "not-found" as const;
-    if (current.body === args.body) return "unchanged" as const;
-    await tx`update public.update_comments set body = ${args.body}, mentions = ${tx.json(mentions)}, edited_at = now() where id = ${args.commentId}`;
+    if (current.body === args.body && current.imageKey === imageKey) return "unchanged" as const;
     await tx`
-      insert into public.update_comment_edits (comment_id, previous_body, new_body)
-      values (${args.commentId}, ${current.body}, ${args.body})
+      update public.update_comments
+      set body = ${args.body}, image_key = ${imageKey}, mentions = ${tx.json(mentions)}, edited_at = now()
+      where id = ${args.commentId}
+    `;
+    await tx`
+      insert into public.update_comment_edits (comment_id, previous_body, new_body, previous_image_key, new_image_key)
+      values (${args.commentId}, ${current.body}, ${args.body}, ${current.imageKey}, ${imageKey})
     `;
     // Only people newly named hear about an edit.
     const added = mentions.filter((m) => !current.mentions.some((p) => p.id === m.id));
@@ -214,6 +209,8 @@ export type CommentEdit = {
   authorName: string;
   previousBody: string;
   newBody: string;
+  previousImageKey: string | null;
+  newImageKey: string | null;
   editedAt: Date;
 };
 
@@ -222,7 +219,8 @@ export async function listUnreviewedEdits(sql: Db): Promise<CommentEdit[]> {
   const rows = await sql<(Omit<CommentEdit, "id"> & { id: string })[]>`
     select e.id, e.comment_id as "commentId", p.id as "postId", p.title as "postTitle",
            ${sql.unsafe(personName("a", "A member"))} as "authorName",
-           e.previous_body as "previousBody", e.new_body as "newBody", e.edited_at as "editedAt"
+           e.previous_body as "previousBody", e.new_body as "newBody",
+           e.previous_image_key as "previousImageKey", e.new_image_key as "newImageKey", e.edited_at as "editedAt"
     from public.update_comment_edits e
     join public.update_comments c on c.id = e.comment_id
     join public.update_posts p on p.id = c.post_id

@@ -34,12 +34,12 @@ Each entry names the work that calls for reading the doc.
 - [`config-supabase.md`](docs/config-supabase.md): changing the hosted database, the Data API, sign-in email, or the database password.
 - [`feature-admin-console.md`](docs/feature-admin-console.md): the admin console at `/admin`: who can open it, its pages, managing users and admins, deactivation, and the FAQ.
 - [`feature-calendaring.md`](docs/feature-calendaring.md): getting sessions onto members' own calendars: the Google Calendar sync, subscribing and invites on RSVP, or ICS feeds and add-to-calendar links.
-- [`feature-community.md`](docs/feature-community.md): the Members area's Community page: members' posts, likes, comments and replies, @mentions and @everyone, search, notifications and the bell, or the profile picture menu.
+- [`feature-community.md`](docs/feature-community.md): the Members area's Community page: members' posts, backgrounds and formatting, emoji reactions, comments and replies, pictures and GIFs, @mentions and @everyone, search, notifications and the bell, private chats and group chats, Code of Conduct reports, or the profile picture menu.
 - [`feature-incident-reports.md`](docs/feature-incident-reports.md): the Members area's Incident Report form, its questions, who can read reports, or addressing them in the console. Also read it when the Code of Conduct changes.
 - [`feature-profiles.md`](docs/feature-profiles.md): members' profiles, their links and keywords, recent activity, All members, or member Settings, including the time zone, email notification choices and Deactivate my account.
 - [`feature-sessions.md`](docs/feature-sessions.md): hosting sessions, session times and time zones, the session lifecycle, repeating sessions, the schedule and its live updates, session type colors, RSVPs, who gets the meeting link, hosts viewing and emailing their RSVPs, the waitlist, My Schedule, or the Host Feedback and Harvest forms after a session, with drafts and voice notes.
 - [`feature-tickets.md`](docs/feature-tickets.md): registering and buying a ticket: the steps from email to the welcome tour, the tour's text, returning attendees, the tier picker, Stripe Checkout, the webhook, or setting up Stripe's keys.
-- [`feature-updates.md`](docs/feature-updates.md): the Members area's Updates page: posts, templates, likes, comments and replies, and edited-comment notices.
+- [`feature-updates.md`](docs/feature-updates.md): the Members area's Updates page: posts, templates, emoji reactions, comments and replies, and edited-comment notices.
 - [`process-commit.md`](docs/process-commit.md): making a commit.
 - [`process-deploy.md`](docs/process-deploy.md): how changes go live, a failed deploy or rollback, or deploying by hand.
 - [`process-local-development.md`](docs/process-local-development.md): running the app and the local Supabase, migrations, tests, or turning on Google sign-in locally.
@@ -48,6 +48,7 @@ Each entry names the work that calls for reading the doc.
 - [`selection-database.md`](docs/selection-database.md): choosing the Postgres service and sign-in, deciding where permissions live, connecting the app to the database, or setting up test databases.
 - [`selection-email.md`](docs/selection-email.md): choosing the email service for sign-in, notifications and newsletters, or whether one service sends both.
 - [`selection-frontend.md`](docs/selection-frontend.md): choosing between React Router and Next.js, or setting up rendering, data loading and sign-in in either.
+- [`selection-gif-search.md`](docs/selection-gif-search.md): GIF search, which is on hold: the services' costs, terms and privacy, and the draft questions for KLIPY.
 - [`selection-hosting.md`](docs/selection-hosting.md): choosing or setting up hosting, logging and alerting.
 - [`strategy-security.md`](docs/strategy-security.md): adding a table, route, secret, webhook, upload or third-party grant; where secrets live; what's public; or the known security gaps.
 - [`strategy-testing.md`](docs/strategy-testing.md): deciding what kind of test to write, or how much of each.

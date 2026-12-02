@@ -165,7 +165,7 @@ function Details({ report }: { report: Report }) {
       <p className="break-words whitespace-pre-line">{report.body}</p>
       {report.imageKey && (
         <a href={mediaUrl(report.imageKey)} target="_blank" rel="noopener" className="mt-2 block w-fit">
-          <img src={mediaUrl(report.imageKey)} alt="The post's photo (opens in a new tab)" loading="lazy" className="max-h-40 rounded" />
+          <img src={mediaUrl(report.imageKey)} alt={`The ${report.kind}'s picture (opens in a new tab)`} loading="lazy" className="max-h-40 rounded" />
         </a>
       )}
       {report.earlierVersions.length > 0 && (
@@ -176,6 +176,9 @@ function Details({ report }: { report: Report }) {
               <li key={index} className="border-l-2 border-[#15383F]/30 pl-3 dark:border-white/30">
                 <span className="block text-xs opacity-75">Written {stamp(version.writtenAt)}</span>
                 <span className="break-words whitespace-pre-line">{version.body}</span>
+                {version.imageKey && (
+                  <a href={mediaUrl(version.imageKey)} target="_blank" rel="noopener" className="block underline">See its picture</a>
+                )}
               </li>
             ))}
           </ol>

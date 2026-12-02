@@ -122,6 +122,7 @@ describe("row-level security backstop", () => {
         insert into public.update_comment_edits (comment_id, previous_body, new_body)
         values (${comment!.id}, 'Hello', 'Hi')
       `;
+      await tx`insert into public.update_comment_likes (comment_id, profile_id) values (${comment!.id}, ${user!.id})`;
       await tx`insert into public.update_last_seen (profile_id) values (${user!.id})`;
       await tx`
         insert into public.admin_role_removals (profile_id, role_key, role_name, removed_by, reason)
@@ -137,6 +138,7 @@ describe("row-level security backstop", () => {
       const [communityComment] = await tx<{ id: string }[]>`
         insert into public.community_comments (post_id, author_id, body) values (${communityPost!.id}, ${user!.id}, 'Hi') returning id
       `;
+      await tx`insert into public.community_comment_likes (comment_id, profile_id) values (${communityComment!.id}, ${user!.id})`;
       await tx`insert into public.community_comment_versions (comment_id, body, written_at) values (${communityComment!.id}, 'Hello', now())`;
       await tx`
         insert into public.community_reports (kind, comment_id, body, written_at, subject_name, reporter_name)
@@ -164,7 +166,14 @@ describe("row-level security backstop", () => {
         insert into public.chats (member_a, member_b)
         values (least(${user!.id}::uuid, ${other!.id}::uuid), greatest(${user!.id}::uuid, ${other!.id}::uuid)) returning id
       `;
-      await tx`insert into public.chat_messages (chat_id, sender_id, body) values (${chat!.id}, ${user!.id}, 'Hi')`;
+      const [chatMessage] = await tx<{ id: string }[]>`
+        insert into public.chat_messages (chat_id, sender_id, body) values (${chat!.id}, ${user!.id}, 'Hi') returning id
+      `;
+      await tx`insert into public.chat_message_reactions (message_id, profile_id, reaction) values (${chatMessage!.id}, ${user!.id}, '👍')`;
+      const [group] = await tx<{ id: string }[]>`insert into public.chats (name) values ('Gardeners') returning id`;
+      await tx`
+        insert into public.chat_group_members (chat_id, profile_id, joined_after_id, read_id) values (${group!.id}, ${user!.id}, 0, 0)
+      `;
 
       const tables = await tx<{ tablename: string }[]>`
         select tablename from pg_tables where schemaname = 'public'

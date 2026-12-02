@@ -2,7 +2,7 @@ import { data } from "react-router";
 
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
-import { countUnreadMessages, latestMessageId } from "~/lib/chats.server";
+import { chatVersion, countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications, listNotifications, markNotificationsRead, markNotificationsSeen } from "~/lib/community.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/alerts";
@@ -11,7 +11,8 @@ const json = (body: unknown) => Response.json(body, { headers: { "Cache-Control"
 
 /**
  * The numbers on the bell and chat icon, which every Members page checks while it's open. `?list`
- * gives the bell's pop-up its notifications, and `?chat=<member>` the latest message in that chat.
+ * gives the bell's pop-up its notifications, and `?chat=<member or group>` that chat's
+ * version, which changes with its messages and reactions.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
@@ -28,7 +29,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const chat = query.get("chat");
   if (chat !== null) {
     if (!isUuid(chat)) throw data("Not found", { status: 404 });
-    return json({ latest: await latestMessageId(db, userId, chat) });
+    return json({ version: await chatVersion(db, userId, chat) });
   }
   const [notifications, messages] = await Promise.all([countUnseenNotifications(db, userId), countUnreadMessages(db, userId)]);
   return json({ notifications, messages });

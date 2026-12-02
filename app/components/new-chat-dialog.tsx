@@ -1,95 +1,89 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Link, useFetcher, useLocation } from "react-router";
 
-import { inputClass, secondaryButton } from "~/components/admin-ui";
+import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { PeoplePicker, PeopleSearch, personRow } from "~/components/people-search";
 import { Avatar } from "~/components/profile-ui";
-import type { ChatPerson } from "~/lib/chats.server";
+import { GROUP_NAME_MAX } from "~/lib/chats";
 
-/** Finds a member by name to start a chat with. Choosing one opens the chat. */
-export function NewChatDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** A chat pop-up. What's in it is made afresh each time it opens, so it starts empty. */
+export function ChatDialog({ open, onClose, title, closeLabel = "Cancel", children }: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  closeLabel?: string;
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const [query, setQuery] = useState("");
-  // What was found, and the words it was found for, so a search still running never says "no one".
-  const [found, setFound] = useState<{ query: string; people: ChatPerson[] } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const words = query.trim();
 
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
-    if (open && !el.open) {
-      setQuery("");
-      setFound(null);
-      el.showModal();
-    } else if (!open && el.open) el.close();
+    if (open && !el.open) el.showModal();
+    else if (!open && el.open) el.close();
   }, [open]);
-
-  useEffect(() => {
-    setFailed(false);
-    if (!words) {
-      setFound(null);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(`/members/chats/people?q=${encodeURIComponent(words)}`, { signal: controller.signal });
-        if (!response.ok) throw new Error(`People: ${response.status}`);
-        setFound({ query: words, people: ((await response.json()) as { people: ChatPerson[] }).people });
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      }
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [words]);
 
   return (
     <dialog
       ref={dialog}
       aria-labelledby={`${id}-title`}
       onClose={onClose}
-      className="mx-auto mt-[10vh] w-[min(28rem,calc(100%-2rem))] rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="mx-auto mt-[10vh] max-h-[85vh] w-[min(28rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id={`${id}-title`} className="text-lg font-semibold">New chat</h2>
-        <button type="button" onClick={onClose} className={secondaryButton}>Cancel</button>
+        <h2 id={`${id}-title`} className="text-lg font-semibold">{title}</h2>
+        <button type="button" onClick={onClose} className={secondaryButton}>{closeLabel}</button>
       </div>
-      <label htmlFor={`${id}-to`} className="mt-4 block font-medium">To</label>
-      <input
-        id={`${id}-to`}
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Type a member's name"
-        autoComplete="off"
-        className={`${inputClass} mt-1`}
-      />
-      <div aria-live="polite" className="mt-3 min-h-48">
-        {failed && <p>We couldn't search. Please try again.</p>}
-        {!failed && found && found.query === words && found.people.length === 0 && (
-          <p>No one by that name takes private messages.</p>
-        )}
-        {!failed && found && found.people.length > 0 && (
-          <ul>
-            {found.people.map((person) => (
-              <li key={person.id}>
-                <Link
-                  to={`/members/chats/${person.id}`}
-                  onClick={onClose}
-                  className="flex items-center gap-3 rounded px-2 py-2 hover:bg-[#E1EEF0] dark:hover:bg-[#1C3238]"
-                >
-                  <Avatar name={person.name} avatarKey={person.avatarKey} className="size-9 text-sm" />
-                  <span className="font-medium">{person.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {open && children}
     </dialog>
+  );
+}
+
+/** Finds a member by name to start a chat with. Choosing one opens the chat. */
+export function NewChatDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <ChatDialog open={open} onClose={onClose} title="New chat">
+      <PeopleSearch label="To">
+        {(person) => (
+          <Link to={`/members/chats/${person.id}`} onClick={onClose} className={personRow}>
+            <Avatar name={person.name} avatarKey={person.avatarKey} className="size-9 text-sm" />
+            <span className="font-medium">{person.name}</span>
+          </Link>
+        )}
+      </PeopleSearch>
+    </ChatDialog>
+  );
+}
+
+/** Names a group and chooses who's in it. Starting it opens it. */
+export function NewGroupDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <ChatDialog open={open} onClose={onClose} title="New group chat">
+      <NewGroupForm onStarted={onClose} />
+    </ChatDialog>
+  );
+}
+
+function NewGroupForm({ onStarted }: { onStarted: () => void }) {
+  const fetcher = useFetcher<{ ok: false; problem: string }>();
+  const id = useId();
+  const busy = fetcher.state !== "idle";
+  const problem = !busy && fetcher.data ? fetcher.data.problem : null;
+  // Starting a group opens its page. The menu this can be opened from stays on every page.
+  const { pathname } = useLocation();
+  const from = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== from.current) onStarted();
+  }, [pathname, onStarted]);
+
+  return (
+    <fetcher.Form method="post" action="/members/chats">
+      <label htmlFor={`${id}-name`} className="mt-4 block font-medium">Group name</label>
+      <input id={`${id}-name`} name="name" required maxLength={GROUP_NAME_MAX} autoComplete="off" className={`${inputClass} mt-1`} />
+      <PeoplePicker label="Add people" />
+      {problem && <p role="alert" className="mt-3 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{problem}</p>}
+      <button type="submit" disabled={busy} className={`${primaryButton} mt-4`}>{busy ? "Starting…" : "Start group chat"}</button>
+    </fetcher.Form>
   );
 }

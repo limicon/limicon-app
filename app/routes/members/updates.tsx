@@ -4,11 +4,15 @@ import { data, Link, useFetcher, useLocation } from "react-router";
 import { ConfirmButton } from "~/components/confirm-button";
 import { MentionText } from "~/components/mention-text";
 import { MentionTextarea } from "~/components/mention-textarea";
+import { MessagePicture, WithPicture } from "~/components/message-field";
 import { AdminTag } from "~/components/profile-ui";
+import { ReactionBar } from "~/components/reaction-bar";
 import { RichText } from "~/components/rich-text";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
-import { checkMentions } from "~/lib/community.server";
+import { checkMentions, setReaction } from "~/lib/community.server";
+import { IMAGE_KEY, mediaUrl } from "~/lib/media";
+import { reactTo, readReaction } from "~/lib/reactions";
 import { checkComment, COMMENT_MAX } from "~/lib/updates";
 import {
   addComment,
@@ -18,7 +22,6 @@ import {
   listPosts,
   listUnreviewedEdits,
   markEditsReviewed,
-  setLike,
   type CommentEdit,
   type UpdateComment,
   type UpdatePost,
@@ -46,7 +49,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 type Outcome = { ok: true; intent: string } | { ok: false; intent: string; problem: string };
 
-/** Likes, comments and their edits for any member; deleting posts and others' comments for admins. */
+/** Reactions, comments and their edits for any member; deleting posts and others' comments for admins. */
 export async function action({ request, context }: Route.ActionArgs): Promise<Outcome> {
   const services = context.get(servicesContext);
   const db = services.db();
@@ -64,27 +67,37 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
 
   if (!isUuid(id)) throw data("Not found", { status: 404 });
 
+  /** A comment's words and picture. It needs one or the other. */
+  const commentContent = () => {
+    const imageKey = String(form.get("imageKey") ?? "").trim() || null;
+    if (imageKey && !IMAGE_KEY.test(imageKey)) return { ok: false as const, problem: "Upload the picture again." };
+    const text = checkComment(form.get("body"), imageKey !== null);
+    return text.ok ? { ...text, imageKey } : text;
+  };
+
   switch (intent) {
-    case "like":
-    case "unlike":
-      await setLike(db, { postId: id, userId, liked: intent === "like" });
+    case "react": {
+      const reaction = readReaction(form);
+      if (!reaction) throw data("Unknown reaction", { status: 400 });
+      await setReaction(db, { ...reaction, id, userId });
       return { ok: true, intent };
+    }
     case "comment": {
-      const checked = checkComment(form.get("body"));
+      const checked = commentContent();
       if (!checked.ok) return { ok: false, intent, problem: checked.problem };
       const mentions = await checkMentions(db, checked.body, form.getAll("mention").map(String), (await services.privileges()).has("admin"));
       if (typeof mentions === "string") return { ok: false, intent, problem: mentions };
       const parent = form.get("parentId");
       const parentId = isUuid(parent) ? parent : null;
-      if (!(await addComment(db, { postId: id, userId, body: checked.body, parentId, mentions }))) throw data("Not found", { status: 404 });
+      if (!(await addComment(db, { postId: id, userId, body: checked.body, imageKey: checked.imageKey, parentId, mentions }))) throw data("Not found", { status: 404 });
       return { ok: true, intent };
     }
     case "edit-comment": {
-      const checked = checkComment(form.get("body"));
+      const checked = commentContent();
       if (!checked.ok) return { ok: false, intent, problem: checked.problem };
       const mentions = await checkMentions(db, checked.body, form.getAll("mention").map(String), (await services.privileges()).has("admin"));
       if (typeof mentions === "string") return { ok: false, intent, problem: mentions };
-      if ((await editComment(db, { commentId: id, userId, body: checked.body, mentions })) === "not-found") throw data("Not found", { status: 404 });
+      if ((await editComment(db, { commentId: id, userId, body: checked.body, imageKey: checked.imageKey, mentions })) === "not-found") throw data("Not found", { status: 404 });
       return { ok: true, intent };
     }
     case "delete-comment": {
@@ -110,7 +123,7 @@ function when(value: Date | string, zone: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-/** News from the Organizing Team, newest first. Members like and comment; posters add posts. */
+/** News from the Organizing Team, newest first. Members react and comment; posters add posts. */
 export default function Updates({ loaderData }: Route.ComponentProps) {
   const { posts, zone, userId, canPost, isAdmin, edits } = loaderData;
   return (
@@ -185,8 +198,8 @@ function Post({ post, zone, userId, canEdit, isAdmin }: { post: UpdatePost; zone
 
       <RichText doc={post.body} className="mt-4" />
 
-      <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-[#C9DADC] pt-3 dark:border-[#24363B]">
-        <LikeButton post={post} />
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#C9DADC] pt-3 dark:border-[#24363B]">
+        <ReactionBar {...reactTo("/members/updates", "update-post", post.id)} about={post.title} reactions={post.reactions} />
         {count > 0 && (
           <button type="button" className={small} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
             {open ? "Hide comments" : `View comments (${count})`}
@@ -249,31 +262,6 @@ function Thread({ postId, thread, replies, zone, userId, isAdmin }: {
   );
 }
 
-function LikeButton({ post }: { post: UpdatePost }) {
-  const fetcher = useFetcher<Outcome>();
-  const pending = fetcher.formData?.get("intent");
-  const liked = pending ? pending === "like" : post.likedByViewer;
-  const likes = post.likes + (liked === post.likedByViewer ? 0 : liked ? 1 : -1);
-  return (
-    <fetcher.Form method="post">
-      <input type="hidden" name="id" value={post.id} />
-      <button
-        type="submit"
-        name="intent"
-        value={liked ? "unlike" : "like"}
-        aria-pressed={liked}
-        aria-label={`${liked ? "Unlike" : "Like"} ${post.title}`}
-        className={`rounded-full border px-3 py-1 text-sm font-semibold ${
-          liked ? "border-[#B3261E] bg-[#FCEDEC] text-[#8C1D18] dark:bg-[#3A1513] dark:text-[#F2B8B5]" : "border-[#9DB5B9] dark:border-[#3A5359]"
-        }`}
-      >
-        <span aria-hidden="true">{liked ? "♥" : "♡"}</span> {liked ? "Liked" : "Like"}
-        {likes > 0 && ` · ${likes}`}
-      </button>
-    </fetcher.Form>
-  );
-}
-
 /**
  * The small box under each post, so commenting takes one step; with `parentId`, a reply that
  * starts by mentioning `tagged`, the person answered. Enter posts; Shift+Enter starts a new line.
@@ -303,22 +291,30 @@ function CommentBox({ postId, parentId, label, isAdmin, tagged, onPosted }: {
       <input type="hidden" name="intent" value="comment" />
       <input type="hidden" name="id" value={postId} />
       {parentId && <input type="hidden" name="parentId" value={parentId} />}
-      <div className="flex items-start gap-2">
-        <MentionTextarea
-          name="body"
-          id={parentId ? `reply-${parentId}` : `comment-${postId}`}
-          label={label}
-          rows={1}
-          maxLength={COMMENT_MAX}
-          submitOnEnter
-          defaultValue={tagged ? `@${tagged.name} ` : ""}
-          initialMentions={tagged ? [tagged] : []}
-          autoFocus={Boolean(parentId)}
-          canMentionEveryone={isAdmin}
-          placeholder={parentId ? "Write a reply…" : "Write a comment…"}
-          className={`${field} min-h-10 resize-y`}
-        />
-        <button type="submit" disabled={busy} className={`${primary} py-2 whitespace-nowrap`}>
+      {/* On a phone the button goes under the box, which needs the width to write in. */}
+      <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+        <div className="min-w-0 flex-1 max-sm:basis-full">
+          <WithPicture endpoint="/upload/photo">
+            {(hasPicture) => (
+              <MentionTextarea
+                name="body"
+                id={parentId ? `reply-${parentId}` : `comment-${postId}`}
+                label={label}
+                rows={1}
+                maxLength={COMMENT_MAX}
+                submitOnEnter
+                canSendEmpty={hasPicture}
+                defaultValue={tagged ? `@${tagged.name} ` : ""}
+                initialMentions={tagged ? [tagged] : []}
+                autoFocus={Boolean(parentId)}
+                canMentionEveryone={isAdmin}
+                placeholder={parentId ? "Write a reply…" : "Write a comment…"}
+                className={`${field} min-h-10 resize-y`}
+              />
+            )}
+          </WithPicture>
+        </div>
+        <button type="submit" disabled={busy} className={`${primary} py-2 whitespace-nowrap max-sm:ml-auto`}>
           {busy ? "Posting…" : parentId ? "Reply" : "Comment"}
         </button>
       </div>
@@ -348,8 +344,12 @@ function Comment({ comment, zone, mine, isAdmin, onReply }: {
       {editing ? (
         <fetcher.Form method="post" className="mt-2 grid gap-2">
           <input type="hidden" name="id" value={comment.id} />
-          <MentionTextarea name="body" id={`edit-comment-${comment.id}`} label="Edit your comment" rows={3} maxLength={COMMENT_MAX}
-            defaultValue={comment.body} initialMentions={comment.mentions} canMentionEveryone={isAdmin} className={field} autoFocus />
+          <WithPicture endpoint="/upload/photo" initialPicture={comment.imageKey ? { key: comment.imageKey, url: mediaUrl(comment.imageKey) } : null}>
+            {() => (
+              <MentionTextarea name="body" id={`edit-comment-${comment.id}`} label="Edit your comment" rows={3} maxLength={COMMENT_MAX}
+                defaultValue={comment.body} initialMentions={comment.mentions} canMentionEveryone={isAdmin} className={field} autoFocus />
+            )}
+          </WithPicture>
           <p className="text-sm opacity-80">The Organizing Team is told when a comment is edited.</p>
           {problem && <p className="text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{problem}</p>}
           <div className="flex gap-2">
@@ -358,10 +358,14 @@ function Comment({ comment, zone, mine, isAdmin, onReply }: {
           </div>
         </fetcher.Form>
       ) : (
-        <MentionText body={comment.body} mentions={comment.mentions} className="mt-1 whitespace-pre-wrap" />
+        <>
+          {comment.body && <MentionText body={comment.body} mentions={comment.mentions} className="mt-1 whitespace-pre-wrap" />}
+          {comment.imageKey && <MessagePicture src={mediaUrl(comment.imageKey)} from={comment.authorName} className="mt-2" />}
+        </>
       )}
       {!editing && (
-        <div className="mt-1 flex gap-1">
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <ReactionBar {...reactTo("/members/updates", "update-comment", comment.id)} about={`${comment.authorName}'s comment`} reactions={comment.reactions} />
           <button type="button" className={small} onClick={onReply}>Reply</button>
           {mine && <button type="button" className={small} onClick={() => setEditing(true)}>Edit</button>}
           {(mine || isAdmin) && (
@@ -393,7 +397,9 @@ function EditedComments({ edits, zone }: { edits: CommentEdit[]; zone: string })
               <span className="font-semibold">{edit.authorName}</span> on "{edit.postTitle}" · {when(edit.editedAt, zone)}
             </p>
             <p className="mt-1"><span className="font-semibold">Before:</span> <span className="whitespace-pre-wrap">{edit.previousBody}</span></p>
+            {edit.previousImageKey && <MessagePicture src={mediaUrl(edit.previousImageKey)} from={edit.authorName} className="mt-1" />}
             <p className="mt-1"><span className="font-semibold">After:</span> <span className="whitespace-pre-wrap">{edit.newBody}</span></p>
+            {edit.newImageKey && <MessagePicture src={mediaUrl(edit.newImageKey)} from={edit.authorName} className="mt-1" />}
           </li>
         ))}
       </ul>

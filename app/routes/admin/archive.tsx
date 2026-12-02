@@ -3,6 +3,7 @@ import { data, Form, Link, redirect, useNavigation, useSearchParams } from "reac
 import { card, formatWhen, inputClass, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted } from "~/lib/change-log.server";
+import { IMAGE_KEY, mediaUrl } from "~/lib/media";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/archive";
 
@@ -37,8 +38,9 @@ export async function action({ context, request }: Route.ActionArgs) {
 const stamp = (at: Date | string) =>
   formatWhen(at, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto", timeZoneName: "short" });
 
-/** A logged value; a voice note's key becomes a link that plays it, for admins. */
+/** A logged value. A picture's key becomes a link to it, and a voice note's one that plays it, for admins. */
 function Value({ text }: { text: string }) {
+  if (IMAGE_KEY.test(text)) return <a href={mediaUrl(text)} className="underline" target="_blank" rel="noopener">See the picture</a>;
   return /^voice\/[0-9a-f-]+\.[a-z0-9]+$/.test(text) ? (
     <a href={`/members/feedback/${text}`} className="underline" target="_blank" rel="noopener">Play the voice note</a>
   ) : (
@@ -72,8 +74,8 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
         </p>
         <p className="mt-2">
           It also keeps what members change or delete: posts, comments, session feedback, registration answers and
-          profiles. Members' deleted posts and comments are here to read, not restore. To see canceled RSVPs or removed
-          likes, choose them under What. Only admins can see this page.
+          profiles. Members' deleted posts and comments are here to read, not restore. To see canceled RSVPs
+          or changed or removed reactions, choose them under What. Only admins can see this page.
         </p>
       </PageHeading>
       {restored !== null && (
@@ -176,6 +178,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                                     {e.until ? `Until ${stamp(e.until)}` : e.writtenAt ? `Written ${stamp(e.writtenAt)}` : "Earlier"}
                                   </span>
                                   <span className="break-words whitespace-pre-wrap">{e.text}</span>
+                                  {e.imageKey && <a href={`/media/${e.imageKey}`} className="block underline" target="_blank" rel="noopener">See its picture</a>}
                                 </li>
                               ))}
                             </ul>

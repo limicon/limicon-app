@@ -130,7 +130,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <input type="checkbox" name="allowMessages" defaultChecked={settings.allowMessages} className="mt-1 size-4" />
           <span>
             <span className={label}>Let members send me private messages</span>
-            <span className={help}>Messages stay within the Limicon site. When this is off, your profile has no Message button, and you can read your chats but not send or get messages.</span>
+            <span className={help}>Messages stay within the Limicon site. When this is off, your profile has no Message button, nobody can add you to a group chat, and you can read your chats but not write in them. Groups you're already in keep getting messages until you leave them.</span>
           </span>
         </label>
         <label className="flex items-start gap-3">

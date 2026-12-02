@@ -24,6 +24,7 @@ describe("checkComment", () => {
   test("trims and limits comments", () => {
     expect(checkComment("  Nice  ")).toEqual({ ok: true, body: "Nice" });
     expect(checkComment("   ")).toMatchObject({ ok: false });
+    expect(checkComment("   ", true)).toEqual({ ok: true, body: "" });
     expect(checkComment("x".repeat(COMMENT_MAX + 1))).toMatchObject({ ok: false });
   });
 });

@@ -47,7 +47,8 @@ describe("orders on the Users page", () => {
   test("sum up, sort by any column, and filter to incomplete ones", async () => {
     await inRolledBackTransaction(async (tx) => {
       const id = await edition(tx);
-      const tag = crypto.randomUUID().slice(0, 6);
+      // All of it: the search covers emails too, and a short piece can match one left by the e2e tests.
+      const tag = crypto.randomUUID();
       const ada = await person(tx, "Ada", `Lovelace${tag}`);
       const bo = await person(tx, "Bo", `Zhang${tag}`);
       const cy = await person(tx, "Cy", `Adams${tag}`);

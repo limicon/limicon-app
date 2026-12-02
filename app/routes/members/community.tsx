@@ -4,7 +4,9 @@ import { data, Form, Link, useFetcher } from "react-router";
 import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
 import { ImageUploadField } from "~/components/image-upload-field";
+import { MessageField, MessagePicture } from "~/components/message-field";
 import { AdminTag, Avatar } from "~/components/profile-ui";
+import { ReactionBar } from "~/components/reaction-bar";
 import { SocialEditor } from "~/components/social-editor";
 import { PostText, SocialText } from "~/components/social-text";
 import { servicesContext } from "~/context";
@@ -19,7 +21,7 @@ import {
   editCommunityPost,
   listCommunityPosts,
   resolveMentions,
-  setCommunityLike,
+  setReaction,
   type CommentThread,
   type CommunityComment,
   type CommunityPost,
@@ -29,6 +31,7 @@ import { mentionsEveryone, type Mention } from "~/lib/mentions";
 import { LOGO_SRC } from "~/lib/photos";
 import { BACKGROUND_TEXT_MAX, checkBackground, findBackground, fitsBackground, POST_BACKGROUNDS } from "~/lib/post-backgrounds";
 import { getOwnProfile } from "~/lib/profiles.server";
+import { reactTo, readReaction } from "~/lib/reactions";
 import { sendReport } from "~/lib/reports.server";
 import { plainToRichText } from "~/lib/rich-text";
 import { readSocialText } from "~/lib/social-text";
@@ -78,7 +81,7 @@ type Outcome = { ok: true; intent: string } | { ok: false; intent: string; probl
 const EVERYONE_PROBLEM = "Only admins can tag @everyone. Remove it, or mention people by name.";
 
 /**
- * Members post, comment and reply, mentioning each other, change or delete their own, and report
+ * Members post, comment, reply and react, mentioning each other, change or delete their own, and report
  * others' posts and comments; admins may delete anything and tag @everyone.
  */
 export async function action({ request, context }: Route.ActionArgs): Promise<Outcome> {
@@ -103,7 +106,15 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
       max: COMMUNITY_POST_MAX,
       empty: intent === "post" ? "Write something to post." : "A post needs some words. To remove it, delete it instead.",
     });
-  const commentText = () => readSocialText(form.get("doc"), { kind: "message", max: COMMENT_MAX, empty: "Write a comment first." });
+  /** A comment's words and picture. It needs one or the other. */
+  const commentContent = () => {
+    const imageKey = String(form.get("imageKey") ?? "").trim() || null;
+    if (imageKey && !IMAGE_KEY.test(imageKey)) return { ok: false as const, problem: "Upload the picture again." };
+    const text = readSocialText(form.get("doc"), {
+      kind: "message", max: COMMENT_MAX, empty: "Write a comment or add a picture first.", allowEmpty: imageKey !== null,
+    });
+    return text.ok ? { ...text, imageKey } : text;
+  };
 
   if (intent === "post") {
     const checked = postText();
@@ -121,10 +132,12 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
   if (!isUuid(id)) throw data("Not found", { status: 404 });
 
   switch (intent) {
-    case "like":
-    case "unlike":
-      await setCommunityLike(db, { postId: id, userId, liked: intent === "like" });
+    case "react": {
+      const reaction = readReaction(form);
+      if (!reaction) throw data("Unknown reaction", { status: 400 });
+      await setReaction(db, { ...reaction, id, userId });
       return { ok: true, intent };
+    }
     case "edit-post": {
       const checked = postText();
       if (!checked.ok) return { ok: false, intent, problem: checked.problem };
@@ -139,21 +152,22 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
       await deleteCommunityPost(db, { postId: id, userId, moderator: await isAdmin() });
       return { ok: true, intent };
     case "comment": {
-      const checked = commentText();
+      const checked = commentContent();
       if (!checked.ok) return { ok: false, intent, problem: checked.problem };
       const mentions = await mentionsFor(checked.body);
       if (typeof mentions === "string") return { ok: false, intent, problem: mentions };
       const parent = form.get("parentId");
       const parentId = isUuid(parent) ? parent : null;
-      if (!(await addCommunityComment(db, { postId: id, userId, body: checked.body, doc: checked.doc, parentId, mentions }))) throw data("Not found", { status: 404 });
+      const { body, doc, imageKey } = checked;
+      if (!(await addCommunityComment(db, { postId: id, userId, body, doc, imageKey, parentId, mentions }))) throw data("Not found", { status: 404 });
       return { ok: true, intent };
     }
     case "edit-comment": {
-      const checked = commentText();
+      const checked = commentContent();
       if (!checked.ok) return { ok: false, intent, problem: checked.problem };
       const mentions = await mentionsFor(checked.body);
       if (typeof mentions === "string") return { ok: false, intent, problem: mentions };
-      await editCommunityComment(db, { commentId: id, userId, body: checked.body, doc: checked.doc, mentions });
+      await editCommunityComment(db, { commentId: id, userId, body: checked.body, doc: checked.doc, imageKey: checked.imageKey, mentions });
       return { ok: true, intent };
     }
     case "delete-comment":
@@ -353,16 +367,11 @@ function PostFields({ viewer, label, placeholder, post, canAddPhoto = false, aut
 function Post({ post, viewer, startOpen }: { post: CommunityPost; viewer: Viewer; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const [editing, setEditing] = useState(false);
-  const like = useFetcher<Outcome>();
   const remove = useFetcher<Outcome>();
   const edit = useFetcher<Outcome>();
   const mine = post.authorId === viewer.userId;
   const count = post.commentCount;
   const listId = `comments-${post.id}`;
-  // Show the like straight away, before the server answers.
-  const pendingLike = like.formData?.get("intent");
-  const liked = pendingLike ? pendingLike === "like" : post.likedByViewer;
-  const likes = post.likes + (liked === post.likedByViewer ? 0 : liked ? 1 : -1);
 
   useEffect(() => {
     if (edit.state === "idle" && edit.data?.ok) setEditing(false);
@@ -413,13 +422,7 @@ function Post({ post, viewer, startOpen }: { post: CommunityPost; viewer: Viewer
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#C9DADC] pt-3 dark:border-[#24363B]">
-        <like.Form method="post">
-          <input type="hidden" name="intent" value={liked ? "unlike" : "like"} />
-          <input type="hidden" name="id" value={post.id} />
-          <button type="submit" aria-pressed={liked} className={`${small} ${liked ? "text-[#1F6F86] dark:text-[#8CC7D3]" : ""}`}>
-            {liked ? "♥ Liked" : "♡ Like"}{likes > 0 && ` · ${likes}`}
-          </button>
-        </like.Form>
+        <ReactionBar {...reactTo("/members/community", "post", post.id)} about={`${post.authorName}'s post`} reactions={post.reactions} />
         <button type="button" className={small} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
           {count === 0 ? "Comment" : open ? `Hide comments (${count})` : `View comments (${count})`}
         </button>
@@ -487,15 +490,16 @@ function CommentBox({ postId, viewer, parent, onSent }: {
 
   const tagged = parent && parent.author.authorId !== viewer.userId ? { id: parent.author.authorId, name: parent.author.authorName } : null;
   return (
-    <fetcher.Form key={round} method="post" className="mt-3 flex items-start gap-2">
+    // On a phone the button goes under the box, which needs the width to write in.
+    <fetcher.Form key={round} method="post" className="mt-3 flex flex-wrap items-start gap-2 sm:flex-nowrap">
       <input type="hidden" name="intent" value="comment" />
       <input type="hidden" name="id" value={postId} />
       {parent && <input type="hidden" name="parentId" value={parent.id} />}
       <Avatar name={viewer.me.name} avatarKey={viewer.me.avatarKey} className="size-8 text-xs" />
-      <div className="min-w-0 flex-1">
-        <SocialEditor
+      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-2.5rem)]">
+        <MessageField
           name="doc"
-          kind="message"
+          endpoint="/upload/photo"
           label={parent ? `Reply to ${parent.author.authorName}` : "Write a comment"}
           placeholder={parent ? "Write a reply…" : "Write a comment…"}
           initial={tagged ? plainToRichText(`@${tagged.name} `) : null}
@@ -506,7 +510,7 @@ function CommentBox({ postId, viewer, parent, onSent }: {
         />
         {problem && <p role="alert" className={`mt-1 ${problemText}`}>{problem}</p>}
       </div>
-      <button type="submit" className={secondaryButton} disabled={busy}>{parent ? "Reply" : "Comment"}</button>
+      <button type="submit" className={`${secondaryButton} max-sm:ml-auto`} disabled={busy}>{parent ? "Reply" : "Comment"}</button>
     </fetcher.Form>
   );
 }
@@ -555,7 +559,9 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
             <edit.Form method="post" className="mt-2 grid gap-2">
               <input type="hidden" name="intent" value="edit-comment" />
               <input type="hidden" name="id" value={comment.id} />
-              <SocialEditor name="doc" kind="message" label="Your comment" initial={comment.doc ?? plainToRichText(comment.body)}
+              <MessageField name="doc" endpoint="/upload/photo" label="Your comment"
+                initialPicture={comment.imageKey ? { key: comment.imageKey, url: mediaUrl(comment.imageKey) } : null}
+                initial={comment.doc ?? plainToRichText(comment.body)}
                 initialMentions={comment.mentions} mentions={viewer.isAdmin ? "everyone" : "members"} autoFocus />
               {problem && <p role="alert" className={problemText}>{problem}</p>}
               <div className="flex gap-2">
@@ -564,7 +570,10 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
               </div>
             </edit.Form>
           ) : (
-            <SocialText body={comment.body} doc={comment.doc} mentions={comment.mentions} />
+            <>
+              {comment.body && <SocialText body={comment.body} doc={comment.doc} mentions={comment.mentions} />}
+              {comment.imageKey && <MessagePicture src={mediaUrl(comment.imageKey)} from={comment.authorName} className="mt-2" />}
+            </>
           )}
           {showVersions && comment.versions.length > 0 && (
             <section id={`versions-${comment.id}`} aria-label="Earlier versions" className="mt-2 border-t border-[#15383F]/20 pt-2 dark:border-white/20">
@@ -575,7 +584,8 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
                 {comment.versions.map((version, index) => (
                   <li key={index} className="border-l-2 border-[#15383F]/30 pl-3 dark:border-white/30">
                     <p className="text-xs opacity-75">Written {when(version.writtenAt, viewer.zone)}</p>
-                    <SocialText body={version.body} doc={version.doc} mentions={version.mentions} className="text-sm" />
+                    {version.body && <SocialText body={version.body} doc={version.doc} mentions={version.mentions} className="text-sm" />}
+                    {version.imageKey && <MessagePicture src={mediaUrl(version.imageKey)} from={comment.authorName} className="mt-1" />}
                   </li>
                 ))}
               </ol>
@@ -583,7 +593,8 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
           )}
         </div>
         {!editing && (
-          <div className="mt-0.5 flex gap-1">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+            <ReactionBar {...reactTo("/members/community", "comment", comment.id)} about={`${comment.authorName}'s comment`} reactions={comment.reactions} />
             <button type="button" className={small} onClick={onReply}>Reply</button>
             {!mine && <Report kind="comment" item={comment} />}
             {mine && <button type="button" className={small} onClick={() => setEditing(true)}>Edit</button>}
@@ -634,7 +645,7 @@ function Report({ kind, item }: {
         <blockquote className="mt-3 max-h-48 overflow-y-auto rounded bg-[#F4F7F7] px-3 py-2 dark:bg-[#0F1C1E]">
           <p className="text-sm font-semibold">{item.authorName}</p>
           <p className="break-words whitespace-pre-line">{item.body}</p>
-          {item.imageKey && <img src={mediaUrl(item.imageKey)} alt="The post's photo" loading="lazy" className="mt-2 max-h-28 rounded" />}
+          {item.imageKey && <img src={mediaUrl(item.imageKey)} alt={`The ${kind}'s picture`} loading="lazy" className="mt-2 max-h-28 rounded" />}
         </blockquote>
         <p className="mt-3 text-sm">
           If it does, submit a report. Limicon's admins will see the {kind} and that you reported it.{" "}

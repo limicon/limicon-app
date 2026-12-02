@@ -379,15 +379,15 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | forms, form\_questions, form\_responses | Harvest, host feedback, content and surveys | scope (event or session), question type, answer, respondent |
 | notifications\_log | Email sent, for idempotency | profile, type, session, sent\_at |
 | activity\_log | Contribution log | profile, edition, action type, target, duration where known, created\_at |
-| chats, chat\_messages | Private chats between two members | both members, last message each has read; sender, body, created\_at |
-| conversations, conversation\_members, reactions | Group messaging (planned) | type, title, body, author, created\_at |
+| chats, chat\_group\_members, chat\_messages, chat\_message\_reactions | Private chats, between two members or in a group | both members and the last message each has read, or the group's name and, for each person, where they joined and the last message they've read; sender, body, picture, created\_at; each person's reaction to a message |
+| community\_post\_likes, community\_comment\_likes | Emoji reactions to Community posts and comments | post or comment, profile, reaction, created\_at |
 | community\_reports | Code of Conduct reports of Community posts and comments, with the text, photo and names copied in | kind, reporter, subject, text, when written, how addressed, by whom, when |
 | incident\_reports | Incident reports, with names and the reporter's email copied in | reporter, contact choice, the form's answers, how addressed, by whom, when |
 | stitchfest\_submissions | Stitchfest portal | profile, edition, project fields, status, presentation slot |
 | site\_pages | The public website's pages, built from sections | slug, title, menu label, in menu, menu position, published, sections (text, image, image and text, columns, buttons, event) |
 | site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |
 | faq\_entries | The public FAQ, edited in the console | question, answer, published, sort order, updated\_by |
-| update\_posts, update\_post\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; likes; comments; each comment edit's text before and after, reviewed\_at; when each member last opened Updates |
+| update\_posts, update\_post\_likes, update\_comment\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; emoji reactions; comments, with an optional picture; each comment edit's text and picture before and after, reviewed\_at; when each member last opened Updates |
 | mailing\_list | Public sign-ups | email, source, subscribed\_at |
 
 **Rules**

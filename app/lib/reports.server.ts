@@ -39,8 +39,8 @@ export async function sendReport(
                     and l.old_row ->> 'body' <> l.new_row ->> 'body') as earlier
           from public.community_posts p where p.id = ${args.id}`
       : tx`
-          select c.id as comment_id, c.post_id, c.author_id, c.body, null::text as image_key, coalesce(c.edited_at, c.created_at) as written_at,
-                 (select jsonb_agg(jsonb_build_object('body', v.body, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
+          select c.id as comment_id, c.post_id, c.author_id, c.body, c.image_key, coalesce(c.edited_at, c.created_at) as written_at,
+                 (select jsonb_agg(jsonb_build_object('body', v.body, 'imageKey', v.image_key, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
                   from public.community_comment_versions v where v.comment_id = c.id) as earlier
           from public.community_comments c where c.id = ${args.id}`;
     const [report] = await tx<{ id: string }[]>`
@@ -75,10 +75,10 @@ export type Report = {
   /** The post, or the one the comment is on. Null once it's deleted. */
   postId: string | null;
   body: string;
-  /** A post's photo. */
+  /** Its picture. */
   imageKey: string | null;
   writtenAt: Date;
-  earlierVersions: { body: string; writtenAt: string }[];
+  earlierVersions: { body: string; imageKey?: string | null; writtenAt: string }[];
   subjectId: string | null;
   subjectName: string;
   reporterName: string;

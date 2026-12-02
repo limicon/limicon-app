@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 
-import { NewChatDialog } from "~/components/new-chat-dialog";
+import { NewChatDialog, NewGroupDialog } from "~/components/new-chat-dialog";
 import { Avatar, Icon } from "~/components/profile-ui";
 import { usePopover } from "~/components/use-popover";
 import type { Notification } from "~/lib/community.server";
@@ -82,10 +82,15 @@ function AlertButton({ icon, label, count, tone, buttonRef, open, controls, onCl
 const popover =
   "z-40 mt-2 rounded-lg border border-[#C9DADC] bg-white text-[#15383F] shadow-lg dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0]";
 
-/** The chat icon. Its pop-up starts a new chat or opens the member's chats. */
+/** The chat icon. Its pop-up starts a new chat or group, or opens the member's chats. */
 export function ChatMenu({ count, tone = "light" }: { count: number; tone?: Tone }) {
   const { open, setOpen, box, button } = usePopover<HTMLDivElement>();
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState<"chat" | "group" | null>(null);
+  const start = (kind: "chat" | "group") => {
+    setOpen(false);
+    setStarting(kind);
+  };
+  const close = () => setStarting(null);
   const id = useId();
   const item = "block w-full px-4 py-2 text-left font-medium hover:bg-[#15383F]/10 focus-visible:bg-[#15383F]/10 dark:hover:bg-white/10";
   return (
@@ -94,12 +99,16 @@ export function ChatMenu({ count, tone = "light" }: { count: number; tone?: Tone
       {open && (
         <ul id={id} className={`${popover} absolute right-0 w-48 overflow-hidden py-1`}>
           <li>
-            <button type="button" className={item} onClick={() => { setOpen(false); setStarting(true); }}>New chat</button>
+            <button type="button" className={item} onClick={() => start("chat")}>New chat</button>
+          </li>
+          <li>
+            <button type="button" className={item} onClick={() => start("group")}>New group chat</button>
           </li>
           <li><Link to="/members/chats" className={item} onClick={() => setOpen(false)}>View chats</Link></li>
         </ul>
       )}
-      <NewChatDialog open={starting} onClose={() => setStarting(false)} />
+      <NewChatDialog open={starting === "chat"} onClose={close} />
+      <NewGroupDialog open={starting === "group"} onClose={close} />
     </div>
   );
 }

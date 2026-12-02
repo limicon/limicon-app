@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { listArchive, readArchiveFilters, restoreDeleted } from "./change-log.server";
-import { deleteCommunityComment, deleteCommunityPost, editCommunityComment, editCommunityPost, setCommunityLike } from "./community.server";
+import { deleteCommunityComment, deleteCommunityPost, editCommunityComment, editCommunityPost, setReaction } from "./community.server";
 import { asActor, type Db } from "./db.server";
 import { getProfileForEdit, saveProfile } from "./profiles.server";
 import { deleteSession } from "./sessions.server";
@@ -110,13 +110,14 @@ describe("what members write", () => {
         insert into public.community_comments (post_id, author_id, body) values (${post!.id}, ${bo}, 'Before the edit') returning id
       `;
       await editCommunityComment(tx, { commentId: comment!.id, userId: bo, body: long });
-      await setCommunityLike(tx, { postId: post!.id, userId: bo, liked: true });
+      await setReaction(tx, { target: "post", id: post!.id, userId: bo, reaction: "👍" });
+      await setReaction(tx, { target: "comment", id: comment!.id, userId: ada, reaction: "🌱" });
 
       expect(await deleteCommunityPost(tx, { postId: post!.id, userId: ada, moderator: false })).toBe(true);
 
       const lines = await archive(tx, { show: "deleted", actor: ada });
       const gone = lines.find((l) => l.what === "Deleted Community post")!;
-      expect(gone).toMatchObject({ alongWith: "1 Community like", restorable: false });
+      expect(gone).toMatchObject({ alongWith: "1 Community post reaction, 1 Community comment reaction", restorable: false });
       expect(gone.records[0]).toMatchObject({ by: "Ada", text: "Second words", earlier: [{ text: "First words" }] });
       const comments = lines.find((l) => l.what === "Deleted Community comment")!;
       expect(comments.records[0]).toMatchObject({ by: "Bo", on: "Second words", text: long, earlier: [{ text: "Before the edit" }] });
@@ -148,6 +149,37 @@ describe("what members write", () => {
         ["Bo", "Hello", "Harsh words"],
         ["Cy", "Hello", "A reply"],
       ]);
+    });
+  });
+
+  test("restoring an Updates post brings back its reactions, pictures and likes logged before likes had an emoji", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      const bo = await person(tx, "Bo");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [post] = await tx<{ id: string }[]>`
+        insert into public.update_posts (author_id, title, body) values (${ada}, 'News', ${tx.json({ type: "doc" })}) returning id
+      `;
+      const imageKey = `${crypto.randomUUID()}.gif`;
+      const [comment] = await tx<{ id: string }[]>`
+        insert into public.update_comments (post_id, author_id, body, image_key) values (${post!.id}, ${bo}, '', ${imageKey}) returning id
+      `;
+      await setReaction(tx, { target: "update-post", id: post!.id, userId: ada, reaction: "🎉" });
+      await setReaction(tx, { target: "update-post", id: post!.id, userId: bo, reaction: "🌱" });
+      await setReaction(tx, { target: "update-comment", id: comment!.id, userId: ada, reaction: "❤️" });
+      await tx`delete from public.update_posts where id = ${post!.id}`;
+      await tx`
+        update public.change_log set old_row = old_row - 'reaction'
+        where table_name = 'update_post_likes' and old_row ->> 'post_id' = ${post!.id} and old_row ->> 'profile_id' = ${bo}
+      `;
+
+      const deleted = (await archive(tx, { show: "deleted", actor: ada })).find((l) => l.what === "Deleted Updates post")!;
+      expect(deleted.alongWith).toBe("2 Updates post reactions, 1 Updates comment reaction");
+      expect(await restoreDeleted(tx, deleted.id, ada)).toBe(5);
+      expect(await tx`select reaction from public.update_post_likes where post_id = ${post!.id} and profile_id = ${ada}`).toEqual([{ reaction: "🎉" }]);
+      expect(await tx`select reaction from public.update_post_likes where post_id = ${post!.id} and profile_id = ${bo}`).toEqual([{ reaction: "👍" }]);
+      expect(await tx`select reaction from public.update_comment_likes where comment_id = ${comment!.id}`).toEqual([{ reaction: "❤️" }]);
+      expect(await tx`select image_key from public.update_comments where id = ${comment!.id}`).toEqual([{ image_key: imageKey }]);
     });
   });
 
@@ -203,16 +235,19 @@ describe("what members write", () => {
     });
   });
 
-  test("removed likes and canceled RSVPs show when chosen, and not otherwise", async () => {
+  test("changed and removed reactions and canceled RSVPs show when chosen, and not otherwise", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await person(tx, "Ada");
       await tx`select set_config('app.actor', ${ada}, true)`;
       const [post] = await tx<{ id: string }[]>`insert into public.community_posts (author_id, body) values (${ada}, 'Hello') returning id`;
-      await setCommunityLike(tx, { postId: post!.id, userId: ada, liked: true });
-      await setCommunityLike(tx, { postId: post!.id, userId: ada, liked: false });
-      expect((await archive(tx, { actor: ada })).filter((l) => l.what.includes("like"))).toEqual([]);
-      expect(await archive(tx, { actor: ada, kind: "community_post_likes" })).toContainEqual(
-        expect.objectContaining({ what: "Deleted Community like", label: "Ada", on: "Hello", restorable: false }),
+      await setReaction(tx, { target: "post", id: post!.id, userId: ada, reaction: "👍" });
+      await setReaction(tx, { target: "post", id: post!.id, userId: ada, reaction: "🎉" });
+      await setReaction(tx, { target: "post", id: post!.id, userId: ada, reaction: null });
+      expect((await archive(tx, { actor: ada })).filter((l) => l.what.includes("reaction"))).toEqual([]);
+      const lines = await archive(tx, { actor: ada, kind: "community_post_likes" });
+      expect(lines.find((l) => l.action === "update")!.changes).toEqual([{ field: "reaction", from: "👍", to: "🎉" }]);
+      expect(lines).toContainEqual(
+        expect.objectContaining({ what: "Deleted Community post reaction", label: "🎉, Ada", on: "Hello", restorable: false }),
       );
     });
   });

@@ -178,4 +178,17 @@ describe("reports", () => {
     expect(check({ addressed: "on", how: "x".repeat(1001) }).ok).toBe(false);
     expect(check({ addressed: "on", how: " Spoke with them " })).toEqual({ ok: true, how: "Spoke with them" });
   });
+
+  test("a comment's report keeps its picture, and the one it had before", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { ada, grace, alan, postId } = await scene(tx);
+      const [first, second] = [`${crypto.randomUUID()}.png`, `${crypto.randomUUID()}.gif`];
+      const commentId = (await addCommunityComment(tx, { postId, userId: grace, body: "", imageKey: first }))!;
+      await editCommunityComment(tx, { commentId, userId: grace, body: "", imageKey: second });
+      expect(await sendReport(tx, { kind: "comment", id: commentId, reporterId: alan })).toBe("reported");
+      await deleteCommunityPost(tx, { postId, userId: ada, moderator: false });
+      const [report] = (await listReports(tx)).filter((r) => r.subjectId === grace);
+      expect(report).toMatchObject({ kind: "comment", body: "", imageKey: second, earlierVersions: [{ body: "", imageKey: first }] });
+    });
+  });
 });

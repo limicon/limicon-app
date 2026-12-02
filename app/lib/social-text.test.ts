@@ -43,4 +43,11 @@ describe("social text", () => {
     expect(read([p(text("x".repeat(101)))])).toEqual({ ok: false, problem: "Keep it to 100 characters." });
     expect(read([p(text("x".repeat(100)))]).ok).toBe(true);
   });
+
+  test("a message with a picture needs no words, but its words still have a limit", () => {
+    const options = { kind: "message" as const, max: 5, empty: "Write something.", allowEmpty: true };
+    expect(readSocialText("", options)).toEqual({ ok: true, body: "", doc: null });
+    expect(readSocialText(JSON.stringify({ type: "doc", content: [p()] }), options)).toEqual({ ok: true, body: "", doc: null });
+    expect(readSocialText(JSON.stringify({ type: "doc", content: [p(text("too long"))] }), options).ok).toBe(false);
+  });
 });

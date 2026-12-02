@@ -21,6 +21,7 @@ export function MentionTextarea({
   maxLength,
   placeholder,
   submitOnEnter = false,
+  canSendEmpty = false,
   autoFocus,
   className,
 }: {
@@ -35,6 +36,8 @@ export function MentionTextarea({
   placeholder?: string;
   /** Enter sends the form, Shift+Enter starts a new line: for comments. */
   submitOnEnter?: boolean;
+  /** Enter sends even with no words, as there's a picture to send. */
+  canSendEmpty?: boolean;
   autoFocus?: boolean;
   className: string;
 }) {
@@ -118,7 +121,7 @@ export function MentionTextarea({
           }
           if (submitOnEnter && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if (value.trim()) event.currentTarget.form?.requestSubmit();
+            if (value.trim() || canSendEmpty) event.currentTarget.form?.requestSubmit();
           }
         }}
       />

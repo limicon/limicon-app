@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-01 | Lauren (with Opus 5.5) | Emoji reactions, pictures in comments and chats, and group chats
+
+Community and Updates likes are now emoji reactions, on comments and chat messages too. Chat pictures are private: never use `/media/` for them. Groups are `chats` rows with a name, and people added see only later messages. As with all chats, admins can't read them. Details: `docs/feature-community.md`.
+
 ## 2026-12-01 | Lauren (with Opus 5.5) | Registration goes step by step, from email to a welcome tour
 
 `/tickets` goes email, details and ticket, questions, payment, then the profile and a tour. `registrations` keeps each person's place (`nextStep`). Agreements are made again each edition. Comp holders do every step but choosing a ticket and paying, before the Members area opens. Update `TOUR_STOPS` when it changes. See `docs/feature-tickets.md`.

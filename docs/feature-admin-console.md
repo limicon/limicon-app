@@ -51,7 +51,7 @@ The calendar switch is stored, but the schedule and Host a session pages don't a
   - Community posts and comments, and Updates comments: each edit, and each delete with the full text, its writer, when they wrote it, the post it was on, the photo and earlier versions. Deleting a post keeps everyone's comments on it, and deleting a comment keeps its replies.
   - Host Feedback (tensions included), Harvests and registration answers: what each change or removal replaced. A voice note that was sent stays in storage when it's replaced, and admins can play it from the page.
   - Profiles: each changed field, and the links, keywords and projects before and after. A save replaces only the lists that changed (`saveProfile`).
-  - Removed likes and canceled RSVPs: shown only when chosen under **What**.
+  - Changed or removed reactions, and canceled RSVPs: shown only when chosen under **What**.
 - Members' deleted writing is **read-only**: it has no Restore, and `restoreDeleted` refuses it, so nobody's deleted words go back in front of members. The exception is what was deleted along with an Updates post or session: restoring that brings back its comments or feedback.
 - **What it doesn't keep.** By choice, replaced or removed event images and profile songs are deleted from storage. Notifications aren't archived. Nothing deleted before a table's triggers reached the hosted database is there: 2026-11-28 for the first ones, and later for what members write.
 - Restore puts back deleted rows. It doesn't undo edits: the page shows what members' writing and profile text said before in full, shortens other long values, and shows rich text only as "(formatted text)". `change_log` has every value in full.
