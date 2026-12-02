@@ -1,5 +1,6 @@
 import type { Db } from "~/lib/db.server";
 import type { Person, RepeatDate, SessionValues } from "~/lib/session-form";
+import type { TakeOffImpact } from "~/lib/take-off";
 
 /** A session as its hosts see it in the editor. */
 export type EditableSession = Omit<SessionValues, "repeats"> & {
@@ -196,17 +197,23 @@ export async function hostIsDeactivated(sql: Db, sessionId: string): Promise<boo
   return rows.length > 0;
 }
 
-/** How many members are going to a session or waitlisted for it. */
-export async function countRsvps(sql: Db, sessionId: string): Promise<number> {
-  const [row] = await sql<{ n: number }[]>`select count(*)::int as n from public.session_rsvps where session_id = ${sessionId}`;
-  return row?.n ?? 0;
+/** What taking a session off the calendar would affect, for the warning (`takeOffNotice`). */
+export async function getTakeOffImpact(sql: Db, sessionId: string): Promise<TakeOffImpact> {
+  const [row] = await sql<TakeOffImpact[]>`
+    select (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered')::int as registered,
+           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'waitlisted')::int as waitlisted,
+           coalesce(s.ends_at <= now(), false) as ended
+    from public.sessions s
+    where s.id = ${sessionId}
+  `;
+  return row ?? { registered: 0, waitlisted: 0, ended: false };
 }
 
 /**
  * Before a published session that hasn't ended is taken off the calendar, removes its RSVPs and
- * waitlist. The calendar sync then cancels every invite, so Google tells each member it was
- * cancelled, and publishing it again doesn't silently re-invite them. Ended sessions keep their
- * RSVPs as the record of who went. Call it before setting `published` to false.
+ * waitlist, so publishing it again doesn't silently re-invite them. Ended sessions keep their
+ * RSVPs as the record of who went. Either way the calendar sync cancels every invite. Waitlisted
+ * members have none, so nothing tells them. Call it before setting `published` to false.
  */
 export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
   await sql`

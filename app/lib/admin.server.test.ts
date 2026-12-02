@@ -112,11 +112,18 @@ describe("sessions", () => {
       await tx`insert into public.session_hosts (session_id, profile_id, role) values (${session!.id}, ${host.id}, 'host')`;
       await tx`insert into public.sessions (edition_id, title, time_zone) values (${editionId}, 'Unfinished', 'UTC')`;
 
+      for (const [name, status] of [["Going", "registered"], ["Waiting", "waitlisted"]] as const) {
+        const member = await newAccount(tx, name);
+        await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${session!.id}, ${member.id}, ${status})`;
+      }
+
       const sessions = await listAllSessions(tx, editionId);
       expect(sessions.map((s) => [s.title, s.published, s.hosts])).toEqual([
         ["Morning circle", true, ["Hostie"]],
         ["Unfinished", false, []],
       ]);
+      expect(sessions[0]).toMatchObject({ registered: 1, waitlisted: 1, ended: false });
+      expect(sessions[1]).toMatchObject({ registered: 0, waitlisted: 0, ended: false });
 
       await unpublishSession(tx, editionId, session!.id);
       expect((await getOverview(tx, editionId)).sessions).toMatchObject({ published: 0, drafts: 2, hosts: 1 });

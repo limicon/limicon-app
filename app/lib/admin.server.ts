@@ -4,6 +4,7 @@
  */
 import type { Db } from "~/lib/db.server";
 import { uninviteOnTakeOff } from "~/lib/sessions.server";
+import type { TakeOffImpact } from "~/lib/take-off";
 import type { EditionSettings, MemberLink, TierValues } from "~/lib/admin-forms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -232,7 +233,7 @@ export type AdminSession = {
   timeZone: string;
   hosts: string[];
   updatedAt: Date;
-};
+} & TakeOffImpact;
 
 /** Every session in an edition, drafts included, soonest first and undated drafts last. */
 export async function listAllSessions(sql: Db, editionId: number): Promise<AdminSession[]> {
@@ -240,6 +241,9 @@ export async function listAllSessions(sql: Db, editionId: number): Promise<Admin
     select s.id, s.title, s.published, s.theme,
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.updated_at as "updatedAt",
+           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered')::int as registered,
+           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'waitlisted')::int as waitlisted,
+           coalesce(s.ends_at <= now(), false) as ended,
            coalesce(array(
              select coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), u.email, 'Unknown')
              from public.session_hosts h
@@ -285,7 +289,7 @@ export async function getAdminSessionMeta(sql: Db, editionId: number, sessionId:
   return { ...meta, rsvps: { registered, waitlisted } };
 }
 
-/** Takes a session off the calendar (SES-4), uninviting its members. Its hosts keep it as a draft. */
+/** Takes a session off the calendar (SES-4), clearing its RSVPs unless it has ended. Its hosts keep it as a draft. */
 export async function unpublishSession(sql: Db, editionId: number, sessionId: string) {
   await sql.begin(async (tx) => {
     const db = tx as unknown as Db;

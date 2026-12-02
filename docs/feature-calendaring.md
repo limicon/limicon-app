@@ -94,7 +94,7 @@ Every way onto a calendar describes a session the same way, so the copies match 
 ### Contents
 
 - **My Schedule:** sessions the member RSVPed to or hosts, in every edition they held a ticket for, so past years stay on their calendar. Waitlisted sessions appear with `STATUS:TENTATIVE` and "Waitlist: " before the title.
-- **Everything:** every published session in this year's edition, co-creation meetings included (SES-9), for members with a ticket for it.
+- **Everything:** every published session in this year's edition, for members with a ticket for it.
 - Neither includes unpublished sessions. A session that leaves a feed disappears from subscribed calendars at their next refresh.
 - Calendar names: `X-WR-CALNAME` such as "Limicon 2027: My Schedule".
 - `REFRESH-INTERVAL;VALUE=DURATION:PT1H` and `X-PUBLISHED-TTL:PT1H` ask calendar apps to refresh hourly. Some apps follow them. Google is widely reported to ignore them and publishes no refresh schedule.

@@ -4,6 +4,7 @@ import { Badge, card, Notice, PageHeading, secondaryButton } from "~/components/
 import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { isUuid, listAllSessions, unpublishSession, type AdminSession } from "~/lib/admin.server";
+import { takeOffNotice } from "~/lib/take-off";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/sessions";
 
@@ -65,7 +66,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const doneMessages: Record<string, string> = {
   deleted: "Session deleted.",
-  unpublished: "Taken off the calendar, and its RSVPs uninvited. Its hosts still have it as a draft.",
+  unpublished: "Taken off the calendar. Its hosts still have it as a draft.",
 };
 
 export default function AdminSessions({ loaderData }: Route.ComponentProps) {
@@ -123,7 +124,7 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                   <Form method="post" className="contents">
                     <input type="hidden" name="sessionId" value={session.id} />
                     {session.published && (
-                      <ConfirmButton name="intent" value="unpublish" disabled={busy} message={`Take “${session.title}” off the calendar? Its hosts keep it as a draft, and everyone who RSVPed is uninvited and notified that it was cancelled.`} className={secondaryButton}>
+                      <ConfirmButton name="intent" value="unpublish" disabled={busy} message={`Take “${session.title}” off the calendar? Its hosts keep it as a draft. ${takeOffNotice(session)}`} className={secondaryButton}>
                         Take off calendar
                       </ConfirmButton>
                     )}

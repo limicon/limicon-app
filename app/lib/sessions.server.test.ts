@@ -8,6 +8,7 @@ import {
   deleteSession,
   findMembers,
   getEditableSession,
+  getTakeOffImpact,
   hasAcceptedGuidelines,
   ineligibleCoHosts,
   listOtherDates,
@@ -150,6 +151,23 @@ describe("sessions", () => {
       expect(await deleteSession(tx, kept)).toBe("unpublished");
       await updateSession(tx, kept, values({ title: "Renamed" }), false);
       expect(await tx`select 1 from public.session_rsvps where session_id = ${kept}`).toHaveLength(1);
+    });
+  });
+
+  test("the take-off warning counts places and the waitlist apart, and an ended session keeps its RSVPs", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, other, ada, grace, editionId } = await setUp(tx);
+      const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
+      await tx`
+        insert into public.session_rsvps (session_id, profile_id, status)
+        values (${id}, ${other}, 'registered'), (${id}, ${ada}, 'registered'), (${id}, ${grace}, 'waitlisted')
+      `;
+      expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, waitlisted: 1, ended: false });
+
+      await tx`update public.sessions set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = ${id}`;
+      expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, waitlisted: 1, ended: true });
+      await updateSession(tx, id, values(), false);
+      expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(3);
     });
   });
 

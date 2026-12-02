@@ -6,7 +6,7 @@ import { servicesContext } from "~/context";
 import { saveSessionForm } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
-import { countRsvps, getEditableSession, listOtherDates } from "~/lib/sessions.server";
+import { getEditableSession, getTakeOffImpact, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -40,7 +40,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     year: edition?.year ?? null,
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
-    going: session.published ? await countRsvps(services.db(), session.id) : 0,
+    takeOff: await getTakeOffImpact(services.db(), session.id),
     repeats: Number(query.get("repeats")) || 0,
     saved: query.get("saved"),
     warning: query.get("warning"),
@@ -103,7 +103,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
-        going={loaderData.going}
+        takeOff={loaderData.takeOff}
       />
       <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
         <summary className="cursor-pointer font-semibold">Delete this session</summary>

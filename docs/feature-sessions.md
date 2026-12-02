@@ -25,17 +25,23 @@ Between 14 and 28 March, Toronto is 4 hours behind London instead of 5. A weekly
 
 ## Lifecycle
 
-A session is either unpublished or published. "Save draft" in the editor saves it unpublished, and "Take off the calendar" turns a published session back into a draft, keeping every field. It first opens a warning: the session is saved as a draft, and everyone who RSVPed is uninvited and notified that it was cancelled. On confirming, its RSVPs and waitlist are removed (`uninviteOnTakeOff` in `app/lib/sessions.server.ts`), the calendar sync cancels every invite, and Google emails each member the cancellation; a re-published session starts with no RSVPs. Sessions that have ended keep theirs. The admin console's Take off calendar does the same. Once saved, "Save draft" (or "Save changes", for a published session) grays out as "Draft saved" (or "Saved") until the host changes something, and again if they undo it, so they can see it's saved. The editor compares the form's answers with how they were when it opened (`useChanged` in `app/components/session-editor.tsx`).
+A session is either unpublished or published. "Save draft" in the editor saves it unpublished, and "Take off the calendar" turns a published session back into a draft, keeping every field. It first opens a warning ([Taking a session off the calendar](#taking-a-session-off-the-calendar)). Once saved, "Save draft" (or "Save changes", for a published session) grays out as "Draft saved" (or "Saved") until the host changes something, and again if they undo it, so they can see it's saved. The editor compares the form's answers with how they were when it opened (`useChanged` in `app/components/session-editor.tsx`).
 
 | Status | Calendar page | Members' own calendars |
 |---|---|---|
 | Unpublished | Its hosts and admins only | Never; leaving published removes it from feeds and sends cancellations to invite holders |
 | Published | Everyone the role allows | Yes |
 
-- **Cancelling** a session means taking it off the calendar, as above.
+- **Cancelling** a session means [taking it off the calendar](#taking-a-session-off-the-calendar).
 - **When a host's account is deactivated,** their sessions that haven't ended come off the calendar as drafts, without their RSVPs and waitlist, and can't be published while the account is deactivated. They also stop co-hosting sessions that haven't ended, which stay on the calendar ([`feature-admin-console.md`](feature-admin-console.md#access)).
 - **Deleting** a session that has RSVPs or has sent calendar invites unpublishes it instead of removing it, so the cancellations can go out and the RSVPs stay as a record. Sessions with neither are removed.
 - **Past sessions** are the ones whose `ends_at` has passed. No status marks them, so nothing has to update sessions as time passes.
+
+### Taking a session off the calendar
+
+- **The warning.** In the editor, hosts' and admins' alike, a pop-up (`TakeOffDialog` in `app/components/session-editor.tsx`) says the session will be saved as a draft. Keep it on the calendar, or Escape, changes nothing. The admin console's Sessions list asks with the browser's own confirmation. Both use `takeOffNotice` (`app/lib/take-off.ts`) to say who loses their place and who may be emailed. It counts members with a place and the waitlist separately, and for a session that has ended it says the RSVPs are kept.
+- **RSVPs.** If the session hasn't ended, confirming removes its RSVPs and waitlist (`uninviteOnTakeOff` in `app/lib/sessions.server.ts`), so people RSVP again if it's re-published. Ended sessions keep theirs. Hosts and co-hosts stay on the session, so publishing it again sends them new invites.
+- **Who is told.** The only notice is Google's email when the calendar sync cancels an invite, so it needs the [Google Calendar sync](feature-calendaring.md#google-calendar) to be set up; locally it's off. Registered members, hosts and co-hosts can have invites. Waitlisted members don't, so nothing tells them. Taking an ended session off cancels its invites too. The app's own cancellation email (NOT-1) isn't built.
 
 ## Repeating sessions
 
@@ -84,7 +90,7 @@ Members > Schedule (`app/routes/members/schedule*.tsx`) shows the edition's publ
 - **Hosts see who RSVPed.** View RSVPs opens a pop-up of the names, each linked to the member's profile, with the waitlist listed apart. Email RSVPs starts an email in the host's own email app with everyone going in BCC (not the waitlist), and offers the addresses to copy in case no email app opens. Past about 1,800 characters some email apps drop addresses, so the host copies them instead. Both load from `/members/schedule/:id/rsvps`, only for that session's hosts and co-hosts, and the addresses load only when a host clicks Email RSVPs (docs/strategy-security.md).
 - **Capacity.** Sessions have no limit unless `max_participants` is set. The form doesn't set one, and saving it keeps a limit and waitlist the session already has. The capacity check and the insert happen in one transaction that locks the session row (`select … for update`), so two members can't take the last place at once.
 - **Waitlist.** When a registered member cancels, or their account is deactivated before the session ends, the earliest waitlisted RSVP becomes registered. Calendaring treats a promotion like a new RSVP.
-- **Taken off the calendar,** an upcoming session loses its RSVPs, so publishing it again re-invites no one. Deleting a session that has RSVPs unpublishes it instead and keeps them, as the record of who was going.
+- **Taken off the calendar,** a session that hasn't ended loses its RSVPs and waitlist, so publishing it again doesn't re-invite them. Deleting a session that has RSVPs unpublishes it instead and keeps them, as the record of who was going.
 
 ## Feedback after a session
 

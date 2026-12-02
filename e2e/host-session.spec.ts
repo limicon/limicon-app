@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { giveTicket, newEmail, signIn } from "./support";
+import { createAccount, giveTicket, newEmail, publishSession, rsvpTo, signIn, withDb } from "./support";
 
 test("a member accepts the guidelines, then drafts, publishes and deletes a session", async ({ page, request }) => {
   const email = newEmail();
@@ -60,6 +60,7 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
   await page.getByRole("button", { name: "Take off the calendar" }).click();
   const warning = page.getByRole("dialog", { name: "Take this session off the calendar?" });
   await expect(warning).toContainText("saved as a draft");
+  await expect(warning).toContainText("No members have RSVPed. Google will also email any hosts and co-hosts who have a calendar invite.");
   await warning.getByRole("button", { name: "Keep it on the calendar" }).click();
   await expect(warning).toBeHidden();
   await page.getByRole("button", { name: "Take off the calendar" }).click();
@@ -71,6 +72,32 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
   await page.getByRole("button", { name: "Delete session" }).click();
   await expect(page).toHaveURL(/\/members\/host/);
   await expect(page.getByText("You haven't created a session yet.")).toBeVisible();
+});
+
+test("the take-off warning tells members with a place and the waitlist apart", async ({ page, request }) => {
+  const email = newEmail();
+  await signIn(page, request, email);
+  await giveTicket(email);
+  const id = await publishSession({
+    hostEmail: email, title: "Waitlisted circle", theme: "Personal Growth and Inner Work",
+    startsAt: "2027-03-17T16:00:00Z", minutes: 60, timeZone: "America/Toronto",
+  });
+  const going = newEmail();
+  const waiting = newEmail();
+  for (const member of [going, waiting]) {
+    await createAccount(member);
+    await rsvpTo(member, id);
+  }
+  await withDb((sql) => sql`
+    update public.session_rsvps set status = 'waitlisted'
+    where session_id = ${id} and profile_id = (select id from auth.users where email = ${waiting})
+  `);
+
+  await page.goto(`/members/host/${id}`);
+  await page.getByRole("button", { name: "Take off the calendar" }).click();
+  const warning = page.getByRole("dialog", { name: "Take this session off the calendar?" });
+  await expect(warning).toContainText("The 1 member with a place will be uninvited.");
+  await expect(warning).toContainText("The 1 member on the waitlist will lose their spot, but won't get an email.");
 });
 
 test("a host publishes a series in parts, each with its own title, and the schedule marks them recurring", async ({ page, request }) => {

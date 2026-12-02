@@ -21,6 +21,7 @@ import {
 } from "~/lib/session-form";
 import { dayHeading } from "~/lib/format-time";
 import { plainToRichText, type RichDoc } from "~/lib/rich-text";
+import { takeOffNotice, type TakeOffImpact } from "~/lib/take-off";
 
 export type EditorStatus = "new" | "draft" | "published";
 
@@ -102,7 +103,7 @@ export function SessionEditor({
   timeZones,
   hostId,
   lastDay = null,
-  going = 0,
+  takeOff = { registered: 0, waitlisted: 0, ended: false },
 }: {
   initial: SessionFormInput;
   errors?: FieldErrors;
@@ -113,8 +114,8 @@ export function SessionEditor({
   hostId: string | null;
   /** The event's last day ("YYYY-MM-DD"), where weekly repeats stop unless the host says sooner. */
   lastDay?: string | null;
-  /** How many members are going or waitlisted, for the take-off warning. */
-  going?: number;
+  /** For a published session, what the take-off warning describes. */
+  takeOff?: TakeOffImpact;
 }) {
   const busy = useNavigation().state !== "idle";
   const formRef = useRef<HTMLFormElement>(null);
@@ -369,7 +370,7 @@ export function SessionEditor({
             >
               Take off the calendar
             </button>
-            <TakeOffDialog open={confirmTakeOff} onClose={() => setConfirmTakeOff(false)} going={going} busy={busy} />
+            <TakeOffDialog open={confirmTakeOff} onClose={() => setConfirmTakeOff(false)} impact={takeOff} busy={busy} />
           </>
         ) : (
           <>
@@ -647,11 +648,11 @@ function MultiSelect({
 }
 
 /**
- * Warns before a published session comes off the calendar: it's kept as a draft, but everyone
- * invited is uninvited and told it's cancelled. Its submit button posts the editor's form as a
- * draft; Cancel and Escape close it without saving.
+ * Warns before a published session comes off the calendar: it's kept as a draft, and
+ * `takeOffNotice` says who loses their place and who is emailed. Its submit button posts the
+ * editor's form as a draft; Keep it on the calendar and Escape close it without saving.
  */
-function TakeOffDialog({ open, onClose, going, busy }: { open: boolean; onClose: () => void; going: number; busy: boolean }) {
+function TakeOffDialog({ open, onClose, impact, busy }: { open: boolean; onClose: () => void; impact: TakeOffImpact; busy: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = dialog.current;
@@ -659,7 +660,6 @@ function TakeOffDialog({ open, onClose, going, busy }: { open: boolean; onClose:
     if (open && !el.open) el.showModal();
     else if (!open && el.open) el.close();
   }, [open]);
-  const who = going === 1 ? "The 1 member who RSVPed" : `All ${going} members who RSVPed`;
   return (
     <dialog
       ref={dialog}
@@ -676,18 +676,14 @@ function TakeOffDialog({ open, onClose, going, busy }: { open: boolean; onClose:
         <p>
           It will be saved as a draft, with all its details, and you can publish it again later.
         </p>
-        <p className="font-medium">
-          {going === 0
-            ? "No members have RSVPed yet, so no one else is notified."
-            : `${who} will be uninvited and notified that the session was cancelled. If you publish it again, they'll need to RSVP again.`}
-        </p>
+        <p className="font-medium">{takeOffNotice(impact)}</p>
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button
           type="submit" name="intent" value="draft" disabled={busy}
           className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
         >
-          {going === 0 ? "Take it off" : "Take off and notify"}
+          Take it off
         </button>
         <button type="button" onClick={onClose} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
           Keep it on the calendar

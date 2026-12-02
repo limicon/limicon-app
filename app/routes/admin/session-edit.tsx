@@ -7,7 +7,7 @@ import { servicesContext } from "~/context";
 import { getAdminSessionMeta, isUuid } from "~/lib/admin.server";
 import { saveSessionForm, type SessionPaths } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
-import { getEditableSession } from "~/lib/sessions.server";
+import { getEditableSession, getTakeOffImpact } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/session-edit";
@@ -36,7 +36,7 @@ async function sessionForAdmin(context: Route.LoaderArgs["context"], sessionId: 
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const { session, edition, meta } = await sessionForAdmin(context, params.sessionId);
+  const { services, session, edition, meta } = await sessionForAdmin(context, params.sessionId);
   const query = new URL(request.url).searchParams;
   return {
     id: session.id,
@@ -45,6 +45,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     hostId: session.hostId,
     input: sessionToFormInput(session),
     meta,
+    takeOff: await getTakeOffImpact(services.db(), session.id),
     year: edition.year,
     timeZones: timeZoneNames(),
     saved: query.get("saved"),
@@ -117,7 +118,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
-        going={meta.rsvps.registered + meta.rsvps.waitlisted}
+        takeOff={loaderData.takeOff}
       />
       <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
         <summary className="cursor-pointer font-semibold">Delete this session</summary>

@@ -76,7 +76,7 @@ The schedule colors sessions by type instead of theme; theme stays a filter. Sea
 
 ## 2026-11-28 | Lauren (with Opus 5.5) | Co-creation flag removed; taking a session off uninvites
 
-The session form drops "This is a co-creation meeting", with its badge, filters and the `sessions.is_cocreation_meeting` column. Session type, participant experience and repeat are drop-downs. "Take off the calendar" warns first, then removes the RSVPs, so members get Google's cancellation and a re-publish re-invites no one.
+The session form drops "This is a co-creation meeting", with its badge, filters and the `sessions.is_cocreation_meeting` column. Session type, participant experience and repeat are drop-downs. "Take off the calendar" warns first, then removes the RSVPs, so Google emails those with invites (not the waitlist) and a re-publish doesn't re-invite them.
 
 ## 2026-11-25 | James (with Opus 5.5) | Local Supabase ports moved up by 50
 
