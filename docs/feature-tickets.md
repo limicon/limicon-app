@@ -2,7 +2,7 @@
 
 How people register, from their email to the welcome tour, and buy a ticket (REG-1 to REG-7). Comp tickets and the console's view of orders are in [`feature-admin-console.md`](feature-admin-console.md).
 
-Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow is built (2026-12-01), not deployed. No payment has run against Stripe yet, in test mode or live: the tests stand in for it. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
+Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Until Postmark is set up, hosted email links reach only Supabase organization members, so others confirm their email with Google. No payment has run against Stripe yet, in test mode or live: the tests stand in for it. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
 
 ## Registration flow
 
