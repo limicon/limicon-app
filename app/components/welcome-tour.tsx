@@ -69,7 +69,7 @@ export const TOUR_STOPS: Stop[] = [
   },
   {
     title: "Chats",
-    text: "Use the chat icon beside the bell to message another member privately. You can turn private messages off in Settings.",
+    text: "Use the chat icon beside the bell to message another member privately or start a group chat. You can turn private messages off in Settings.",
     later: "A red number shows how many messages you haven't read.",
     picture: <IconWithCount name="message" count={1} />,
   },
