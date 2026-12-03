@@ -69,6 +69,10 @@ Each entry names the work that calls for reading the doc.
 
 - Hold a dependency back with its group's `exclude-patterns` in `.github/dependabot.yml`, not a blanket `ignore`; remove the exclusion when its own PR goes green.
 
+## Code
+
+- Keep logic in small, side-effect-free modules in `app/lib/` with unit tests beside them, and keep routes, middleware and entry files as thin callers. Before writing new logic, look for code that already does the job, and share it.
+
 ## Testing
 
 - A flake is a bug: find and fix the root cause. A re-run is evidence for a diagnosis, never the fix.
