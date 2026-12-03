@@ -54,6 +54,12 @@ alter role authenticator reset pgrst.db_schemas;
 notify pgrst;
 ```
 
+## Connection pooling
+
+The session pooler's pool size is 30, set in the dashboard's connection pooling settings. Each client of the session pooler holds one of its connections for as long as it stays connected, and the pooler refuses clients past the pool size with `EMAXCONNSESSION`, which the app logs as `write CONNECTION_CLOSED`.
+
+The pooler's clients are Hyperdrive, which may open 20 connections and briefly more ([`config-cloudflare.md`](config-cloudflare.md)), plus CI's migrations and any scripts. Keep the pool size about 10 above Hyperdrive's limit, and change the two together. The rest of the Nano compute's 60 connections serve Supabase's own Auth, Storage and Realtime; above 48, 80% of 60, Supabase warns of instability.
+
 ## Sign-in email
 
 Hosted Supabase's built-in email sends only to members of the Limicon Supabase organization, about two emails an hour. Other people can't sign in until Postmark is set up as Supabase's SMTP sender ([`config-postmark.md`](config-postmark.md)).
