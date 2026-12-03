@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-02 | James (with Opus 5.5) | Security fixes wait out the 3-day quarantine
+
+Keeping the 3-day quarantine for security fixes (Dependabot's security PRs skip it): those PRs are off. A weekly `npm audit fix` PR clears in-range advisories on Tuesdays, and critical runtime alerts still get a Dependabot PR at once. The weekly PR's CI waits for **Approve workflows to run**.
+
 ## 2026-12-01 | Lauren (with Opus 5.5) | Emoji reactions, pictures in comments and chats, and group chats
 
 Community and Updates likes are now emoji reactions, on comments and chat messages too. Chat pictures are private: never use `/media/` for them. Groups are `chats` rows with a name, and people added see only later messages. As with all chats, admins can't read them. Details: `docs/feature-community.md`.
