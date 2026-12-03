@@ -9,6 +9,7 @@ import { googleCalendarConfig, runCalendarSync } from "~/lib/google-calendar.ser
 import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
 import { applySecurityHeaders, createNonce } from "~/lib/security-headers";
+import { describeError } from "~/lib/log-error";
 import { createSupabaseClient } from "~/lib/supabase.server";
 
 /**
@@ -99,7 +100,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       const syncDb = connection();
       waitUntil(
         runCalendarSync(syncDb, calendar, { maxSessions: 5 })
-          .catch((error) => console.error("Calendar sync failed", error))
+          .catch((error) => console.error({ message: "Calendar sync failed", error: describeError(error) }))
           .finally(() => syncDb.end()),
       );
     } else if (sql) {

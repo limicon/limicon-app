@@ -7,6 +7,7 @@
 import type { Db } from "~/lib/db.server";
 import { discountedPrice } from "~/lib/discount-codes";
 import type { UsableCode } from "~/lib/discount-codes.server";
+import { describeError } from "~/lib/log-error";
 import { expireCheckoutSession, retrieveCheckoutSession, StripeError, type CheckoutSession } from "~/lib/stripe.server";
 
 export type PendingOrder = { orderId: number; amountCents: number; tierName: string };
@@ -40,7 +41,7 @@ export async function closeEarlierCheckout(
     } catch (error) {
       // Stripe has no such page under this key, as after moving from test keys to live ones.
       if (error instanceof StripeError && error.status === 404) continue;
-      console.error("Couldn't close an earlier checkout", error);
+      console.error({ message: "Couldn't close an earlier checkout", error: describeError(error) });
       return "unavailable";
     }
   }
