@@ -1,0 +1,144 @@
+name: Weekly npm audit fix
+
+# Fixes advisories in dependencies whose fix is already in range, so only the lockfile is stale.
+# Dependabot security updates are off, because they skip the 3-day quarantine, and Dependabot
+# auto-dismisses development-only alerts, so these advisories would otherwise sit until someone
+# runs `npm audit fix` (docs/strategy-security.md, Dependencies). This runs it and opens or
+# refreshes one PR on a fixed branch. The branch is rebuilt from main each run, so don't push to it.
+#
+# Plain `npm audit fix`, never `--force`, which makes breaking major bumps. npm resolves through
+# `.npmrc`, so the min-release-age quarantine still applies. `--ignore-scripts` and
+# `--package-lock-only` keep package code from running in a job that holds a write token.
+#
+# `npm audit fix` also moves each package flagged through a vulnerable dependency to its newest
+# in-range version, so it can rewrite much of the lockfile without clearing an advisory. The PR
+# opens only when at least one advisory in the report before the fix is gone after it.
+#
+# A PR opened with GITHUB_TOKEN gets its CI runs (ci.yml) in an approval-required state: click
+# "Approve workflows to run" on the PR.
+
+on:
+  schedule:
+    - cron: "17 5 * * 2" # 05:17 UTC Tuesdays, after Dependabot's Monday run (:17 dodges the :00 rush)
+  workflow_dispatch: {} # by hand: gh workflow run npm-audit-fix.yml
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: npm-audit-fix
+  cancel-in-progress: false
+
+jobs:
+  audit-fix:
+    name: npm audit fix
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: chore/npm-audit-fix
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Run npm audit fix
+        run: |
+          npm audit --package-lock-only --json > before.json || true
+
+          # Exits 1 whenever any advisory remains, so the exit code can't tell success from
+          # failure. A completed run carries `.audit.metadata`; a failed one (registry or network
+          # error) carries `.error` instead.
+          npm audit fix --package-lock-only --ignore-scripts --json > fix.json || true
+          if ! jq -e '.audit.metadata.vulnerabilities' fix.json > /dev/null; then
+            cat fix.json
+            echo "::error::npm audit fix did not complete; see the output above"
+            exit 1
+          fi
+
+      - name: Open or refresh the PR
+        run: |
+          existing="$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')" || {
+            echo "::error::PR lookup failed; stopping rather than risk a duplicate PR"
+            exit 1
+          }
+
+          close_existing() {
+            if [ -n "$existing" ]; then
+              gh pr close "$existing" --delete-branch --comment "$1"
+            fi
+          }
+
+          if git diff --quiet -- package-lock.json; then
+            echo "npm audit fix changed nothing."
+            close_existing "main no longer needs these lockfile changes, so this closes. The weekly run reopens one when new in-range fixes appear."
+            exit 0
+          fi
+
+          if ! git diff --quiet -- package.json; then
+            echo "::error::npm audit fix changed package.json, not just the lockfile; run it by hand and review"
+            git diff -- package.json
+            exit 1
+          fi
+
+          # Advisories in the report before the fix and gone after it, one Markdown bullet each.
+          fixed="$(jq -rn --slurpfile a before.json --slurpfile b fix.json '
+            [$b[0].audit.vulnerabilities[].via[] | objects | .source] as $after
+            | [$a[0].vulnerabilities[].via[] | objects] | unique_by(.source)[]
+            | select(.source | IN($after[]) | not)
+            | "- [\(.title)](\(.url)): `\(.name)`, \(.severity)"')"
+
+          if [ -z "$fixed" ]; then
+            echo "npm audit fix changed the lockfile but cleared no advisory; no PR."
+            close_existing "This week's run changes the lockfile without clearing any advisory, so this closes. The weekly run reopens one when an in-range fix appears."
+            exit 0
+          fi
+
+          # counts <file> <jq path to the audit metadata>
+          counts() { jq -r "$2.vulnerabilities"' | "\(.total) total (critical \(.critical), high \(.high), moderate \(.moderate), low \(.low))"' "$1"; }
+          git show HEAD:package-lock.json > lock-before.json
+          {
+            echo "Weekly \`npm audit fix\` (plain, lockfile only) from \`.github/workflows/npm-audit-fix.yml\`."
+            echo
+            echo "- Before: $(counts before.json .metadata)"
+            echo "- After: $(counts fix.json .audit.metadata)"
+            echo
+            echo "Cleared:"
+            echo
+            echo "$fixed"
+            echo
+            echo "Advisories left over need a major bump or an upstream release."
+            echo
+            echo "Lockfile version changes (npm can move a deduplicated package down as well as up; check any downgrade):"
+            echo
+            echo "| Package | From | To |"
+            echo "|---|---|---|"
+            jq -rn --slurpfile a lock-before.json --slurpfile b package-lock.json '
+              ($a[0].packages) as $old | ($b[0].packages) as $new
+              | ([$old, $new] | map(keys) | add | unique)[]
+              | select(. != "" and $old[.].version != $new[.].version)
+              # Per-platform binaries (@esbuild/linux-x64 and the like) just echo their parent.
+              | select(($new[.] // $old[.]) | has("cpu") | not)
+              | "| `\(sub("^node_modules/"; ""))` | \($old[.].version // "—") | \($new[.].version // "—") |"'
+            echo
+            echo "CI waits for approval on PRs this workflow opens: click **Approve workflows to run**."
+          } > pr-body.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add package-lock.json
+          git commit -m "Apply npm audit fix to the lockfile"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file pr-body.md
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "Apply npm audit fix to the lockfile" \
+              --label dependencies \
+              --body-file pr-body.md
+          fi

@@ -83,38 +83,28 @@ Adding a required reviewer would make each deploy wait for approval.
 | Feature | Setting | Notes |
 |---|---|---|
 | Dependency graph, Dependabot alerts | on | Alerts on known-vulnerable dependencies. |
-| Dependabot security updates | on, grouped | Dependabot opens fix PRs. Grouping is an org setting that bundles fixes into one PR per package manager and directory. |
+| Dependabot security updates | off | They skip Dependabot's `cooldown`, so they'd propose releases hours old. The weekly `npm audit fix` PR and the fast lane below take their place ([`strategy-security.md`](strategy-security.md) → Dependencies). |
+| Malware alerts | on | Alerts when a dependency version is known malware, such as a compromised release. |
 | Secret scanning and push protection | on | Push protection blocks a commit containing a recognized secret before it reaches GitHub. |
 | Private vulnerability reporting | on | Gives outside reporters a private channel on the Security tab. |
 | Code scanning | CodeQL default setup | Default setup needs no workflow file. It has no languages to scan until the repo has code or workflow files. |
 
+#### Critical fast lane
+
+A Dependabot rule on the repo (Settings → Advanced Security → Dependabot rules) opens a fix PR straight away for the alerts that can't wait for the quarantine. GitHub keeps rules only in its settings, with no file or API, so this table is their only record.
+
+| Setting | Value |
+|---|---|
+| Name | Critical fast lane |
+| Target alerts | `severity:critical scope:runtime` |
+| Rules | Open a pull request to resolve this alert |
+| State | Enabled |
+
+A rule can open PRs only while Dependabot security updates are off; turning them on silently overrides it.
+
 ### Settings that should be kept in files
 
-As much as possible, settings should live in the repo and be versioned with the code. `limicon-app` has `SECURITY.md`, which points reporters to private vulnerability reporting. It doesn't have these yet:
+As much as possible, settings should live in the repo and be versioned with the code. `limicon-app` has `SECURITY.md`, which points reporters to private vulnerability reporting, and `.github/dependabot.yml`, which proposes version updates weekly, groups npm minor and patch bumps and all Actions bumps, and waits 3 days after a release. It doesn't have these yet:
 
 - `.github/CODEOWNERS`: the paths that need code owner review.
 - `.github/PULL_REQUEST_TEMPLATE.md`: shapes the PR body, which becomes the merge commit message if the merge commit settings use the PR description.
-- `.github/dependabot.yml`: version-update PRs. Add it in the commit that adds the first manifest (such as `package.json`) or workflow; until then Dependabot has nothing to read. The draft below runs weekly, groups npm minor and patch bumps and all Actions bumps, and waits 3 days after a release before proposing it. Keep one entry per ecosystem the repo uses.
-
-```yaml
-version: 2
-updates:
-  - package-ecosystem: npm
-    directory: "/"
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-  - package-ecosystem: github-actions
-    directory: "/"
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 3
-    groups:
-      actions:
-        patterns: ["*"]
-```

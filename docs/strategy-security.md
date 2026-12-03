@@ -50,6 +50,17 @@ The services above sit in Limicon's Cloudflare account, Supabase organization, G
 
 The Cron Trigger has no address; only Cloudflare starts it.
 
+## Dependencies
+
+Every way a dependency version changes keeps a 3-day quarantine on new releases, since compromised releases are usually pulled within that time.
+
+- **`.npmrc`** skips versions published in the last 3 days (`min-release-age=3`), and fails an install when a dependency's install scripts aren't listed in `package.json` `allowScripts`.
+- **Dependabot version updates** (`.github/dependabot.yml`) propose bumps weekly, once a release is 3 days old (`cooldown`).
+- **Dependabot security updates are off.** `cooldown` doesn't apply to them, so they would propose releases hours old. Dependabot alerts stay on, and so do malware alerts, for a dependency version that is known malware.
+- **The critical fast lane** is the one exception: a Dependabot rule opens a fix PR straight away for a critical alert in a runtime dependency ([`config-github.md`](config-github.md) → Security).
+- **The weekly `npm audit fix` PR** (`.github/workflows/npm-audit-fix.yml`, Tuesdays) fixes advisories whose fix is in range of the parent package, through `.npmrc`. That includes development-only ones, whose alerts Dependabot dismisses on its own because the repo is public. It opens only when it clears an advisory. Approve its CI with **Approve workflows to run**, and check its version table for downgrades.
+- **Advisories left over** need a major bump or an upstream release. `npm ls <package> --omit=dev` shows whether one reaches the deployed Worker; if it's empty, the advisory affects only local development, tests and builds.
+
 ## Known gaps
 
 Most pressing first.
