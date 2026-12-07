@@ -13,6 +13,8 @@ export type CustomForm = {
   title: string;
   intro: string;
   additions: FormAdditions;
+  /** Whether members see it: on Home, and at its address. */
+  shown: boolean;
   updatedAt: Date;
   updatedBy: string | null;
   responses: number;
@@ -23,7 +25,7 @@ export type CustomFormResponse = { id: string; name: string | null; email: strin
 /** Every form made from scratch, oldest first, with how many answers each has. */
 export async function listCustomForms(sql: Db): Promise<CustomForm[]> {
   const rows = await sql<(Omit<CustomForm, "additions"> & { additions: unknown })[]>`
-    select f.id, f.slug, f.title, f.intro, f.additions, f.updated_at as "updatedAt",
+    select f.id, f.slug, f.title, f.intro, f.additions, f.shown, f.updated_at as "updatedAt",
            coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), u.email) as "updatedBy",
            (select count(*)::int from public.custom_form_responses r where r.form_id = f.id) as responses
     from public.custom_forms f
@@ -38,13 +40,13 @@ export async function getCustomForm(sql: Db, slug: string): Promise<CustomForm |
   return (await listCustomForms(sql)).find((form) => form.slug === slug) ?? null;
 }
 
-/** Adds an empty form with this title and text, and returns its slug. */
+/** Adds an empty, hidden form with this title and text, and returns its slug. */
 export async function addCustomForm(sql: Db, title: string, intro: string, by: string): Promise<string> {
   for (let attempt = 1; attempt <= 100; attempt++) {
     const slug = customFormSlug(title, attempt);
     const added = await sql`
-      insert into public.custom_forms (slug, title, intro, updated_by)
-      values (${slug}, ${title}, ${intro}, ${by})
+      insert into public.custom_forms (slug, title, intro, shown, updated_by)
+      values (${slug}, ${title}, ${intro}, false, ${by})
       on conflict (slug) do nothing
       returning slug
     `;
@@ -53,11 +55,21 @@ export async function addCustomForm(sql: Db, title: string, intro: string, by: s
   throw new Error("No free address for this form's title");
 }
 
-/** Replaces the form's title, text and questions. Its address stays, so shared links keep working. */
-export async function saveCustomForm(sql: Db, id: string, details: { title: string; intro: string }, additions: FormAdditions, by: string) {
+/**
+ * Replaces the form's title, text, questions and whether members see it. Its address stays, so
+ * shared links work again whenever it's shown.
+ */
+export async function saveCustomForm(
+  sql: Db,
+  id: string,
+  details: { title: string; intro: string; shown: boolean },
+  additions: FormAdditions,
+  by: string,
+) {
   await sql`
     update public.custom_forms
-    set title = ${details.title}, intro = ${details.intro}, additions = ${sql.json(additions as never)}, updated_by = ${by}, updated_at = now()
+    set title = ${details.title}, intro = ${details.intro}, additions = ${sql.json(additions as never)},
+        shown = ${details.shown}, updated_by = ${by}, updated_at = now()
     where id = ${id}
   `;
 }

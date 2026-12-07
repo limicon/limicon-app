@@ -10,6 +10,10 @@ import { titleSlug } from "~/lib/site-documents";
 export const CUSTOM_FORM_TITLE_MAX = 120;
 export const CUSTOM_FORM_INTRO_MAX = 2000;
 
+/** When a shown form appears, for the editor's Show setting. */
+export const CUSTOM_FORM_WHEN_SHOWN =
+  "It appears on every member's Home, and its shared link opens it. A new form starts hidden, so members don't see it while you're still writing it.";
+
 /** The members' page for the form, which a shared link opens. */
 export function customFormPath(slug: string) {
   return `/members/forms/${slug}`;

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-07 | Lauren (with Opus 5.5) | Admins can hide a whole form from members
+
+Each form's editor has Show and Hide (`member_forms.shown`, `custom_forms.shown`). Shown forms appear on Home when they apply, as before; a hidden one appears nowhere and its address sends members to Home. Serve a form through `getShownForm`. Host a Session can't be hidden. New Add New Form forms start hidden. Details: `docs/feature-admin-console.md`.
+
 ## 2026-12-07 | Lauren (with Opus 5.5) | Incident reports can tag people and be hidden from them
 
 The Incident Report's names answers take `@` tags, which notify nobody. A reporter can tick a box to hide the report from everyone they tagged (`incident_reports.hidden_from`). Anything that shows reports to an admin, the bell and Archive included, must leave out the ones hidden from them. Details: `docs/feature-incident-reports.md`.

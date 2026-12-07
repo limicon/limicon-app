@@ -1,7 +1,18 @@
 import { describe, expect, test } from "vitest";
 
 import { FEEDBACK_KINDS, HOST_QUESTIONS } from "./feedback";
-import { checkWordingForm, FORM_IDS, formItems, relabel, WORDING_MAX, withEdition, wordingFor } from "./form-wording";
+import {
+  checkWordingForm,
+  FORM_IDS,
+  formClosedPath,
+  formItems,
+  FORMS,
+  readShown,
+  relabel,
+  WORDING_MAX,
+  withEdition,
+  wordingFor,
+} from "./form-wording";
 import { INCIDENT_QUESTIONS, OTHERS_ROLE_OPTIONS, TYPE_OPTIONS } from "./incidents";
 
 const formOf = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
@@ -52,5 +63,21 @@ describe("the forms' wording", () => {
 
   test("a text missing from the post keeps its original", () => {
     expect(checkWordingForm("incident", formOf({}))).toEqual({ ok: true, changed: {} });
+  });
+});
+
+describe("showing and hiding a form", () => {
+  test("every form but Host a Session says when members see it, since only it can't be hidden", () => {
+    expect(FORM_IDS.filter((id) => !FORMS[id].whenShown)).toEqual(["host-session"]);
+  });
+
+  test("the editor's Show choice is read from its checkbox-style field", () => {
+    expect(readShown(formOf({ shown: "on" }))).toBe(true);
+    expect(readShown(formOf({}))).toBe(false);
+  });
+
+  test("a hidden form's address goes to Home, naming the form", () => {
+    expect(formClosedPath("incident")).toBe("/members?closed=incident");
+    expect(formClosedPath("sign up")).toBe("/members?closed=sign%20up");
   });
 });

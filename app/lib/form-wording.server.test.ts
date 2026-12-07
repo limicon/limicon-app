@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Db } from "./db.server";
 import { NO_ADDITIONS, type FormAdditions } from "./form-builder";
 import { wordingFor } from "./form-wording";
-import { getMemberForm, listFormEdits, saveMemberForm } from "./form-wording.server";
+import { getMemberForm, getShownForm, hiddenForms, listFormEdits, saveMemberForm } from "./form-wording.server";
 import { connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -34,7 +34,7 @@ describe("saving a members' form", () => {
     await inRolledBackTransaction(async (tx) => {
       await tx`delete from public.member_forms`;
       const ada = await admin(tx);
-      expect(await getMemberForm(tx, "harvest")).toEqual({ wording: wordingFor("harvest", null), additions: NO_ADDITIONS });
+      expect(await getMemberForm(tx, "harvest")).toEqual({ wording: wordingFor("harvest", null), additions: NO_ADDITIONS, shown: true });
       expect((await listFormEdits(tx)).map((f) => [f.id, f.edited, f.added])).toEqual([
         ["host-session", 0, 0],
         ["host-feedback", 0, 0],
@@ -58,6 +58,31 @@ describe("saving a members' form", () => {
         where table_name = 'member_forms' and row_id = 'harvest' and action in ('insert', 'update') and txid = txid_current()
       `;
       expect(logged!.count).toBe(2);
+    });
+  });
+
+  test("a hidden form sends members to Home, and Host a Session can't be hidden", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await tx`delete from public.member_forms`;
+      const ada = await admin(tx);
+      expect(await hiddenForms(tx)).toEqual([]);
+      expect((await getShownForm(tx, "incident")).shown).toBe(true);
+
+      await saveMemberForm(tx, "incident", {}, NO_ADDITIONS, ada, false);
+      await saveMemberForm(tx, "host-session", {}, NO_ADDITIONS, ada, false);
+      expect(await hiddenForms(tx)).toEqual(["incident"]);
+      expect((await listFormEdits(tx)).map((f) => [f.id, f.shown])).toEqual([
+        ["host-session", true],
+        ["host-feedback", true],
+        ["harvest", true],
+        ["incident", false],
+      ]);
+      const sent = await getShownForm(tx, "incident").then(() => null, (thrown: unknown) => thrown);
+      expect(sent).toBeInstanceOf(Response);
+      expect((sent as Response).headers.get("Location")).toBe("/members?closed=incident");
+
+      await saveMemberForm(tx, "incident", {}, NO_ADDITIONS, ada, true);
+      expect(await hiddenForms(tx)).toEqual([]);
     });
   });
 });

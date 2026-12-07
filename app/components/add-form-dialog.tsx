@@ -28,7 +28,7 @@ export function AddFormDialog() {
       >
         <h2 id={`${id}-heading`} className="text-xl font-semibold">Add New Form</h2>
         <p className="mt-1 text-sm">
-          Next you add its questions. Members can open it in the Members area once you share its link.
+          Next you add its questions. It stays hidden from members until you choose Show in its editor.
         </p>
         <fetcher.Form method="post" action="/admin/forms" className="mt-5 grid gap-4">
           {errors && <Notice tone="problem">The form isn't saved yet. Fix what's marked below.</Notice>}

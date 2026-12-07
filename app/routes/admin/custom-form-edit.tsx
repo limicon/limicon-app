@@ -4,17 +4,20 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { card, dangerButton, FieldError, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { blankSection, moved, QuestionList, SectionEditor } from "~/components/form-builder-editor";
 import { ShareFormButton } from "~/components/share-form-button";
+import { ShowFormField } from "~/components/show-form-field";
 import { servicesContext } from "~/context";
 import {
   checkCustomFormDetails,
   CUSTOM_FORM_INTRO_MAX,
   CUSTOM_FORM_TITLE_MAX,
+  CUSTOM_FORM_WHEN_SHOWN,
   customFormAdminPath,
   customFormPath,
   type CustomFormDetails,
 } from "~/lib/custom-forms";
 import { deleteCustomForm, getCustomForm, saveCustomForm } from "~/lib/custom-forms.server";
 import { checkAdditions, conditionSources, CUSTOM, CUSTOM_SLOT, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
+import { readShown } from "~/lib/form-wording";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/custom-form-edit";
 
@@ -32,8 +35,8 @@ async function findForm(context: Route.LoaderArgs["context"], slug: string) {
 }
 
 export async function loader({ context, params }: Route.LoaderArgs) {
-  const { slug, title, intro, additions, responses } = await findForm(context, params.slug);
-  return { form: { slug, title, intro, additions, responses } };
+  const { slug, title, intro, additions, shown, responses } = await findForm(context, params.slug);
+  return { form: { slug, title, intro, additions, shown, responses } };
 }
 
 type Failed = { errors: Record<string, string>; details?: CustomFormDetails; additions?: FormAdditions };
@@ -62,7 +65,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       { status: 400 },
     );
   }
-  await saveCustomForm(services.db(), form.id, details.value, added.additions, services.viewer!.userId);
+  await saveCustomForm(services.db(), form.id, { ...details.value, shown: readShown(posted) }, added.additions, services.viewer!.userId);
   throw redirect(`/admin/forms?saved=${form.slug}`);
 }
 
@@ -74,6 +77,7 @@ export default function AdminCustomFormEdit({ loaderData, actionData }: Route.Co
   const { form } = loaderData;
   const [details, setDetails] = useState<CustomFormDetails>(actionData?.details ?? { title: form.title, intro: form.intro });
   const [additions, setAdditions] = useState<FormAdditions>(actionData?.additions ?? form.additions);
+  const [shown, setShown] = useState(form.shown);
   const errors: Record<string, string> = actionData?.errors ?? {};
   const busy = useNavigation().state !== "idle";
   const main: SlotAdditions = additions.slots[CUSTOM_SLOT] ?? { questions: [], sections: [] };
@@ -107,6 +111,7 @@ export default function AdminCustomFormEdit({ loaderData, actionData }: Route.Co
       )}
       <Form method="post" className="grid gap-6">
         <input type="hidden" name="additions" value={JSON.stringify(additions)} />
+        <ShowFormField title={form.title} whenShown={CUSTOM_FORM_WHEN_SHOWN} shown={shown} onChange={setShown} />
         <section className={`${card} grid gap-5`}>
           <div>
             <label htmlFor="form-title" className="block text-sm font-medium">Title</label>

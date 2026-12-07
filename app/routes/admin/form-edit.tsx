@@ -4,9 +4,10 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { card, FieldError, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { blankSection, moved, QuestionList, SectionEditor } from "~/components/form-builder-editor";
 import { ShareFormButton } from "~/components/share-form-button";
+import { ShowFormField } from "~/components/show-form-field";
 import { servicesContext } from "~/context";
 import { checkAdditions, conditionSources, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
-import { checkWordingForm, FORMS, isFormId, WORDING_MAX, wordingFor, type Wording, type WordingItem } from "~/lib/form-wording";
+import { checkWordingForm, FORMS, isFormId, readShown, WORDING_MAX, wordingFor, type Wording, type WordingItem } from "~/lib/form-wording";
 import { getMemberForm, saveMemberForm } from "~/lib/form-wording.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/form-edit";
@@ -45,7 +46,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       { status: 400 },
     );
   }
-  await saveMemberForm(services.db(), id, wording.changed, added.additions, services.viewer!.userId);
+  await saveMemberForm(services.db(), id, wording.changed, added.additions, services.viewer!.userId, readShown(form));
   throw redirect(`/admin/forms?saved=${id}`);
 }
 
@@ -59,6 +60,7 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
   const form = FORMS[id];
   const [values, setValues] = useState<Wording>(actionData?.input ?? loaderData.wording);
   const [additions, setAdditions] = useState<FormAdditions>(actionData?.additions ?? loaderData.additions);
+  const [shown, setShown] = useState(loaderData.shown);
   const errors: Record<string, string> = actionData?.errors ?? {};
   const busy = useNavigation().state !== "idle";
 
@@ -96,6 +98,14 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
       )}
       <Form method="post" className="grid gap-6">
         <input type="hidden" name="additions" value={JSON.stringify(additions)} />
+        {form.whenShown ? (
+          <ShowFormField title={form.title} whenShown={form.whenShown} shown={shown} onChange={setShown} />
+        ) : (
+          <p className={card}>
+            Members always see this form. The <Link to="/admin/settings" className="underline">Turn Host a Session form on</Link>{" "}
+            switch in Settings decides whether they can use it to host a new session.
+          </p>
+        )}
         {form.sections.map((section) => {
           const slot = section.slot;
           const added = slot ? slotOf(slot) : null;

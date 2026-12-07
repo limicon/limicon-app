@@ -5,6 +5,7 @@ import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refres
 import { TypeLabels } from "~/components/type-label";
 import { servicesContext } from "~/context";
 import { fullTimeRange, zoneName } from "~/lib/format-time";
+import { hiddenForms } from "~/lib/form-wording.server";
 import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
 import { SeriesBadge } from "~/components/series-badge";
@@ -28,15 +29,18 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   if (!edition) throw data("Session not found", { status: 404 });
   const db = services.db();
   const userId = services.viewer!.userId;
-  const [session, version, viewerZone, rsvps, otherDates] = await Promise.all([
+  const [session, version, viewerZone, rsvps, otherDates, hidden] = await Promise.all([
     getSessionDetails(db, params.sessionId, edition.id, userId),
     scheduleVersion(db, edition.id),
     getViewerZone(db, userId, request.headers.get("Cookie")),
     getRsvpSummary(db, params.sessionId, userId),
     listOtherDates(db, params.sessionId, true),
+    hiddenForms(db),
   ]);
   if (!session) throw data("Session not found", { status: 404 });
-  return { session, version, viewerZone, rsvps, otherDates, canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date() };
+  // A finished session links to the form its viewer fills in, unless admins hid that form.
+  const feedbackForm = session.viewerHosts ? (hidden.includes("host-feedback") ? null : "host") : hidden.includes("harvest") ? null : "harvest";
+  return { session, version, viewerZone, rsvps, otherDates, feedbackForm, canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date() };
 }
 
 /**
@@ -65,7 +69,7 @@ const label = <T extends { value: string; label: string }>(options: readonly T[]
   options.find((option) => option.value === value)?.label ?? value;
 
 export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
-  const { session, version, viewerZone, rsvps, otherDates, canEdit, year } = loaderData;
+  const { session, version, viewerZone, rsvps, otherDates, feedbackForm, canEdit, year } = loaderData;
   const now = useNow(loaderData.now);
   const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
   const finished = new Date(session.endsAt).getTime() <= now;
@@ -120,9 +124,10 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
           <p className="text-sm">
             This session has finished.{" "}
             {/* Any member may harvest a session, RSVP or not; its hosts give host feedback instead. */}
-            {session.viewerHosts ? (
+            {feedbackForm === "host" && (
               <Link to={`/members/feedback/host/${session.id}`} className="font-semibold underline">Fill in Session Host Feedback</Link>
-            ) : (
+            )}
+            {feedbackForm === "harvest" && (
               <Link to={`/members/feedback/harvest/${session.id}`} className="font-semibold underline">Share your Session Harvest</Link>
             )}
           </p>

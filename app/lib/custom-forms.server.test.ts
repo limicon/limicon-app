@@ -41,10 +41,13 @@ test("a new form gets an address from its title, keeps it when renamed, and list
     expect(await addCustomForm(tx, "Volunteer sign-up", "", ada)).toBe("volunteer-sign-up");
     expect(await addCustomForm(tx, "Volunteer sign-up", "Second", ada)).toBe("volunteer-sign-up-2");
     const form = (await getCustomForm(tx, "volunteer-sign-up"))!;
-    expect(form).toMatchObject({ title: "Volunteer sign-up", additions: NO_ADDITIONS, updatedBy: "Ada Tester", responses: 0 });
+    // Hidden until an admin chooses Show, so members don't see a half-written form.
+    expect(form).toMatchObject({ title: "Volunteer sign-up", additions: NO_ADDITIONS, shown: false, updatedBy: "Ada Tester", responses: 0 });
 
-    await saveCustomForm(tx, form.id, { title: "Helpers", intro: "Thanks!" }, additions, ada);
-    expect(await getCustomForm(tx, "volunteer-sign-up")).toMatchObject({ title: "Helpers", intro: "Thanks!", additions });
+    await saveCustomForm(tx, form.id, { title: "Helpers", intro: "Thanks!", shown: true }, additions, ada);
+    expect(await getCustomForm(tx, "volunteer-sign-up")).toMatchObject({ title: "Helpers", intro: "Thanks!", additions, shown: true });
+    await saveCustomForm(tx, form.id, { title: "Helpers", intro: "Thanks!", shown: false }, additions, ada);
+    expect((await getCustomForm(tx, "volunteer-sign-up"))!.shown).toBe(false);
 
     await addCustomFormResponse(tx, form.id, grace, [{ id: "q00000001", question: "Which days?", value: ["Friday"], answer: "Friday" }]);
     expect(await listCustomFormResponses(tx, form.id)).toEqual([

@@ -54,11 +54,29 @@ export type FormInfo = {
   summary: string;
   /** The members' page a shared link opens. */
   memberPath: string;
+  /**
+   * When a shown form appears on members' Home, for the editor's Show setting. Host a Session has
+   * none: it can't be hidden, and its switch in Settings opens and closes it.
+   */
+  whenShown?: string;
   sections: WordingSection[];
 };
 
 export function isFormId(value: unknown): value is FormId {
   return FORM_IDS.includes(value as FormId);
+}
+
+/**
+ * Where a hidden form's address sends members: Home, which says the form isn't open. `form` is a
+ * built-in form's id or an added form's slug.
+ */
+export function formClosedPath(form: string) {
+  return `/members?closed=${encodeURIComponent(form)}`;
+}
+
+/** Whether the editor's Show setting was posted as on. */
+export function readShown(form: { get(name: string): unknown }) {
+  return form.get("shown") === "on";
 }
 
 /** `{edition}` in a text becomes the edition's name, such as "Limicon 2027". */
@@ -176,6 +194,8 @@ export const FORMS: Record<FormId, FormInfo> = {
     title: FEEDBACK_KINDS.host.title,
     summary: "Hosts and co-hosts fill it in after each session they hosted.",
     memberPath: "/members/feedback/host",
+    whenShown:
+      "It appears on a host's Home after a session they hosted or co-hosted ends, with a count of the forms they still have to fill in. Until then nobody sees it.",
     sections: [
       { heading: "Top of the page", items: [item("intro", "Introduction", FEEDBACK_KINDS.host.intro, true)] },
       {
@@ -215,6 +235,8 @@ export const FORMS: Record<FormId, FormInfo> = {
     title: FEEDBACK_KINDS.harvest.title,
     summary: "Members who RSVP'd fill it in after each session they joined.",
     memberPath: "/members/feedback/harvest",
+    whenShown:
+      "It appears on a member's Home after a session they RSVP'd to ends, with a count of the forms they still have to fill in. Until then nobody sees it. A finished session's page also links to it.",
     sections: [
       { heading: "Top of the page", items: [item("intro", "Introduction", FEEDBACK_KINDS.harvest.intro, true)] },
       {
@@ -238,6 +260,7 @@ export const FORMS: Record<FormId, FormInfo> = {
     title: "Incident Report",
     summary: "Any member fills it in to tell the Organizing Team about something that may go against the Code of Conduct.",
     memberPath: "/members/incident",
+    whenShown: "It's on every member's Home all the time, so anyone can send a report whenever they need to.",
     sections: [
       {
         heading: "Top of the page",

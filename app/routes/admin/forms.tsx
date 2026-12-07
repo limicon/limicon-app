@@ -1,7 +1,7 @@
 import { data, Link, redirect } from "react-router";
 
 import { AddFormDialog } from "~/components/add-form-dialog";
-import { card, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { Badge, card, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
 import { checkCustomFormDetails, customFormAdminPath, customFormPath } from "~/lib/custom-forms";
@@ -27,10 +27,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const savedTitle = isFormId(saved) ? FORMS[saved].title : (custom.find((form) => form.slug === saved)?.title ?? null);
   return {
     forms,
-    custom: custom.map(({ slug, title, intro, additions, updatedAt, updatedBy, responses }) => ({
+    custom: custom.map(({ slug, title, intro, additions, shown, updatedAt, updatedBy, responses }) => ({
       slug,
       title,
       intro,
+      shown,
       ...countAdditions(additions),
       updatedAt,
       updatedBy,
@@ -61,8 +62,9 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
             <p>
               The forms members fill in. View one as members see it, edit it, or share a link to it. In Edit you can
               reword any question, hide optional ones, and add your own questions and sections, including sections that
-              show only after a particular answer. Changes show on the form straight away, and answers people already
-              gave stay as they were. Add New Form makes a form of your own questions. The registration form is under{" "}
+              show only after a particular answer, and choose whether members see the form at all. Changes show on the
+              form straight away, and answers people already gave stay as they were. Add New Form makes a form of your
+              own questions. The registration form is under{" "}
               <Link to="/admin/settings#tickets" className="underline">Settings</Link>.
             </p>
           </PageHeading>
@@ -75,13 +77,14 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
       {savedTitle && <Notice>{savedTitle} saved. Members see the changes now.</Notice>}
       {deleted && <Notice>{deleted} deleted.</Notice>}
       <ul className="grid gap-3">
-        {forms.map(({ id, edited, added, sections, hidden, updatedAt, updatedBy }) => {
+        {forms.map(({ id, edited, added, sections, hidden, shown, updatedAt, updatedBy }) => {
           const form = FORMS[id];
           return (
             <li key={id} className={`${card} flex flex-wrap items-center gap-4`}>
               <div className="min-w-0 flex-1 basis-64">
                 <h2 className="text-lg font-semibold break-words">
                   <Link to={`/admin/forms/${id}/preview`} className="hover:underline">{form.title}</Link>
+                  {!shown && <HiddenBadge />}
                 </h2>
                 <p className="text-sm">{form.summary}</p>
                 <p className="mt-1 text-sm opacity-80">
@@ -101,6 +104,7 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
             <div className="min-w-0 flex-1 basis-64">
               <h2 className="text-lg font-semibold break-words">
                 <Link to={customFormAdminPath(form.slug, "preview")} className="hover:underline">{form.title}</Link>
+                {!form.shown && <HiddenBadge />}
               </h2>
               {form.intro && <p className="line-clamp-2 text-sm whitespace-pre-line">{form.intro}</p>}
               <p className="mt-1 text-sm opacity-80">
@@ -121,6 +125,15 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
         ))}
       </ul>
     </>
+  );
+}
+
+/** Beside a form's title while members can't see it. */
+function HiddenBadge() {
+  return (
+    <span className="ml-2 align-middle">
+      <Badge tone="gray">Hidden from members</Badge>
+    </span>
   );
 }
 

@@ -4,7 +4,7 @@ import { card, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { FEEDBACK_KINDS, isFeedbackKind } from "~/lib/feedback";
 import { listFeedback } from "~/lib/feedback.server";
-import { getMemberForm } from "~/lib/form-wording.server";
+import { getShownForm } from "~/lib/form-wording.server";
 import { fullTimeRange } from "~/lib/format-time";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/feedback";
@@ -22,7 +22,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const [sessions, { zone }, wording] = await Promise.all([
     edition ? listFeedback(db, params.kind, userId, edition.id) : Promise.resolve([]),
     getViewerZone(db, userId, request.headers.get("Cookie")),
-    getMemberForm(db, params.kind === "host" ? "host-feedback" : "harvest").then((form) => form.wording),
+    getShownForm(db, params.kind === "host" ? "host-feedback" : "harvest").then((form) => form.wording),
   ]);
   const query = new URL(request.url).searchParams;
   return { kind: params.kind, intro: wording.intro!, sessions, zone, saved: query.has("sent") ? "submitted" : query.has("draft") ? "draft" : null };

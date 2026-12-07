@@ -6,7 +6,7 @@ import { HarvestQuestions, HostQuestions, required } from "~/components/feedback
 import { servicesContext } from "~/context";
 import { FEEDBACK_KINDS, isFeedbackKind, parseHarvest, parseHostDraft, parseHostFeedback } from "~/lib/feedback";
 import { hasRequired, readAddedAnswers, storedAnswers } from "~/lib/form-builder";
-import { getMemberForm } from "~/lib/form-wording.server";
+import { getShownForm } from "~/lib/form-wording.server";
 import { getDraft, getHarvest, getHostFeedback, getOwedSession, saveDraft, saveHarvest, saveHostFeedback } from "~/lib/feedback.server";
 import { fullTimeRange } from "~/lib/format-time";
 import { getViewerZone } from "~/lib/viewer-zone.server";
@@ -28,7 +28,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const id = session.sessionId;
   const [{ zone }, { wording, additions }, host, harvest] = await Promise.all([
     getViewerZone(db, userId, request.headers.get("Cookie")),
-    getMemberForm(db, kind === "host" ? "host-feedback" : "harvest"),
+    getShownForm(db, kind === "host" ? "host-feedback" : "harvest"),
     kind === "host" ? getHostFeedback(db, userId, id) : null,
     kind === "harvest" ? getHarvest(db, userId, id) : null,
   ]);
@@ -67,7 +67,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData();
   const asDraft = form.get("intent") === "draft";
   const formId = kind === "host" ? "host-feedback" : "harvest";
-  const added = readAddedAnswers(formId, (await getMemberForm(db, formId)).additions, form, { draft: asDraft });
+  const added = readAddedAnswers(formId, (await getShownForm(db, formId)).additions, form, { draft: asDraft });
 
   const fail = (errors: Record<string, string>) => ({ errors });
   /** A new voice note must be one this member uploaded. */

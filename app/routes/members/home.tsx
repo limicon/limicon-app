@@ -5,8 +5,12 @@ import { HOST_FORM_CLOSED, HostClosed } from "~/components/host-closed";
 import { UnseenCount } from "~/components/unseen-count";
 import { WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
+import { customFormPath } from "~/lib/custom-forms";
+import { listCustomForms } from "~/lib/custom-forms.server";
 import { FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
 import { countFeedback } from "~/lib/feedback.server";
+import { FORMS, isFormId } from "~/lib/form-wording";
+import { hiddenForms } from "~/lib/form-wording.server";
 import { getWelcome } from "~/lib/welcome.server";
 import type { loader as layoutLoader } from "./layout";
 import type { Route } from "./+types/home";
@@ -15,17 +19,30 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Members · Limicon" }];
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context, request }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition, canHost } = await services.membership();
   // The Host Feedback box shows once a session the member hosted has ended, and the Harvest box once
   // any session they could harvest has. Each badge counts the forms still to submit, drafts included.
+  // A form admins hid in Admin → Forms has no box at all.
   const db = services.db();
   const userId = services.viewer!.userId;
-  const [feedback, welcome] = edition
-    ? await Promise.all([countFeedback(db, userId, edition.id), getWelcome(db, userId, edition.id)])
-    : [null, null];
-  return { editionYear: edition?.year ?? null, canHost, feedback, tourStop: welcome?.step === "tour" ? welcome.tourStop : null };
+  const [[feedback, welcome], hidden, custom] = await Promise.all([
+    edition ? Promise.all([countFeedback(db, userId, edition.id), getWelcome(db, userId, edition.id)]) : [null, null],
+    hiddenForms(db),
+    listCustomForms(db),
+  ]);
+  // A hidden form's address sends members here, to say so.
+  const closed = new URL(request.url).searchParams.get("closed");
+  return {
+    editionYear: edition?.year ?? null,
+    canHost,
+    feedback,
+    hidden,
+    customForms: custom.filter((form) => form.shown).map(({ slug, title, intro }) => ({ slug, title, intro })),
+    closedTitle: isFormId(closed) ? FORMS[closed].title : (custom.find((form) => form.slug === closed)?.title ?? null),
+    tourStop: welcome?.step === "tour" ? welcome.tourStop : null,
+  };
 }
 
 /**
@@ -55,7 +72,7 @@ const areas: Area[] = [
   { to: "/members/community", title: "Community", text: "Talk with other members, and find people who share your interests." },
 ];
 
-/** Always the last box, so it's in the same place whichever feedback boxes show. */
+/** The last box while shown, so it's in the same place whichever feedback boxes show. */
 const incidentArea: Area = {
   to: "/members/incident",
   title: "Incident Report",
@@ -68,9 +85,11 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const [tour, setTour] = useState<"welcome" | "again" | null>(loaderData.tourStop === null ? null : "welcome");
   // The Members layout counts the posts this member hasn't seen.
   const unseenUpdates = useRouteLoaderData<typeof layoutLoader>("routes/members/layout")?.unseenUpdates ?? 0;
+  const { hidden } = loaderData;
   const feedbackAreas = (["host", "harvest"] as const)
-    .filter((kind) => (loaderData.feedback?.[kind].sessions ?? 0) > 0)
+    .filter((kind) => (loaderData.feedback?.[kind].sessions ?? 0) > 0 && !hidden.includes(kind === "host" ? "host-feedback" : "harvest"))
     .map((kind) => ({ to: `/members/feedback/${kind}`, title: FEEDBACK_KINDS[kind].title, text: feedbackText[kind], pending: loaderData.feedback![kind].pending }));
+  const customAreas: Area[] = loaderData.customForms.map((form) => ({ to: customFormPath(form.slug), title: form.title, text: form.intro }));
   return (
     <>
       <h1 className="text-3xl font-semibold">Welcome to {name}</h1>
@@ -78,6 +97,11 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         Everything for members is here.{" "}
         <button type="button" onClick={() => setTour("again")} className="underline">Take the tour</button>
       </p>
+      {loaderData.closedTitle && (
+        <p role="status" className="mt-4 rounded bg-[#E3EEF0] px-4 py-3 font-medium dark:bg-[#24363B]">
+          The {loaderData.closedTitle} form isn't open right now.
+        </p>
+      )}
       {tour && (
         <WelcomeTour
           start={tour === "welcome" ? (loaderData.tourStop ?? 0) : 0}
@@ -89,7 +113,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         />
       )}
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-        {[...areas, ...feedbackAreas, incidentArea].map((area) => (
+        {[...areas, ...feedbackAreas, ...customAreas, ...(hidden.includes("incident") ? [] : [incidentArea])].map((area) => (
           <li key={area.to}>
             {area.to === "/members/host" && !loaderData.canHost ? (
               <HostClosed className={`${areaBox} border-dashed`}>
@@ -107,7 +131,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
                   {area.to === "/members/updates" && <UnseenCount count={unseenUpdates} />}
                   {area.pending !== undefined && <UnseenCount count={area.pending} noun={["Form", "Forms"]} />}
                 </span>
-                <span className="mt-1 block">{area.text}</span>
+                {area.text && <span className="mt-1 line-clamp-3 whitespace-pre-line">{area.text}</span>}
               </Link>
             )}
           </li>

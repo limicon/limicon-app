@@ -7,15 +7,18 @@ import { servicesContext } from "~/context";
 import { customFormPath } from "~/lib/custom-forms";
 import { addCustomFormResponse, getCustomForm } from "~/lib/custom-forms.server";
 import { CUSTOM, readAddedAnswers, type AddedAnswer } from "~/lib/form-builder";
+import { formClosedPath } from "~/lib/form-wording";
 import type { Route } from "./+types/custom-form";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `${loaderData?.title ?? "Form"} · Members · Limicon` }];
 }
 
+/** The form, or a redirect to Home saying it isn't open while admins have it hidden. */
 async function findForm(context: Route.LoaderArgs["context"], slug: string) {
   const form = await getCustomForm(context.get(servicesContext).db(), slug);
   if (!form) throw data("Not found", { status: 404 });
+  if (!form.shown) throw redirect(formClosedPath(form.slug));
   return form;
 }
 
