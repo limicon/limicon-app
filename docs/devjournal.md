@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-07 | Lauren (with Opus 5.5) | The calendar switch now opens the Host a Session form
+
+`editions.calendar_open` is now `host_form_open`, labelled "Turn Host a Session form on". The schedule is always visible; the switch only lets members start new sessions, and admins always can. Check `membership().canHost` before showing or serving the form. Details: `docs/feature-sessions.md`.
+
 ## 2026-12-02 | James (with Opus 5.5) | Security fixes wait out the 3-day quarantine
 
 Keeping the 3-day quarantine for security fixes (Dependabot's security PRs skip it): those PRs are off. A weekly `npm audit fix` PR clears in-range advisories on Tuesdays, and critical runtime alerts still get a Dependabot PR at once. The weekly PR's CI waits for **Approve workflows to run**.

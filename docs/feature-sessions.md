@@ -23,6 +23,10 @@ Limicon runs for about four weeks around the March equinox, when much of the wor
 
 Between 14 and 28 March, Toronto is 4 hours behind London instead of 5. A weekly 12:00 Toronto session is at 17:00 London on 10 March and at 16:00 on 17 March. Tests use dates on both sides of each change.
 
+## Opening the Host a Session form
+
+"Turn Host a Session form on" in the console's Settings switches (CAL-9, `editions.host_form_open`) decides whether members can start a new session. The schedule is always visible. While it's off, Host a session in the menu, the home page box, the Hosting view's button and the Host a session page are grayed out in place (`HostClosed` in `app/components/host-closed.tsx`), so members know hosting is coming, and `/members/host/new` sends them back to `/members/host`, which says the form isn't open yet. Admins can always host. Hosts can still edit and publish sessions they already have. `Membership.canHost` carries the rule.
+
 ## Lifecycle
 
 A session is either unpublished or published. "Save draft" in the editor saves it unpublished, and "Take off the calendar" turns a published session back into a draft, keeping every field. It first opens a warning ([Taking a session off the calendar](#taking-a-session-off-the-calendar)). Once saved, "Save draft" (or "Save changes", for a published session) grays out as "Draft saved" (or "Saved") until the host changes something, and again if they undo it, so they can see it's saved. The editor compares the form's answers with how they were when it opened (`useChanged` in `app/components/session-editor.tsx`).

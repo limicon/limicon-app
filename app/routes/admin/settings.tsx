@@ -349,10 +349,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           defaultChecked={settings.registrationOpen}
         />
         <Switch
-          name="calendarOpen"
-          label="The calendar is on"
-          help="Recorded now. The schedule and Host a session pages don't act on it yet (CAL-9)."
-          defaultChecked={settings.calendarOpen}
+          name="hostFormOpen"
+          label="Turn Host a Session form on"
+          help="When it's off, members still see the schedule, but Host a session is grayed out and they can't start a new session. Admins can always host (CAL-9)."
+          defaultChecked={settings.hostFormOpen}
         />
         <div>
           <button type="submit" disabled={busy} className={primaryButton}>Save switches</button>

@@ -29,16 +29,16 @@ function isWebAddress(value: string) {
 
 export type EditionSettings = {
   registrationOpen: boolean;
-  calendarOpen: boolean;
+  hostFormOpen: boolean;
 };
 
 export type Checked<V, I> =
   | { ok: true; values: V }
   | { ok: false; input: I; errors: Partial<Record<keyof I, string>> };
 
-/** The registration and calendar switches (REG-10, CAL-9). An unticked box is off. */
+/** The registration and Host a Session form switches (REG-10, CAL-9). An unticked box is off. */
 export function readSwitchesForm(form: FormLike): EditionSettings {
-  return { registrationOpen: form.get("registrationOpen") === "on", calendarOpen: form.get("calendarOpen") === "on" };
+  return { registrationOpen: form.get("registrationOpen") === "on", hostFormOpen: form.get("hostFormOpen") === "on" };
 }
 
 export const LINK_LABEL_MAX = 60;

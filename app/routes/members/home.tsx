@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useRouteLoaderData } from "react-router";
 
+import { HOST_FORM_CLOSED, HostClosed } from "~/components/host-closed";
 import { UnseenCount } from "~/components/unseen-count";
 import { WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
@@ -16,7 +17,7 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition } = await services.membership();
+  const { edition, canHost } = await services.membership();
   // The Host Feedback box shows once a session the member hosted has ended, and the Harvest box once
   // any session they could harvest has. Each badge counts the forms still to submit, drafts included.
   const db = services.db();
@@ -24,7 +25,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const [feedback, welcome] = edition
     ? await Promise.all([countFeedback(db, userId, edition.id), getWelcome(db, userId, edition.id)])
     : [null, null];
-  return { editionYear: edition?.year ?? null, feedback, tourStop: welcome?.step === "tour" ? welcome.tourStop : null };
+  return { editionYear: edition?.year ?? null, canHost, feedback, tourStop: welcome?.step === "tour" ? welcome.tourStop : null };
 }
 
 /**
@@ -42,6 +43,8 @@ const feedbackText: Record<FeedbackKind, string> = {
   host: "Tell the Organizing Team how the sessions you hosted went.",
   harvest: "Share what you took away from the sessions you joined.",
 };
+
+const areaBox = "block h-full rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]";
 
 type Area = { to: string; title: string; text: string; pending?: number };
 
@@ -88,17 +91,25 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {[...areas, ...feedbackAreas, incidentArea].map((area) => (
           <li key={area.to}>
-            <Link
-              to={area.to}
-              className="block h-full rounded-lg border border-[#C9DADC] bg-white p-5 hover:border-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3]"
-            >
-              <span className="block text-lg font-semibold">
-                {area.title}
-                {area.to === "/members/updates" && <UnseenCount count={unseenUpdates} />}
-                {area.pending !== undefined && <UnseenCount count={area.pending} noun={["Form", "Forms"]} />}
-              </span>
-              <span className="mt-1 block">{area.text}</span>
-            </Link>
+            {area.to === "/members/host" && !loaderData.canHost ? (
+              <HostClosed className={`${areaBox} border-dashed`}>
+                <span className="block text-lg font-semibold">{area.title}</span>
+                <span className="mt-1 block">{area.text}</span>
+                <span className="mt-2 block text-sm font-semibold" aria-hidden="true">{HOST_FORM_CLOSED}</span>
+              </HostClosed>
+            ) : (
+              <Link
+                to={area.to}
+                className={`${areaBox} hover:border-[#15383F] dark:hover:border-[#8CC7D3]`}
+              >
+                <span className="block text-lg font-semibold">
+                  {area.title}
+                  {area.to === "/members/updates" && <UnseenCount count={unseenUpdates} />}
+                  {area.pending !== undefined && <UnseenCount count={area.pending} noun={["Form", "Forms"]} />}
+                </span>
+                <span className="mt-1 block">{area.text}</span>
+              </Link>
+            )}
           </li>
         ))}
       </ul>

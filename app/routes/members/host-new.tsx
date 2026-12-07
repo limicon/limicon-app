@@ -12,11 +12,14 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Host a new session · Members · Limicon" }];
 }
 
-/** Hosts accept the guidelines once per edition before the form opens (SES-2). */
+/**
+ * Opens only while the form is on for this member (CAL-9), and once they've accepted the
+ * guidelines for this edition (SES-2).
+ */
 async function requireGuidelines(context: Route.LoaderArgs["context"]) {
   const services = context.get(servicesContext);
-  const { edition } = await services.membership();
-  if (!edition || !(await hasAcceptedGuidelines(services.db(), services.viewer!.userId, edition.id))) {
+  const { edition, canHost } = await services.membership();
+  if (!edition || !canHost || !(await hasAcceptedGuidelines(services.db(), services.viewer!.userId, edition.id))) {
     throw redirect("/members/host");
   }
   return { services, edition };

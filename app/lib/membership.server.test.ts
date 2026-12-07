@@ -30,6 +30,7 @@ describe("getMembership", () => {
       expect(await getMembership(tx, null)).toEqual({
         status: "signed-out",
         isAdmin: false,
+        canHost: false,
         mustRegister: false,
         selfDeactivated: false,
         edition: { id: expect.any(Number), year: 2098, firstDay: "2098-03-08", lastDay: "2098-04-04" },
@@ -74,6 +75,23 @@ describe("getMembership", () => {
       const userId = await newAccount(tx);
       await tx`insert into public.admin_permissions (profile_id, permission) values (${userId}, 'full')`;
       expect(await getMembership(tx, userId)).toMatchObject({ status: "member", isAdmin: true });
+    });
+  });
+
+  test("members can host once the Host a Session form is on; admins always can", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await currentEditionId(tx);
+      const member = await newAccount(tx);
+      await tx`insert into public.tickets (profile_id, edition_id, status) values (${member}, ${editionId}, 'paid')`;
+      const admin = await newAccount(tx);
+      await tx`insert into public.admin_permissions (profile_id, permission) values (${admin}, 'full')`;
+
+      await tx`update public.editions set host_form_open = false where id = ${editionId}`;
+      expect((await getMembership(tx, member)).canHost).toBe(false);
+      expect((await getMembership(tx, admin)).canHost).toBe(true);
+
+      await tx`update public.editions set host_form_open = true where id = ${editionId}`;
+      expect((await getMembership(tx, member)).canHost).toBe(true);
     });
   });
 });

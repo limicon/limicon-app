@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import { createAccount, giveTicket, newEmail, publishSession, rsvpTo, signIn, withDb } from "./support";
+import { createAccount, giveTicket, newEmail, openHostForm, publishSession, rsvpTo, signIn, withDb } from "./support";
+
+test.beforeAll(openHostForm);
 
 test("a member accepts the guidelines, then drafts, publishes and deletes a session", async ({ page, request }) => {
   const email = newEmail();

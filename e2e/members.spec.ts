@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, signIn } from "./support";
+import { giveTicket, newEmail, openHostForm, signIn } from "./support";
 
 const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -42,6 +42,7 @@ test("an account opens the Members area once it has a ticket", async ({ page, re
   await expect(mainMenu(page).getByRole("link", { name: "Schedule" })).toHaveCount(0);
 
   await giveTicket(email);
+  await openHostForm();
   await page.reload();
   await mainMenu(page).getByRole("link", { name: "Members" }).click();
 

@@ -207,7 +207,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **CAL-6** Reminders before a session come from the member's own calendar, once the session is on it (CAL-8), with the notification settings they already use there. Limicon doesn't send its own reminder emails.
 - **CAL-7** My Schedule lists the sessions a member joined and updates the moment they RSVP.
 - **CAL-8** Members subscribe to My Schedule through an ICS feed and add single sessions to Google, Apple or Outlook calendars.
-- **CAL-9** Admins can turn the calendar on and off. When it is off, the calendar shows an explanatory message and hosts cannot submit sessions.
+- **CAL-9** Admins can turn the Host a Session form on and off. The calendar is always visible to members. When the form is off, Host a session stays in its place but grayed out, and members can't start a new session; admins always can.
 - **CAL-10** Session detail pages show:
   - description, theme and format
   - host and time

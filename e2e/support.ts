@@ -57,6 +57,16 @@ export async function createAccount(email: string) {
 }
 
 /**
+ * Turns the Host a Session form on for the current edition, in the local database, so members
+ * see Host a session as a live link (CAL-9). Tests only ever turn it on, so they can run together.
+ */
+export async function openHostForm() {
+  await withDb((sql) => sql`
+    update public.editions set host_form_open = true where id = (select id from public.editions order by year desc limit 1)
+  `);
+}
+
+/**
  * Gives the account for `email` a comp ticket for the current edition, in the local database. Its
  * registration is already finished, unless `registered` is false, so the Members area opens.
  */

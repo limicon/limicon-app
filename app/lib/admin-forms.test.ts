@@ -16,7 +16,7 @@ import {
 const form = (entries: Record<string, string>) => new Map(Object.entries(entries));
 
 test("readSwitchesForm reads ticked boxes as on", () => {
-  expect(readSwitchesForm(form({ registrationOpen: "on" }))).toEqual({ registrationOpen: true, calendarOpen: false });
+  expect(readSwitchesForm(form({ registrationOpen: "on" }))).toEqual({ registrationOpen: true, hostFormOpen: false });
 });
 
 describe("checkEventForm", () => {

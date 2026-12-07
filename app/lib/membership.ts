@@ -13,6 +13,11 @@ export type Membership = {
   /** Holds an admin permission and isn't deactivated. */
   isAdmin: boolean;
   /**
+   * May start a new session with the Host a Session form: admins always, members once an admin
+   * turns the form on in Settings (CAL-9). Hosts can still edit sessions they already have.
+   */
+  canHost: boolean;
+  /**
    * Holds a comp ticket but hasn't finished the registration questions and agreements, which
    * ticket buyers do before paying. The Members area stays closed until they're done, even to admins.
    */
