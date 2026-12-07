@@ -1,7 +1,8 @@
 import { data, Link, redirect } from "react-router";
 
 import { AddPolicyDialog, type AddPolicyErrors } from "~/components/add-policy-dialog";
-import { card, formatWhen, Notice, PageHeading, primaryButton } from "~/components/admin-ui";
+import { card, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
 import { readRichText } from "~/lib/rich-text";
 import { POLICY_TITLE_MAX, policyPath } from "~/lib/site-documents";
@@ -39,7 +40,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   throw redirect(`/admin/policies?saved=${slug}`);
 }
 
-/** Every policy on the public site, each with an Edit button, and a window for adding more. */
+/** Every policy on the public site, each with View, Edit and Share like the Forms page, and a window for adding more. */
 export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
   const { documents, saved } = loaderData;
   const savedTitle = documents.find((d) => d.slug === saved)?.title;
@@ -64,7 +65,7 @@ export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
       <ul className="grid gap-3">
         {documents.map((d) => (
           <li key={d.slug} className={`${card} flex flex-wrap items-center gap-4`}>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-64">
               <h2 className="text-lg font-semibold break-words">
                 <a href={policyPath(d.slug)} className="hover:underline">{d.title}</a>
               </h2>
@@ -74,7 +75,11 @@ export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
                   : "Not edited here yet: the page shows the original text."}
               </p>
             </div>
-            <Link to={`/admin/policies/${d.slug}`} className={primaryButton}>Edit</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={policyPath(d.slug)} className={`${secondaryButton} py-2`}>View</a>
+              <Link to={`/admin/policies/${d.slug}`} className={primaryButton}>Edit</Link>
+              <ShareFormButton title={d.title} path={policyPath(d.slug)} kind="policy" />
+            </div>
           </li>
         ))}
       </ul>

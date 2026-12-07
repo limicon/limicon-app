@@ -4,10 +4,10 @@ import { inputClass, primaryButton, secondaryButton } from "~/components/admin-u
 import { usePopover } from "~/components/use-popover";
 
 /**
- * Share: a pop-up with the members' page for a form, to copy, email or send another way. The
- * link opens only for people who can sign in to the Members area.
+ * Share: a pop-up with a page's link, to copy, email or send another way. A form's link opens only
+ * for people who can sign in to the Members area; a policy's is on the public site.
  */
-export function ShareFormButton({ title, path }: { title: string; path: string }) {
+export function ShareFormButton({ title, path, kind = "form" }: { title: string; path: string; kind?: "form" | "policy" }) {
   const { open, setOpen, box, button } = usePopover<HTMLDivElement>();
   const id = useId();
   // The site's own address is known only in the browser, which may be a test copy.
@@ -23,7 +23,11 @@ export function ShareFormButton({ title, path }: { title: string; path: string }
   }, [open]);
 
   const subject = `Limicon: ${title}`;
-  const body = `Here's the ${title} form in the Limicon Members area:\n\n${url}\n\nSign in with the email address you registered with.`;
+  const name = kind === "form" ? `the ${title} form` : title;
+  const body =
+    kind === "form"
+      ? `Here's ${name} in the Limicon Members area:\n\n${url}\n\nSign in with the email address you registered with.`
+      : `Here's Limicon's ${title}:\n\n${url}`;
   return (
     <div ref={box} className="relative">
       <button
@@ -40,10 +44,10 @@ export function ShareFormButton({ title, path }: { title: string; path: string }
         <div
           id={`${id}-panel`}
           role="group"
-          aria-label={`Share the ${title} form`}
+          aria-label={`Share ${name}`}
           className="absolute right-0 z-20 mt-2 grid w-80 max-w-[calc(100vw-2rem)] gap-3 rounded-lg border border-[#C9DADC] bg-white p-4 text-[#15383F] shadow-lg dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0]"
         >
-          <label htmlFor={`${id}-url`} className="text-sm font-medium">Link to the {title} form</label>
+          <label htmlFor={`${id}-url`} className="text-sm font-medium">Link to {name}</label>
           <input id={`${id}-url`} readOnly value={url} onFocus={(event) => event.currentTarget.select()} className={`${inputClass} text-sm`} />
           <div className="flex flex-wrap gap-2">
             <button
@@ -66,7 +70,9 @@ export function ShareFormButton({ title, path }: { title: string; path: string }
               </button>
             )}
           </div>
-          <p className="text-xs opacity-80">Only people who can sign in to the Members area can open it.</p>
+          <p className="text-xs opacity-80">
+            {kind === "form" ? "Only people who can sign in to the Members area can open it." : "Anyone with the link can open it."}
+          </p>
         </div>
       )}
     </div>

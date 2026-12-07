@@ -10,9 +10,9 @@ import {
   type AddedAnswer,
   type AddedQuestion,
   type AddedSection,
+  type BuilderId,
   type FormAdditions,
 } from "~/lib/form-builder";
-import type { FormId } from "~/lib/form-wording";
 
 /**
  * The questions and sections admins added to a members' form (app/lib/form-builder.ts), placed by
@@ -22,7 +22,7 @@ import type { FormId } from "~/lib/form-wording";
  */
 
 type Context = {
-  formId: FormId;
+  formId: BuilderId;
   additions: FormAdditions;
   saved: AddedAnswer[];
   errors: Record<string, string>;
@@ -49,7 +49,7 @@ export function AddedFormProvider({
   initial = {},
   cards = true,
   children,
-}: Partial<Omit<Context, "formId" | "additions">> & { formId: FormId; additions: FormAdditions; children: React.ReactNode }) {
+}: Partial<Omit<Context, "formId" | "additions">> & { formId: BuilderId; additions: FormAdditions; children: React.ReactNode }) {
   const value = useMemo(() => ({ formId, additions, saved, errors, initial, cards }), [formId, additions, saved, errors, initial, cards]);
   return <AddedContext.Provider value={value}>{children}</AddedContext.Provider>;
 }

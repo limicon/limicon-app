@@ -24,6 +24,15 @@ export function policyPath(slug: string) {
  * number, for a title already used.
  */
 export function policySlug(title: string, attempt = 1) {
+  return titleSlug(title, "policy", attempt);
+}
+
+/**
+ * An address ending from a title: lowercase words joined by hyphens, starting with a letter
+ * (`fallback-` goes first when it wouldn't) and at most 40 characters. `attempt` above 1 adds a
+ * number, for a title already used.
+ */
+export function titleSlug(title: string, fallback: string, attempt = 1) {
   const ending = attempt > 1 ? `-${attempt}` : "";
   const words = title
     .normalize("NFKD")
@@ -31,6 +40,6 @@ export function policySlug(title: string, attempt = 1) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  const base = /^[a-z]/.test(words) ? words : `policy-${words}`;
+  const base = /^[a-z]/.test(words) ? words : `${fallback}-${words}`;
   return base.slice(0, 40 - ending.length).replace(/-+$/, "") + ending;
 }

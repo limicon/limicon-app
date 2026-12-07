@@ -1,8 +1,12 @@
-import { Link } from "react-router";
+import { data, Link, redirect } from "react-router";
 
+import { AddFormDialog } from "~/components/add-form-dialog";
 import { card, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
+import { checkCustomFormDetails, customFormAdminPath, customFormPath } from "~/lib/custom-forms";
+import { addCustomForm, listCustomForms } from "~/lib/custom-forms.server";
+import { countAdditions } from "~/lib/form-builder";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { listFormEdits } from "~/lib/form-wording.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -16,25 +20,60 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const saved = new URL(request.url).searchParams.get("saved");
-  return { forms: await listFormEdits(context.get(servicesContext).db()), saved: isFormId(saved) ? saved : null };
+  const params = new URL(request.url).searchParams;
+  const db = context.get(servicesContext).db();
+  const [forms, custom] = await Promise.all([listFormEdits(db), listCustomForms(db)]);
+  const saved = params.get("saved");
+  const savedTitle = isFormId(saved) ? FORMS[saved].title : (custom.find((form) => form.slug === saved)?.title ?? null);
+  return {
+    forms,
+    custom: custom.map(({ slug, title, intro, additions, updatedAt, updatedBy, responses }) => ({
+      slug,
+      title,
+      intro,
+      ...countAdditions(additions),
+      updatedAt,
+      updatedBy,
+      responses,
+    })),
+    savedTitle,
+    deleted: params.get("deleted"),
+  };
 }
 
-/** The members' forms, each with View, Edit and Share, like the Policies page. */
+/** Adds a form from the Add New Form window, and goes on to its editor to add questions. */
+export async function action({ context, request }: Route.ActionArgs) {
+  const services = context.get(servicesContext);
+  const checked = checkCustomFormDetails(await request.formData());
+  if (!checked.ok) return data({ errors: checked.errors }, { status: 400 });
+  const slug = await addCustomForm(services.db(), checked.value.title, checked.value.intro, services.viewer!.userId);
+  throw redirect(customFormAdminPath(slug));
+}
+
+/** The members' forms, each with View, Edit and Share, like the Policies page, and a window for adding more. */
 export default function AdminForms({ loaderData }: Route.ComponentProps) {
-  const { forms, saved } = loaderData;
+  const { forms, custom, savedTitle, deleted } = loaderData;
   return (
     <>
-      <PageHeading title="Forms">
-        <p>
-          The forms members fill in. View one as members see it, edit it, or share a link to it. In Edit you can
-          reword any question, hide optional ones, and add your own questions and sections, including sections that
-          show only after a particular answer. Changes show on the form straight away, and answers people already
-          gave stay as they were. The registration form is under{" "}
-          <Link to="/admin/settings#tickets" className="underline">Settings</Link>.
-        </p>
-      </PageHeading>
-      {saved && <Notice>{FORMS[saved].title} saved. Members see the changes now.</Notice>}
+      <div className="flex flex-wrap items-start justify-between gap-x-6">
+        <div className="min-w-0 flex-1 basis-80">
+          <PageHeading title="Forms">
+            <p>
+              The forms members fill in. View one as members see it, edit it, or share a link to it. In Edit you can
+              reword any question, hide optional ones, and add your own questions and sections, including sections that
+              show only after a particular answer. Changes show on the form straight away, and answers people already
+              gave stay as they were. Add New Form makes a form of your own questions. The registration form is under{" "}
+              <Link to="/admin/settings#tickets" className="underline">Settings</Link>.
+            </p>
+          </PageHeading>
+        </div>
+        {/* A new key after each add gives the next form an empty window. */}
+        <div className="mb-6">
+          <AddFormDialog key={custom.length} />
+        </div>
+      </div>
+      {savedTitle && <Notice>{savedTitle} saved. Members see the changes now.</Notice>}
+      {deleted && <Notice>{deleted} deleted.</Notice>}
       <ul className="grid gap-3">
         {forms.map(({ id, edited, added, sections, hidden, updatedAt, updatedBy }) => {
           const form = FORMS[id];
@@ -57,6 +96,29 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
             </li>
           );
         })}
+        {custom.map((form) => (
+          <li key={form.slug} className={`${card} flex flex-wrap items-center gap-4`}>
+            <div className="min-w-0 flex-1 basis-64">
+              <h2 className="text-lg font-semibold break-words">
+                <Link to={customFormAdminPath(form.slug, "preview")} className="hover:underline">{form.title}</Link>
+              </h2>
+              {form.intro && <p className="line-clamp-2 text-sm whitespace-pre-line">{form.intro}</p>}
+              <p className="mt-1 text-sm opacity-80">
+                {count(form.added, "question", "questions")}
+                {form.sections > 0 && `, ${count(form.sections, "section", "sections")}`}. Last edited {formatWhen(form.updatedAt)}
+                {form.updatedBy ? ` by ${form.updatedBy}` : ""}.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to={customFormAdminPath(form.slug, "preview")} className={`${secondaryButton} py-2`}>View</Link>
+              <Link to={customFormAdminPath(form.slug)} className={primaryButton}>Edit</Link>
+              <ShareFormButton title={form.title} path={customFormPath(form.slug)} />
+              <Link to={customFormAdminPath(form.slug, "responses")} className={`${secondaryButton} py-2`}>
+                Responses ({form.responses})
+              </Link>
+            </div>
+          </li>
+        ))}
       </ul>
     </>
   );

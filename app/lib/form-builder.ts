@@ -7,6 +7,9 @@
  *
  * Answers to added questions post as `added.<question id>` and are stored on the response as
  * `AddedAnswer`s, with the wording as it was, so they read right after the question changes.
+ *
+ * A form admins make from scratch with Add New Form (app/lib/custom-forms.ts) has no built-in
+ * questions: it is `CUSTOM`, with one slot, `main`, holding all its questions and sections.
  */
 import { EXPERIENCE_OPTIONS, TENSION_OPTIONS } from "~/lib/feedback";
 import { FORMS, type FormId, type Wording } from "~/lib/form-wording";
@@ -22,6 +25,12 @@ import {
   YES_NO_OPTIONS,
 } from "~/lib/incidents";
 import { AI_PERMISSIONS, EXPERIENCE, SESSION_TYPES, THEMES } from "~/lib/session-form";
+
+/** A form made from scratch: only added questions, in the one slot `CUSTOM_SLOT`. */
+export const CUSTOM = "custom";
+export const CUSTOM_SLOT = "main";
+/** A built-in form, or one made from scratch. */
+export type BuilderId = FormId | typeof CUSTOM;
 
 export const ADDED_KINDS = [
   { value: "short", label: "Short answer" },
@@ -160,17 +169,24 @@ export const BUILTIN_CHOICES: Record<FormId, BuiltinChoice[]> = {
 };
 
 /** The form's built-in sections that take additions, in order. */
-export function formSlots(id: FormId) {
+export function formSlots(id: BuilderId): { slot: string; heading: string; showIf?: Condition }[] {
+  if (id === CUSTOM) return [{ slot: CUSTOM_SLOT, heading: "Questions" }];
   return FORMS[id].sections.flatMap((section) => (section.slot ? [{ slot: section.slot, heading: section.heading, showIf: section.showIf }] : []));
 }
 
+/** The built-in questions with choices in this slot; a form made from scratch has none. */
+function builtinChoices(id: BuilderId, slot: string) {
+  return id === CUSTOM ? [] : BUILTIN_CHOICES[id].filter((c) => c.slot === slot);
+}
+
 /** The built-in question whose text has this key hides when admins hid it. */
-const builtinHideKey: Record<FormId, Record<string, string>> = {
+const builtinHideKeys: Record<FormId, Record<string, string>> = {
   "host-session": { experience: "experience.label" },
   "host-feedback": {},
   harvest: {},
   incident: { askedToStop: "askedToStop" },
 };
+const builtinHideKey = (id: BuilderId, field: string) => (id === CUSTOM ? undefined : builtinHideKeys[id][field]);
 
 // --- Which questions a section can depend on ----------------------------------------------------
 
@@ -182,12 +198,12 @@ export type ConditionSource = { field: string; label: string; options: { value: 
  * built-in ones up to that slot, added ones in that slot or earlier, and those in earlier added
  * sections. Hidden built-in questions can't be depended on.
  */
-export function conditionSources(id: FormId, additions: FormAdditions, wording: Wording, slot: string, sectionIndex: number): ConditionSource[] {
+export function conditionSources(id: BuilderId, additions: FormAdditions, wording: Wording, slot: string, sectionIndex: number): ConditionSource[] {
   const sources: ConditionSource[] = [];
   const hidden = new Set(additions.hidden);
   for (const { slot: name } of formSlots(id)) {
-    for (const choice of BUILTIN_CHOICES[id].filter((c) => c.slot === name)) {
-      const hideKey = builtinHideKey[id][choice.field];
+    for (const choice of builtinChoices(id, name)) {
+      const hideKey = builtinHideKey(id, choice.field);
       if (hideKey && hidden.has(hideKey)) continue;
       sources.push({
         field: choice.field,
@@ -218,7 +234,7 @@ export type AdditionErrors = Record<string, string>;
  * choice or section id and the part, such as `<id>.label`, or by `form` for the whole.
  */
 export function checkAdditions(
-  id: FormId,
+  id: BuilderId,
   raw: unknown,
   wording: Wording,
 ): { ok: true; additions: FormAdditions } | { ok: false; input: FormAdditions; errors: AdditionErrors } {
@@ -277,7 +293,7 @@ export function checkAdditions(
  * hidden keys that aren't optional questions. Text is trimmed. Used for both the editor's post
  * and what's stored.
  */
-export function readAdditions(id: FormId, raw: unknown): FormAdditions {
+export function readAdditions(id: BuilderId, raw: unknown): FormAdditions {
   let value = raw;
   if (typeof raw === "string") {
     try {
@@ -338,7 +354,7 @@ export function readAdditions(id: FormId, raw: unknown): FormAdditions {
     });
     if (questions.length || sections.length) slots[slot] = { questions, sections };
   }
-  const hideable = new Set(FORMS[id].sections.flatMap((section) => section.items.filter((item) => item.hideable).map((item) => item.key)));
+  const hideable = new Set(id === CUSTOM ? [] : FORMS[id].sections.flatMap((section) => section.items.filter((item) => item.hideable).map((item) => item.key)));
   const hidden = [...new Set(list(form.hidden).filter((key): key is string => typeof key === "string" && hideable.has(key)))];
   return { hidden, slots };
 }
@@ -382,7 +398,7 @@ export function valuesOf(record: Record<string, string | string[] | null | undef
  * show either. The members' page works this out as people answer, and the server again from what
  * was posted.
  */
-export function visibility(id: FormId, additions: FormAdditions, values: Values): Set<string> {
+export function visibility(id: BuilderId, additions: FormAdditions, values: Values): Set<string> {
   const shown = new Set<string>();
   const answered = new Map<string, string[]>();
   const strings = (name: string) => values.getAll(name).filter((v): v is string => typeof v === "string" && v !== "");
@@ -398,8 +414,8 @@ export function visibility(id: FormId, additions: FormAdditions, values: Values)
     const added = additions.slots[slot];
     if (met(showIf)) {
       shown.add(slot);
-      for (const choice of BUILTIN_CHOICES[id].filter((c) => c.slot === slot)) {
-        const hideKey = builtinHideKey[id][choice.field];
+      for (const choice of builtinChoices(id, slot)) {
+        const hideKey = builtinHideKey(id, choice.field);
         if ((hideKey && hidden.has(hideKey)) || !met(choice.showIf)) continue;
         answered.set(choice.field, strings(choice.field));
       }
@@ -416,7 +432,7 @@ export function visibility(id: FormId, additions: FormAdditions, values: Values)
 }
 
 /** The added questions a member was shown, in order. */
-function shownQuestions(id: FormId, additions: FormAdditions, values: Values): AddedQuestion[] {
+function shownQuestions(id: BuilderId, additions: FormAdditions, values: Values): AddedQuestion[] {
   const shown = visibility(id, additions, values);
   return formSlots(id).flatMap(({ slot }) => {
     const added = additions.slots[slot];
@@ -433,7 +449,7 @@ function shownQuestions(id: FormId, additions: FormAdditions, values: Values): A
  * a `draft`, a required question needs an answer. Errors are keyed by the question's field.
  */
 export function readAddedAnswers(
-  id: FormId,
+  id: BuilderId,
   additions: FormAdditions,
   values: Values,
   options: { draft?: boolean } = {},
