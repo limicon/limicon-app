@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { LONG_MAX, parseIncident } from "./incidents";
+import { LONG_MAX, parseIncident, withTags, type IncidentAnswers } from "./incidents";
 
 const NOW = new Date("2027-03-21T02:00:00Z");
 const ZONE = "America/Toronto";
@@ -94,5 +94,34 @@ describe("parseIncident", () => {
   test("refuses text that's too long, counting a line break once", () => {
     expect(problems({ description: "x".repeat(LONG_MAX + 1) })).toHaveProperty("description");
     expect(problems({ description: `${"x\r\n".repeat(LONG_MAX / 2 - 1)}xx` })).toEqual({});
+  });
+});
+
+describe("withTags", () => {
+  const value = (changes: Record<string, string | string[] | null> = {}) => {
+    const parsed = parseIncident(answers(changes), ZONE, NOW);
+    if (!parsed.ok) throw new Error("Should be valid");
+    return parsed.value;
+  };
+  const lin = { id: "11111111-1111-1111-1111-111111111111", name: "Lin" };
+  const mae = { id: "22222222-2222-2222-2222-222222222222", name: "Mae" };
+  const tags = (others: IncidentAnswers["othersMentions"], witnesses: IncidentAnswers["witnessMentions"] = []) =>
+    ({ affectedMentions: [], othersMentions: others, witnessMentions: witnesses });
+
+  test("a report is private only when the box is ticked", () => {
+    expect(value().private).toBe(false);
+    expect(value({ private: "on" }).private).toBe(true);
+  });
+
+  test("an ordinary report keeps its tags and is hidden from nobody", () => {
+    expect(withTags(value(), tags([lin]))).toMatchObject({ ok: true, value: { othersMentions: [lin], hiddenFrom: [] } });
+  });
+
+  test("a private report is hidden from everyone it tags, each once", () => {
+    expect(withTags(value({ private: "on" }), tags([lin, mae], [lin]))).toMatchObject({ ok: true, value: { hiddenFrom: [lin.id, mae.id] } });
+  });
+
+  test("a private report needs someone tagged", () => {
+    expect(withTags(value({ private: "on" }), tags([]))).toMatchObject({ ok: false, errors: { private: expect.any(String) } });
   });
 });

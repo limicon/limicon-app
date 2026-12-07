@@ -24,6 +24,10 @@ export function MentionTextarea({
   canSendEmpty = false,
   autoFocus,
   className,
+  mentionName = "mention",
+  labelClassName = "sr-only",
+  describedBy,
+  invalid,
 }: {
   name: string;
   id: string;
@@ -40,6 +44,12 @@ export function MentionTextarea({
   canSendEmpty?: boolean;
   autoFocus?: boolean;
   className: string;
+  /** The name each tagged member's id is posted under. */
+  mentionName?: string;
+  /** Shown above the box when given; Community's boxes label it for screen readers only. */
+  labelClassName?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [mentions, setMentions] = useState<Mention[]>(initialMentions);
@@ -80,7 +90,7 @@ export function MentionTextarea({
 
   return (
     <div className="relative min-w-0 flex-1">
-      <label htmlFor={id} className="sr-only">{label}</label>
+      <label htmlFor={id} className={labelClassName}>{label}</label>
       <textarea
         ref={box}
         id={id}
@@ -94,6 +104,8 @@ export function MentionTextarea({
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         className={className}
         onChange={(event) => {
           setValue(event.target.value);
@@ -125,7 +137,7 @@ export function MentionTextarea({
           }
         }}
       />
-      {kept.map((m) => <input key={m.id} type="hidden" name="mention" value={m.id} />)}
+      {kept.map((m) => <input key={m.id} type="hidden" name={mentionName} value={m.id} />)}
       <MentionList id={listId} open={open} suggestions={suggestions} active={active} setActive={setActive} choose={choose} />
     </div>
   );

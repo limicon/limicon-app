@@ -451,10 +451,15 @@ export type Notification = {
   incident: { id: string; addressedByName: string | null; addressedAt: string | null } | null;
 };
 
-/** Both kinds of report are for current admins only, so someone who has left the role stops seeing them. */
+/**
+ * Both kinds of report are for current admins only, so someone who has left the role stops seeing
+ * them. A private incident report is never for anyone it's hidden from.
+ */
 const maySeeNotification = `(n.kind not in ('report', 'incident') or exists (
   select 1 from public.admin_permissions ap where ap.profile_id = n.recipient_id and ap.permission = 'full'
-))`;
+)) and not exists (
+  select 1 from public.incident_reports hi where hi.id = n.incident_id and n.recipient_id = any(hi.hidden_from)
+)`;
 
 /** The member's latest notifications, newest first. */
 export async function listNotifications(sql: Db, userId: string, limit = 50): Promise<Notification[]> {

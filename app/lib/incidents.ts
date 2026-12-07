@@ -5,6 +5,7 @@
  * server and page code.
  */
 import type { AddedAnswer } from "~/lib/form-builder";
+import type { Mention } from "~/lib/mentions";
 import { instantToZoned } from "~/lib/zoned-time";
 
 export type Option = { key: string; label: string };
@@ -117,6 +118,7 @@ export const INCIDENT_QUESTIONS = {
   resolved: "Has it been resolved?",
   preferences: "What would you like to happen next?",
   comments: "Anything else you'd like us to know, ask or do?",
+  private: "Hide this report from the people I've tagged",
 } as const;
 
 export type IncidentAnswers = {
@@ -146,9 +148,43 @@ export type IncidentAnswers = {
   resolved: string;
   preferences: string[];
   comments: string | null;
+  /** The members each names answer tags with "@Name". */
+  affectedMentions: Mention[];
+  othersMentions: Mention[];
+  witnessMentions: Mention[];
+  /** The reporter asked that the report be hidden from everyone they tagged. */
+  private: boolean;
+  /** Who can't see the report: everyone tagged when it's private, else nobody. */
+  hiddenFrom: string[];
   /** Answers to the questions admins added (app/lib/form-builder.ts). */
   added?: AddedAnswer[];
 };
+
+/** The answers where members can be tagged, each with the field its tags are posted as. */
+export const TAG_FIELDS = [
+  { answer: "affectedNames", tags: "affectedMentions" },
+  { answer: "othersNames", tags: "othersMentions" },
+  { answer: "witnesses", tags: "witnessMentions" },
+] as const;
+
+export type IncidentTags = Pick<IncidentAnswers, "affectedMentions" | "othersMentions" | "witnessMentions">;
+
+/**
+ * Adds the members the answers tag, and whom a private report is hidden from. A private report
+ * needs someone tagged, or it would be hidden from nobody while the reporter thinks otherwise.
+ */
+export function withTags(
+  value: IncidentAnswers,
+  tags: IncidentTags,
+): { ok: true; value: IncidentAnswers } | { ok: false; errors: Record<string, string> } {
+  const hiddenFrom = value.private
+    ? [...new Set([...tags.affectedMentions, ...tags.othersMentions, ...tags.witnessMentions].map((m) => m.id))]
+    : [];
+  if (value.private && hiddenFrom.length === 0) {
+    return { ok: false, errors: { private: "Tag the people to hide it from by typing @ and their name above, or untick this box." } };
+  }
+  return { ok: true, value: { ...value, ...tags, hiddenFrom } };
+}
 
 export const SHORT_MAX = 500;
 export const LONG_MAX = 10000;
@@ -258,6 +294,12 @@ export function parseIncident(
     resolved: needOne("resolved", YES_NO_OPTIONS),
     preferences: needMany("preferences", PREFERENCE_OPTIONS),
     comments: text("comments", LONG_MAX),
+    // Who the tags are is checked against the database by the caller, then added with `withTags`.
+    affectedMentions: [],
+    othersMentions: [],
+    witnessMentions: [],
+    private: form.get("private") === "on",
+    hiddenFrom: [],
   };
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
 }

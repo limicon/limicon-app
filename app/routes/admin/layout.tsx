@@ -13,7 +13,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
   const db = services.db();
-  const [openReports, openIncidents] = privileges.has("admin") ? await Promise.all([countOpenReports(db), countOpenIncidents(db)]) : [0, 0];
+  const [openReports, openIncidents] = privileges.has("admin") ? await Promise.all([countOpenReports(db), countOpenIncidents(db, services.viewer!.userId)]) : [0, 0];
   // How many each menu item has to address.
   const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents };
   return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };

@@ -17,10 +17,11 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const db = context.get(servicesContext).db();
+  const services = context.get(servicesContext);
+  const db = services.db();
   const query = new URL(request.url).searchParams;
   const filters = readArchiveFilters(query);
-  const [{ entries, more }, actors] = await Promise.all([listArchive(db, filters), listArchiveActors(db)]);
+  const [{ entries, more }, actors] = await Promise.all([listArchive(db, filters, services.viewer!.userId), listArchiveActors(db)]);
   return { filters, entries, more, actors, kinds: ARCHIVE_KINDS, restored: query.get("restored") };
 }
 

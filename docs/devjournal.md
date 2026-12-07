@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-07 | Lauren (with Opus 5.5) | Incident reports can tag people and be hidden from them
+
+The Incident Report's names answers take `@` tags, which notify nobody. A reporter can tick a box to hide the report from everyone they tagged (`incident_reports.hidden_from`). Anything that shows reports to an admin, the bell and Archive included, must leave out the ones hidden from them. Details: `docs/feature-incident-reports.md`.
+
 ## 2026-12-07 | Lauren (with Opus 5.5) | Admins edit the members' forms from a Forms page
 
 Admin → Forms lets admins reword, hide optional questions, and add questions and sections that show after chosen answers. Built-in questions stay in code; added answers keep their wording in `added_answers`. A new built-in question needs its text in `app/lib/form-wording.ts` (`optional` if hideable). Details: `docs/feature-admin-console.md`.

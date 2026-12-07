@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton } from "~/components/admin-ui";
+import { MentionPieces } from "~/components/mention-text";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
 import { checkAddressed, HOW_ADDRESSED_MAX } from "~/lib/community";
@@ -31,7 +33,8 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
-  return { incidents: await listIncidents(context.get(servicesContext).db()) };
+  const services = context.get(servicesContext);
+  return { incidents: await listIncidents(services.db(), services.viewer!.userId) };
 }
 
 /** Marks an incident report addressed by the signed-in admin, with how. */
@@ -76,7 +79,9 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
           <a href="/conduct" target="_blank" rel="noopener" className="underline">
             Code of Conduct<span className="sr-only"> (opens in a new tab)</span>
           </a>
-          . Only admins can see this page. Before contacting anyone, check what the reporter would like to happen next.
+          . Only admins can see this page. A reporter can hide a report from the people they tagged, so an admin tagged in
+          it won't see it here, on the bell or in the Archive. Before contacting anyone, check what the reporter would like
+          to happen next.
         </p>
       </PageHeading>
       {actionData?.ok && <Notice>Marked as addressed, and added to the record.</Notice>}
@@ -94,6 +99,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
                   <Reporter incident={incident} /> sent this report{" "}
                   <span className="text-sm opacity-80">on {stamp(incident.createdAt)}</span>
                 </p>
+                <Hidden incident={incident} />
                 <Answers incident={incident} />
                 <Form method="post" className="mt-6 grid gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
                   <input type="hidden" name="incidentId" value={incident.id} />
@@ -132,6 +138,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
                   <span className="text-sm opacity-80">on {stamp(incident.createdAt)}</span>{" "}
                   <Badge tone="green">Addressed</Badge>
                 </p>
+                <Hidden incident={incident} />
                 <p className="mt-2 text-sm">
                   Addressed by <span className="font-semibold">{incident.addressedByName}</span> on {stamp(incident.addressedAt!)}
                 </p>
@@ -158,6 +165,18 @@ function Reporter({ incident }: { incident: Incident }) {
   );
 }
 
+/** Who a private report is hidden from, by the names they were tagged with. */
+function Hidden({ incident: i }: { incident: Incident }) {
+  if (!i.private) return null;
+  const tagged = [...i.affectedMentions, ...i.othersMentions, ...i.witnessMentions];
+  const names = i.hiddenFrom.map((id) => tagged.find((m) => m.id === id)?.name ?? "A member");
+  return (
+    <p className="mt-2 text-sm">
+      <Badge tone="amber">Private</Badge> Hidden from {names.join(", ")}. Don't share it with them.
+    </p>
+  );
+}
+
 /** Every question with its answer, what the reporter wants first. Unanswered ones are left out. */
 function Answers({ incident: i }: { incident: Incident }) {
   const list = (options: readonly Option[], keys: string[], other: string | null = null) =>
@@ -165,7 +184,8 @@ function Answers({ incident: i }: { incident: Incident }) {
   const one = (options: readonly Option[], key: string | null) => key && optionLabel(options, key);
   const contact =
     i.contactBy === "phone" ? `Phone: ${i.phone}` : i.contactBy === "email" && i.reporterEmail ? `Email: ${i.reporterEmail}` : optionLabel(CONTACT_OPTIONS, i.contactBy);
-  const rows: [string, string | string[] | null][] = [
+  const tagged = (body: string | null, mentions: Incident["affectedMentions"]) => body && <MentionPieces body={body} mentions={mentions} />;
+  const rows: [string, ReactNode | string[]][] = [
     [Q.preferences, list(PREFERENCE_OPTIONS, i.preferences)],
     [Q.contactBy, i.contactBy !== "email" && i.reporterEmail ? [contact, `Account email: ${i.reporterEmail}`] : contact],
     [Q.types, list(TYPE_OPTIONS, i.types, i.typesOther)],
@@ -173,11 +193,11 @@ function Answers({ incident: i }: { incident: Incident }) {
     [Q.place, i.place === "other" ? `Other: ${i.placeOther}` : optionLabel(PLACE_OPTIONS, i.place)],
     [Q.placeDetails, i.placeDetails],
     [Q.affected, optionLabel(AFFECTED_OPTIONS, i.affected)],
-    [Q.affectedNames, i.affectedNames],
+    [Q.affectedNames, tagged(i.affectedNames, i.affectedMentions)],
     [Q.affectedRoles, list(ROLE_OPTIONS, i.affectedRoles)],
-    [Q.othersNames, i.othersNames],
+    [Q.othersNames, tagged(i.othersNames, i.othersMentions)],
     [Q.othersRoles, list(OTHERS_ROLE_OPTIONS, i.othersRoles)],
-    [Q.witnesses, i.witnesses],
+    [Q.witnesses, tagged(i.witnesses, i.witnessMentions)],
     [Q.description, i.description],
     [Q.leadUp, i.leadUp],
     [Q.askedToStop, one(STOP_OPTIONS, i.askedToStop)],
@@ -192,11 +212,11 @@ function Answers({ incident: i }: { incident: Incident }) {
   return (
     <dl className="mt-4 grid gap-3">
       {rows.map(([label, answer], index) =>
-        answer && answer.length > 0 ? (
+        answer && (!Array.isArray(answer) || answer.length > 0) ? (
           <div key={`${index}-${label}`}>
             <dt className="text-sm font-semibold">{label}</dt>
-            {(Array.isArray(answer) ? answer : [answer]).map((line) => (
-              <dd key={line} className="mt-0.5 max-w-[75ch] break-words whitespace-pre-line">{line}</dd>
+            {(Array.isArray(answer) ? answer : [answer]).map((line, n) => (
+              <dd key={n} className="mt-0.5 max-w-[75ch] break-words whitespace-pre-line">{line}</dd>
             ))}
           </div>
         ) : null,

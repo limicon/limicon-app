@@ -226,15 +226,20 @@ type LogRow = {
 
 const verb = { insert: "Added", update: "Updated", delete: "Deleted" } as const;
 
-/** A page of the archive, newest first, with whether there's another page. */
-export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries: ArchiveEntry[]; more: boolean }> {
+/**
+ * A page of the archive as `viewer`, an admin, may see it, newest first, with whether there's
+ * another page. A private incident report is left out for everyone it's hidden from.
+ */
+export async function listArchive(sql: Db, f: ArchiveFilters, viewer: string): Promise<{ entries: ArchiveEntry[]; more: boolean }> {
   const shown = f.kind ? [f.kind] : Object.keys(KINDS).filter((t) => !QUIET.has(t));
   const deletable = shown.filter((t) => !REPLACED.has(t));
+  const visible = sql`not (table_name = 'incident_reports' and coalesce(new_row, old_row)->'hidden_from' @> jsonb_build_array(${viewer}::text))`;
   const txids = await sql<{ txid: string }[]>`
     select txid from public.change_log
     where table_name = any(${shown})
       ${f.show === "deleted" ? sql`and action = 'delete' and table_name = any(${deletable})` : sql``}
       ${f.actor ? sql`and actor_id = ${f.actor}` : sql``}
+      and ${visible}
     group by txid
     order by max(at) desc, txid desc
     limit ${ARCHIVE_PER_PAGE + 1} offset ${(f.page - 1) * ARCHIVE_PER_PAGE}
@@ -251,7 +256,7 @@ export async function listArchive(sql: Db, f: ArchiveFilters): Promise<{ entries
     from public.change_log c
     left join public.profiles a on a.id = c.actor_id left join auth.users au on au.id = a.id
     left join public.profiles r on r.id = c.restored_by left join auth.users ru on ru.id = r.id
-    where c.txid = any(${ids}::bigint[])
+    where c.txid = any(${ids}::bigint[]) and ${visible}
     order by c.id
   `;
 

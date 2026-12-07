@@ -292,6 +292,12 @@ export const FORMS: Record<FormId, FormInfo> = {
         items: [
           item("people.heading", "Section heading", "People involved"),
           item("people.intro", "Paragraph", "If you don't know someone's name, describe them in a way that helps us know who you mean.", true),
+          item(
+            "people.tags",
+            "Paragraph",
+            "To tag a member, type @ and start their name, then choose them from the list. Tags show the admins exactly who you mean. Nobody is told they were tagged.",
+            true,
+          ),
           item("affected", "Question", INCIDENT_QUESTIONS.affected),
           ...choices("affected", AFFECTED_OPTIONS),
           optional(item("affectedNames", "Question", INCIDENT_QUESTIONS.affectedNames)),
@@ -301,6 +307,13 @@ export const FORMS: Record<FormId, FormInfo> = {
           optional(item("othersNames", "Question", INCIDENT_QUESTIONS.othersNames)),
           item("othersRoles", "Question", INCIDENT_QUESTIONS.othersRoles),
           optional(item("witnesses", "Question", INCIDENT_QUESTIONS.witnesses)),
+          item("private", "Question", INCIDENT_QUESTIONS.private),
+          item(
+            "private.help",
+            "Hint",
+            "Every admin can read your report unless you tick this. If you do, the admins you tagged above won't see it or be told about it, and the other admins will. Tag everyone it should be hidden from.",
+            true,
+          ),
         ],
       },
       {

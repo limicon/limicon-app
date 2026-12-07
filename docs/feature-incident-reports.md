@@ -10,6 +10,7 @@ Members tell the Organizing Team when someone was hurt or felt unsafe, property 
 - The questions follow the West Suburban Homeschool Nature Group's [incident report](https://www.wshng.org/contact/incident-report), adapted to Limicon: following up, when and where, the kind of incident, the people involved, what happened and what happens next. Questions about children, guardians and supervision are about hosts, participants and witnesses here.
 - The app knows who is reporting, so the form doesn't ask for a name or email, and reports can't be anonymous to admins. Reporters can ask that the people involved not be told who reported it.
 - The kinds of incident are the Code of Conduct's examples, then conflict, injury, property damage and Other. They're in `app/lib/incidents.ts`, so **editing the Code of Conduct in the console doesn't change them**.
+- In the three names answers (harmed or affected, others involved, and who was hosting or saw it), typing `@` suggests members to tag, as in Community. Tags tell admins exactly who was meant, link to their profiles in the console, and **notify nobody**. Only current members whose `@Name` is still in the answer are kept.
 - The role questions ask what each person was doing **at the time**, since everyone is a member and any member can host. Host and participant apply to the session or gathering where it happened, so they aren't offered for something in Community, Updates or a private chat (`rolesAt`).
 - The date can't be in the future where the reporter is. The time is optional and kept with their time zone.
 - Text over its limit is refused, not cut. Members can't save a draft, attach files, or see, edit or delete a report they sent. The form asks for screenshots to be emailed to team@limicon.org, and says who can see them there and that admins can't see private chats ([`feature-community.md`](feature-community.md#chats)). The confirmation gives that address again, for screenshots and changes. Emailed screenshots stay in the inbox, apart from the report.
@@ -22,10 +23,14 @@ Every other active admin gets a notification on the bell. It names the reporter,
 
 Admins read reports at `/admin/incidents` (**Incident reports**), whose menu item says how many are left to address. What the reporter wants comes first. An admin writes how it was addressed, ticks "This has been addressed" and saves. The first to do so is recorded, and nobody can change it in the app.
 
-**Every admin sees every report, including one about them**, and the form says so.
+## Who can see a report
+
+Every admin sees every report unless the reporter ticks **Hide this report from the people I've tagged**, at the end of People involved. A private report is then hidden from everyone tagged in it: those admins don't get the bell notification, and don't see it at `/admin/incidents`, in its count, or in the Archive. They can't mark it addressed. Every other admin sees it as usual, with a **Private** badge naming who it's hidden from. The box needs at least one tag, so a reporter can't think a report is hidden when it isn't. The form's "Who sees this" note says so.
+
+A report can't become private after it's sent, and nothing stops a reporter from tagging every admin.
 
 ## Data
 
-`incident_reports` has one row per report, with the names and the reporter's email copied in, so it stays whole if an account is deleted. `change_log` keeps new reports and changes in full, so the admins' Archive has them too. `app/lib/incidents.server.ts` reads and writes the table; its callers check who may. `notifications.incident_id` links each notification to its report.
+`incident_reports` has one row per report, with the names and the reporter's email copied in, so it stays whole if an account is deleted. `affected_mentions`, `others_mentions` and `witness_mentions` keep each names answer's tags, `private` the box, and `hidden_from` everyone tagged when it's ticked. Every read in `app/lib/incidents.server.ts`, the bell's query in `community.server.ts` and `listArchive` take the admin reading and leave out reports hidden from them. `change_log` keeps new reports and changes in full, so the admins' Archive has them too. `app/lib/incidents.server.ts` reads and writes the table; its callers check who may. `notifications.incident_id` links each notification to its report.
 
-The migration, `20261130220000_incident_reports.sql`, must run after `20261130010000_community_reports.sql`, because both set the kinds of notification allowed.
+The migration, `20261130220000_incident_reports.sql`, must run after `20261130010000_community_reports.sql`, because both set the kinds of notification allowed. `20261207140000_incident_privacy.sql` adds the tags and privacy.

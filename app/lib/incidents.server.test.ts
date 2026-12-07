@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 
+import { listArchive, readArchiveFilters } from "./change-log.server";
 import { countUnseenNotifications, listNotifications } from "./community.server";
 import type { Db } from "./db.server";
-import type { IncidentAnswers } from "./incidents";
-import { addressIncident, countOpenIncidents, listIncidents, submitIncident } from "./incidents.server";
+import { withTags, type IncidentAnswers } from "./incidents";
+import { addressIncident, countOpenIncidents, listIncidents, readIncidentTags, submitIncident } from "./incidents.server";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -46,9 +47,17 @@ const answers: IncidentAnswers = {
   resolved: "no",
   preferences: ["talk_first", "unnamed"],
   comments: null,
+  affectedMentions: [],
+  othersMentions: [],
+  witnessMentions: [],
+  private: false,
+  hiddenFrom: [],
 };
 
-const find = async (tx: Db, id: string) => (await listIncidents(tx)).find((incident) => incident.id === id);
+/** An admin no report is hidden from. */
+const VIEWER = crypto.randomUUID();
+
+const find = async (tx: Db, id: string) => (await listIncidents(tx, VIEWER)).find((incident) => incident.id === id);
 
 describe("incident reports", () => {
   test("a report keeps every answer and notifies only other active admins, without its answers", async () => {
@@ -58,10 +67,10 @@ describe("incident reports", () => {
       const lin = await account(tx, "Lin", true);
       const mae = await account(tx, "Mae", true);
       await tx`update public.profiles set deactivated_at = now() where id = ${mae.id}`;
-      const before = await countOpenIncidents(tx);
+      const before = await countOpenIncidents(tx, VIEWER);
 
       const id = await submitIncident(tx, alan.id, answers);
-      expect(await countOpenIncidents(tx)).toBe(before + 1);
+      expect(await countOpenIncidents(tx, VIEWER)).toBe(before + 1);
       expect(await find(tx, id)).toMatchObject({ ...answers, reporterId: alan.id, reporterName: "Alan", reporterEmail: alan.email, addressedAt: null });
 
       expect(await listNotifications(tx, lin.id)).toMatchObject([
@@ -107,6 +116,54 @@ describe("incident reports", () => {
       expect(await find(tx, id)).toMatchObject({
         ...answers, reporterId: null, reporterName: "Alan", reporterEmail: alan.email, addressedByName: "Mae", howAddressed: "Spoke with everyone",
       });
+    });
+  });
+
+  test("tags are the members named with @ who are still in the answer", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const lin = await account(tx, "Lin", true);
+      const mae = await account(tx, "Mae", true);
+      const form = new FormData();
+      for (const id of [lin.id, mae.id, "not-an-id"]) form.append("othersNamesMention", id);
+      form.append("witnessesMention", mae.id);
+      const value = { ...answers, othersNames: "@Lin and a stranger", witnesses: "Nobody" };
+      expect(await readIncidentTags(tx, value, form)).toEqual({
+        affectedMentions: [],
+        othersMentions: [{ id: lin.id, name: "Lin" }],
+        witnessMentions: [],
+      });
+    });
+  });
+
+  test("a private report is hidden from the admins it tags, everywhere they'd see it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const alan = await account(tx, "Alan");
+      const lin = await account(tx, "Lin", true);
+      const mae = await account(tx, "Mae", true);
+      await tx`select set_config('app.actor', ${alan.id}, true)`;
+      const tagged = withTags({ ...answers, othersNames: "@Lin", private: true }, {
+        affectedMentions: [], othersMentions: [{ id: lin.id, name: "Lin" }], witnessMentions: [],
+      });
+      if (!tagged.ok) throw new Error("Should be valid");
+      const id = await submitIncident(tx, alan.id, tagged.value);
+
+      const before = await countOpenIncidents(tx, lin.id);
+      expect((await listIncidents(tx, lin.id)).some((i) => i.id === id)).toBe(false);
+      expect(await listNotifications(tx, lin.id)).toEqual([]);
+      expect(await addressIncident(tx, { incidentId: id, adminId: lin.id, how: "Myself" })).toBe(false);
+      const archive = async (viewer: string) =>
+        (await listArchive(tx, readArchiveFilters(new URLSearchParams({ kind: "incident_reports", actor: alan.id })), viewer)).entries.length;
+      expect(await archive(lin.id)).toBe(0);
+
+      // Every other admin sees it as usual.
+      expect(await listIncidents(tx, mae.id)).toContainEqual(
+        expect.objectContaining({ id, private: true, hiddenFrom: [lin.id], othersMentions: [{ id: lin.id, name: "Lin" }] }),
+      );
+      expect(await countOpenIncidents(tx, mae.id)).toBe(before + 1);
+      expect(await listNotifications(tx, mae.id)).toMatchObject([{ kind: "incident", incident: { id } }]);
+      expect(await archive(mae.id)).toBe(1);
+      expect(await addressIncident(tx, { incidentId: id, adminId: mae.id, how: "Spoke with Alan" })).toBe(true);
+      expect(await archive(lin.id)).toBe(0);
     });
   });
 });

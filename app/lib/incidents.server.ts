@@ -1,11 +1,28 @@
 /**
  * Incident reports (docs/feature-incident-reports.md). Any member sends one; only admins read and
- * address them, which callers check.
+ * address them, which callers check. A private report is hidden from everyone it tags, so every
+ * read here takes the admin reading it.
  */
-import { holdsAdminRole } from "~/lib/community.server";
+import { holdsAdminRole, resolveMentions } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers } from "~/lib/form-builder";
-import type { IncidentAnswers } from "~/lib/incidents";
+import { TAG_FIELDS, type IncidentAnswers, type IncidentTags } from "~/lib/incidents";
+import type { Mention } from "~/lib/mentions";
+
+/**
+ * The members each names answer tags: the ids the form posted as `<answer>Mention`, kept only for
+ * current members whose "@Name" is still in that answer.
+ */
+export async function readIncidentTags(sql: Db, value: IncidentAnswers, form: FormData): Promise<IncidentTags> {
+  const tags = await Promise.all(
+    TAG_FIELDS.map(({ answer }) => {
+      const text = value[answer];
+      return text ? resolveMentions(sql, text, form.getAll(`${answer}Mention`).map(String), false) : Promise.resolve([] as Mention[]);
+    }),
+  );
+  return Object.fromEntries(TAG_FIELDS.map(({ tags: field }, i) => [field, tags[i]!])) as IncidentTags;
+}
+
 
 /** A person's name for the record, or their email when they haven't given one. */
 const recordName = (profile: string, user: string) =>
@@ -22,7 +39,8 @@ export async function submitIncident(sql: Db, reporterId: string, v: IncidentAns
         reporter_id, reporter_name, reporter_email, contact_by, phone, occurred_on, occurred_time, occurred_zone,
         place, place_other, place_details, types, types_other, affected, affected_roles, affected_names,
         others_roles, others_names, witnesses, description, lead_up, asked_to_stop, action_taken, evidence,
-        resolution_attempted, resolved, preferences, comments, added_answers
+        resolution_attempted, resolved, preferences, comments, added_answers,
+        affected_mentions, others_mentions, witness_mentions, private, hidden_from
       )
       select p.id, ${tx.unsafe(recordName("p", "u"))}, u.email, ${v.contactBy}, ${v.phone},
              ${v.occurredOn}::text::date, ${v.occurredTime}::text::time, ${v.occurredZone},
@@ -30,7 +48,9 @@ export async function submitIncident(sql: Db, reporterId: string, v: IncidentAns
              ${v.affected}, ${v.affectedRoles}::text[], ${v.affectedNames},
              ${v.othersRoles}::text[], ${v.othersNames}, ${v.witnesses}, ${v.description}, ${v.leadUp},
              ${v.askedToStop}, ${v.actionTaken}, ${v.evidence}, ${v.resolutionAttempted}, ${v.resolved},
-             ${v.preferences}::text[], ${v.comments}, ${tx.json((v.added ?? []) as never)}
+             ${v.preferences}::text[], ${v.comments}, ${tx.json((v.added ?? []) as never)},
+             ${tx.json(v.affectedMentions as never)}, ${tx.json(v.othersMentions as never)}, ${tx.json(v.witnessMentions as never)},
+             ${v.private}, ${v.hiddenFrom}::uuid[]
       from public.profiles p join auth.users u on u.id = p.id
       where p.id = ${reporterId}
       returning id
@@ -41,6 +61,7 @@ export async function submitIncident(sql: Db, reporterId: string, v: IncidentAns
       select p.id, ${reporterId}, 'incident', ${report.id}
       from public.profiles p
       where p.id <> ${reporterId} and p.deactivated_at is null and ${tx.unsafe(holdsAdminRole("p"))}
+        and not (p.id = any(${v.hiddenFrom}::uuid[]))
     `;
     return report.id;
   }) as Promise<string>;
@@ -58,8 +79,8 @@ export type Incident = IncidentAnswers & {
   howAddressed: string | null;
 };
 
-/** Every incident report ever made, newest first. */
-export async function listIncidents(sql: Db): Promise<Incident[]> {
+/** Every incident report `viewer` may read, newest first. */
+export async function listIncidents(sql: Db, viewer: string): Promise<Incident[]> {
   const rows = await sql<Incident[]>`
     select id, reporter_id as "reporterId", reporter_name as "reporterName", reporter_email as "reporterEmail",
            contact_by as "contactBy", phone,
@@ -70,28 +91,35 @@ export async function listIncidents(sql: Db): Promise<Incident[]> {
            witnesses, description, lead_up as "leadUp", asked_to_stop as "askedToStop",
            action_taken as "actionTaken", evidence, resolution_attempted as "resolutionAttempted", resolved,
            preferences, comments, added_answers as added, created_at as "createdAt", addressed_at as "addressedAt",
-           addressed_by_name as "addressedByName", how_addressed as "howAddressed"
-    from public.incident_reports
+           addressed_by_name as "addressedByName", how_addressed as "howAddressed",
+           affected_mentions as "affectedMentions", others_mentions as "othersMentions",
+           witness_mentions as "witnessMentions", private, hidden_from::text[] as "hiddenFrom"
+    from public.incident_reports i
+    where not (${viewer}::uuid = any(i.hidden_from))
     order by created_at desc, id
   `;
   return rows.map((row) => ({ ...row, added: storedAnswers(row.added) }));
 }
 
-/** How many incident reports nobody has addressed yet. */
-export async function countOpenIncidents(sql: Db): Promise<number> {
+/** How many incident reports `viewer` may read that nobody has addressed yet. */
+export async function countOpenIncidents(sql: Db, viewer: string): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
-    select count(*)::int as count from public.incident_reports where addressed_at is null
+    select count(*)::int as count from public.incident_reports i where addressed_at is null and not (${viewer}::uuid = any(i.hidden_from))
   `;
   return row!.count;
 }
 
-/** Checks a report off. Returns false when it isn't there or another admin already addressed it. */
+/**
+ * Checks a report off. Returns false when it isn't there, is hidden from the admin, or another
+ * admin already addressed it.
+ */
 export async function addressIncident(sql: Db, args: { incidentId: string; adminId: string; how: string }): Promise<boolean> {
   const rows = await sql`
     update public.incident_reports i
     set addressed_at = now(), addressed_by = a.id, addressed_by_name = ${sql.unsafe(recordName("a", "au"))}, how_addressed = ${args.how}
     from public.profiles a join auth.users au on au.id = a.id
     where i.id = ${args.incidentId} and i.addressed_at is null and a.id = ${args.adminId}
+      and not (a.id = any(i.hidden_from))
     returning i.id
   `;
   return rows.length > 0;

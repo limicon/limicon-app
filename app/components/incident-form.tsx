@@ -3,6 +3,7 @@ import { Form, useNavigation } from "react-router";
 
 import { AddedFormProvider, AddedQuestions, AddedSections, useShown } from "~/components/added-questions";
 import { card, inputClass, primaryButton } from "~/components/admin-ui";
+import { MentionTextarea } from "~/components/mention-textarea";
 import { RichText } from "~/components/rich-text";
 import { CodeOfConduct } from "~/content/policies";
 import type { FormAdditions } from "~/lib/form-builder";
@@ -78,8 +79,9 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
         <p className="whitespace-pre-line">{w.factual}</p>
         <p>
           <strong>Who sees this:</strong> your name, email address and answers go to everyone who holds Limicon's Admin
-          role. If your report is about one of them, they can read it too. Reports are kept as a lasting record, and
-          personal information is handled under the{" "}
+          role. If your report is about an admin, tag them with @ under People involved and tick{" "}
+          <q>{w.private}</q>, and they won't see it. Reports are kept as a lasting record, and personal information is
+          handled under the{" "}
           <a href="/privacy" target="_blank" rel="noopener" className="underline">
             Privacy Policy<span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -152,12 +154,14 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
 
         <Heading>{w["people.heading"]}</Heading>
         <p className="max-w-[68ch] whitespace-pre-line">{w["people.intro"]}</p>
+        <p className="max-w-[68ch] whitespace-pre-line">{w["people.tags"]}</p>
         <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required />
-        {shown("affectedNames") && <ShortText name="affectedNames" label={w.affectedNames!} max={SHORT_MAX} errors={errors} />}
+        {shown("affectedNames") && <NamesText name="affectedNames" label={w.affectedNames!} errors={errors} />}
         <Choices name="affectedRoles" legend={w.affectedRoles!} help={w["roles.help"]} options={relabel(rolesAt(ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
-        {shown("othersNames") && <ShortText name="othersNames" label={w.othersNames!} max={SHORT_MAX} errors={errors} />}
+        {shown("othersNames") && <NamesText name="othersNames" label={w.othersNames!} errors={errors} />}
         <Choices name="othersRoles" legend={w.othersRoles!} help={w["roles.help"]} options={relabel(rolesAt(OTHERS_ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
-        {shown("witnesses") && <ShortText name="witnesses" label={w.witnesses!} max={SHORT_MAX} errors={errors} />}
+        {shown("witnesses") && <NamesText name="witnesses" label={w.witnesses!} errors={errors} />}
+        <Checkbox name="private" label={w.private!} help={w["private.help"]} errors={errors} />
         <AddedQuestions slot="people" />
         <AddedSections slot="people" />
 
@@ -285,6 +289,46 @@ function Choices({ legend, options, multiple = false, other = false, onChange, .
         <Problem {...question} />
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * Names, where typing "@" suggests members to tag. Each tag's id is posted as `<name>Mention`;
+ * tags notify nobody.
+ */
+function NamesText({ label, ...question }: Question & { label: string }) {
+  const { name, errors } = question;
+  return (
+    <div className={`${card} grid gap-2`}>
+      <MentionTextarea
+        name={name}
+        id={name}
+        label={label}
+        labelClassName="mb-2 block font-medium"
+        mentionName={`${name}Mention`}
+        canMentionEveryone={false}
+        rows={2}
+        maxLength={SHORT_MAX}
+        describedBy={describe(question)}
+        invalid={Boolean(errors[name])}
+        className={inputClass}
+      />
+      <Problem {...question} />
+    </div>
+  );
+}
+
+function Checkbox({ label, ...question }: Question & { label: string }) {
+  const { name } = question;
+  return (
+    <div className={`${card} grid gap-2`}>
+      <label className="flex items-start gap-3 font-medium">
+        <input type="checkbox" name={name} aria-describedby={describe(question)} className="mt-1 size-4 shrink-0" />
+        <span>{label}</span>
+      </label>
+      <Help {...question} />
+      <Problem {...question} />
+    </div>
   );
 }
 

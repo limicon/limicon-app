@@ -7,8 +7,8 @@ import { servicesContext } from "~/context";
 import { zoneName } from "~/lib/format-time";
 import { readAddedAnswers } from "~/lib/form-builder";
 import { getMemberForm } from "~/lib/form-wording.server";
-import { parseIncident } from "~/lib/incidents";
-import { submitIncident } from "~/lib/incidents.server";
+import { parseIncident, withTags } from "~/lib/incidents";
+import { readIncidentTags, submitIncident } from "~/lib/incidents.server";
 import { getSiteDocument, lastUpdatedLabel } from "~/lib/site-documents.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import { instantToZoned } from "~/lib/zoned-time";
@@ -47,9 +47,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { zone } = await getViewerZone(db, userId, request.headers.get("Cookie"));
   const form = await request.formData();
   const parsed = parseIncident(form, zone);
+  const tagged = parsed.ok ? withTags(parsed.value, await readIncidentTags(db, parsed.value, form)) : parsed;
   const added = readAddedAnswers("incident", (await getMemberForm(db, "incident")).additions, form);
-  if (!parsed.ok || Object.keys(added.errors).length) return { errors: { ...(parsed.ok ? {} : parsed.errors), ...added.errors } };
-  await submitIncident(db, userId, { ...parsed.value, added: added.answers });
+  if (!tagged.ok || Object.keys(added.errors).length) return { errors: { ...(tagged.ok ? {} : tagged.errors), ...added.errors } };
+  await submitIncident(db, userId, { ...tagged.value, added: added.answers });
   throw redirect("/members/incident?sent=1");
 }
 
@@ -72,7 +73,7 @@ function Sent() {
   return (
     <section className={`${card} mt-6 grid gap-3`}>
       <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">Thank you. Your report was sent.</h2>
-      <p>Limicon's admins can now read it. Your account helps us keep Limicon welcoming and safe.</p>
+      <p>Limicon's admins can now read it, except anyone you asked us to hide it from. Your account helps us keep Limicon welcoming and safe.</p>
       <p>To send screenshots, or to add or correct something, email {teamLink} and say it's about your incident report.</p>
       <p><Link to="/members" className="underline">Back to Home</Link></p>
     </section>

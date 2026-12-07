@@ -12,6 +12,9 @@ import { createTemplate, deleteComment, deleteTemplate, editComment, updateTempl
 // Runs against the local Supabase database from `npm run db:start`.
 const { sql, inRolledBackTransaction } = connectTestDb();
 
+/** An admin no incident report is hidden from. */
+const VIEWER = crypto.randomUUID();
+
 async function person(tx: Db, first: string) {
   const [user] = await tx<{ id: string }[]>`
     insert into auth.users (id, email, aud, role, raw_user_meta_data)
@@ -35,7 +38,7 @@ describe("the archive", () => {
       await tx`update public.sessions set title = 'Soil, seeds and stories' where id = ${session!.id}`;
       await tx`delete from public.sessions where id = ${session!.id}`;
 
-      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ kind: "sessions", actor: ada })));
+      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ kind: "sessions", actor: ada })), VIEWER);
       const lines = entries.flatMap((e) => e.lines);
       expect(entries[0]!.actor).toBe("Ada");
       const deleted = lines.find((l) => l.action === "delete")!;
@@ -85,7 +88,7 @@ describe("the archive", () => {
       await tx`delete from public.sessions where id = ${second}`;
       expect((await everything()).flat()).toEqual([]);
 
-      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ show: "deleted", kind: "sessions", actor: ada })));
+      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ show: "deleted", kind: "sessions", actor: ada })), VIEWER);
       const deleted = entries.flatMap((e) => e.lines).find((l) => l.action === "delete")!;
       expect(deleted).toMatchObject({ what: "Deleted 2 sessions", label: "Soil, Seeds", restorable: true });
 
@@ -145,7 +148,7 @@ describe("Updates templates", () => {
       const name = `Weekly ${crypto.randomUUID()}`;
       const id = (await createTemplate(tx, { userId: ada, name, title: "One", body: plainToRichText("First") }))!;
       await updateTemplate(tx, id, { userId: ada, isAdmin: false, title: "Two", body: plainToRichText("Second") });
-      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ kind: "update_templates", actor: ada })));
+      const { entries } = await listArchive(tx, readArchiveFilters(new URLSearchParams({ kind: "update_templates", actor: ada })), VIEWER);
       const lines = entries.flatMap((e) => e.lines);
       // Everything in this test is one transaction, so its new account is in the same entry.
       const line = (what: string) => lines.find((l) => l.what === what);
@@ -159,7 +162,7 @@ describe("Updates templates", () => {
 
 describe("what members write", () => {
   const archive = async (tx: Db, query: Record<string, string>) =>
-    (await listArchive(tx, readArchiveFilters(new URLSearchParams(query)))).entries.flatMap((e) => e.lines);
+    (await listArchive(tx, readArchiveFilters(new URLSearchParams(query)), VIEWER)).entries.flatMap((e) => e.lines);
 
   test("a deleted Community post keeps its words, its edits, and everyone's comments on it", async () => {
     await inRolledBackTransaction(async (tx) => {
