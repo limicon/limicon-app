@@ -1,0 +1,151 @@
+import { describe, expect, test } from "vitest";
+
+import {
+  checkAdditions,
+  conditionSources,
+  readAddedAnswers,
+  readAdditions,
+  valuesOf,
+  visibility,
+  type AddedQuestion,
+  type FormAdditions,
+} from "./form-builder";
+import { wordingFor } from "./form-wording";
+
+const question = (id: string, change: Partial<AddedQuestion> = {}): AddedQuestion => ({
+  id,
+  kind: "short",
+  label: `Question ${id}`,
+  help: "",
+  required: false,
+  options: [],
+  ...change,
+});
+
+const pick = (id: string, change: Partial<AddedQuestion> = {}) =>
+  question(id, {
+    kind: "one",
+    options: [
+      { key: `${id}yes`, label: "Yes" },
+      { key: `${id}no`, label: "No" },
+    ],
+    ...change,
+  });
+
+/** Posted form values, as FormData would give them. */
+const posted = (values: Record<string, string | string[]>) => valuesOf(values);
+
+describe("reading additions", () => {
+  test("keeps only their shape: known slots, valid ids, and hidden keys of optional questions", () => {
+    const read = readAdditions(
+      "harvest",
+      JSON.stringify({
+        hidden: ["takeaway", "intro", "nonsense"],
+        slots: {
+          harvest: { questions: [question("aaaaaa1"), { id: "BAD id", kind: "short", label: "x" }, { id: "bbbbbb1", kind: "essay" }] },
+          tension: { questions: [question("cccccc1")] },
+        },
+      }),
+    );
+    expect(read.hidden).toEqual(["takeaway"]);
+    expect(Object.keys(read.slots)).toEqual(["harvest"]);
+    expect(read.slots.harvest!.questions.map((q) => q.id)).toEqual(["aaaaaa1"]);
+    expect(readAdditions("harvest", "not json")).toEqual({ hidden: [], slots: {} });
+  });
+});
+
+describe("checking additions", () => {
+  const wording = wordingFor("host-feedback", null);
+
+  test("a question needs its text, and a choice question needs distinct choices", () => {
+    const result = checkAdditions(
+      "host-feedback",
+      {
+        slots: {
+          feedback: {
+            questions: [
+              question("aaaaaa1", { label: " " }),
+              question("bbbbbb1", { kind: "many", options: [] }),
+              pick("cccccc1", { options: [{ key: "dddddd1", label: "Yes" }, { key: "eeeeee1", label: "yes" }] }),
+            ],
+          },
+        },
+      },
+      wording,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual({
+      "aaaaaa1.label": "Write the question.",
+      "bbbbbb1.options": "Add at least one choice.",
+      "eeeeee1.label": "This choice is already in the list.",
+    });
+  });
+
+  test("a section can depend on built-in or added questions before it, never after", () => {
+    const sections = (showIf: { field: string; values: string[] }) => ({
+      slots: {
+        feedback: { questions: [pick("aaaaaa1")], sections: [{ id: "ssssss1", heading: "More", intro: "", showIf, questions: [] }] },
+        tension: { questions: [pick("bbbbbb1")] },
+      },
+    });
+    expect(checkAdditions("host-feedback", sections({ field: "hadTensions", values: ["yes"] }), wording).ok).toBe(true);
+    expect(checkAdditions("host-feedback", sections({ field: "added.aaaaaa1", values: ["aaaaaa1no"] }), wording).ok).toBe(true);
+
+    const later = checkAdditions("host-feedback", sections({ field: "added.bbbbbb1", values: ["bbbbbb1yes"] }), wording);
+    expect(later.ok || later.errors["ssssss1.showIf"]).toMatch(/comes later/);
+    const none = checkAdditions("host-feedback", sections({ field: "hadTensions", values: [] }), wording);
+    expect(none.ok || none.errors["ssssss1.showIf"]).toMatch(/at least one answer/);
+    const gone = checkAdditions("host-feedback", sections({ field: "hadTensions", values: ["maybe"] }), wording);
+    expect(gone.ok || gone.errors["ssssss1.showIf"]).toMatch(/one of them is gone/);
+  });
+
+  test("lists the questions a section can depend on, in wording admins set", () => {
+    const additions = readAdditions("host-feedback", { slots: { feedback: { questions: [pick("aaaaaa1"), question("bbbbbb1")] } } });
+    const sources = conditionSources("host-feedback", additions, { ...wording, hadTensions: "Any friction?" }, "feedback", 0);
+    expect(sources.map((s) => s.field)).toEqual(["experience", "hadTensions", "added.aaaaaa1"]);
+    expect(sources[1]!.label).toBe("Any friction?");
+  });
+});
+
+describe("which sections show and which answers count", () => {
+  const additions: FormAdditions = readAdditions("host-feedback", {
+    slots: {
+      feedback: {
+        questions: [pick("aaaaaa1", { required: true })],
+        sections: [
+          { id: "ssssss1", heading: "Follow-up", intro: "", showIf: { field: "added.aaaaaa1", values: ["aaaaaa1yes"] }, questions: [pick("bbbbbb1")] },
+          { id: "ssssss2", heading: "Deeper", intro: "", showIf: { field: "added.bbbbbb1", values: ["bbbbbb1yes"] }, questions: [question("cccccc1", { required: true })] },
+        ],
+      },
+      tension: { questions: [question("dddddd1", { required: true })] },
+    },
+  });
+
+  test("a section shows once its answer is chosen, and one depending on a hidden section stays hidden", () => {
+    expect([...visibility("host-feedback", additions, posted({ hadTensions: "no" }))]).toEqual(["feedback"]);
+    const all = posted({ hadTensions: "yes", "added.aaaaaa1": "aaaaaa1yes", "added.bbbbbb1": "bbbbbb1yes" });
+    expect([...visibility("host-feedback", additions, all)]).toEqual(["feedback", "ssssss1", "ssssss2", "tension"]);
+    const chain = posted({ "added.aaaaaa1": "aaaaaa1no", "added.bbbbbb1": "bbbbbb1yes" });
+    expect(visibility("host-feedback", additions, chain).has("ssssss2")).toBe(false);
+  });
+
+  test("required questions need answers only where they show, and drafts need none", () => {
+    expect(readAddedAnswers("host-feedback", additions, posted({ hadTensions: "no" })).errors).toEqual({ "added.aaaaaa1": "Choose one." });
+    const shown = posted({ hadTensions: "yes", "added.aaaaaa1": "aaaaaa1yes", "added.bbbbbb1": "bbbbbb1yes" });
+    expect(readAddedAnswers("host-feedback", additions, shown).errors).toEqual({
+      "added.cccccc1": "Answer this question.",
+      "added.dddddd1": "Answer this question.",
+    });
+    expect(readAddedAnswers("host-feedback", additions, posted({}), { draft: true }).errors).toEqual({});
+  });
+
+  test("keeps the question and choice wording with each answer, and drops answers to hidden questions", () => {
+    const { answers } = readAddedAnswers(
+      "host-feedback",
+      additions,
+      posted({ hadTensions: "no", "added.aaaaaa1": "aaaaaa1no", "added.bbbbbb1": "bbbbbb1yes", "added.dddddd1": "ignored" }),
+    );
+    expect(answers).toEqual([{ id: "aaaaaa1", question: "Question aaaaaa1", value: ["aaaaaa1no"], answer: "No" }]);
+  });
+});

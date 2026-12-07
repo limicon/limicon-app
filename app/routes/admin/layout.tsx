@@ -28,6 +28,7 @@ const sections: { to: string; label: string; end?: boolean; needs?: Privilege[] 
   { to: "/admin/website", label: "Website", needs: ["website"] },
   { to: "/admin/faq", label: "FAQ", needs: ["website"] },
   { to: "/admin/policies", label: "Policies", needs: ["website"] },
+  { to: "/admin/forms", label: "Forms", needs: ["settings"] },
   { to: "/admin/reports", label: "Reports", needs: ["admin"] },
   { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
   { to: "/admin/team", label: "Team", needs: ["admin"] },

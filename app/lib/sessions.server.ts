@@ -1,4 +1,5 @@
 import type { Db } from "~/lib/db.server";
+import { storedAnswers } from "~/lib/form-builder";
 import type { Person, RepeatDate, SessionValues } from "~/lib/session-form";
 import type { TakeOffImpact } from "~/lib/take-off";
 
@@ -78,6 +79,7 @@ export async function getEditableSession(
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.meeting_link as "meetingLink", s.city, s.venue_note as "venueNote",
            s.privacy, s.ai_assistant_allowed as "aiAssistantAllowed", s.ai_permissions as "aiPermissions",
+           s.added_answers as added,
            (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1) as "hostId",
            array(
              select h.profile_id::text from public.session_hosts h join public.profiles p on p.id = h.profile_id
@@ -122,12 +124,12 @@ export async function createSession(
         insert into public.sessions (
           edition_id, created_by, published, title, description, description_doc, intention, image_key, theme, session_types,
           experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
-          privacy, ai_assistant_allowed, ai_permissions, series_id
+          privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers
         ) values (
           ${editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey}, ${v.theme},
           ${v.sessionTypes}::text[], ${v.experience}::text[], ${startsAt}, ${endsAt},
           ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
-          ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}
+          ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}
         )
         returning id
       `;
@@ -180,7 +182,10 @@ async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publi
       starts_at = ${v.startsAt}, ends_at = ${v.endsAt}, time_zone = ${v.timeZone},
       meeting_link = ${v.meetingLink}, city = ${v.city}, venue_note = ${v.venueNote},
       privacy = ${v.privacy}, ai_assistant_allowed = ${v.aiAssistantAllowed},
-      ai_permissions = ${v.aiPermissions}::text[], updated_at = now()
+      ai_permissions = ${v.aiPermissions}::text[],
+      -- Publishing a draft from the list leaves its answers to added questions as they are.
+      added_answers = ${v.added ? sql.json(v.added as never) : sql`added_answers`},
+      updated_at = now()
     where id = ${sessionId}
   `;
 }

@@ -4,6 +4,7 @@ import { card, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { FEEDBACK_KINDS, isFeedbackKind } from "~/lib/feedback";
 import { listFeedback } from "~/lib/feedback.server";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { fullTimeRange } from "~/lib/format-time";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/feedback";
@@ -18,12 +19,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { edition } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
-  const [sessions, { zone }] = await Promise.all([
+  const [sessions, { zone }, wording] = await Promise.all([
     edition ? listFeedback(db, params.kind, userId, edition.id) : Promise.resolve([]),
     getViewerZone(db, userId, request.headers.get("Cookie")),
+    getMemberForm(db, params.kind === "host" ? "host-feedback" : "harvest").then((form) => form.wording),
   ]);
   const query = new URL(request.url).searchParams;
-  return { kind: params.kind, sessions, zone, saved: query.has("sent") ? "submitted" : query.has("draft") ? "draft" : null };
+  return { kind: params.kind, intro: wording.intro!, sessions, zone, saved: query.has("sent") ? "submitted" : query.has("draft") ? "draft" : null };
 }
 
 /**
@@ -32,7 +34,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * from the session's own page.
  */
 export default function FeedbackList({ loaderData }: Route.ComponentProps) {
-  const { kind, sessions, zone, saved } = loaderData;
+  const { kind, intro, sessions, zone, saved } = loaderData;
   const info = FEEDBACK_KINDS[kind];
   const toComplete = sessions.filter((session) => !session.submittedAt);
   const submitted = sessions.filter((session) => session.submittedAt);
@@ -40,7 +42,7 @@ export default function FeedbackList({ loaderData }: Route.ComponentProps) {
   return (
     <div>
       <h1 className="text-3xl font-semibold">{info.title}</h1>
-      <p className="mt-2 max-w-[68ch]">{info.intro}</p>
+      <p className="mt-2 max-w-[68ch]">{intro}</p>
       {saved && (
         <p role="status" className="mt-4 rounded bg-[#E3EEF0] px-4 py-3 font-medium dark:bg-[#24363B]">
           {saved === "submitted"

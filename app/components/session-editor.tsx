@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
+import { AddedFormProvider, AddedQuestions, AddedSections } from "~/components/added-questions";
 import { CoHostField } from "~/components/co-host-field";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RichTextEditor } from "~/components/rich-text-editor";
@@ -19,11 +20,15 @@ import {
   type FieldErrors,
   type SessionFormInput,
 } from "~/lib/session-form";
+import { NO_ADDITIONS, type AddedAnswer, type FormAdditions } from "~/lib/form-builder";
 import { dayHeading } from "~/lib/format-time";
+import { relabel, withEdition, wordingFor, type Wording } from "~/lib/form-wording";
 import { plainToRichText, type RichDoc } from "~/lib/rich-text";
 import { deleteNotice, takeOffNotice, type TakeOffImpact } from "~/lib/take-off";
 
 export type EditorStatus = "new" | "draft" | "published";
+
+const ORIGINAL_WORDING = wordingFor("host-session", null);
 
 /** The form's answers as one string, for telling whether anything changed since it opened. */
 function snapshot(form: HTMLFormElement) {
@@ -105,6 +110,11 @@ export function SessionEditor({
   lastDay = null,
   takeOff = { registered: 0, waitlisted: 0, ended: false },
   deleteBy,
+  wording: w = ORIGINAL_WORDING,
+  additions = NO_ADDITIONS,
+  added = [],
+  addedErrors = {},
+  preview = false,
 }: {
   initial: SessionFormInput;
   errors?: FieldErrors;
@@ -119,11 +129,21 @@ export function SessionEditor({
   takeOff?: TakeOffImpact;
   /** Who is editing a saved session, which shapes its Delete pop-up. A new session has no Delete. */
   deleteBy?: DeleteBy;
+  /** The form's wording, as admins set it (app/lib/form-wording.ts). */
+  wording?: Wording;
+  /** The questions and sections admins added, and the questions they hid (app/lib/form-builder.ts). */
+  additions?: FormAdditions;
+  /** The session's answers to added questions. */
+  added?: AddedAnswer[];
+  /** Problems with those answers, by field. */
+  addedErrors?: Record<string, string>;
+  /** The console's preview: nothing uploads or saves. */
+  preview?: boolean;
 }) {
   const busy = useNavigation().state !== "idle";
   const formRef = useRef<HTMLFormElement>(null);
   // A saved draft or session starts unchanged; a new one, or one sent back with errors, doesn't.
-  const changed = useChanged(formRef, status === "new" || Object.keys(errors).length > 0);
+  const changed = useChanged(formRef, status === "new" || Object.keys(errors).length > 0 || Object.keys(addedErrors).length > 0);
   const [title, setTitle] = useState(initial.title);
   const [types, setTypes] = useState(initial.sessionTypes);
   const [experience, setExperience] = useState(initial.experience);
@@ -145,14 +165,19 @@ export function SessionEditor({
   }, []);
 
   const inPerson = types.includes("in_person");
-  const members = year ? `Limicon ${year} members` : "Limicon members";
+  const edition = year ? `Limicon ${year}` : "Limicon";
+  const members = `${edition} members`;
   const titleLength = [...title].length;
+  const shown = (key: string) => !additions.hidden.includes(key);
+  const hasErrors = Object.keys(errors).length > 0 || Object.keys(addedErrors).length > 0;
+  const builtin = { theme: initial.theme, sessionTypes: initial.sessionTypes, experience: initial.experience, recorded: initial.recorded, aiAllowed: initial.aiAllowed, aiPermissions: initial.aiPermissions };
 
   return (
-    <Form ref={formRef} method="post" className="grid gap-6" noValidate>
-      <Fieldset legend="About the session">
+    <Form ref={formRef} method="post" className="grid gap-6" noValidate onSubmit={preview ? (event) => event.preventDefault() : undefined}>
+      <AddedFormProvider formId="host-session" additions={additions} saved={added} errors={addedErrors} initial={builtin} cards={false}>
+      <Fieldset legend={w["about.heading"]!}>
         <div>
-          <label htmlFor="title" className="block font-medium">Session title</label>
+          <label htmlFor="title" className="block font-medium">{w["title.label"]}</label>
           <input
             id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)}
             maxLength={TITLE_MAX} required className={`mt-1 ${input}`} {...errorProps("title", errors)}
@@ -161,21 +186,24 @@ export function SessionEditor({
           <FieldError id="title-error" message={errors.title} />
         </div>
         <div>
-          <p className="block font-medium">About this session</p>
-          <p id="description-help" className="text-sm">
-            What should participants expect? Use the toolbar for bold, italics, underline, lists and links to materials and references.
-          </p>
+          <p className="block font-medium">{w["description.label"]}</p>
+          <p id="description-help" className="text-sm whitespace-pre-line">{w["description.help"]}</p>
           <div className="mt-1">
-            <RichTextEditor name="description" initial={editorStart(initial.description)} label="About this session" describedBy="description-help" basic />
+            <RichTextEditor name="description" initial={editorStart(initial.description)} label={w["description.label"]!} describedBy="description-help" basic />
           </div>
           <FieldError id="description-error" message={errors.description} />
         </div>
+        {!shown("photo.label") ? (
+          // A hidden question keeps the answer the session already has.
+          <input type="hidden" name="imageKey" value={initial.imageKey} />
+        ) : (
         <div>
-          <p id="imageKey-label" className="block font-medium">Photo <span className="font-normal">(optional)</span></p>
-          <p id="imageKey-help" className="text-sm">
-            Shown beside your session on the schedule. Without one, members see your profile picture, or Limicon's logo.
-          </p>
+          <p id="imageKey-label" className="block font-medium">{w["photo.label"]} <span className="font-normal">(optional)</span></p>
+          <p id="imageKey-help" className="text-sm whitespace-pre-line">{w["photo.help"]}</p>
           <div className="mt-2">
+            {preview ? (
+              <button type="button" disabled className="rounded border border-[#15383F] px-3 py-1.5 text-sm font-semibold opacity-60 dark:border-[#8CC7D3]">Upload a photo</button>
+            ) : (
             <ImageUploadField
               name="imageKey"
               initialKey={initial.imageKey || null}
@@ -187,16 +215,22 @@ export function SessionEditor({
               crop="square"
               describedBy="imageKey-label imageKey-help"
             />
+            )}
           </div>
           <FieldError id="imageKey-error" message={errors.imageKey} />
         </div>
+        )}
+        {shown("intention.label") ? (
+          <div>
+            <label htmlFor="intention" className="block font-medium">{w["intention.label"]} <span className="font-normal">(optional)</span></label>
+            <p id="intention-help" className="text-sm whitespace-pre-line">{w["intention.help"]}</p>
+            <textarea id="intention" name="intention" defaultValue={initial.intention} rows={3} aria-describedby="intention-help" className={`mt-1 ${input}`} />
+          </div>
+        ) : (
+          <input type="hidden" name="intention" value={initial.intention} />
+        )}
         <div>
-          <label htmlFor="intention" className="block font-medium">Intention <span className="font-normal">(optional)</span></label>
-          <p id="intention-help" className="text-sm">The purpose of the session, or what you hope people take away.</p>
-          <textarea id="intention" name="intention" defaultValue={initial.intention} rows={3} aria-describedby="intention-help" className={`mt-1 ${input}`} />
-        </div>
-        <div>
-          <label htmlFor="theme" className="block font-medium">Theme</label>
+          <label htmlFor="theme" className="block font-medium">{w["theme.label"]}</label>
           <select id="theme" name="theme" defaultValue={initial.theme} className={`mt-1 ${input}`} {...errorProps("theme", errors)}>
             <option value="">Choose a theme</option>
             {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
@@ -204,51 +238,55 @@ export function SessionEditor({
           <FieldError id="theme-error" message={errors.theme} />
         </div>
         <div>
-          <p id="sessionTypes-label" className="block font-medium">Session type <span className="font-normal">(choose one or more)</span></p>
+          <p id="sessionTypes-label" className="block font-medium">{w["sessionTypes.label"]} <span className="font-normal">(choose one or more)</span></p>
           <MultiSelect
             name="sessionTypes" labelledBy="sessionTypes-label" options={SESSION_TYPES} value={types} onChange={setTypes}
             placeholder="Choose session types" invalid={Boolean(errors.sessionTypes)} describedBy={errors.sessionTypes ? "sessionTypes-error" : undefined}
           />
           <FieldError id="sessionTypes-error" message={errors.sessionTypes} />
         </div>
-        <div>
-          <p id="experience-label" className="block font-medium">Participant experience <span className="font-normal">(optional, choose any)</span></p>
-          <MultiSelect
-            name="experience" labelledBy="experience-label" options={EXPERIENCE} value={experience} onChange={setExperience}
-            placeholder="None"
-          />
-        </div>
+        {shown("experience.label") ? (
+          <div>
+            <p id="experience-label" className="block font-medium">{w["experience.label"]} <span className="font-normal">(optional, choose any)</span></p>
+            <MultiSelect
+              name="experience" labelledBy="experience-label" options={EXPERIENCE} value={experience} onChange={setExperience}
+              placeholder="None"
+            />
+          </div>
+        ) : (
+          initial.experience.map((flag) => <input key={flag} type="hidden" name="experience" value={flag} />)
+        )}
+        <AddedQuestions slot="about" />
       </Fieldset>
+      <AddedSections slot="about" heading="legend" />
 
-      <Fieldset legend="Co-hosts">
+      <Fieldset legend={w["coHosts.heading"]!}>
         <div>
-          <label htmlFor="coHosts" className="block font-medium">Co-hosts <span className="font-normal">(optional)</span></label>
-          <p id="coHosts-help" className="text-sm">
-            Type @ and the person's name, then choose them from the list. Separate several people with commas.
-            Only members registered for {year ? `Limicon ${year}` : "Limicon"} can co-host. Co-hosts can edit the session, and,
-            like you, they're going without having to RSVP.
-          </p>
+          <label htmlFor="coHosts" className="block font-medium">{w["coHosts.label"]} <span className="font-normal">(optional)</span></label>
+          <p id="coHosts-help" className="text-sm whitespace-pre-line">{withEdition(w["coHosts.help"]!, edition)}</p>
           <div className="mt-1">
             <CoHostField initial={initial.coHosts} excludeIds={hostId ? [hostId] : []} error={errors.coHosts} describedBy="coHosts-help" />
           </div>
           <FieldError id="coHosts-error" message={errors.coHosts} />
         </div>
+        <AddedQuestions slot="coHosts" />
       </Fieldset>
+      <AddedSections slot="coHosts" heading="legend" />
 
-      <Fieldset legend="When">
+      <Fieldset legend={w["when.heading"]!}>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="date" className="block font-medium">Date</label>
+            <label htmlFor="date" className="block font-medium">{w["date.label"]}</label>
             <input id="date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`mt-1 ${input}`} {...errorProps("date", errors)} />
             <FieldError id="date-error" message={errors.date} />
           </div>
           <div>
-            <label htmlFor="start" className="block font-medium">Start time</label>
+            <label htmlFor="start" className="block font-medium">{w["start.label"]}</label>
             <input id="start" name="start" type="time" step={300} value={start} onChange={(e) => setStart(e.target.value)} className={`mt-1 ${input}`} {...errorProps("start", errors)} />
             <FieldError id="start-error" message={errors.start} />
           </div>
           <div>
-            <label htmlFor="lengthMinutes" className="block font-medium">Length in minutes</label>
+            <label htmlFor="lengthMinutes" className="block font-medium">{w["length.label"]}</label>
             <input
               id="lengthMinutes" name="lengthMinutes" type="number" inputMode="numeric" min={LENGTH_MIN} max={LENGTH_MAX} step={5}
               list="length-suggestions" defaultValue={initial.lengthMinutes} className={`mt-1 ${input}`} {...errorProps("lengthMinutes", errors)}
@@ -260,8 +298,8 @@ export function SessionEditor({
           </div>
         </div>
         <div>
-          <label htmlFor="timeZone" className="block font-medium">Time zone</label>
-          <p id="timeZone-help" className="text-sm">Enter the date and times as they are in this zone. Everyone else sees them in their own.</p>
+          <label htmlFor="timeZone" className="block font-medium">{w["timeZone.label"]}</label>
+          <p id="timeZone-help" className="text-sm whitespace-pre-line">{w["timeZone.help"]}</p>
           <select
             id="timeZone" name="timeZone" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}
             aria-describedby="timeZone-help" className={`mt-1 ${input}`} {...errorProps("timeZone", errors)}
@@ -271,26 +309,26 @@ export function SessionEditor({
           <FieldError id="timeZone-error" message={errors.timeZone} />
         </div>
         {status === "new" && <RepeatFields initial={initial} errors={errors} lastDay={lastDay} first={{ title, date, start }} />}
+        <AddedQuestions slot="when" />
       </Fieldset>
+      <AddedSections slot="when" heading="legend" />
 
-      <Fieldset legend="Where">
+      <Fieldset legend={w["where.heading"]!}>
         {inPerson ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="city" className="block font-medium">City</label>
+              <label htmlFor="city" className="block font-medium">{w["city.label"]}</label>
               <input id="city" name="city" defaultValue={initial.city} className={`mt-1 ${input}`} />
             </div>
             <div>
-              <label htmlFor="venueNote" className="block font-medium">Venue and directions</label>
+              <label htmlFor="venueNote" className="block font-medium">{w["venue.label"]}</label>
               <input id="venueNote" name="venueNote" defaultValue={initial.venueNote} className={`mt-1 ${input}`} />
             </div>
           </div>
         ) : (
           <div>
-            <label htmlFor="meetingLink" className="block font-medium">Meeting link <span className="font-normal">(you can add it later)</span></label>
-            <p id="meetingLink-help" className="text-sm">
-              Only members see it. No video room of your own? Email team@limicon.org and we'll provide a shared one.
-            </p>
+            <label htmlFor="meetingLink" className="block font-medium">{w["meetingLink.label"]} <span className="font-normal">(you can add it later)</span></label>
+            <p id="meetingLink-help" className="text-sm whitespace-pre-line">{w["meetingLink.help"]}</p>
             <input
               id="meetingLink" name="meetingLink" type="url" inputMode="url" placeholder="https://"
               defaultValue={initial.meetingLink} className={`mt-1 ${input}`}
@@ -300,27 +338,29 @@ export function SessionEditor({
             <FieldError id="meetingLink-error" message={errors.meetingLink} />
           </div>
         )}
+        <AddedQuestions slot="where" />
       </Fieldset>
+      <AddedSections slot="where" heading="legend" />
 
-      <Fieldset legend="Recording">
+      <Fieldset legend={w["recording.heading"]!}>
         <fieldset {...errorProps("recorded", errors)}>
-          <legend className="font-medium">Will you record this session?</legend>
+          <legend className="font-medium">{w["recorded.label"]}</legend>
           <div className="mt-2 grid gap-2">
-            <label className="flex gap-3"><input type="radio" name="recorded" value="yes" checked={recorded === "yes"} onChange={() => setRecorded("yes")} className="mt-1 size-4" /><span>Yes: I'll record it to my device or the cloud.</span></label>
-            <label className="flex gap-3"><input type="radio" name="recorded" value="no" checked={recorded === "no"} onChange={() => setRecorded("no")} className="mt-1 size-4" /><span>No: I won't record it, or allow anyone else to.</span></label>
+            <label className="flex gap-3"><input type="radio" name="recorded" value="yes" checked={recorded === "yes"} onChange={() => setRecorded("yes")} className="mt-1 size-4" /><span>{w["recorded.yes"]}</span></label>
+            <label className="flex gap-3"><input type="radio" name="recorded" value="no" checked={recorded === "no"} onChange={() => setRecorded("no")} className="mt-1 size-4" /><span>{w["recorded.no"]}</span></label>
           </div>
           <FieldError id="recorded-error" message={errors.recorded} />
         </fieldset>
         {recorded === "yes" && (
           <fieldset {...errorProps("recordingAudience", errors)}>
-            <legend className="font-medium">Who will you share the recording with?</legend>
+            <legend className="font-medium">{w["audience.label"]}</legend>
             <div className="mt-2 grid gap-2">
               {RECORDING_AUDIENCES.map((audience) => (
                 <label key={audience.value} className="flex gap-3">
                   <input type="radio" name="recordingAudience" value={audience.value} defaultChecked={(initial.recordingAudience || "members") === audience.value} className="mt-1 size-4" />
                   <span>
-                    <span className="block font-medium">{audience.value === "members" ? members : audience.label}</span>
-                    <span className="block text-sm">{audience.help}</span>
+                    <span className="block font-medium">{audience.value === "members" ? members : (w[`audience.${audience.value}`] ?? audience.label)}</span>
+                    <span className="block text-sm">{w[`audience.${audience.value}.help`] ?? audience.help}</span>
                   </span>
                 </label>
               ))}
@@ -328,16 +368,14 @@ export function SessionEditor({
             <FieldError id="recordingAudience-error" message={errors.recordingAudience} />
           </fieldset>
         )}
+        <AddedQuestions slot="recording" />
       </Fieldset>
+      <AddedSections slot="recording" heading="legend" />
 
-      <Fieldset legend="Limicon AI assistant">
-        <p className="text-sm">
-          The Limicon AI assistant can attend sessions to record, transcribe or summarize them, and it
-          only ever does what you allow here. No AI features are switched on yet; your answer is kept
-          for when they are. You can change it until the session starts.
-        </p>
+      <Fieldset legend={w["ai.heading"]!}>
+        <p className="text-sm whitespace-pre-line">{w["ai.intro"]}</p>
         <fieldset>
-          <legend className="font-medium">May the Limicon AI assistant attend this session?</legend>
+          <legend className="font-medium">{w["ai.label"]}</legend>
           <div className="mt-2 flex flex-wrap gap-6">
             <label className="flex gap-3"><input type="radio" name="aiAllowed" value="yes" checked={aiAllowed === "yes"} onChange={() => setAiAllowed("yes")} className="mt-1 size-4" /><span>Yes</span></label>
             <label className="flex gap-3"><input type="radio" name="aiAllowed" value="no" checked={aiAllowed !== "yes"} onChange={() => setAiAllowed("no")} className="mt-1 size-4" /><span>No</span></label>
@@ -345,9 +383,9 @@ export function SessionEditor({
         </fieldset>
         {aiAllowed === "yes" && (
           <fieldset {...errorProps("aiPermissions", errors)}>
-            <legend className="font-medium">What may it do? <span className="font-normal">(choose all that apply)</span></legend>
+            <legend className="font-medium">{w["aiPermissions.label"]} <span className="font-normal">(choose all that apply)</span></legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {AI_PERMISSIONS.map((permission) => (
+              {relabel(AI_PERMISSIONS.map((p) => ({ ...p, key: p.value })), w, "aiPermissions").map((permission) => (
                 <label key={permission.value} className="flex gap-3">
                   <input type="checkbox" name="aiPermissions" value={permission.value} defaultChecked={initial.aiPermissions.includes(permission.value)} className="mt-1 size-4" />
                   <span>{permission.label}</span>
@@ -357,8 +395,21 @@ export function SessionEditor({
             <FieldError id="aiPermissions-error" message={errors.aiPermissions} />
           </fieldset>
         )}
+        <AddedQuestions slot="ai" />
       </Fieldset>
+      <AddedSections slot="ai" heading="legend" />
 
+      </AddedFormProvider>
+
+      {preview ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] opacity-60 dark:bg-[#F3E6D7] dark:text-[#15383F]">
+            Publish to the calendar
+          </button>
+          <button type="button" disabled className="rounded border border-[#15383F] px-5 py-2.5 font-semibold opacity-60 dark:border-[#8CC7D3]">Save draft</button>
+          <p className="text-sm">This is a preview, so nothing here is saved.</p>
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center gap-3">
         {status === "published" ? (
           <>
@@ -400,12 +451,13 @@ export function SessionEditor({
             <DeleteDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} by={deleteBy} published={status === "published"} impact={takeOff} busy={busy} />
           </>
         )}
-        {Object.keys(errors).length > 0 && (
+        {hasErrors && (
           <p role="alert" className="font-medium text-[#B3261E] dark:text-[#F2B8B5]">
             Some answers need another look. They're marked above.
           </p>
         )}
       </div>
+      )}
     </Form>
   );
 }

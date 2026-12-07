@@ -98,7 +98,7 @@ Members > Schedule (`app/routes/members/schedule*.tsx`) shows the edition's publ
 
 ## Feedback after a session
 
-Two forms open when a session ends, replacing the last edition's Google Forms (PRD FRM-1, FRM-3, FRM-4). Their questions live in `app/lib/feedback.ts`; email and session name aren't asked, since the app knows them.
+Two forms open when a session ends, replacing the last edition's Google Forms (PRD FRM-1, FRM-3, FRM-4). Their questions live in `app/lib/feedback.ts`, and admins reword them, hide optional ones and add their own questions and sections in the console's Forms pages (`app/lib/form-wording.ts`, `app/lib/form-builder.ts`), as they do on the Host a Session form; email and session name aren't asked, since the app knows them.
 
 - **Session Host Feedback** (`host_feedback`) goes to each host and co-host of a published session that has ended. Each host sends their own. Answering Yes to "Did any tensions arise" shows the Tension questions; answering No clears them.
 - **Session Harvest** (`session_harvests`) is owed by each member with a registered RSVP, and only those count toward the badge. Any member may still harvest any ended session they didn't host, since some join without RSVPing: from "Share your Session Harvest" on the session's page. The Session Harvest page lists only sessions they RSVP'd to, plus any others once they've saved a draft or submitted a harvest, and tells members who didn't RSVP to use the session's page. Every question is optional, as on the Google Form. A session's hosts give host feedback instead, and its page links them there.

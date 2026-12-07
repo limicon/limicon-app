@@ -5,6 +5,7 @@
  * and session, so those questions are left out. Shared by server and page code.
  */
 
+import type { AddedAnswer } from "~/lib/form-builder";
 import { VOICE_KEY } from "~/lib/voice-notes";
 
 export type FeedbackKind = "host" | "harvest";
@@ -77,6 +78,8 @@ export type HostFeedback = {
   tensionsDescription: string | null;
   wantsSupport: boolean | null;
   voiceNoteKey: string | null;
+  /** Answers to the questions admins added (app/lib/form-builder.ts). */
+  added?: AddedAnswer[];
 };
 
 /** A host form saved before it's submitted, which may lack the answers submitting needs. */
@@ -88,6 +91,8 @@ export type Harvest = {
   attractedRepelled: string | null;
   oneWord: string | null;
   voiceNoteKey: string | null;
+  /** Answers to the questions admins added (app/lib/form-builder.ts). */
+  added?: AddedAnswer[];
 };
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> };

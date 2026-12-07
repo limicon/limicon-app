@@ -14,7 +14,7 @@ Members tell the Organizing Team when someone was hurt or felt unsafe, property 
 - The date can't be in the future where the reporter is. The time is optional and kept with their time zone.
 - Text over its limit is refused, not cut. Members can't save a draft, attach files, or see, edit or delete a report they sent. The form asks for screenshots to be emailed to team@limicon.org, and says who can see them there and that admins can't see private chats ([`feature-community.md`](feature-community.md#chats)). The confirmation gives that address again, for screenshots and changes. Emailed screenshots stay in the inbox, apart from the report.
 
-`app/lib/incidents.ts` holds the wording, choices and checks, for both the form and the console. When a choice is dropped, older reports show its key.
+`app/lib/incidents.ts` holds the questions, choices and checks, for both the form and the console. Admins reword the form's questions, hints, choices and introduction in the console's Forms pages (`app/lib/form-wording.ts`), hide its optional questions, and add their own questions and sections (`app/lib/form-builder.ts`); the admin Incident reports page keeps the original wording of built-in questions and lists answers to added ones after them. When a choice is dropped, older reports show its key.
 
 ## Addressing reports
 

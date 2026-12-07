@@ -4,6 +4,7 @@
  * types of incident are the Code of Conduct's own examples; keep them in step with it. Shared by
  * server and page code.
  */
+import type { AddedAnswer } from "~/lib/form-builder";
 import { instantToZoned } from "~/lib/zoned-time";
 
 export type Option = { key: string; label: string };
@@ -145,6 +146,8 @@ export type IncidentAnswers = {
   resolved: string;
   preferences: string[];
   comments: string | null;
+  /** Answers to the questions admins added (app/lib/form-builder.ts). */
+  added?: AddedAnswer[];
 };
 
 export const SHORT_MAX = 500;

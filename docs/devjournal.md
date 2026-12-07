@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-07 | Lauren (with Opus 5.5) | Admins edit the members' forms from a Forms page
+
+Admin → Forms lets admins reword, hide optional questions, and add questions and sections that show after chosen answers. Built-in questions stay in code; added answers keep their wording in `added_answers`. A new built-in question needs its text in `app/lib/form-wording.ts` (`optional` if hideable). Details: `docs/feature-admin-console.md`.
+
 ## 2026-12-07 | Lauren (with Opus 5.5) | The calendar switch now opens the Host a Session form
 
 `editions.calendar_open` is now `host_form_open`, labelled "Turn Host a Session form on". The schedule is always visible; the switch only lets members start new sessions, and admins always can. Check `membership().canHost` before showing or serving the form. Details: `docs/feature-sessions.md`.

@@ -186,12 +186,14 @@ function Answers({ incident: i }: { incident: Incident }) {
     [Q.resolutionAttempted, one(YES_NO_OPTIONS, i.resolutionAttempted)],
     [Q.resolved, one(YES_NO_OPTIONS, i.resolved)],
     [Q.comments, i.comments],
+    // Questions admins added to the form, as they were asked.
+    ...(i.added ?? []).map(({ question, answer }): [string, string | string[]] => [question, answer]),
   ];
   return (
     <dl className="mt-4 grid gap-3">
-      {rows.map(([label, answer]) =>
+      {rows.map(([label, answer], index) =>
         answer && answer.length > 0 ? (
-          <div key={label}>
+          <div key={`${index}-${label}`}>
             <dt className="text-sm font-semibold">{label}</dt>
             {(Array.isArray(answer) ? answer : [answer]).map((line) => (
               <dd key={line} className="mt-0.5 max-w-[75ch] break-words whitespace-pre-line">{line}</dd>

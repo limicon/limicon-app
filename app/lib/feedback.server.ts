@@ -1,5 +1,6 @@
 import type { Db } from "~/lib/db.server";
 import type { FeedbackKind, Harvest, HostDraft, HostFeedback } from "~/lib/feedback";
+import { storedAnswers } from "~/lib/form-builder";
 
 /**
  * Which sessions the forms cover: published sessions of the current edition that have ended.
@@ -110,20 +111,20 @@ export async function getHostFeedback(sql: Db, userId: string, sessionId: string
     select participant_count as "participantCount", experience, experience_other as "experienceOther",
       how_it_went as "howItWent", organizer_feedback as "organizerFeedback", had_tensions as "hadTensions",
       tensions, tensions_other as "tensionsOther", tensions_description as "tensionsDescription",
-      wants_support as "wantsSupport", voice_note_key as "voiceNoteKey", submitted_at as "submittedAt"
+      wants_support as "wantsSupport", voice_note_key as "voiceNoteKey", added_answers as added, submitted_at as "submittedAt"
     from public.host_feedback where session_id = ${sessionId} and profile_id = ${userId}
   `;
-  return row ?? null;
+  return row ? { ...row, added: storedAnswers(row.added) } : null;
 }
 
 /** A participant's saved harvest for a session, or null before they submit. */
 export async function getHarvest(sql: Db, userId: string, sessionId: string) {
   const [row] = await sql<(Harvest & { submittedAt: Date })[]>`
     select takeaway, feed_back as "feedBack", attracted_repelled as "attractedRepelled", one_word as "oneWord",
-      voice_note_key as "voiceNoteKey", submitted_at as "submittedAt"
+      voice_note_key as "voiceNoteKey", added_answers as added, submitted_at as "submittedAt"
     from public.session_harvests where session_id = ${sessionId} and profile_id = ${userId}
   `;
-  return row ?? null;
+  return row ? { ...row, added: storedAnswers(row.added) } : null;
 }
 
 /**
@@ -136,17 +137,17 @@ export async function saveHostFeedback(sql: Db, userId: string, editionId: numbe
   await sql`
     insert into public.host_feedback (session_id, profile_id, participant_count, experience, experience_other,
       how_it_went, organizer_feedback, had_tensions, tensions, tensions_other, tensions_description, wants_support,
-      voice_note_key)
+      voice_note_key, added_answers)
     values (${sessionId}, ${userId}, ${a.participantCount}, ${a.experience}, ${a.experienceOther},
       ${a.howItWent}, ${a.organizerFeedback}, ${a.hadTensions}, ${a.tensions}, ${a.tensionsOther},
-      ${a.tensionsDescription}, ${a.wantsSupport}, ${a.voiceNoteKey})
+      ${a.tensionsDescription}, ${a.wantsSupport}, ${a.voiceNoteKey}, ${sql.json((a.added ?? []) as never)})
     on conflict (session_id, profile_id) do update set
       participant_count = excluded.participant_count, experience = excluded.experience,
       experience_other = excluded.experience_other, how_it_went = excluded.how_it_went,
       organizer_feedback = excluded.organizer_feedback, had_tensions = excluded.had_tensions,
       tensions = excluded.tensions, tensions_other = excluded.tensions_other,
       tensions_description = excluded.tensions_description, wants_support = excluded.wants_support,
-      voice_note_key = excluded.voice_note_key, updated_at = now()
+      voice_note_key = excluded.voice_note_key, added_answers = excluded.added_answers, updated_at = now()
   `;
   await deleteDraft(sql, "host", userId, sessionId);
   return true;
@@ -160,12 +161,13 @@ export async function saveHarvest(sql: Db, userId: string, editionId: number, se
   if (!(await getOwedSession(sql, "harvest", userId, editionId, sessionId))) return false;
   const a = answers;
   await sql`
-    insert into public.session_harvests (session_id, profile_id, takeaway, feed_back, attracted_repelled, one_word, voice_note_key)
-    values (${sessionId}, ${userId}, ${a.takeaway}, ${a.feedBack}, ${a.attractedRepelled}, ${a.oneWord}, ${a.voiceNoteKey})
+    insert into public.session_harvests (session_id, profile_id, takeaway, feed_back, attracted_repelled, one_word, voice_note_key, added_answers)
+    values (${sessionId}, ${userId}, ${a.takeaway}, ${a.feedBack}, ${a.attractedRepelled}, ${a.oneWord}, ${a.voiceNoteKey},
+      ${sql.json((a.added ?? []) as never)})
     on conflict (session_id, profile_id) do update set
       takeaway = excluded.takeaway, feed_back = excluded.feed_back,
       attracted_repelled = excluded.attracted_repelled, one_word = excluded.one_word,
-      voice_note_key = excluded.voice_note_key, updated_at = now()
+      voice_note_key = excluded.voice_note_key, added_answers = excluded.added_answers, updated_at = now()
   `;
   await deleteDraft(sql, "harvest", userId, sessionId);
   return true;

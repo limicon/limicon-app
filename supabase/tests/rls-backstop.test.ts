@@ -157,6 +157,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.feedback_drafts (kind, session_id, profile_id, answers) values ('harvest', ${session!.id}, ${user!.id}, '{}')`;
       await tx`insert into public.calendar_events (session_id, profile_id, email, content_hash) values (${session!.id}, ${user!.id}, 'rls-test@example.org', 'hash')`;
       await tx`insert into public.comp_invitations (email, edition_id) values ('rls-comp@example.org', ${edition!.id})`;
+      await tx`insert into public.member_forms (id, texts) values ('harvest', '{"takeaway": "What stays with you?"}') on conflict (id) do nothing`;
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`

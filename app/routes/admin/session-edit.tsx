@@ -3,6 +3,7 @@ import { data, Link } from "react-router";
 import { Badge, card, formatWhen, Notice } from "~/components/admin-ui";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { getAdminSessionMeta, isUuid } from "~/lib/admin.server";
 import { saveSessionForm, type SessionPaths } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
@@ -38,11 +39,13 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   const { services, session, edition, meta } = await sessionForAdmin(context, params.sessionId);
   const query = new URL(request.url).searchParams;
   return {
+    ...(await getMemberForm(services.db(), "host-session")),
     id: session.id,
     title: session.title,
     published: session.published,
     hostId: session.hostId,
     input: sessionToFormInput(session),
+    added: session.added,
     meta,
     takeOff: await getTakeOffImpact(services.db(), session.id),
     year: edition.year,
@@ -118,6 +121,10 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         hostId={loaderData.hostId}
         takeOff={loaderData.takeOff}
         deleteBy="admin"
+        wording={loaderData.wording}
+        additions={loaderData.additions}
+        addedErrors={actionData?.addedErrors}
+        added={loaderData.added}
       />
     </>
   );

@@ -1,7 +1,9 @@
 import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
-import { checkSessionForm, readSessionForm, sessionToFormInput } from "~/lib/session-form";
+import { readAddedAnswers, valuesOf } from "~/lib/form-builder";
+import { getMemberForm } from "~/lib/form-wording.server";
+import { checkSessionForm, readSessionForm, sessionToFormInput, type SessionFormInput } from "~/lib/session-form";
 import { createSession, deleteSession, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
 
 const HOST_DEACTIVATED =
@@ -26,16 +28,27 @@ export async function publishDraft(
   const session = await getEditableSession(db, sessionId, { userId: services.viewer!.userId, isAdmin });
   if (!session) throw data("Session not found", { status: 404 });
   if (await lacksActiveHost(services, sessionId, session.endsAt)) return { ok: false, problems: [HOST_DEACTIVATED] };
-  const result = checkSessionForm(sessionToFormInput(session), {
+  const input = sessionToFormInput(session);
+  const result = checkSessionForm(input, {
     publish: true,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
   });
   if (!result.ok) return { ok: false, problems: [...new Set(Object.values(result.errors).filter((e): e is string => Boolean(e)))] };
+  const { additions } = await getMemberForm(db, "host-session");
+  if (Object.keys(readAddedAnswers("host-session", additions, savedValues(input, session.added ?? [])).errors).length) {
+    return { ok: false, problems: ["Some questions need an answer to publish. Open Edit to answer them."] };
+  }
   if ((await ineligibleCoHosts(db, edition.id, result.values.coHostIds)).length) {
     return { ok: false, problems: ["A co-host isn't registered for this Limicon. Open Edit to change the co-hosts."] };
   }
   await updateSession(db, sessionId, result.values, true);
   return { ok: true, title: session.title };
+}
+
+/** A saved session's answers, as the form would post them, for checking added questions. */
+function savedValues(input: SessionFormInput, added: Parameters<typeof valuesOf>[1]) {
+  const { theme, sessionTypes, experience, recorded, aiAllowed, aiPermissions } = input;
+  return valuesOf({ theme, sessionTypes, experience, recorded, aiAllowed, aiPermissions }, added);
 }
 
 /** Where the editor's pages live: the Members area's for hosts, the admin console's for admins. */
@@ -70,11 +83,18 @@ export async function saveSessionForm(
     publish,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
   });
-  if (!result.ok) return data({ input, errors: result.errors }, { status: 400 });
+  // Added questions need answers only to publish, like the built-in ones.
+  const { additions } = await getMemberForm(services.db(), "host-session");
+  const added = readAddedAnswers("host-session", additions, form, { draft: !publish });
+  const addedErrors = added.errors;
+  if (!result.ok || Object.keys(addedErrors).length) {
+    return data({ input, errors: result.ok ? {} : result.errors, addedErrors }, { status: 400 });
+  }
+  result.values.added = added.answers;
 
   const db = services.db();
   if (publish && sessionId && (await lacksActiveHost(services, sessionId, result.values.endsAt))) {
-    return data({ input, errors: { coHosts: HOST_DEACTIVATED } }, { status: 400 });
+    return data({ input, errors: { coHosts: HOST_DEACTIVATED }, addedErrors }, { status: 400 });
   }
   // Co-hosts must be registered for this edition (SES-5).
   const ineligible = await ineligibleCoHosts(db, edition.id, result.values.coHostIds);
@@ -82,7 +102,7 @@ export async function saveSessionForm(
     const names = input.coHosts.filter((person) => ineligible.includes(person.id)).map((person) => person.name || "Someone");
     const coHosts = input.coHosts.filter((person) => !ineligible.includes(person.id));
     const errors = { coHosts: `${names.join(", ")} ${names.length === 1 ? "isn't" : "aren't"} registered for Limicon ${edition.year}, so we took them out. Co-hosts need a ticket.` };
-    return data({ input: { ...input, coHosts }, errors }, { status: 400 });
+    return data({ input: { ...input, coHosts }, errors, addedErrors }, { status: 400 });
   }
 
   const id =

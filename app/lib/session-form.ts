@@ -2,6 +2,7 @@
  * The Host a Session form: its options, and checking what a host submitted. Drafts need only a
  * title; publishing needs the rest of SES-6. Pure functions, so the rules are easy to test.
  */
+import type { AddedAnswer } from "~/lib/form-builder";
 import { cleanRichText, plainToRichText, readRichText, richTextToPlain, type RichDoc } from "~/lib/rich-text";
 import { IMAGE_KEY } from "~/lib/media";
 import { instantToZoned, isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
@@ -133,6 +134,8 @@ export type SessionValues = {
   aiPermissions: string[];
   /** Co-hosts' profile ids, besides the host who created the session. */
   coHostIds: string[];
+  /** Answers to the questions admins added (app/lib/form-builder.ts). Left out, they stay as saved. */
+  added?: AddedAnswer[];
   /**
    * Further dates for a repeating session, each saved as a session of its own. A date with its own
    * title or description carries it; otherwise it takes the first session's.
@@ -481,3 +484,11 @@ function readDescription(value: string): RichDoc | null {
   if (value.startsWith("{")) return readRichText(value);
   return cleanRichText(plainToRichText(value));
 }
+
+/** A new session's form before the host fills anything in. */
+export const BLANK_SESSION: SessionFormInput = {
+  title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
+  date: "", start: "", lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "",
+  city: "", venueNote: "", recorded: "",
+  recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+};

@@ -2,6 +2,7 @@ import { data, Link, redirect } from "react-router";
 
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { saveSessionForm } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
@@ -31,11 +32,13 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   if (ended) throw redirect(`/members/schedule/${session.id}`);
   const query = new URL(request.url).searchParams;
   return {
+    ...(await getMemberForm(services.db(), "host-session")),
     id: session.id,
     title: session.title,
     published: session.published,
     hostId: session.hostId,
     input: sessionToFormInput(session),
+    added: session.added,
     year: edition?.year ?? null,
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
@@ -100,6 +103,10 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         hostId={loaderData.hostId}
         takeOff={loaderData.takeOff}
         deleteBy="host"
+        wording={loaderData.wording}
+        additions={loaderData.additions}
+        addedErrors={actionData?.addedErrors}
+        added={loaderData.added}
       />
     </>
   );

@@ -89,7 +89,21 @@ describe("sessions", () => {
       ]);
       const saved = await getEditableSession(tx, id, { userId: host, isAdmin: false });
       const { repeats: _, ...saveable } = values();
-      expect(saved).toEqual({ id, published: true, hostId: host, coHosts: [], ...saveable });
+      expect(saved).toEqual({ id, published: true, hostId: host, coHosts: [], added: [], ...saveable });
+    });
+  });
+
+  test("answers to added questions are saved, replaced, and kept when a save leaves them out", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, editionId } = await setUp(tx);
+      const answer = (text: string) => [{ id: "q00000001", question: "Snacks?", value: [text], answer: text }];
+      const id = await createSession(tx, { userId: host, editionId, values: { ...values(), added: answer("Tea") }, publish: false });
+      expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))!.added).toEqual(answer("Tea"));
+      await updateSession(tx, id, { ...values(), added: answer("Cake") }, false);
+      expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))!.added).toEqual(answer("Cake"));
+      // Publishing a draft from the list saves its columns without the form's added answers.
+      await updateSession(tx, id, values(), true);
+      expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))!.added).toEqual(answer("Cake"));
     });
   });
 

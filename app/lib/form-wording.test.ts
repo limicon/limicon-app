@@ -1,0 +1,56 @@
+import { describe, expect, test } from "vitest";
+
+import { FEEDBACK_KINDS, HOST_QUESTIONS } from "./feedback";
+import { checkWordingForm, FORM_IDS, formItems, relabel, WORDING_MAX, withEdition, wordingFor } from "./form-wording";
+import { INCIDENT_QUESTIONS, OTHERS_ROLE_OPTIONS, TYPE_OPTIONS } from "./incidents";
+
+const formOf = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
+
+describe("the forms' wording", () => {
+  test("every text in a form has a key of its own and some wording", () => {
+    for (const id of FORM_IDS) {
+      const keys = formItems(id).map((item) => item.key);
+      expect(new Set(keys).size, id).toBe(keys.length);
+      for (const item of formItems(id)) expect(item.text.trim(), `${id} ${item.key}`).not.toBe("");
+    }
+  });
+
+  test("starts from the wording that ships with the app, questions and choices included", () => {
+    const host = wordingFor("host-feedback", null);
+    expect(host.intro).toBe(FEEDBACK_KINDS.host.intro);
+    expect(host.hadTensions).toBe(HOST_QUESTIONS.hadTensions);
+    const incident = wordingFor("incident", {});
+    for (const [key, text] of Object.entries(INCIDENT_QUESTIONS)) expect(incident[key], key).toBe(text);
+    expect(relabel(TYPE_OPTIONS, incident, "types")).toEqual(TYPE_OPTIONS);
+    expect(relabel(OTHERS_ROLE_OPTIONS, incident, "role")).toEqual(OTHERS_ROLE_OPTIONS);
+  });
+
+  test("saved wording replaces the original, and saved text for keys the form no longer has is dropped", () => {
+    const wording = wordingFor("harvest", { takeaway: "What stays with you?", gone: "Old question", oneWord: "  " });
+    expect(wording.takeaway).toBe("What stays with you?");
+    expect(wording.oneWord).toBe(wordingFor("harvest", null).oneWord);
+    expect(wording).not.toHaveProperty("gone");
+    expect(relabel([{ key: "me", label: "Me" }], wordingFor("incident", { "affected.me": "Myself" }), "affected")).toEqual([{ key: "me", label: "Myself" }]);
+  });
+
+  test("fills in the edition", () => {
+    expect(withEdition("Only members of {edition} can co-host.", "Limicon 2027")).toBe("Only members of Limicon 2027 can co-host.");
+  });
+
+  test("keeps only what differs from the original, and refuses blanks and overlong text", () => {
+    const original = wordingFor("harvest", null);
+    const kept = checkWordingForm("harvest", formOf({ ...original, takeaway: " A new question \r\non two lines " }));
+    expect(kept).toEqual({ ok: true, changed: { takeaway: "A new question \non two lines" } });
+
+    const refused = checkWordingForm("harvest", formOf({ ...original, feedBack: "   ", oneWord: "x".repeat(WORDING_MAX + 1) }));
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(Object.keys(refused.errors).sort()).toEqual(["feedBack", "oneWord"]);
+      expect(refused.input.takeaway).toBe(original.takeaway);
+    }
+  });
+
+  test("a text missing from the post keeps its original", () => {
+    expect(checkWordingForm("incident", formOf({}))).toEqual({ ok: true, changed: {} });
+  });
+});
