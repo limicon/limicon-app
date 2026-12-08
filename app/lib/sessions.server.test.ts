@@ -57,7 +57,7 @@ const form: SessionFormInput = {
   sessionTypes: ["dialog", "fun"], experience: ["kid_friendly"], date: "2027-03-17", start: "12:00",
   lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "https://zoom.us/j/1", city: "", venueNote: "",
   recorded: "no", recordingAudience: "", aiAllowed: "yes",
-  aiPermissions: ["transcription"], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+  aiPermissions: ["transcription"], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
 };
 
 function values(input: Partial<SessionFormInput> = {}): SessionValues {
@@ -205,6 +205,38 @@ describe("sessions", () => {
       await updateSession(tx, id, values({ coHosts: coHosts([grace]) }), true);
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))?.coHosts.map((p) => p.name)).toEqual(["Grace Hopper"]);
       expect(await listHostedSessions(tx, host, editionId)).toHaveLength(1);
+    });
+  });
+
+  test("a year-round session marks its whole series, and makes its hosts Liminal hosts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, other, ada, grace, editionId } = await setUp(tx);
+      const role = async (id: string) => (await tx<{ liminal_role: string | null }[]>`select liminal_role from public.profiles where id = ${id}`)[0]!.liminal_role;
+      const yearRound = async (id: string) =>
+        (await tx<{ year_round: boolean }[]>`select year_round from public.sessions where series_id = (select series_id from public.sessions where id = ${id}) order by starts_at`).map((r) => r.year_round);
+      await tx`update public.profiles set liminal_role = 'admin' where id = ${grace}`;
+
+      const weekly = checkSessionForm({ ...form, repeat: "weekly", repeatUntil: "2027-03-31", yearRound: true, coHosts: [{ id: ada, name: "" }] }, { publish: true });
+      if (!weekly.ok) throw new Error(JSON.stringify(weekly.errors));
+      const id = await createSession(tx, { userId: host, editionId, values: weekly.values, publish: true });
+      expect(await yearRound(id)).toEqual([true, true, true]);
+      expect(await role(host)).toBe("host");
+      expect(await role(ada)).toBe("host");
+      expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))?.yearRound).toBe(true);
+
+      // A co-host added later becomes a host too; a Liminal admin stays an admin.
+      const [later] = await listOtherDates(tx, id, false);
+      await updateSession(tx, later!.id, values({ yearRound: true, coHosts: [{ id: grace, name: "" }] }), true);
+      expect(await role(grace)).toBe("admin");
+
+      // Unticking it on any date unticks the series, and takes no one's host status away.
+      await updateSession(tx, later!.id, values({ yearRound: false }), true);
+      expect(await yearRound(id)).toEqual([false, false, false]);
+      expect(await role(ada)).toBe("host");
+
+      // A session that isn't year round makes no one a Liminal host.
+      await createSession(tx, { userId: other, editionId, values: values(), publish: true });
+      expect(await role(other)).toBeNull();
     });
   });
 

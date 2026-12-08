@@ -24,7 +24,7 @@ const complete: SessionFormInput = {
   repeat: "",
   repeatUntil: "",
   extraDates: [],
-  extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+  extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: true,
 };
 
 const draft = (input: Partial<SessionFormInput>) =>
@@ -35,7 +35,7 @@ function emptyForm(): SessionFormInput {
     title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
     date: "", start: "", lengthMinutes: "", timeZone: "America/Toronto", meetingLink: "",
     city: "", venueNote: "", recorded: "",
-    recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+    recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
   };
 }
 

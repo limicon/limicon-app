@@ -8,7 +8,7 @@ import { fullTimeRange, zoneName } from "~/lib/format-time";
 import { hiddenForms } from "~/lib/form-wording.server";
 import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
-import { SeriesBadge } from "~/components/series-badge";
+import { SeriesBadge, YearRoundBadge } from "~/components/series-badge";
 import { useNow } from "~/components/use-now";
 import { canJoinNow } from "~/lib/rsvps";
 import { cancelRsvp, getRsvpSummary, rsvp, type RsvpSummary } from "~/lib/rsvps.server";
@@ -105,6 +105,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 items-center">
             <TypeLabels types={session.sessionTypes} />
             <SeriesBadge recurring={session.recurring} />
+            <YearRoundBadge yearRound={session.yearRound} />
             {session.theme && <span>Theme: {session.theme}</span>}
           </p>
         </div>

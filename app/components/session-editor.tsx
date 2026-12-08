@@ -309,6 +309,13 @@ export function SessionEditor({
           <FieldError id="timeZone-error" message={errors.timeZone} />
         </div>
         {status === "new" && <RepeatFields initial={initial} errors={errors} lastDay={lastDay} first={{ title, date, start }} />}
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="yearRound" defaultChecked={initial.yearRound} aria-describedby="yearRound-help" className="mt-1 size-4 shrink-0" />
+          <span>
+            <span className="block font-medium">{w["yearRound.label"]}</span>
+            <span id="yearRound-help" className="block text-sm whitespace-pre-line">{w["yearRound.help"]}</span>
+          </span>
+        </label>
         <AddedQuestions slot="when" />
       </Fieldset>
       <AddedSections slot="when" heading="legend" />

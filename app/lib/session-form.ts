@@ -106,6 +106,8 @@ export type SessionFormInput = {
   /** When they don't: each further date's title and description, in `repeatRows` order. */
   repeatTitles: string[];
   repeatDescriptions: string[];
+  /** "This event will continue beyond Limicon": it also belongs on Liminal Calendar. */
+  yearRound: boolean;
 };
 
 /** A member as the co-host field shows them. */
@@ -136,6 +138,8 @@ export type SessionValues = {
   coHostIds: string[];
   /** Answers to the questions admins added (app/lib/form-builder.ts). Left out, they stay as saved. */
   added?: AddedAnswer[];
+  /** Also on Liminal Calendar, for every date in its series (docs/feature-liminal-calendar.md). */
+  yearRound: boolean;
   /**
    * Further dates for a repeating session, each saved as a session of its own. A date with its own
    * title or description carries it; otherwise it takes the first session's.
@@ -190,6 +194,7 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
     sameDetails: text("sameDetails") === "on",
     repeatTitles: list("repeatTitles").map((v) => v.trim()),
     repeatDescriptions: list("repeatDescriptions").map((v) => v.trim()),
+    yearRound: text("yearRound") === "on",
     coHosts: list("coHosts").flatMap((value) => {
       try {
         const person = JSON.parse(value) as Partial<Person>;
@@ -328,6 +333,7 @@ export function checkSessionForm(
       aiAssistantAllowed: aiAllowed,
       aiPermissions: aiAllowed ? input.aiPermissions : [],
       coHostIds,
+      yearRound: input.yearRound,
       repeats,
     },
   };
@@ -475,6 +481,7 @@ export function sessionToFormInput(session: Omit<SessionValues, "repeats"> & { c
     sameDetails: true,
     repeatTitles: [],
     repeatDescriptions: [],
+    yearRound: session.yearRound,
   };
 }
 
@@ -490,5 +497,5 @@ export const BLANK_SESSION: SessionFormInput = {
   title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
   date: "", start: "", lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "",
   city: "", venueNote: "", recorded: "",
-  recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+  recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
 };

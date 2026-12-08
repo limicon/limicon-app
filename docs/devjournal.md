@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar is planned, starting with year-round sessions
+
+liminalcalendar.com will run on this app, with shared accounts (`docs/feature-liminal-calendar.md`). Host a Session's "This event will continue beyond Limicon" sets `sessions.year_round` on the whole series, shows "Offered Year Round" on the schedule, and makes its hosts Liminal hosts (`profiles.liminal_role`).
+
 ## 2026-12-07 | Lauren (with Opus 5.5) | Admins can hide a whole form from members
 
 Each form's editor has Show and Hide (`member_forms.shown`, `custom_forms.shown`). Shown forms appear on Home when they apply, as before; a hidden one appears nowhere and its address sends members to Home. Serve a form through `getShownForm`. Host a Session can't be hidden. New Add New Form forms start hidden. Details: `docs/feature-admin-console.md`.

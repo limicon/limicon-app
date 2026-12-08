@@ -7,7 +7,7 @@ import { HostRsvps } from "~/components/host-rsvps";
 import { RichText } from "~/components/rich-text";
 import { RsvpButton } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
-import { SeriesBadge } from "~/components/series-badge";
+import { SeriesBadge, YearRoundBadge } from "~/components/series-badge";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
 import { TypeLabel, TypeLabels } from "~/components/type-label";
 import { useNow } from "~/components/use-now";
@@ -298,6 +298,7 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
           <p className="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm">
             <TypeLabels types={session.sessionTypes} />
             <SeriesBadge recurring={session.recurring} />
+            <YearRoundBadge yearRound={session.yearRound} />
             {session.theme && <span>Theme: {session.theme}</span>}
             {session.city && <span>In person, {session.city}</span>}
           </p>

@@ -143,6 +143,8 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("length.label", "Question", "Length in minutes"),
           item("timeZone.label", "Question", "Time zone"),
           item("timeZone.help", "Hint", "Enter the date and times as they are in this zone. Everyone else sees them in their own.", true),
+          item("yearRound.label", "Checkbox", "This event will continue beyond Limicon"),
+          item("yearRound.help", "Hint", "Liminal Calendar offers sessions year-round. Checking this box adds your event to Liminal Calendar.", true),
         ],
       },
       {

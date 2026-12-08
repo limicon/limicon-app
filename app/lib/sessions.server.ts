@@ -79,7 +79,7 @@ export async function getEditableSession(
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.meeting_link as "meetingLink", s.city, s.venue_note as "venueNote",
            s.privacy, s.ai_assistant_allowed as "aiAssistantAllowed", s.ai_permissions as "aiPermissions",
-           s.added_answers as added,
+           s.added_answers as added, s.year_round as "yearRound",
            (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1) as "hostId",
            array(
              select h.profile_id::text from public.session_hosts h join public.profiles p on p.id = h.profile_id
@@ -124,12 +124,12 @@ export async function createSession(
         insert into public.sessions (
           edition_id, created_by, published, title, description, description_doc, intention, image_key, theme, session_types,
           experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
-          privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers
+          privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
         ) values (
           ${editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey}, ${v.theme},
           ${v.sessionTypes}::text[], ${v.experience}::text[], ${startsAt}, ${endsAt},
           ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
-          ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}
+          ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}, ${v.yearRound}
         )
         returning id
       `;
@@ -137,6 +137,7 @@ export async function createSession(
       await saveCoHosts(tx as unknown as Db, row!.id, v.coHostIds);
       ids.push(row!.id);
     }
+    await makeLiminalHosts(tx as unknown as Db, ids[0]!, v.yearRound);
     return ids[0]!;
   }) as Promise<string>;
 }
@@ -169,7 +170,41 @@ export async function updateSession(sql: Db, sessionId: string, values: SessionV
     if (!publish) await uninviteOnTakeOff(tx as unknown as Db, sessionId);
     await updateColumns(tx as unknown as Db, sessionId, v, publish);
     await saveCoHosts(tx as unknown as Db, sessionId, v.coHostIds);
+    await saveYearRound(tx as unknown as Db, sessionId, v.yearRound);
   });
+}
+
+/**
+ * Sets whether a session is year round on every date of its series, since the box describes the
+ * series (LIM-2), then makes its hosts Liminal hosts if it is.
+ */
+async function saveYearRound(sql: Db, sessionId: string, yearRound: boolean) {
+  await sql`
+    update public.sessions o set year_round = ${yearRound}, updated_at = now()
+    from public.sessions s
+    where s.id = ${sessionId}
+      and (o.id = s.id or (s.series_id is not null and o.series_id = s.series_id))
+      and o.year_round <> ${yearRound}
+  `;
+  await makeLiminalHosts(sql, sessionId, yearRound);
+}
+
+/**
+ * A year-round session's hosts and co-hosts, on every date of its series, become Liminal hosts
+ * (LIM-4). Liminal admins keep their role, and unticking the box takes nothing away.
+ */
+async function makeLiminalHosts(sql: Db, sessionId: string, yearRound: boolean) {
+  if (!yearRound) return;
+  await sql`
+    update public.profiles p set liminal_role = 'host'
+    where p.liminal_role is null
+      and p.id in (
+        select h.profile_id from public.sessions s
+        join public.sessions o on o.id = s.id or (s.series_id is not null and o.series_id = s.series_id)
+        join public.session_hosts h on h.session_id = o.id
+        where s.id = ${sessionId}
+      )
+  `;
 }
 
 async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publish: boolean) {

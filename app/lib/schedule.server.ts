@@ -14,12 +14,13 @@ const CREATOR_JOIN = `left join lateral (
 
 /**
  * Whether a session repeats: it has another published date in its series. No part numbers, so
- * nobody reads a later date as needing the earlier ones.
+ * nobody reads a later date as needing the earlier ones. And whether it continues year round on
+ * Liminal Calendar.
  */
 const SERIES_COLUMNS = `exists (
   select 1 from public.sessions o
   where s.series_id is not null and o.series_id = s.series_id and o.id <> s.id and o.published
-) as "recurring"`;
+) as "recurring", s.year_round as "yearRound"`;
 
 /** A published session as members see it on the calendar. */
 export type ScheduledSession = {
@@ -39,6 +40,8 @@ export type ScheduledSession = {
   hostName: string | null;
   /** Whether it's one date of a repeating session, with others on the calendar. */
   recurring: boolean;
+  /** Whether it continues beyond Limicon on Liminal Calendar ("Offered Year Round"). */
+  yearRound: boolean;
   /** About this session: plain text for the card's preview, and the formatted document. */
   description: string | null;
   descriptionDoc: RichDoc | null;
