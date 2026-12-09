@@ -130,8 +130,7 @@ describe("View members", () => {
       expect((await list({ sort: "name-desc" })).map((m) => m.id)).toEqual([other, host]);
       expect((await list({ role: "host" })).map((m) => m.id)).toEqual([host]);
       expect((await list({ role: "member" })).map((m) => m.id)).toEqual([other]);
-      expect((await list({ q: `Otto ${tag}` }))[0]).toMatchObject({ id: other, role: null, hint: expect.stringMatching(/^l•••@example\.org$/) });
-      expect((await list({}))[0]).not.toHaveProperty("email");
+      expect((await list({ q: `Otto ${tag}` }))[0]).toMatchObject({ id: other, role: null, email: expect.stringMatching(/^liminal-.+@example\.org$/) });
     });
   });
 });

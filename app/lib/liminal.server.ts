@@ -214,8 +214,8 @@ export async function inactiveLiminalPeople(sql: Db, ids: string[]): Promise<str
 }
 
 /** A row of View members' chart. */
-/** `hint` is a masked email, enough to tell apart two people of the same name without showing addresses. */
-export type LiminalMember = { id: string; name: string; hint: string; joinedAt: Date; role: LiminalRole };
+/** The Liminal Calendar Manager may see members' emails, to tell people apart and reach them. */
+export type LiminalMember = { id: string; name: string; email: string; joinedAt: Date; role: LiminalRole };
 
 /**
  * Every active account, as Liminal Calendar's members, for View members (LIM-13): matching a name
@@ -231,7 +231,7 @@ export async function listLiminalMembers(sql: Db, query: MemberQuery, limit = 10
     oldest: sql`p.created_at asc`,
     role: sql`case p.liminal_role when 'manager' then 0 when 'host' then 1 else 2 end, lower(${sql.unsafe(DISPLAY_NAME)})`,
   }[query.sort];
-  const rows = await sql<(Omit<LiminalMember, "hint"> & { email: string | null })[]>`
+  return sql<LiminalMember[]>`
     select p.id, ${sql.unsafe(DISPLAY_NAME)} as name, u.email, p.created_at as "joinedAt", p.liminal_role as role
     from public.profiles p join auth.users u on u.id = p.id
     where p.deactivated_at is null
@@ -240,7 +240,6 @@ export async function listLiminalMembers(sql: Db, query: MemberQuery, limit = 10
     order by ${order}, p.id
     limit ${limit}
   `;
-  return rows.map(({ email, ...member }) => ({ ...member, hint: maskEmail(email) }));
 }
 
 /** Someone's current Liminal role, or undefined when there's no such account. */

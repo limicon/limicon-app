@@ -144,7 +144,7 @@ function MembersChart({ members, access }: { members: LiminalMember[]; access: L
             <tr key={member.id}>
               <th scope="row" className={`${cell} font-medium`}>
                 {member.name}
-                {member.hint && <span className="block text-xs font-normal opacity-70">{member.hint}</span>}
+                <span className="block text-xs font-normal opacity-70">{member.email}</span>
               </th>
               <td className={cell}>{joined.format(new Date(member.joinedAt))}</td>
               <td className={cell}>{roleName(member.role)}</td>
