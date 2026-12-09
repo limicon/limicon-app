@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-09 | James (with Opus 5.5) | Handling old code after new deploys
+
+After a deploy, open tabs keep their old code but send loaders and actions to the new Worker. Never give a form field, `intent` or loader field a new meaning: use a new name, and reject input you don't recognize. Stale tabs now show a new-version banner and load their next page whole.
+
 ## 2026-12-09 | Lauren (with Opus 5.5) | Liminal hosts add events again
 
 Hosts need to add events between Limicons, so Liminal Calendar's Add an event is back (`/liminal/host/new`, `createLiminalEvent`). Added events have no edition, theme or session types, so they stay on Liminal only. Events from Limicon with "continue beyond Limicon" ticked still show on both and are edited the same way.

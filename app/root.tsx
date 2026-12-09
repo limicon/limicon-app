@@ -8,6 +8,8 @@ import {
 } from "react-router";
 import { useEffect } from "react";
 
+import { NewVersionBanner } from "~/components/new-version-banner";
+import { checkLiveBuild, useTabIsStale, useStaleTabCheck } from "~/components/use-stale-tab";
 import type { Route } from "./+types/root";
 import { servicesMiddleware } from "./middleware/services.server";
 import "./app.css";
@@ -38,10 +40,22 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.hydrated = "";
   }, []);
-  return <Outlet />;
+  useStaleTabCheck();
+  return (
+    <>
+      <Outlet />
+      <NewVersionBanner />
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // Code a deploy replaced can fail against the new server, so an error is a good moment to ask.
+  useEffect(() => {
+    void checkLiveBuild({ force: true });
+  }, []);
+  const stale = useTabIsStale();
+
   let message = "Something went wrong";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;
@@ -61,6 +75,15 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <main className="mx-auto max-w-2xl p-4 pt-16">
       <h1 className="text-2xl font-semibold">{message}</h1>
       <p className="mt-2">{details}</p>
+      {stale && (
+        <p className="mt-4">
+          A new version of the app is out, and this page is still running the old one.{" "}
+          <button type="button" onClick={() => window.location.reload()} className="font-semibold underline">
+            Reload
+          </button>{" "}
+          to try again on the new version.
+        </p>
+      )}
       {stack && (
         <pre className="mt-4 w-full overflow-x-auto p-4">
           <code>{stack}</code>
