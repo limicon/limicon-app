@@ -2,7 +2,7 @@
 
 Postmark sends all of limicon-app's email: sign-in links through Supabase, the app's notifications, and newsletters. [`selection-email.md`](selection-email.md) compares it with the alternatives, and [`config-supabase.md`](config-supabase.md) covers the rest of sign-in.
 
-Status: limicon.org is verified and Supabase sends sign-in email through the Sign-in stream (tested to team@limicon.org on 2026-12-08). The account was approved on 2026-12-08, so it sends to any address. The bulk API isn't enabled yet: it was requested from Postmark support on 2026-12-08. Facts checked against Postmark's docs on 2026-11-25.
+Status: limicon.org is verified, the account is approved, so it sends to any address, and all five streams exist. Supabase sends sign-in email through the Sign-in stream (tested on 2026-12-08). The bulk API isn't enabled yet: it was requested from Postmark support on 2026-12-08. The app's own sending code isn't built. Facts checked against Postmark's docs on 2026-11-25.
 
 ## Where things live
 
@@ -10,23 +10,23 @@ Status: limicon.org is verified and Supabase sends sign-in email through the Sig
 |---|---|---|
 | Account | Postmark, owned by team@limicon.org | Only the Account Owner can request approval. Plan: Basic, $15 a month for 10,000 emails, then $1.80 per 1,000. Between seasons it can drop to the free plan (100 a month) and keep its tokens and webhooks. |
 | Server | One Postmark server for the app | Holds the streams, templates (up to 100) and webhooks. Open and click tracking are server settings. |
-| Streams | Five on the server, [below](#streams) | Three transactional, two broadcast. |
-| Domain | limicon.org, verified in Postmark | A DKIM TXT record and a Return-Path CNAME (`pm_bounces` → `pm.mtasv.net`). Once verified, any `@limicon.org` address can send, team@ included. |
+| Streams | Five on the server, [below](#streams) | Three transactional, two broadcast. The server's default broadcast stream, renamed "Unused", sends nothing; Postmark won't archive or delete a default stream. |
+| Domain | limicon.org, verified in Postmark | A DKIM TXT record and a Return-Path CNAME (`pm-bounces` → `pm.mtasv.net`) in GoDaddy's DNS, beside a DMARC record (`p=none`). Postmark needs no SPF entry; limicon.org's one SPF record covers Google Workspace. Once verified, any `@limicon.org` address can send, team@ included. |
 | Secrets | Supabase's SMTP settings, and Worker secrets | Supabase holds the Sign-in stream's SMTP token; the Worker holds the server API token and the webhook's password. |
 
 ## Streams
 
 Each stream keeps its own suppression list: addresses Postmark won't send to after a hard bounce, a spam complaint or an unsubscribe. A spam-complaint suppression can't be removed. Streams are split by what a suppression would cost, so no email a member can complain about shares a stream with sign-in.
 
-| Stream | Type | Sends | Members can turn off |
+| Stream (ID) | Type | Sends | Members can turn off |
 |---|---|---|---|
-| Sign-in | Transactional, the server's default | Supabase's email only: sign-in links and email changes | No |
-| Account and sessions | Transactional | Ticket confirmations, session changes and cancellations, and host confirmations and follow-ups (REG-7, NOT-1 to NOT-4) | No (NOT-6) |
-| Notifications | Transactional | Mentions, replies and comments on a member's post | Yes, each in Settings |
-| Updates | Broadcast | A new post on Updates, to members who chose it | Yes: the Settings choice, or Postmark's unsubscribe link |
-| Newsletters | Broadcast | Newsletters and announcements (CON-1, NOT-5) | Yes: Postmark's unsubscribe link |
+| Sign-in (`outbound`) | Transactional, the server's default | Supabase's email only: sign-in links and email changes | No |
+| Account and sessions (`account-and-sessions`) | Transactional | Ticket confirmations, session changes and cancellations, and host confirmations and follow-ups (REG-7, NOT-1 to NOT-4) | No (NOT-6) |
+| Notifications (`notifications`) | Transactional | Mentions, replies and comments on a member's post | Yes, each in Settings |
+| Updates (`updates`) | Broadcast | A new post on Updates, to members who chose it | Yes: the Settings choice, or Postmark's unsubscribe link |
+| Newsletters (`newsletters`) | Broadcast | Newsletters and announcements (CON-1, NOT-5) | Yes: Postmark's unsubscribe link |
 
-Transactional streams share Postmark's transactional IP addresses, and broadcast streams its broadcast addresses, so the split separates suppressions and statistics, not sending reputation. Postmark's complaint and bounce limits count the whole account ([Limits to watch](#limits-to-watch)).
+The app names a stream by its ID in `MessageStream`. Transactional streams share Postmark's transactional IP addresses, and broadcast streams its broadcast addresses, so the split separates suppressions and statistics, not sending reputation. Postmark's complaint and bounce limits count the whole account ([Limits to watch](#limits-to-watch)).
 
 The Updates email goes to every member who chose it at once, which fits Postmark's description of broadcast email ("multiple recipients at once"). With a stream of its own, Postmark's unsubscribe from it matches the one Settings choice.
 
@@ -38,7 +38,7 @@ The Updates email goes to every member who chose it at once, which fits Postmark
 2. Add limicon.org under **Sender Signatures**, then add the DKIM and Return-Path records Postmark shows to limicon.org's DNS. Verification takes up to 48 hours; the **Verify** button checks sooner. Add a DMARC record if limicon.org has none: `p=none` is enough to start.
 3. Request account approval. Until it's granted, Postmark sends only to addresses at limicon.org. Approval usually takes under 24 hours on weekdays.
 4. Turn on SMTP in the server's Settings, and set up Supabase's sign-in email ([below](#supabase-sign-in-email)).
-5. Rename the default stream to Sign-in and create the other four [streams](#streams). Broadcast streams need no approval of their own, but the bulk API does: ask Postmark support ([postmarkapp.com/contact](https://postmarkapp.com/contact)) to enable it. It refuses every call until then, and the dashboard has no button for it.
+5. Rename the default transactional stream (`outbound`) to Sign-in and create the other four [streams](#streams). The server also comes with a default broadcast stream: leave it unused, since sign-in mail sent through a broadcast stream gets an unsubscribe link. Broadcast streams need no approval of their own, but the bulk API does: ask Postmark support ([postmarkapp.com/contact](https://postmarkapp.com/contact)) to enable it. It refuses every call until then, and the dashboard has no button for it.
 6. Add the Worker secrets and the unsubscribe webhook ([below](#newsletters)) once the app's sending code exists.
 
 ## Supabase sign-in email
@@ -78,8 +78,8 @@ The terms don't say over what period or which emails the rates count. Gmail's ow
 ## Open choices
 
 - **Broadcast sending domain.** Postmark recommends a subdomain for broadcast email, such as `news.limicon.org`, with its own DKIM and Return-Path, so newsletters build a reputation apart from sign-in. The PRD names team@limicon.org as the sender.
-- **Announcements to ticket holders.** NOT-5's event emails share the Newsletters stream and its one opt-out, or get a broadcast stream of their own so members can leave the newsletter and keep event news. Postmark's docs put the limit at 10 or 15 streams per server.
-- **Open and click tracking.** Off keeps members' reading private and links unchanged. On shows opens, which Apple Mail inflates, and rewrites links through Postmark.
+- **Announcements to ticket holders.** NOT-5's event emails share the Newsletters stream and its one opt-out, or get a broadcast stream of their own so members can leave the newsletter and keep event news. Postmark's docs put the limit at 10 streams per server, the default ones included; six exist.
+- **Open and click tracking.** Both are off now. Off keeps members' reading private and links unchanged. On shows opens, which Apple Mail inflates, and rewrites links through Postmark.
 
 ## Sources
 
