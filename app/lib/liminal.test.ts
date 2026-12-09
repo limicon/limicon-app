@@ -66,6 +66,8 @@ test("liminalcalendar.com serves Liminal Calendar and sends Limicon's pages to L
   expect(go("https://liminalcalendar.com/liminal.data")).toBeNull();
   expect(go("https://liminalcalendar.com/auth/callback?code=1")).toBeNull();
   expect(go("https://liminalcalendar.com/media/abc.jpg")).toBeNull();
+  expect(go("https://liminalcalendar.com/version?build=x")).toBeNull();
+  expect(go("https://liminalcalendar.com/versions")).toBe("https://limicon.org/versions");
   expect(go("https://liminalcalendar.com/members/schedule")).toBe("https://limicon.org/members/schedule");
   expect(go("https://liminalcalendar.com/liminalx")).toBe("https://limicon.org/liminalx");
   expect(go("https://limicon.org/")).toBeNull();
