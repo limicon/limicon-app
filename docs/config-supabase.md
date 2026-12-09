@@ -62,7 +62,7 @@ The pooler's clients are Hyperdrive, which may open 20 connections and briefly m
 
 ## Sign-in email
 
-Supabase sends sign-in links and email-change confirmations through Postmark's SMTP server, on the Sign-in stream, from team@limicon.org ([`config-postmark.md`](config-postmark.md#supabase-sign-in-email)). **Authentication → Rate Limits** caps these emails per hour; 200 an hour covers a registration rush and still limits abuse of the sign-in form. The app's other email doesn't count toward it.
+Supabase sends sign-in links and email-change confirmations through Postmark's SMTP server, on the Sign-in stream, from team@limicon.org ([`config-postmark.md`](config-postmark.md#supabase-sign-in-email)). **Authentication → Rate Limits** caps these emails per hour. It's set to 200 an hour, which covers a registration rush and still limits abuse of the sign-in form. The app's other email doesn't count toward it.
 
 ## Changing the database password
 

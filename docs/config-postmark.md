@@ -2,7 +2,7 @@
 
 Postmark sends all of limicon-app's email: sign-in links through Supabase, the app's notifications, and newsletters. [`selection-email.md`](selection-email.md) compares it with the alternatives, and [`config-supabase.md`](config-supabase.md) covers the rest of sign-in.
 
-Status: limicon.org is verified and Supabase sends sign-in email through the Sign-in stream (tested to team@limicon.org on 2026-12-08). The account was approved on 2026-12-08, so it sends to any address. The bulk API isn't enabled yet. Facts checked against Postmark's docs on 2026-11-25.
+Status: limicon.org is verified and Supabase sends sign-in email through the Sign-in stream (tested to team@limicon.org on 2026-12-08). The account was approved on 2026-12-08, so it sends to any address. The bulk API isn't enabled yet: it was requested from Postmark support on 2026-12-08. Facts checked against Postmark's docs on 2026-11-25.
 
 ## Where things live
 
