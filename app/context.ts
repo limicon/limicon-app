@@ -29,6 +29,8 @@ export type RequestServices = {
     stripeSecretKey: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
     stripeWebhookSecret: string | null;
+    /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */
+    liminalUrl: string;
   };
   /** The bucket holding uploaded images and files, served at /media/<key>. */
   media: R2Bucket;

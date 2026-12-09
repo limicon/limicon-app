@@ -18,6 +18,7 @@ export function SitePage({
   saved,
   signedIn,
   errors,
+  notice,
 }: {
   page: Page;
   event: EventDetails | null;
@@ -26,6 +27,8 @@ export function SitePage({
   saved: boolean;
   signedIn: boolean;
   errors?: PageErrors;
+  /** Shown above the page's sections to visitors, such as the front page's Liminal Calendar note. */
+  notice?: React.ReactNode;
 }) {
   const path = pagePath(page.slug);
   if (editing) {
@@ -51,6 +54,7 @@ export function SitePage({
         </div>
       )}
       <main>
+        {notice}
         {page.sections.length ? (
           <SiteSections sections={page.sections} event={event} signedIn={signedIn} />
         ) : (

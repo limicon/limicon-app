@@ -6,6 +6,7 @@ import type { Privilege } from "~/lib/admin-roles";
 import { getPrivileges } from "~/lib/admin-roles.server";
 import { asActor, createDb, type Db } from "~/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "~/lib/google-calendar.server";
+import { LIMINAL_HOME } from "~/lib/liminal";
 import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
 import { applySecurityHeaders, createNonce } from "~/lib/security-headers";
@@ -64,6 +65,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       anthropicApiKey: (env as unknown as Record<string, string | undefined>).ANTHROPIC_API_KEY?.trim() || null,
       stripeSecretKey: (env as unknown as Record<string, string | undefined>).STRIPE_SECRET_KEY?.trim() || null,
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
+      liminalUrl: (env as unknown as Record<string, string | undefined>).LIMINAL_URL?.trim() || LIMINAL_HOME,
     },
     media: env.MEDIA,
     nonce,
