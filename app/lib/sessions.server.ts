@@ -362,6 +362,48 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
   return added;
 }
 
+/** The dates of a session's series that start after it, for applying an edit to all of them. */
+export async function laterSeriesDates(sql: Db, sessionId: string): Promise<string[]> {
+  if (!UUID.test(sessionId)) return [];
+  const rows = await sql<{ id: string }[]>`
+    select o.id from public.sessions s
+    join public.sessions o on o.series_id = s.series_id and o.id <> s.id and o.starts_at > s.starts_at
+    where s.id = ${sessionId}
+  `;
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Copies an edited date's details to other dates of its series (`ids`): title, description,
+ * where, meeting link and co-hosts. Each date also moves by `dayShift` days and takes the edited
+ * date's start time, length and time zone, so "now on Thursdays at 7" carries through the series.
+ * Limicon's own fields (theme, types other than in person, recording) stay as each date has them.
+ */
+export async function applyToSeriesDates(
+  sql: Db,
+  ids: string[],
+  v: SessionValues,
+  when: { dayShift: number; start: string; lengthMinutes: number },
+) {
+  if (ids.length === 0) return;
+  const inPerson = v.sessionTypes.includes("in_person");
+  await sql`
+    update public.sessions o set
+      title = ${v.title}, description = ${v.description}, description_doc = ${descriptionJson(sql, v)},
+      meeting_link = ${v.meetingLink}, city = ${v.city}, venue_note = ${v.venueNote},
+      session_types = case when ${inPerson}
+        then array(select distinct unnest(array_append(o.session_types, 'in_person')))
+        else array_remove(o.session_types, 'in_person') end,
+      time_zone = ${v.timeZone},
+      starts_at = (((o.starts_at at time zone o.time_zone)::date + ${when.dayShift}::int) + ${when.start}::time) at time zone ${v.timeZone},
+      ends_at = ((((o.starts_at at time zone o.time_zone)::date + ${when.dayShift}::int) + ${when.start}::time) at time zone ${v.timeZone})
+        + make_interval(mins => ${when.lengthMinutes}::int),
+      updated_at = now()
+    where o.id = any (${ids}::uuid[])
+  `;
+  for (const id of ids) await saveCoHosts(sql, id, v.coHostIds);
+}
+
 /**
  * Deletes a session with its RSVPs and forms. The calendar sync still cancels its invites, since
  * `calendar_events` has no foreign key, and an admin can restore it all from the Archive. Hosts who

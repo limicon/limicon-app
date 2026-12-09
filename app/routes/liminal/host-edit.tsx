@@ -6,9 +6,8 @@ import { servicesContext } from "~/context";
 import { fullTimeRange } from "~/lib/format-time";
 import { saveLiminalEvent } from "~/lib/liminal-actions.server";
 import { canEditLiminalEvent, requireLiminalAccount } from "~/lib/liminal.server";
-import { richTextToPlain } from "~/lib/rich-text";
 import { sessionToFormInput } from "~/lib/session-form";
-import { getEditableSession, isOpenSeries, listOtherDates } from "~/lib/sessions.server";
+import { getEditableSession, isOpenSeries, laterSeriesDates, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -16,7 +15,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `Edit ${loaderData?.title ?? "event"} · Liminal Calendar` }];
 }
 
-/** Its hosts and co-hosts edit a Liminal event, and Limicon admins any of them (LIM-15). */
+/** Its hosts and co-hosts edit an event, and Limicon admins any of them (LIM-16). */
 async function requireEditor(context: Route.LoaderArgs["context"], request: Request, sessionId: string) {
   const services = context.get(servicesContext);
   const access = await requireLiminalAccount(services, request);
@@ -27,10 +26,11 @@ async function requireEditor(context: Route.LoaderArgs["context"], request: Requ
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   const services = await requireEditor(context, request, params.sessionId);
   const db = services.db();
-  const [session, otherDates, openEnded] = await Promise.all([
+  const [session, otherDates, openEnded, later] = await Promise.all([
     getEditableSession(db, params.sessionId, { userId: services.viewer!.userId, isAdmin: true }),
     listOtherDates(db, params.sessionId, false),
     isOpenSeries(db, params.sessionId),
+    laterSeriesDates(db, params.sessionId),
   ]);
   if (!session) throw data("Event not found", { status: 404 });
   const query = new URL(request.url).searchParams;
@@ -38,13 +38,14 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     id: session.id,
     title: session.title,
     input: sessionToFormInput(session),
-    plainDescription: session.descriptionDoc ? richTextToPlain(session.descriptionDoc) : (session.description ?? ""),
+    laterDates: later.length,
+    onLimicon: session.theme !== null,
     hostId: session.hostId ?? services.viewer!.userId,
     otherDates,
     openEnded,
     timeZones: timeZoneNames(),
     saved: query.has("saved"),
-    repeats: Number(query.get("repeats") ?? 0),
+    changedLater: Number(query.get("later") ?? 0),
     warning: query.get("warning"),
     ended: query.get("ended"),
   };
@@ -56,8 +57,8 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 }
 
 export default function LiminalHostEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { id, input, plainDescription, hostId, otherDates, openEnded, timeZones, saved, repeats, warning, ended } = loaderData;
-  const initial = actionData?.input ? { ...actionData.input, plainDescription: actionData.input.description } : { ...input, plainDescription };
+  const { id, input, hostId, otherDates, openEnded, timeZones, saved, changedLater, warning, ended, laterDates, onLimicon } = loaderData;
+  const initial = actionData?.input ?? input;
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <p>
@@ -66,9 +67,14 @@ export default function LiminalHostEdit({ loaderData, actionData }: Route.Compon
         </Link>
       </p>
       <h1 className="mt-4 text-3xl font-semibold">Edit event</h1>
+      {onLimicon && (
+        <p className="mt-2">
+          This event began at Limicon. Changes here also show on Limicon's schedule, so it stays up to date for the next Limicon.
+        </p>
+      )}
       {saved && (
         <p role="status" className="mt-4 rounded border border-[#9CCFBF] bg-[#E6F5EF] p-3 text-[#0F4A3C]">
-          Published{repeats ? `, with ${repeats} more date${repeats === 1 ? "" : "s"}` : ""}.{" "}
+          Saved{changedLater ? `, with ${changedLater} later date${changedLater === 1 ? "" : "s"}` : ""}.{" "}
           <Link to={`/liminal/events/${id}`} className="font-semibold underline">
             See it on the calendar
           </Link>
@@ -90,7 +96,7 @@ export default function LiminalHostEdit({ loaderData, actionData }: Route.Compon
             Other dates
           </h2>
           <p className="text-sm">
-            Changes here apply to this date only.
+            Changes apply to this date, and to later dates if you tick the box below the form.
             {openEnded && " This series has no end date: new dates are added as time goes on, copying the latest one."}
           </p>
           <ul className="mt-2 grid gap-1">
@@ -107,7 +113,7 @@ export default function LiminalHostEdit({ loaderData, actionData }: Route.Compon
           </div>
         </section>
       )}
-      <LiminalEventForm key={id} initial={initial} errors={actionData?.errors ?? {}} timeZones={timeZones} isNew={false} hostId={hostId} />
+      <LiminalEventForm key={id} initial={initial} errors={actionData?.errors ?? {}} timeZones={timeZones} hostId={hostId} laterDates={laterDates} />
     </main>
   );
 }

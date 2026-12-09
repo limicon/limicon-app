@@ -67,10 +67,9 @@ export default [
       route("events/:sessionId", "routes/liminal/event.tsx"),
       route("sign-in", "routes/liminal/sign-in.tsx"),
       route("host", "routes/liminal/host.tsx"),
-      route("host/new", "routes/liminal/host-new.tsx"),
       route("host/people", "routes/liminal/host-people.ts"),
       route("host/:sessionId", "routes/liminal/host-edit.tsx"),
-      route("hosts", "routes/liminal/hosts.tsx"),
+      route("members", "routes/liminal/members.tsx"),
     ]),
   ]),
 

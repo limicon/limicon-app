@@ -7,7 +7,7 @@ import { redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
 import type { Db } from "~/lib/db.server";
-import { liminalAccess, type LiminalAccess, type LiminalRole } from "~/lib/liminal";
+import { liminalAccess, type LiminalAccess, type LiminalRole, type MemberQuery } from "~/lib/liminal";
 import type { RichDoc } from "~/lib/rich-text";
 import { CREATOR_JOIN, PHOTO_COLUMNS } from "~/lib/schedule.server";
 import { maskEmail } from "~/lib/sessions.server";
@@ -151,26 +151,42 @@ export async function listLiminalHosted(sql: Db, userId: string): Promise<Limina
 }
 
 /**
- * Whether the viewer may edit a session on Liminal Calendar: a Liminal-only one (no edition) that
- * they host or co-host, or any Liminal-only one for a Limicon admin. Limicon's dates are edited on
- * Limicon.
+ * Whether the viewer may edit a year-round session on Liminal Calendar (LIM-16): a Liminal host
+ * who hosts or co-hosts it, or a Limicon admin. It's the same session as on Limicon's schedule,
+ * so the edit shows on both.
  */
-export async function canEditLiminalEvent(sql: Db, sessionId: string, viewer: { userId: string; canEditAny: boolean }): Promise<boolean> {
+export async function canEditLiminalEvent(
+  sql: Db,
+  sessionId: string,
+  viewer: { userId: string; canHost: boolean; canEditAny: boolean },
+): Promise<boolean> {
   if (!UUID.test(sessionId)) return false;
   const rows = await sql`
     select 1 from public.sessions s
-    where s.id = ${sessionId} and s.edition_id is null and s.year_round
-      and (${viewer.canEditAny} or exists (select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewer.userId}))
+    where s.id = ${sessionId} and s.year_round
+      and (${viewer.canEditAny} or (${viewer.canHost} and exists (
+        select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewer.userId}
+      )))
   `;
   return rows.length > 0;
+}
+
+/** The last day of a session's Limicon, if it belongs to one, for the date checks when it's edited. */
+export async function sessionEditionWindow(sql: Db, sessionId: string): Promise<{ editionId: number | null; lastDay: string | null }> {
+  const [row] = await sql<{ editionId: number | null; lastDay: string | null }[]>`
+    select s.edition_id::int as "editionId", to_char(e.ends_on, 'YYYY-MM-DD') as "lastDay"
+    from public.sessions s left join public.editions e on e.id = s.edition_id
+    where s.id = ${sessionId}
+  `;
+  return row ?? { editionId: null, lastDay: null };
 }
 
 /** Someone found by Liminal's people search, with a masked email to tell apart people of the same name. */
 export type LiminalPerson = { id: string; name: string; hint: string; role: LiminalRole };
 
 /**
- * Active accounts matching a name or a whole email address, ignoring case: for co-hosts and for
- * Manage hosts. Every account is a Liminal member.
+ * Active accounts matching a name or a whole email address, ignoring case, for the co-host search.
+ * Every account is a Liminal member.
  */
 export async function findLiminalPeople(sql: Db, query: string, limit = 8): Promise<LiminalPerson[]> {
   const q = query.replace(/^@/, "").trim().slice(0, 100);
@@ -197,14 +213,34 @@ export async function inactiveLiminalPeople(sql: Db, ids: string[]): Promise<str
   return rows.map((row) => row.id);
 }
 
-/** Liminal's hosts and managers, by name, with their email for the people managing them. */
-export async function listLiminalRoles(sql: Db): Promise<(LiminalPerson & { email: string })[]> {
-  return sql<(LiminalPerson & { email: string })[]>`
-    select p.id, ${sql.unsafe(DISPLAY_NAME)} as name, u.email, '' as hint, p.liminal_role as role
+/** A row of View members' chart. */
+/** `hint` is a masked email, enough to tell apart two people of the same name without showing addresses. */
+export type LiminalMember = { id: string; name: string; hint: string; joinedAt: Date; role: LiminalRole };
+
+/**
+ * Every active account, as Liminal Calendar's members, for View members (LIM-13): matching a name
+ * or email when `q` is set, with the role filter and sort. At most `limit` rows.
+ */
+export async function listLiminalMembers(sql: Db, query: MemberQuery, limit = 1000): Promise<LiminalMember[]> {
+  const pattern = query.q ? `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const role = query.role === "all" ? null : query.role;
+  const order = {
+    name: sql`lower(${sql.unsafe(DISPLAY_NAME)}) asc`,
+    "name-desc": sql`lower(${sql.unsafe(DISPLAY_NAME)}) desc`,
+    newest: sql`p.created_at desc`,
+    oldest: sql`p.created_at asc`,
+    role: sql`case p.liminal_role when 'manager' then 0 when 'host' then 1 else 2 end, lower(${sql.unsafe(DISPLAY_NAME)})`,
+  }[query.sort];
+  const rows = await sql<(Omit<LiminalMember, "hint"> & { email: string | null })[]>`
+    select p.id, ${sql.unsafe(DISPLAY_NAME)} as name, u.email, p.created_at as "joinedAt", p.liminal_role as role
     from public.profiles p join auth.users u on u.id = p.id
-    where p.liminal_role is not null and p.deactivated_at is null
-    order by p.liminal_role = 'manager' desc, p.first_name, p.last_name
+    where p.deactivated_at is null
+      and (${pattern}::text is null or concat_ws(' ', p.first_name, p.last_name) ilike ${pattern} or u.email ilike ${pattern})
+      and (${role}::text is null or coalesce(p.liminal_role, 'member') = ${role})
+    order by ${order}, p.id
+    limit ${limit}
   `;
+  return rows.map(({ email, ...member }) => ({ ...member, hint: maskEmail(email) }));
 }
 
 /** Someone's current Liminal role, or undefined when there's no such account. */

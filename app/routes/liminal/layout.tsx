@@ -43,8 +43,8 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
             </NavLink>
           )}
           {canManage && (
-            <NavLink to="/liminal/hosts" className={link}>
-              Manage hosts
+            <NavLink to="/liminal/members" className="rounded bg-[#F6EFFC] px-3 py-1 font-semibold text-[#3E2A57] hover:bg-white">
+              View members
             </NavLink>
           )}
           {signedIn ? (

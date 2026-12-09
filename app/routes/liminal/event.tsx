@@ -29,7 +29,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     getViewerZone(db, viewerId, request.headers.get("Cookie")),
     getRsvpSummary(db, params.sessionId, viewerId),
     listOtherDates(db, params.sessionId, true),
-    access.userId ? canEditLiminalEvent(db, params.sessionId, { userId: access.userId, canEditAny: access.canEditAny }) : false,
+    access.userId ? canEditLiminalEvent(db, params.sessionId, { ...access, userId: access.userId }) : false,
   ]);
   if (!event) throw data("Event not found", { status: 404 });
   const now = new Date();
@@ -43,7 +43,6 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     mayRsvp: canRsvpTo(access, event),
     canEdit,
     registerUrl: `${services.settings.appUrl}/tickets`,
-    limiconEditUrl: event.viewerHosts && event.editionId !== null ? `${services.settings.appUrl}/members/host/${event.id}` : null,
   };
 }
 
@@ -72,7 +71,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 
 /** An event's page: when, who, what, and RSVPing; the meeting link once someone is going. */
 export default function LiminalEventPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { event, viewerZone, rsvps, otherDates, finished, signedIn, mayRsvp, canEdit, registerUrl, limiconEditUrl } = loaderData;
+  const { event, viewerZone, rsvps, otherDates, finished, signedIn, mayRsvp, canEdit, registerUrl } = loaderData;
   useBrowserZone(viewerZone.source, viewerZone.zone);
   const navigation = useNavigation();
   const busy = navigation.state !== "idle" && navigation.formMethod === "POST";
@@ -92,11 +91,11 @@ export default function LiminalEventPage({ loaderData, actionData }: Route.Compo
       <p className="text-sm opacity-80">In {zoneName(viewerZone.zone)}</p>
       {event.hosts.length > 0 && <p className="mt-2">Hosted by {event.hosts.join(", ")}</p>}
       <EventLabels event={event} />
-      {(canEdit || limiconEditUrl) && (
+      {canEdit && (
         <p className="mt-3">
-          <a href={canEdit ? `/liminal/host/${event.id}` : limiconEditUrl!} className="font-semibold underline">
-            Edit this event{canEdit ? "" : " on Limicon"}
-          </a>
+          <Link to={`/liminal/host/${event.id}`} className="font-semibold underline">
+            Edit this event
+          </Link>
         </p>
       )}
 

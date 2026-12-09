@@ -2,6 +2,7 @@
  * Liminal Calendar, the year-round calendar beside Limicon (docs/feature-liminal-calendar.md).
  * Pure rules, shared by Limicon's pages and Liminal Calendar's.
  */
+import type { SessionFormInput } from "~/lib/session-form";
 
 /** Liminal Calendar's own domain, which can point at this app alongside Limicon's. */
 export const LIMINAL_DOMAIN = "liminalcalendar.com";
@@ -121,4 +122,63 @@ export function liminalHostRedirect(url: URL, appUrl: string): string | null {
   if (url.pathname === "/") return `/liminal${url.search}`;
   if (LIMINAL_HOST_PATHS.test(url.pathname)) return null;
   return `${appUrl}${url.pathname}${url.search}`;
+}
+
+/** How View members sorts its chart. */
+export const MEMBER_SORTS = [
+  { value: "name", label: "Name, A to Z" },
+  { value: "name-desc", label: "Name, Z to A" },
+  { value: "newest", label: "Joined, newest first" },
+  { value: "oldest", label: "Joined, oldest first" },
+  { value: "role", label: "Role" },
+] as const;
+
+/** Which roles View members shows. */
+export const MEMBER_FILTERS = [
+  { value: "all", label: "Everyone" },
+  { value: "member", label: "Members" },
+  { value: "host", label: "Hosts" },
+  { value: "manager", label: "Managers" },
+] as const;
+
+export type MemberQuery = {
+  q: string;
+  sort: (typeof MEMBER_SORTS)[number]["value"];
+  role: (typeof MEMBER_FILTERS)[number]["value"];
+};
+
+/** View members' search, sort and filter, from its address; anything unknown falls back to the default. */
+export function readMemberQuery(params: URLSearchParams): MemberQuery {
+  const sort = MEMBER_SORTS.find((option) => option.value === params.get("sort"))?.value ?? "name";
+  const role = MEMBER_FILTERS.find((option) => option.value === params.get("role"))?.value ?? "all";
+  return { q: (params.get("q") ?? "").trim().slice(0, 100), sort, role };
+}
+
+/** A role's name as View members shows it. */
+export function roleName(role: LiminalRole): string {
+  return role === "manager" ? "Liminal Calendar Manager" : role === "host" ? "Host" : "Member";
+}
+
+/**
+ * An event as saved, with the fields Liminal's edit form covers taken from what it posted: the
+ * details hosts change during the year. Limicon's own fields (theme, session types other than in
+ * person, recording, the assistant, intention, photo) stay as saved, so the session still belongs
+ * on Limicon's schedule (LIM-16).
+ */
+export function mergeLiminalEdit(saved: SessionFormInput, posted: SessionFormInput, inPerson: boolean): SessionFormInput {
+  return {
+    ...saved,
+    title: posted.title,
+    description: posted.description,
+    date: posted.date,
+    start: posted.start,
+    lengthMinutes: posted.lengthMinutes,
+    timeZone: posted.timeZone,
+    meetingLink: posted.meetingLink,
+    city: posted.city,
+    venueNote: posted.venueNote,
+    coHosts: posted.coHosts,
+    sessionTypes: [...saved.sessionTypes.filter((type) => type !== "in_person"), ...(inPerson ? ["in_person"] : [])],
+    yearRound: true,
+  };
 }

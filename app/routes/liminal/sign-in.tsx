@@ -42,9 +42,16 @@ export default function LiminalSignIn({ loaderData, actionData }: Route.Componen
   return (
     <main className="mx-auto max-w-md px-4 pt-16 pb-16">
       <h1 className="text-2xl font-semibold">Sign in or create an account</h1>
-      <p className="mt-4">
-        Liminal Calendar shares its accounts with Limicon, so if you have a Limicon account, use the same email here. Anyone can join to RSVP.
-      </p>
+      <div className="mt-4 rounded border border-[#CBB9DD] bg-white p-4 dark:border-[#4A3A58] dark:bg-[#211829]">
+        <p className="font-semibold">Have a Limicon account? Use the same sign-in here.</p>
+        <p className="mt-1">
+          Liminal Calendar runs on Limicon's accounts. Enter the email you use for Limicon, or choose Google if that's how you sign in there.
+        </p>
+        <p className="mt-2">
+          New here? Signing in with your email creates your account. It's a Limicon account, the same one you'd make on Limicon's website, so
+          it works on both. Anyone can join to RSVP.
+        </p>
+      </div>
       <SignInForm googleEnabled={loaderData.googleEnabled} error={actionData?.error ?? null} submitLabel="Email me a sign-in link" />
     </main>
   );

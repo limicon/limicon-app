@@ -476,7 +476,8 @@ export function SessionEditor({
 }
 
 /** The editor's starting document: the saved JSON, or nothing. */
-function editorStart(value: string): RichDoc | null {
+/** The description editor's starting document, from the form's saved JSON or plain text. */
+export function editorStart(value: string): RichDoc | null {
   if (!value.startsWith("{")) return value ? plainToRichText(value) : null;
   try {
     return JSON.parse(value) as RichDoc;

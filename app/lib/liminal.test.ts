@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { canRsvpTo, canSetRole, liminalAccess, liminalHome, liminalHostRedirect, liminalReturnPath, limiconInSession, readReturnCookie, RETURN_COOKIE } from "./liminal";
+import { BLANK_SESSION } from "./session-form";
+import { mergeLiminalEdit, canRsvpTo, canSetRole, readMemberQuery, roleName, liminalAccess, liminalHome, liminalHostRedirect, liminalReturnPath, limiconInSession, readReturnCookie, RETURN_COOKIE } from "./liminal";
 
 test("Limicon is in session from its first day to its last, inclusive", () => {
   const edition = { firstDay: "2027-03-07", lastDay: "2027-04-03" };
@@ -74,4 +75,20 @@ test("Liminal Calendar's home page is LIMINAL_URL, else /liminal on Limicon's ad
   expect(liminalHome("", "https://limicon.org/")).toBe("https://limicon.org/liminal");
   expect(liminalHome(undefined, "https://limicon.org")).toBe("https://limicon.org/liminal");
   expect(liminalHome("https://liminalcalendar.com/liminal/", "https://limicon.org")).toBe("https://liminalcalendar.com/liminal");
+});
+
+test("View members reads its search, sort and filter, ignoring anything unknown", () => {
+  expect(readMemberQuery(new URLSearchParams(""))).toEqual({ q: "", sort: "name", role: "all" });
+  expect(readMemberQuery(new URLSearchParams("q=+Ada+&sort=newest&role=host"))).toEqual({ q: "Ada", sort: "newest", role: "host" });
+  expect(readMemberQuery(new URLSearchParams("sort=drop&role=admin"))).toEqual({ q: "", sort: "name", role: "all" });
+  expect(roleName(null)).toBe("Member");
+  expect(roleName("manager")).toBe("Liminal Calendar Manager");
+});
+
+test("an edit on Liminal keeps Limicon's own fields as saved", () => {
+  const saved = { ...BLANK_SESSION, title: "Old", theme: "Play", sessionTypes: ["fun", "in_person"], recorded: "no", intention: "Rest", imageKey: "x.jpg" };
+  const posted = { ...BLANK_SESSION, title: "New", date: "2027-05-06", start: "19:00", theme: "", sessionTypes: [], intention: "" };
+  const merged = mergeLiminalEdit(saved, posted, false);
+  expect(merged).toMatchObject({ title: "New", date: "2027-05-06", start: "19:00", theme: "Play", sessionTypes: ["fun"], recorded: "no", intention: "Rest", imageKey: "x.jpg", yearRound: true });
+  expect(mergeLiminalEdit({ ...saved, sessionTypes: ["fun"] }, posted, true).sessionTypes).toEqual(["fun", "in_person"]);
 });

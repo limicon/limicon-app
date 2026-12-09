@@ -33,20 +33,20 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 - **LIM-7** Visitors who aren't signed in can browse the calendar as guests: titles, times, hosts, descriptions and "Online" or the city. They sign in to RSVP.
 - **LIM-8** Signed-in people RSVP as on Limicon, and get a calendar invite if invites are set up. The meeting link shows only to people with a place, and to hosts.
 - **LIM-8a** Dates during Limicon are for Limicon ticket holders only. Liminal Calendar lists them with "Part of Limicon: ticket holders only" and a link to Limicon's tickets page, and takes no RSVPs for them from people without a ticket. Ticket holders RSVP from either site, to one set of RSVPs and one capacity.
-- **LIM-9** Liminal Calendar events don't appear on Limicon's schedule or Limicon's calendar subscription. Only Limicon sessions do, including those with the box ticked.
+- **LIM-9** Every event on Liminal Calendar begins at Limicon, through Host a Session with the box ticked. Its dates during a Limicon are on Limicon's schedule too, and edits made on Liminal during the year show on both, so the schedule is up to date when the next Limicon opens.
 
 ### Accounts and roles
 
-- **LIM-10** An account made on either site is the same account. Each site has its own sign-in page, and since browsers keep sign-ins separate per site, people sign in on each site separately, with the same Google account or email.
+- **LIM-10** An account made on either site is the same Limicon account. Browsers keep sign-ins separate for each web address, so once Liminal is on liminalcalendar.com, people sign in there separately, with the same Google account or email. Liminal's sign-in page says so, and that a new account it makes is a Limicon account.
 - **LIM-11** Any signed-in account that isn't deactivated is a **Liminal member**: it can view the calendar and RSVP. A Liminal account opens nothing on Limicon. The Members area still needs a Limicon ticket or role.
-- **LIM-12** **Liminal hosts** can create events on Liminal Calendar and edit, take off the calendar, or delete the events they host or co-host. People become Liminal hosts by hosting at Limicon (LIM-4), or when a Liminal Calendar Manager or Limicon admin promotes them.
-- **LIM-13** The **Liminal Calendar Manager** role (Erik) has one permission: changing people between member and host on Liminal Calendar, from a Manage hosts page on liminalcalendar.com. It gives nothing on Limicon: no Members area, no admin console. Limicon admins can do the same from that page, and they alone give or remove the Manager role, from a user's page in Limicon's admin console. Limicon admins can also edit or remove any Liminal event.
+- **LIM-12** **Liminal hosts** can edit or delete the year-round events they host or co-host. They don't create new events on Liminal Calendar. People become Liminal hosts by hosting at Limicon (LIM-4), or when a Liminal Calendar Manager or Limicon admin promotes them.
+- **LIM-13** The **Liminal Calendar Manager** role (Erik) has one permission: changing people between member and host on Liminal Calendar, with a **View members** button in Liminal's menu that only managers and Limicon admins see. It opens a chart of every account: name, when they joined and their role, with a search by name, sorting (name A to Z or Z to A, newest or oldest, role) and a filter by role, and a role picker on each row. Emails show masked. The role gives nothing on Limicon: no Members area, no admin console. Limicon admins can do the same, and they alone give or remove the Manager role. Limicon admins can also edit or remove any Liminal event.
 - **LIM-14** Deactivating an account (feature-profiles.md, admin console) covers both sites.
 
 ### Hosting on Liminal Calendar
 
-- **LIM-15** Liminal hosts create and edit events with the session editor, minus fields only Limicon uses: theme, the AI options and recording privacy. Repeats, co-hosts, photos, online or in person, and meeting links work as on Limicon. Co-hosts can be any Liminal member.
-- **LIM-16** Hosts of a Limicon session with the box ticked edit it on Limicon until Limicon ends, and on Liminal Calendar after that. Each date is edited on its own (feature-sessions.md → Repeating sessions), so after Limicon, the series' later dates are edited on Liminal Calendar. A host can add more dates to a series there.
+- **LIM-15** Liminal's edit form covers what hosts change during the year: title, description, date, time, length, time zone, online or in person, meeting link or place, and co-hosts (any active account). Limicon's own fields (theme, session types, recording, the assistant, intention, photo, added questions) aren't on it and stay as saved.
+- **LIM-16** Hosts edit their year-round events on Liminal Calendar, and Limicon's Host a Session still works during Limicon. It's the same session, so either edit shows on both. An edit applies to one date, or with "Also change the later dates" to every later date of the series: each gets the same details, start time, length and time zone, and moves by as many days as the edited date did. A series with no end date copies its latest date forward, so the change carries into later dates, including the next Limicon's.
 
 ### Google Calendar
 
@@ -73,8 +73,8 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 ### Code
 
 - **One rule for who may do what.** `app/lib/liminal.ts` (pure, with unit tests) decides from an account's facts what it may do on Liminal (`liminalAccess`, `canRsvpTo`, `canSetRole`), as `membership.ts` does for Limicon. It also holds when Limicon is in session (`limiconInSession`), the sign-in return path and the domain rule.
-- **Data.** `app/lib/liminal.server.ts` lists and loads Liminal's events, finds people, and reads and sets Liminal roles. `app/lib/liminal-actions.server.ts` saves the event form through the session form's own checks (`checkSessionForm` with `liminal: true`) and `createSession`/`updateSession` with no edition.
-- **Pages.** Liminal's routes sit under `/liminal` with their own layout (`app/routes/liminal/`): the calendar (`/liminal`, upcoming or past, with search), event pages (`/liminal/events/:id`, RSVPs), sign-in, My events (`/liminal/host`, adding and editing at `/liminal/host/new` and `/liminal/host/:id`) and Manage hosts (`/liminal/hosts`). The note during Limicon (LIM-20) is in the layout.
+- **Data.** `app/lib/liminal.server.ts` lists and loads Liminal's events, finds people, and reads and sets Liminal roles. `app/lib/liminal-actions.server.ts` saves an edit: `mergeLiminalEdit` keeps Limicon's own fields, the session form's checks run, then `updateSession`, and `applyToSeriesDates` for later dates. `createSession` still accepts no edition, for events made on Liminal, but no page offers that now.
+- **Pages.** Liminal's routes sit under `/liminal` with their own layout (`app/routes/liminal/`): the calendar (`/liminal`, upcoming or past, with search), event pages (`/liminal/events/:id`, RSVPs), sign-in, My events (`/liminal/host`, editing at `/liminal/host/:id`) and View members (`/liminal/members`). The note during Limicon (LIM-20) is in the layout.
 - **Sign-in.** `/liminal/sign-in` uses Limicon's sign-in and sets a `liminal_return` cookie, so `/auth/callback` sends the person back to the Liminal page they came from. Limicon's own sign-in page clears it.
 - **The domain.** When liminalcalendar.com points at the Worker, `workers/app.ts` sends its home page to `/liminal` on that domain, serves Liminal's pages, sign-in and pictures there, and redirects anything else to Limicon's address (`liminalHostRedirect`).
 - **The address setting.** `LIMINAL_URL` is Liminal Calendar's home page, defaulting to `APP_URL` + `/liminal`. Limicon's home page note and the Liminal Google calendar's event links use it.
@@ -95,13 +95,12 @@ Each step goes live on its own.
 3. LIM-17 and LIM-18: the third Google calendar. Built; it starts once `npm run calendar:connect` has run again and its id is deployed.
 4. LIM-19: the home page note between Limicons. Built: `LiminalNote` in `app/routes/public/home.tsx`.
 5. LIM-5 to LIM-11 and LIM-20: Liminal's site, with sign-in, guest browsing, the calendar, event pages, RSVPs and the note during Limicon. Built, at `/liminal`; on liminalcalendar.com once the domain points here.
-6. LIM-12 to LIM-16: Liminal hosting, the Manager role and Manage hosts. Built.
+6. LIM-12 to LIM-16: editing on Liminal, the Manager role and View members. Built.
 
 Not built yet, from the requirements above:
 
 - LIM-6: the calendar is a list by day with search, without the schedule's 3 Day and Monthly layouts, filters or live updates.
-- LIM-13: Limicon admins give the Manager role from Manage hosts, not from a user's page in the admin console.
-- LIM-15: the event form has a plain-text description and no photo upload, and doesn't set a capacity or waitlist.
+- LIM-15: the edit form has no photo upload.
 
 The calendar's current users and events aren't moved over. They start fresh: people make accounts here, and hosts re-create their events with Host a Session when Limicon opens.
 
