@@ -51,6 +51,7 @@ Each entry names the work that calls for reading the doc.
 - [`selection-frontend.md`](docs/selection-frontend.md): choosing between React Router and Next.js, or setting up rendering, data loading and sign-in in either.
 - [`selection-gif-search.md`](docs/selection-gif-search.md): GIF search, which is on hold: the services' costs, terms and privacy, and the draft questions for KLIPY.
 - [`selection-hosting.md`](docs/selection-hosting.md): choosing or setting up hosting, logging and alerting.
+- [`strategy-deployment.md`](docs/strategy-deployment.md): changing what a loader returns or what an action, form or `intent` accepts; or how open tabs learn of a new build: the build ID, `/version` and the new-version banner.
 - [`strategy-security.md`](docs/strategy-security.md): adding a table, route, secret, webhook, upload or third-party grant; where secrets live; what's public; how dependency updates and security fixes arrive; or the known security gaps.
 - [`strategy-testing.md`](docs/strategy-testing.md): deciding what kind of test to write, or how much of each.
 - [`todo-lauren.md`](docs/todo-lauren.md): Lauren's own to-do list: adding, checking or ticking off the decisions and follow-ups waiting on Lauren.

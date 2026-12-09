@@ -111,6 +111,8 @@ export default [
     route("upload", "routes/admin/upload.ts"),
   ]),
 
+  // The live build, for open tabs checking whether a deploy replaced theirs.
+  route("version", "routes/version.ts"),
   route("media/:key", "routes/media.ts"),
   route("upload/photo", "routes/upload-photo.ts"),
   route("auth/callback", "routes/auth-callback.tsx"),

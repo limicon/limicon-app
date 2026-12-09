@@ -47,7 +47,7 @@ export const BUTTONS_MAX = 4;
 /** Addresses the app already uses, which a page can't take. */
 export const RESERVED_SLUGS = new Set([
   "home", "admin", "members", "members-only", "account", "sign-in", "sign-out", "tickets", "faq",
-  "privacy", "conduct", "media", "auth", "api", "assets", "favicon.ico",
+  "privacy", "conduct", "media", "auth", "api", "assets", "favicon.ico", "version",
   // The console's address for a page not yet saved: /admin/website/new.
   "new",
 ]);

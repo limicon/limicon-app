@@ -109,8 +109,11 @@ export function readReturnCookie(cookieHeader: string | null): string | null {
   }
 }
 
-/** Paths liminalcalendar.com serves itself: its pages, and what signing in and pictures need. */
-const LIMINAL_HOST_PATHS = /^\/(liminal(\/|\.data$|$)|auth\/|sign-out|media\/|assets\/|__manifest|favicon)/;
+/**
+ * Paths liminalcalendar.com serves itself: its pages, what signing in and pictures need, and the
+ * live build its open tabs check (docs/strategy-deployment.md).
+ */
+const LIMINAL_HOST_PATHS = /^\/(liminal(\/|\.data$|$)|auth\/|sign-out|media\/|assets\/|__manifest|favicon|version$)/;
 
 /**
  * Whether a request came to one of Liminal Calendar's own hosts: liminalcalendar.com, or the

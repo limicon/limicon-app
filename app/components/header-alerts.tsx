@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { NewChatDialog, NewGroupDialog } from "~/components/new-chat-dialog";
 import { Avatar, Icon } from "~/components/profile-ui";
 import { usePopover } from "~/components/use-popover";
+import { noteLiveBuild, startLiveBuildPoll } from "~/components/use-stale-tab";
 import type { Notification } from "~/lib/community.server";
 import type { IconName } from "~/lib/icons";
 
@@ -22,12 +23,15 @@ export function useAlertCounts(loaded: AlertCounts) {
     // The page has newer numbers than any check still on its way.
     let stopped = false;
     setCounts(loaded);
+    // These checks report the live build, so the tab needn't ask /version as well.
+    const stopLiveBuildPoll = startLiveBuildPoll();
     const check = async () => {
       if (document.visibilityState !== "visible") return;
       try {
         const response = await fetch("/members/alerts", { headers: { Accept: "application/json" } });
         if (!response.ok) return;
-        const latest = (await response.json()) as AlertCounts;
+        const { build, ...latest } = (await response.json()) as AlertCounts & { build?: unknown };
+        noteLiveBuild(build);
         if (!stopped) setCounts(latest);
       } catch {
         // Offline or between deploys: the next check tries again.
@@ -37,6 +41,7 @@ export function useAlertCounts(loaded: AlertCounts) {
     document.addEventListener("visibilitychange", check);
     return () => {
       stopped = true;
+      stopLiveBuildPoll();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
