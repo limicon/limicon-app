@@ -81,7 +81,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 
 - **Domain.** liminalcalendar.com is added to Cloudflare and routed to the Worker as a custom domain. The calendar's owner either moves the domain to the team's Cloudflare account or points its DNS at it.
 - **Sign-in.** liminalcalendar.com is added to Supabase's allowed redirect addresses. Google sign-in already goes through Supabase, so Google's client needs no change. Postmark sends Liminal sign-in emails, as it does Limicon's ([config-postmark.md](config-postmark.md)).
-- **Google Calendar.** `npm run calendar:connect` creates the third calendar, makes it public and writes `GOOGLE_LIMINAL_CALENDAR_ID` to `wrangler.jsonc`.
+- **Google Calendar.** `npm run calendar:connect` creates the third calendar, makes it public and writes `GOOGLE_LIMINAL_CALENDAR_ID` to `wrangler.jsonc`. Set `LIMINAL_URL` to `https://liminalcalendar.com` once the domain points at the Worker.
 
 ## Build order
 
@@ -89,7 +89,7 @@ Each step goes live on its own.
 
 1. LIM-1 to LIM-4: the checkbox, `year_round`, the label, and host status. Limicon's site only. Built.
 2. LIM-2 and LIM-2a: repeats past Limicon's last day, No end date, and End this series. Built.
-3. LIM-17 and LIM-18: the third Google calendar.
+3. LIM-17 and LIM-18: the third Google calendar. Built; it starts once `npm run calendar:connect` has run again and its id is deployed.
 4. LIM-19: the home page note between Limicons.
 5. LIM-5 to LIM-11 and LIM-20: Liminal's site on its domain, with sign-in, guest browsing, the calendar, session pages, RSVPs and the note during Limicon.
 6. LIM-12 to LIM-16: Liminal hosting, the Manager role and Manage hosts.

@@ -17,6 +17,7 @@ const config: GoogleCalendarConfig = {
   scheduleCalendarId: "schedule@group.calendar.google.com",
   invitesCalendarId: "invites@group.calendar.google.com",
   appUrl: "https://app.example.org",
+  liminal: null,
 };
 
 async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
@@ -78,6 +79,26 @@ function fakeGoogle() {
 }
 
 describe("runCalendarSync", () => {
+  test("puts a year-round session on the Liminal Calendar calendar too, and takes it off when unticked", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const calls = fakeGoogle();
+      const sessionId = await session(tx);
+      await tx`update public.sessions set year_round = true where id = ${sessionId}`;
+      const withLiminal = { ...config, liminal: { calendarId: "liminal@group.calendar.google.com", url: "https://liminal.example.org" } };
+      await runCalendarSync(tx, withLiminal);
+      expect(calls.map((c) => [c.method, decodeURIComponent(new URL(c.url).pathname)])).toEqual([
+        ["POST", "/calendar/v3/calendars/schedule@group.calendar.google.com/events"],
+        ["POST", "/calendar/v3/calendars/liminal@group.calendar.google.com/events"],
+      ]);
+      await tx`update public.sessions set year_round = false where id = ${sessionId}`;
+      await runCalendarSync(tx, withLiminal);
+      expect(calls.slice(2).map((c) => [c.method, decodeURIComponent(new URL(c.url).pathname)])).toEqual([
+        ["DELETE", `/calendar/v3/calendars/liminal@group.calendar.google.com/events/${publicEventId(sessionId)}`],
+      ]);
+      expect(await tx`select calendar from public.calendar_events where session_id = ${sessionId}`).toEqual([{ calendar: "schedule" }]);
+    });
+  });
+
   test("puts a published session on the schedule calendar, and invites a member who RSVPs", async () => {
     await inRolledBackTransaction(async (tx) => {
       const calls = fakeGoogle();

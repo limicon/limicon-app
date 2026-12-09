@@ -4,6 +4,7 @@ import {
   contentHash,
   inviteEvent,
   inviteEventId,
+  liminalEvent,
   planChanges,
   publicEvent,
   publicEventId,
@@ -27,6 +28,8 @@ const session = (overrides: Partial<CalendarSession> = {}): CalendarSession => (
   city: null,
   venueNote: null,
   hosts: ["Ada Host", "Co Host"],
+  yearRound: false,
+  editionId: 1,
   ...overrides,
 });
 
@@ -85,16 +88,16 @@ describe("planChanges", () => {
 
   test("changes nothing when what was sent still matches", async () => {
     const sent = [
-      { profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
-      { profileId: MEMBER, email: guest.email, contentHash: await contentHash(inviteEvent(session(), APP, guest)) },
+      { calendar: "schedule" as const, profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
+      { calendar: "invites" as const, profileId: MEMBER, email: guest.email, contentHash: await contentHash(inviteEvent(session(), APP, guest)) },
     ];
     expect(await plan({ guests: [guest], sent })).toEqual([]);
   });
 
   test("updates events when the session moves", async () => {
     const sent = [
-      { profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
-      { profileId: MEMBER, email: guest.email, contentHash: await contentHash(inviteEvent(session(), APP, guest)) },
+      { calendar: "schedule" as const, profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
+      { calendar: "invites" as const, profileId: MEMBER, email: guest.email, contentHash: await contentHash(inviteEvent(session(), APP, guest)) },
     ];
     const moved = session({ startsAt: new Date("2027-03-14T19:00:00Z"), endsAt: new Date("2027-03-14T20:00:00Z") });
     const changes = await plan({ session: moved, guests: [guest], sent });
@@ -106,16 +109,16 @@ describe("planChanges", () => {
 
   test("cancels the invite of a member who is no longer going", async () => {
     const sent = [
-      { profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
-      { profileId: MEMBER, email: guest.email, contentHash: "old" },
+      { calendar: "schedule" as const, profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
+      { calendar: "invites" as const, profileId: MEMBER, email: guest.email, contentHash: "old" },
     ];
-    expect(await plan({ sent })).toEqual([{ kind: "remove", profileId: MEMBER, eventId: inviteEventId(SESSION_ID, MEMBER) }]);
+    expect(await plan({ sent })).toEqual([{ kind: "remove", calendar: "invites", profileId: MEMBER, eventId: inviteEventId(SESSION_ID, MEMBER) }]);
   });
 
   test("removes everything when a session is unpublished or deleted", async () => {
     const sent = [
-      { profileId: null, email: null, contentHash: "a" },
-      { profileId: MEMBER, email: guest.email, contentHash: "b" },
+      { calendar: "schedule" as const, profileId: null, email: null, contentHash: "a" },
+      { calendar: "invites" as const, profileId: MEMBER, email: guest.email, contentHash: "b" },
     ];
     for (const gone of [session({ published: false }), null]) {
       const changes = await plan({ session: gone, guests: [guest], sent });
@@ -124,9 +127,40 @@ describe("planChanges", () => {
   });
 
   test("leaves the invites of a session that has ended alone", async () => {
-    const sent = [{ profileId: MEMBER, email: guest.email, contentHash: "old" }];
+    const sent = [{ calendar: "invites" as const, profileId: MEMBER, email: guest.email, contentHash: "old" }];
     const changes = await plan({ sent, now: new Date("2027-04-01T00:00:00Z") });
     expect(changes.map((c) => [c.kind, c.profileId])).toEqual([["upsert", null]]);
+  });
+});
+
+describe("the Liminal Calendar calendar", () => {
+  const LIMINAL = "https://liminal.example.org";
+  const plan = (args: Partial<Parameters<typeof planChanges>[0]>) =>
+    planChanges({ sessionId: SESSION_ID, session: session(), guests: [], sent: [], appUrl: APP, liminalUrl: LIMINAL, now: before, ...args });
+  const where = (changes: Awaited<ReturnType<typeof plan>>) => changes.map((c) => [c.kind, c.calendar]);
+
+  test("holds year-round sessions, and Limicon Schedule only Limicon's dates", async () => {
+    expect(where(await plan({}))).toEqual([["upsert", "schedule"]]);
+    expect(where(await plan({ session: session({ yearRound: true }) }))).toEqual([["upsert", "schedule"], ["upsert", "liminal"]]);
+    expect(where(await plan({ session: session({ yearRound: true, editionId: null }) }))).toEqual([["upsert", "liminal"]]);
+    // Until Liminal Calendar is set up, the sync leaves it alone.
+    expect(where(await plan({ session: session({ yearRound: true }), liminalUrl: null }))).toEqual([["upsert", "schedule"]]);
+  });
+
+  test("takes a session off when it's no longer year round", async () => {
+    const sent = [
+      { calendar: "schedule" as const, profileId: null, email: null, contentHash: await contentHash(publicEvent(session(), APP)) },
+      { calendar: "liminal" as const, profileId: null, email: null, contentHash: "old" },
+    ];
+    expect(await plan({ sent })).toEqual([{ kind: "remove", calendar: "liminal", profileId: null, eventId: publicEventId(SESSION_ID) }]);
+  });
+
+  test("says a Limicon date is for ticket holders, and links a later one to Liminal Calendar", () => {
+    expect(liminalEvent(session({ yearRound: true }), APP, LIMINAL).description).toContain(`Register: ${APP}/tickets`);
+    const later = liminalEvent(session({ yearRound: true, editionId: null }), APP, LIMINAL);
+    expect(later.description).toContain(`${LIMINAL}/events/${SESSION_ID}`);
+    expect(later.description).not.toContain("zoom.example");
+    expect(later.source.title).toBe("Liminal Calendar");
   });
 });
 

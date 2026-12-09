@@ -6,11 +6,12 @@ Status: the [Google Calendar](#google-calendar) sync, the schedule's subscribe l
 
 ## Google Calendar
 
-What's built. Sessions reach members' calendars through two calendars owned by team@limicon.org, which the app keeps up to date through the Google Calendar API.
+What's built. Sessions reach members' calendars through calendars owned by team@limicon.org, which the app keeps up to date through the Google Calendar API.
 
 | Calendar | Holds | Who sees it |
 |---|---|---|
 | **Limicon Schedule** (public) | One event per published session: title, time, hosts, "Online" or the city, and a link to the session page | Anyone with its address. The schedule's "New To Limicon This Year" note links to how to subscribe. |
+| **Liminal Calendar** (public) | One event per published year-round session ([`feature-liminal-calendar.md`](feature-liminal-calendar.md)): dates during Limicon say they're for ticket holders and link to registration; later ones link to the event's page on Liminal Calendar. No meeting link. | Anyone with its address. Only Liminal Calendar's site offers its subscribe link. |
 | **Limicon** (private) | One event per member per session they're going to, with that member as the only guest: the meeting link or venue, and the session page | team@ only. Each member sees just their own invite. team@ can hide this calendar. |
 
 - **Subscribing.** The schedule's "New To Limicon This Year" note says that each RSVP brings a personal calendar invitation, once invites are set up. Its "click here to subscribe" link, shown once the calendar is, opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. It says "subscribe", never "add": in past years some members added the calendar instead of subscribing, which caused serious problems. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
@@ -21,6 +22,7 @@ What's built. Sessions reach members' calendars through two calendars owned by t
 ### How the sync works
 
 - Triggers on `sessions`, `session_rsvps`, `session_hosts` and members' names and deactivation queue the session in `calendar_sync_queue`. Every write path is covered, the admin console's included, without the app remembering to.
+- Limicon Schedule holds sessions with an edition; dates after Limicon have none. Liminal Calendar holds every year-round session. `calendar_events.calendar` records which calendar each sent event is on.
 - A sync run claims a queued session, compares what each event should say (`app/lib/google-calendar.ts`, pure and unit-tested) with the content hash of what was last sent (`calendar_events`), and makes only the differences. Event ids come from the session's and member's uuids, so a repeated run updates rather than duplicates.
 - Runs start after each form post (`waitUntil`, up to 5 sessions) and every minute from the Worker's Cron Trigger. A session that fails stays queued with `last_error`, and is retried after 1, 2, 4… minutes, up to an hour. A run stops at 40 Google calls, under Workers' limit per invocation, and leaves the rest queued.
 - If Google refuses the app's access (401 or 403), the run stops and every session stays queued until access is fixed: run `npm run calendar:connect` again.
@@ -34,10 +36,11 @@ The sync does nothing until all of these are set. Locally they're unset, so it s
 | Setting | Where | Holds |
 |---|---|---|
 | `GOOGLE_CALENDAR_ID`, `GOOGLE_INVITES_CALENDAR_ID` | `wrangler.jsonc` vars | The two calendars' ids. Not secret: the first is the public calendar's address. |
+| `GOOGLE_LIMINAL_CALENDAR_ID`, `LIMINAL_URL` | `wrangler.jsonc` vars | Liminal Calendar's calendar, and its site's address for event links (default: `APP_URL` + `/liminal`). Empty leaves Liminal Calendar out of the sync. |
 | `APP_URL` | `wrangler.jsonc` vars | The app's address, for session page links |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REFRESH_TOKEN` | Worker secrets | The OAuth client and team@'s refresh token |
 
-`npm run calendar:connect` (`scripts/connect-google-calendar.mjs`) sets them all. It asks for the OAuth client's ID and secret ([`config-googlecloud.md`](config-googlecloud.md) → Calendar client), opens Google to sign in as team@limicon.org, finds or creates both calendars, makes Limicon Schedule public, writes the ids into `wrangler.jsonc`, and saves the secrets with `wrangler secret put`. `--dry-run` stops before creating or saving anything. **Every run except `--dry-run` makes Limicon Schedule public again**, so if it's being kept private, turn that off again afterwards. When the sync first runs, it adds every published session, and invites everyone already going to an upcoming one.
+`npm run calendar:connect` (`scripts/connect-google-calendar.mjs`) sets them all. It asks for the OAuth client's ID and secret ([`config-googlecloud.md`](config-googlecloud.md) → Calendar client), opens Google to sign in as team@limicon.org, finds or creates all three calendars, makes Limicon Schedule and Liminal Calendar public, writes the ids into `wrangler.jsonc`, and saves the secrets with `wrangler secret put`. `--dry-run` stops before creating or saving anything. **Every run except `--dry-run` makes Limicon Schedule public again**, so if it's being kept private, turn that off again afterwards. When the sync first runs, it adds every published session, and invites everyone already going to an upcoming one.
 
 ### Who can see Limicon Schedule
 

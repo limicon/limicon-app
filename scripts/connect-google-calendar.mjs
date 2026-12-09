@@ -3,7 +3,8 @@
 //
 // It asks for the "limicon-app (Calendar)" OAuth client's ID and secret, opens Google's consent
 // page to sign in as team@limicon.org, then:
-// - finds or creates the public "Limicon Schedule" calendar and the "Limicon" invites calendar,
+// - finds or creates the public "Limicon Schedule" calendar, the "Limicon" invites calendar and
+//   the public "Liminal Calendar" calendar of year-round sessions,
 // - puts their ids in wrangler.jsonc,
 // - saves the client and refresh token as Worker secrets, through `wrangler secret put`, so no
 //   secret is printed or written to a file.
@@ -19,6 +20,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 const ACCOUNT = "team@limicon.org";
 const SCHEDULE = { summary: "Limicon Schedule", marker: "limicon-app:schedule" };
 const INVITES = { summary: "Limicon", marker: "limicon-app:invites" };
+const LIMINAL = { summary: "Liminal Calendar", marker: "limicon-app:liminal" };
 
 function ask(question, { hidden = false } = {}) {
   return new Promise((resolve) => {
@@ -150,23 +152,32 @@ const invitesId = await findOrCreate(
   INVITES,
   "Members' invites to the sessions they RSVP to, one event per member, kept by the Limicon app. Hide this calendar rather than edit it.",
 );
+const liminalId = await findOrCreate(
+  tokens.access_token,
+  calendars,
+  LIMINAL,
+  "Events that run year round, beyond Limicon. The Limicon app keeps it up to date: don't edit its events here, edit them in the app.",
+);
 
 if (DRY_RUN) {
   console.log("\nDry run: nothing created or saved.");
   process.exit(0);
 }
 
-try {
-  await google(tokens.access_token, "POST", `/calendars/${encodeURIComponent(scheduleId)}/acl`, { role: "reader", scope: { type: "default" } });
-  console.log(`"${SCHEDULE.summary}" is public, so anyone can subscribe to it.`);
-} catch (error) {
-  console.log(`\nCouldn't make "${SCHEDULE.summary}" public (${error.message}).`);
-  console.log("In Google Calendar, open its Settings and sharing, and tick Make available to public.\n");
+for (const [calendar, id] of [[SCHEDULE, scheduleId], [LIMINAL, liminalId]]) {
+  try {
+    await google(tokens.access_token, "POST", `/calendars/${encodeURIComponent(id)}/acl`, { role: "reader", scope: { type: "default" } });
+    console.log(`"${calendar.summary}" is public, so anyone can subscribe to it.`);
+  } catch (error) {
+    console.log(`\nCouldn't make "${calendar.summary}" public (${error.message}).`);
+    console.log("In Google Calendar, open its Settings and sharing, and tick Make available to public.\n");
+  }
 }
 
 setVar("GOOGLE_CALENDAR_ID", scheduleId);
 setVar("GOOGLE_INVITES_CALENDAR_ID", invitesId);
-console.log("Saved both calendar ids in wrangler.jsonc. Commit and deploy that change.");
+setVar("GOOGLE_LIMINAL_CALENDAR_ID", liminalId);
+console.log("Saved the three calendar ids in wrangler.jsonc. Commit and deploy that change.");
 
 const save = await ask("\nSave the client and refresh token as the live app's secrets now? (y/n) ");
 if (save.toLowerCase().startsWith("y")) {
