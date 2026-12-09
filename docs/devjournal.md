@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-08 | Lauren (with Opus 5.5) | Sign-in email goes through Postmark
+
+Postmark's account is approved and limicon.org verified, and Supabase sends sign-in links through the Sign-in stream's SMTP, so email sign-in works for any address. The app's own email (notifications, Updates, newsletters) still needs its sending code, and the bulk API needs Postmark support to enable it. Details: `docs/config-postmark.md`.
+
 ## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar is planned, starting with year-round sessions
 
 liminalcalendar.com will run on this app, with shared accounts (`docs/feature-liminal-calendar.md`). "This event will continue beyond Limicon" sets `sessions.year_round` on the whole series and shows "Offered Year Round". Publishing a Limicon session makes its hosts Liminal hosts (`profiles.liminal_role`), a role apart from Limicon's.

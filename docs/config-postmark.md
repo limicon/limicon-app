@@ -2,7 +2,7 @@
 
 Postmark sends all of limicon-app's email: sign-in links through Supabase, the app's notifications, and newsletters. [`selection-email.md`](selection-email.md) compares it with the alternatives, and [`config-supabase.md`](config-supabase.md) covers the rest of sign-in.
 
-Status: not set up yet. Facts checked against Postmark's docs on 2026-11-25.
+Status: limicon.org is verified and Supabase sends sign-in email through the Sign-in stream (tested to team@limicon.org on 2026-12-08). The account was approved on 2026-12-08, so it sends to any address. The bulk API isn't enabled yet. Facts checked against Postmark's docs on 2026-11-25.
 
 ## Where things live
 
@@ -38,7 +38,7 @@ The Updates email goes to every member who chose it at once, which fits Postmark
 2. Add limicon.org under **Sender Signatures**, then add the DKIM and Return-Path records Postmark shows to limicon.org's DNS. Verification takes up to 48 hours; the **Verify** button checks sooner. Add a DMARC record if limicon.org has none: `p=none` is enough to start.
 3. Request account approval. Until it's granted, Postmark sends only to addresses at limicon.org. Approval usually takes under 24 hours on weekdays.
 4. Turn on SMTP in the server's Settings, and set up Supabase's sign-in email ([below](#supabase-sign-in-email)).
-5. Rename the default stream to Sign-in, create the other four [streams](#streams), and request broadcast approval. The bulk sending API refuses every call until it's granted.
+5. Rename the default stream to Sign-in and create the other four [streams](#streams). Broadcast streams need no approval of their own, but the bulk API does: ask Postmark support ([postmarkapp.com/contact](https://postmarkapp.com/contact)) to enable it. It refuses every call until then, and the dashboard has no button for it.
 6. Add the Worker secrets and the unsubscribe webhook ([below](#newsletters)) once the app's sending code exists.
 
 ## Supabase sign-in email

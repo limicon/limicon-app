@@ -31,7 +31,7 @@ The repository is public: no secret goes in it, or in `wrangler.jsonc` `vars`.
 | Calendar client ID, secret and team@'s refresh token | Worker secrets | Reading and changing all of team@'s calendars | `npm run calendar:connect`; revoking the app under team@'s Google Account stops it ([`config-googlecloud.md`](config-googlecloud.md)) |
 | Claude API key (`ANTHROPIC_API_KEY`) | Worker secrets | Spending Limicon's Claude API credit. Member matching sends Anthropic listed members' profiles, never emails or links (docs/feature-profiles.md → Finding members) | The Claude Console's API keys page, then `npx wrangler secret put ANTHROPIC_API_KEY` |
 | Supabase secret API keys | Supabase | Everything, through the Data API, which is off. The app doesn't use them | Supabase's API key settings |
-| Postmark Sign-in stream SMTP token *(planned)* | Supabase's SMTP settings | Sending through that one stream | [`config-postmark.md`](config-postmark.md) |
+| Postmark Sign-in stream SMTP token | Supabase's SMTP settings | Sending through that one stream | [`config-postmark.md`](config-postmark.md) |
 | Postmark server token, webhook password *(planned)* | Worker secrets | Sending on every stream; calling the app's webhook | [`config-postmark.md`](config-postmark.md) |
 | Stripe secret key (`STRIPE_SECRET_KEY`), webhook signing secret (`STRIPE_WEBHOOK_SECRET`) | Worker secrets, and `.dev.vars` (test mode only) | Creating and reading payments and refunds; calling the app's webhook | Stripe's dashboard, then `npx wrangler secret put` ([`feature-tickets.md`](feature-tickets.md)) |
 
@@ -39,7 +39,7 @@ Public by design: the Supabase URL and publishable key, and the calendar ids.
 
 ## Accounts
 
-The services above sit in Limicon's Cloudflare account, Supabase organization, GitHub organization and Google organization. team@limicon.org owns the Google Cloud project and both calendars, holds the calendar sync's grant, and will own Postmark. Anyone who can deploy the Worker can run code that uses its secrets, and every push to `main` that passes CI deploys, so anyone who can push or merge to `main` can too. GitHub's `production` environment gives the deploy secrets only to jobs running on `main`.
+The services above sit in Limicon's Cloudflare account, Supabase organization, GitHub organization and Google organization. team@limicon.org owns the Google Cloud project and both calendars, holds the calendar sync's grant, and owns Postmark. Anyone who can deploy the Worker can run code that uses its secrets, and every push to `main` that passes CI deploys, so anyone who can push or merge to `main` can too. GitHub's `production` environment gives the deploy secrets only to jobs running on `main`.
 
 ## Reachable without signing in
 

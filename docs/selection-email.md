@@ -1,7 +1,6 @@
 # Email selection
 
-Candidate services for the email limicon-app sends. Postmark is chosen, for both transactional and marketing email; the PRD's Technology section records it, and [`config-postmark.md`](config-postmark.md) covers setting it up. Hosted sign-in waits on setting it up: Supabase's built-in email reaches only members of the Supabase organization ([`config-supabase.md`](config-supabase.md)).
-
+Candidate services for the email limicon-app sends. Postmark is chosen, for both transactional and marketing email; the PRD's Technology section records it, and [`config-postmark.md`](config-postmark.md) covers setting it up.
 Status: Prices and features checked against vendor pages on 2026-11-16, and Postmark's and Resend's prices, limits and terms again on 2026-11-25. Prices are USD per month, before tax. Figures marked *(estimate)* weren't on the vendor pages that were read; confirm them before relying on them.
 
 ## What the app sends

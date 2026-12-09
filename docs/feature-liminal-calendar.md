@@ -80,7 +80,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 ### Setup outside the code
 
 - **Domain.** liminalcalendar.com is added to Cloudflare and routed to the Worker as a custom domain. The calendar's owner either moves the domain to the team's Cloudflare account or points its DNS at it.
-- **Sign-in.** liminalcalendar.com is added to Supabase's allowed redirect addresses. Google sign-in already goes through Supabase, so Google's client needs no change. Postmark sends Liminal sign-in emails once it's set up ([config-postmark.md](config-postmark.md)).
+- **Sign-in.** liminalcalendar.com is added to Supabase's allowed redirect addresses. Google sign-in already goes through Supabase, so Google's client needs no change. Postmark sends Liminal sign-in emails, as it does Limicon's ([config-postmark.md](config-postmark.md)).
 - **Google Calendar.** `npm run calendar:connect` creates the third calendar, makes it public and writes `GOOGLE_LIMINAL_CALENDAR_ID` to `wrangler.jsonc`.
 
 ## Build order

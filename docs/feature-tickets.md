@@ -2,13 +2,13 @@
 
 How people register, from their email to the welcome tour, and buy a ticket (REG-1 to REG-7). Comp tickets and the console's view of orders are in [`feature-admin-console.md`](feature-admin-console.md).
 
-Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Until Postmark is set up, hosted email links reach only Supabase organization members, so others confirm their email with Google. No payment has run against Stripe yet, in test mode or live: the tests stand in for it. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
+Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Email links reach any address through Postmark since 2026-12-08. No payment has run against Stripe yet, in test mode or live: the tests stand in for it. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
 
 ## Registration flow
 
 A list of steps at the top of each registration page shows where the person is, and lets them go back to change their details, ticket or answers before paying.
 
-1. **Email.** At `/tickets` a visitor enters their email, then opens the link we send, or continues with Google. Either proves the address is theirs before any saved details show, so typing someone else's email never reveals theirs. Hosted email links need Postmark ([`config-postmark.md`](config-postmark.md)).
+1. **Email.** At `/tickets` a visitor enters their email, then opens the link we send, or continues with Google. Either proves the address is theirs before any saved details show, so typing someone else's email never reveals theirs. Postmark sends the link ([`config-postmark.md`](config-postmark.md)).
 2. **Details and ticket.** Name, address and location, with the tiers and REG-4 text on the same page. Someone with answers from an earlier edition finds these details filled in, to update or leave as they are. Nothing is saved for this edition until they continue. Only the contact page's text answers carry over. Until past attendees' details are imported (MIG-1), only answers given in this app can be filled in.
 3. **Questions.** The rest of the form. Agreements start unticked each edition, and nobody can pay without every required one.
 4. **Payment.** Their ticket, a coupon box and **Continue to payment** (Stripe), or **Complete registration** when a free tier or an applied coupon leaves nothing to pay.

@@ -6,6 +6,11 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 - [ ] **At launch, switch from the old Google calendar to Limicon Schedule.** Steps: [`feature-calendaring.md`](feature-calendaring.md#before-and-at-launch).
 
+## Postmark
+
+- [ ] **Raise Supabase's sign-in email limit to 200 an hour,** under **Authentication → Rate Limits**. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [ ] **Ask Postmark support to enable the Bulk API,** which Updates emails and newsletters need. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
+
 ## Community
 
 - [ ] **Decide with the team who handles a Community report about an admin.** For now every admin sees every report, so that admin can see who reported them and mark the report addressed. Details: [`feature-community.md`](feature-community.md#reports).
