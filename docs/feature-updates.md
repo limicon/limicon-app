@@ -16,6 +16,13 @@ Posters can't delete posts or templates, matching the privilege's "add content b
 
 People who can post see **+ Add new post** at the top of the page. A post has a title and a body written in the same rich text editor as the website's pages: formatting, headings, lists, links, images and files. **Start from** offers a blank post or a [template](#templates); choosing one replaces what's written, after asking.
 
+### Emailing a post
+
+Not built yet; it waits on the app's Postmark sending code ([`config-postmark.md`](config-postmark.md)). Every post shows on the website and in members' notifications. An **Email** dropdown on the new post page chooses who also gets it by email:
+
+- **Email members who chose Updates emails** (the default): members whose Settings choice "A new post on Updates" is on, through Postmark's Updates stream.
+- **Email all members, regardless of their settings**: for notices everyone needs. It goes through the Account and sessions stream, which has no unsubscribe link, and reaches members who turned the choice off or unsubscribed from Updates emails. It shouldn't carry anything promotional.
+
 ## Templates
 
 Everyone who can post shares one list of templates, starts from any of them and can save new ones. They can update only those they made (`author_id`), so to change someone else's they save it as a new template. Admins can update or delete any, for example to delete an old one that a new one replaces. An admin's update doesn't change who made the template, so its maker can still update it. Nobody is recorded as Newsletter's maker, so only admins can update it. The server checks all of this (`updates-templates.ts`). The buttons are on the new post page:

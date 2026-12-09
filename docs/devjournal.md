@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-09 | Lauren (with Opus 5.5) | Email choices for Updates, newsletters and tracking
+
+Each Updates post chooses its email: by members' settings (Updates stream), or to all members regardless (Account and sessions stream, for notices everyone needs). Newsletters are emailed from team@limicon.org. The app tracks opens and clicks on every email it sends; Supabase's sign-in links stay untracked. Details: `docs/config-postmark.md`.
+
 ## 2026-12-08 | Lauren (with Opus 5.5) | Sign-in email goes through Postmark
 
 Postmark's account is approved and limicon.org verified, and Supabase sends sign-in links through the Sign-in stream's SMTP, so email sign-in works for any address. The app's own email (notifications, Updates, newsletters) still needs its sending code, and the bulk API needs Postmark support to enable it. Details: `docs/config-postmark.md`.

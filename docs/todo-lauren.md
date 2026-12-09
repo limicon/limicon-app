@@ -9,6 +9,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 ## Postmark
 
 - [x] **Raise Supabase's sign-in email limit to 200 an hour,** under **Authentication → Rate Limits**. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [ ] **Have the team's Privacy Policy say that emails track opens and link clicks.** Details: [`config-postmark.md`](config-postmark.md#tracking).
 - [ ] **Confirm Postmark support has enabled the Bulk API,** which Updates emails and newsletters need. Requested 2026-12-08. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
 
 ## Liminal Calendar

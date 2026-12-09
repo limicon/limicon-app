@@ -21,14 +21,14 @@ Each stream keeps its own suppression list: addresses Postmark won't send to aft
 | Stream (ID) | Type | Sends | Members can turn off |
 |---|---|---|---|
 | Sign-in (`outbound`) | Transactional, the server's default | Supabase's email only: sign-in links and email changes | No |
-| Account and sessions (`account-and-sessions`) | Transactional | Ticket confirmations, session changes and cancellations, and host confirmations and follow-ups (REG-7, NOT-1 to NOT-4) | No (NOT-6) |
+| Account and sessions (`account-and-sessions`) | Transactional | Ticket confirmations, session changes and cancellations, host confirmations and follow-ups (REG-7, NOT-1 to NOT-4), and Updates posts emailed to all members | No (NOT-6) |
 | Notifications (`notifications`) | Transactional | Mentions, replies and comments on a member's post | Yes, each in Settings |
-| Updates (`updates`) | Broadcast | A new post on Updates, to members who chose it | Yes: the Settings choice, or Postmark's unsubscribe link |
+| Updates (`updates`) | Broadcast | A new post on Updates that its poster chose to email, to members who chose it | Yes: the Settings choice, or Postmark's unsubscribe link |
 | Newsletters (`newsletters`) | Broadcast | Newsletters and announcements (CON-1, NOT-5) | Yes: Postmark's unsubscribe link |
 
 The app names a stream by its ID in `MessageStream`. Transactional streams share Postmark's transactional IP addresses, and broadcast streams its broadcast addresses, so the split separates suppressions and statistics, not sending reputation. Postmark's complaint and bounce limits count the whole account ([Limits to watch](#limits-to-watch)).
 
-The Updates email goes to every member who chose it at once, which fits Postmark's description of broadcast email ("multiple recipients at once"). With a stream of its own, Postmark's unsubscribe from it matches the one Settings choice.
+A poster chooses whether each Updates post is emailed ([`feature-updates.md`](feature-updates.md#emailing-a-post)). Sent by members' settings, it goes to every member who chose it at once, which fits Postmark's description of broadcast email ("multiple recipients at once"). With a stream of its own, Postmark's unsubscribe from it matches the one Settings choice. Sent to all members, it goes through Account and sessions instead: Postmark never delivers a broadcast to an address suppressed on that stream, and a transactional stream adds no unsubscribe link. That choice is for notices members need, never promotion, which Postmark's terms keep off transactional streams. It still skips addresses that hard-bounced or complained on Account and sessions.
 
 **Suppressions reach the app.** Postmark's Subscription Change webhook reports every suppression on every stream. The app turns off the matching Settings choice: a suppression on Notifications turns off email notifications, and one on Updates turns off new-post emails. A suppression on Sign-in or Account and sessions has no setting to turn off, so the app shows admins that the member isn't getting email.
 
@@ -58,13 +58,17 @@ Supabase limits sign-in emails per hour on its own, under **Authentication → R
 
 ## Newsletters
 
-Postmark sends broadcast email; it holds no lists, has no visual editor and keeps no campaign reports. The app keeps the list (PRD MIG-1, MIG-3) and the admin console composes.
+Newsletters go by email to the people on the list, from team@limicon.org. Postmark sends broadcast email; it holds no lists, has no visual editor and keeps no campaign reports. The app keeps the list (PRD MIG-1, MIG-3) and the admin console composes.
 
 - **Sending.** The bulk API (`/email/bulk`) takes one body, or a template, with per-recipient fields, and Postmark paces delivery. Name the stream in `MessageStream` on every call, transactional ones included: Postmark's docs disagree on the default. One malformed address rejects the whole request, so check addresses first. The API's header is `X-Postmark-Server-Token`.
 - **Templates.** Mustachio: `{{ name }}` fields, `{{#each}}` loops, sections that show only when a value exists, and layouts that wrap a template's content.
 - **Unsubscribes.** Postmark adds an unsubscribe link and RFC 8058 one-click headers to every broadcast message, and adds whoever unsubscribes to that stream's suppression list, which the app hears about ([Streams](#streams)). One unsubscribe covers everything the stream sends. Handling unsubscribes in the app instead needs Postmark's approval.
 - **Webhooks.** Postmark doesn't sign them. Put a username and password in the webhook's address (`https://user:password@…`) and check them in the Worker. Postmark retries 5xx, 408 and 429 answers over about an hour, so the same event can arrive twice. An event type that keeps failing for 48 hours is turned off until it's verified again.
 - **Lists.** Postmark's terms allow only permission-based lists and ban purchased ones. Its broadcast guide advises against mailing anyone not contacted in the last 3 months, and against role addresses such as info@. Send to recent attendees first, then older contacts in small batches.
+
+## Tracking
+
+Postmark tracks opens and link clicks on every email the app sends. The app sets `TrackOpens` and `TrackLinks` (`HtmlAndText`) on each message, and the server's own tracking stays off, so Supabase's sign-in links go straight to the app rather than through Postmark's redirect: they're one-time keys, and an extra hop gives link scanners and spam filters more to trip on. Apple Mail opens every message to preload it, so open rates run high. The Privacy Policy has to tell members about tracking.
 
 ## Limits to watch
 
@@ -77,9 +81,8 @@ The terms don't say over what period or which emails the rates count. Gmail's ow
 
 ## Open choices
 
-- **Broadcast sending domain.** Postmark recommends a subdomain for broadcast email, such as `news.limicon.org`, with its own DKIM and Return-Path, so newsletters build a reputation apart from sign-in. The PRD names team@limicon.org as the sender.
+- **Broadcast sending domain.** Postmark recommends a subdomain for broadcast email, such as `news.limicon.org`, with its own DKIM and Return-Path, so newsletters build a reputation apart from sign-in. Not needed yet; it can be added later.
 - **Announcements to ticket holders.** NOT-5's event emails share the Newsletters stream and its one opt-out, or get a broadcast stream of their own so members can leave the newsletter and keep event news. Postmark's docs put the limit at 10 streams per server, the default ones included; six exist.
-- **Open and click tracking.** Both are off now. Off keeps members' reading private and links unchanged. On shows opens, which Apple Mail inflates, and rewrites links through Postmark.
 
 ## Sources
 
