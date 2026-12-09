@@ -15,6 +15,8 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 ## Liminal Calendar
 
 - [ ] **Ask Erik to connect liminalcalendar.com,** and to agree to adding `https://liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Add `https://app.liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses** (Authentication → URL Configuration → Redirect URLs), for the test address.
+- [ ] **When Limicon starts, switch liminalcalendar.com to the app.** Erik's site stays up until then. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
 - [ ] **Save Supabase's secret key as a Worker secret** for one-click sign-in, once the domain is connected. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
 - [ ] **Have the team update the Privacy Policy** before members join Liminal Calendar: one account works on Limicon and Liminal Calendar, and the Liminal Calendar Manager sees members' names, emails, join dates and roles.
 

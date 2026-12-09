@@ -45,6 +45,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     openEnded,
     timeZones: timeZoneNames(),
     saved: query.has("saved"),
+    added: query.has("added"),
+    repeats: Number(query.get("repeats") ?? 0),
     changedLater: Number(query.get("later") ?? 0),
     warning: query.get("warning"),
     ended: query.get("ended"),
@@ -57,7 +59,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 }
 
 export default function LiminalHostEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { id, input, hostId, otherDates, openEnded, timeZones, saved, changedLater, warning, ended, laterDates, onLimicon } = loaderData;
+  const { id, input, hostId, otherDates, openEnded, timeZones, saved, added, repeats, changedLater, warning, ended, laterDates, onLimicon } = loaderData;
   const initial = actionData?.input ?? input;
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
@@ -74,7 +76,9 @@ export default function LiminalHostEdit({ loaderData, actionData }: Route.Compon
       )}
       {saved && (
         <p role="status" className="mt-4 rounded border border-[#9CCFBF] bg-[#E6F5EF] p-3 text-[#0F4A3C]">
-          Saved{changedLater ? `, with ${changedLater} later date${changedLater === 1 ? "" : "s"}` : ""}.{" "}
+          {added
+            ? `Published${repeats ? `, with ${repeats} more date${repeats === 1 ? "" : "s"}` : ""}.`
+            : `Saved${changedLater ? `, with ${changedLater} later date${changedLater === 1 ? "" : "s"}` : ""}.`}{" "}
           <Link to={`/liminal/events/${id}`} className="font-semibold underline">
             See it on the calendar
           </Link>

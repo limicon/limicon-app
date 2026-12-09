@@ -67,8 +67,10 @@ export default [
     layout("routes/liminal/layout.tsx", [
       index("routes/liminal/calendar.tsx"),
       route("events/:sessionId", "routes/liminal/event.tsx"),
+      route("about", "routes/liminal/about.tsx"),
       route("sign-in", "routes/liminal/sign-in.tsx"),
       route("host", "routes/liminal/host.tsx"),
+      route("host/new", "routes/liminal/host-new.tsx"),
       route("host/people", "routes/liminal/host-people.ts"),
       route("host/:sessionId", "routes/liminal/host-edit.tsx"),
       route("members", "routes/liminal/members.tsx"),

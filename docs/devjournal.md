@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-09 | Lauren (with Opus 5.5) | Liminal hosts add events again
+
+Hosts need to add events between Limicons, so Liminal Calendar's Add an event is back (`/liminal/host/new`, `createLiminalEvent`). Added events have no edition, theme or session types, so they stay on Liminal only. Events from Limicon with "continue beyond Limicon" ticked still show on both and are edited the same way.
+
 ## 2026-12-09 | Lauren (with Opus 5.5) | Email choices for Updates, newsletters and tracking
 
 Each Updates post chooses its email: by members' settings (Updates stream), or to all members regardless (Account and sessions stream, for notices everyone needs). Newsletters are emailed from team@limicon.org. The app tracks opens and clicks on every email it sends; Supabase's sign-in links stay untracked. Details: `docs/config-postmark.md`.

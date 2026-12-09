@@ -2,17 +2,42 @@
  * Saving edits from Liminal Calendar's event form (LIM-16). Liminal edits the same sessions as
  * Limicon's schedule, so a change made between Limicons shows on both. The form covers the
  * details hosts change during the year; Limicon's own fields (theme, session types, recording,
- * added questions) stay as saved. Callers check the viewer may edit it (`canEditLiminalEvent`).
+ * added questions) stay as saved. Callers check the viewer may edit it (`canEditLiminalEvent`), or
+ * for a new event that they may host.
  */
 import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
-import { mergeLiminalEdit } from "~/lib/liminal";
+import { mergeLiminalEdit, newLiminalEvent } from "~/lib/liminal";
 import { inactiveLiminalPeople, sessionEditionWindow } from "~/lib/liminal.server";
 import { checkSessionForm, readSessionForm, sessionToFormInput } from "~/lib/session-form";
-import { applyToSeriesDates, deleteSession, endSeries, getEditableSession, laterSeriesDates, updateSession } from "~/lib/sessions.server";
+import { applyToSeriesDates, createSession, deleteSession, endSeries, getEditableSession, laterSeriesDates, updateSession } from "~/lib/sessions.server";
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Publishes a new event from Liminal Calendar's form (LIM-12). It belongs to no Limicon, so it
+ * shows on Liminal Calendar only, and so do the dates a series with no end date adds later.
+ */
+export async function createLiminalEvent(request: Request, services: RequestServices) {
+  const form = await request.formData();
+  const db = services.db();
+  const input = newLiminalEvent(readSessionForm(form), form.get("inPerson") === "yes");
+  const result = checkSessionForm(input, { publish: true, liminal: true, today: new Date().toISOString().slice(0, 10) });
+  if (!result.ok) return data({ input, errors: result.errors }, { status: 400 });
+
+  const inactive = await inactiveLiminalPeople(db, result.values.coHostIds);
+  if (inactive.length) {
+    const coHosts = input.coHosts.filter((person) => !inactive.includes(person.id));
+    return data({ input: { ...input, coHosts }, errors: { coHosts: "Some co-hosts' accounts aren't active, so we took them out." } }, { status: 400 });
+  }
+
+  const id = await createSession(db, { userId: services.viewer!.userId, editionId: null, values: result.values, publish: true });
+  const params = new URLSearchParams({ saved: "1", added: "1" });
+  if (result.values.repeats.length) params.set("repeats", String(result.values.repeats.length));
+  if (result.warnings.length) params.set("warning", result.warnings[0]!);
+  throw redirect(`/liminal/host/${id}?${params}`);
+}
 
 export async function saveLiminalEvent(request: Request, services: RequestServices, sessionId: string) {
   const form = await request.formData();

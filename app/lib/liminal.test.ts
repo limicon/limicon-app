@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { BLANK_SESSION } from "./session-form";
-import { mergeLiminalEdit, canRsvpTo, canSetRole, readMemberQuery, roleName, liminalAccess, liminalHome, liminalHostRedirect, liminalReturnPath, limiconInSession, readReturnCookie, RETURN_COOKIE } from "./liminal";
+import { BLANK_SESSION, checkSessionForm } from "./session-form";
+import { mergeLiminalEdit, newLiminalEvent, canRsvpTo, canSetRole, readMemberQuery, roleName, liminalAccess, liminalHome, liminalHostRedirect, liminalReturnPath, limiconInSession, readReturnCookie, RETURN_COOKIE } from "./liminal";
 
 test("Limicon is in session from its first day to its last, inclusive", () => {
   const edition = { firstDay: "2027-03-07", lastDay: "2027-04-03" };
@@ -71,6 +71,17 @@ test("liminalcalendar.com serves Liminal Calendar and sends Limicon's pages to L
   expect(go("https://limicon.org/")).toBeNull();
 });
 
+test("LIMINAL_URL's host, such as a test subdomain, serves Liminal Calendar too", () => {
+  const test = "https://app.liminalcalendar.com/liminal";
+  const go = (href: string, liminalUrl: string | null) => liminalHostRedirect(new URL(href), "https://limicon.org", liminalUrl);
+  expect(go("https://app.liminalcalendar.com/", test)).toBe("/liminal");
+  expect(go("https://app.liminalcalendar.com/liminal/events/1", test)).toBeNull();
+  expect(go("https://app.liminalcalendar.com/admin", test)).toBe("https://limicon.org/admin");
+  expect(go("https://liminalcalendar.com/", test)).toBe("/liminal");
+  expect(go("https://app.liminalcalendar.com/", null)).toBeNull();
+  expect(go("https://limicon.org/", "https://limicon.org/liminal")).toBeNull();
+});
+
 test("Liminal Calendar's home page is LIMINAL_URL, else /liminal on Limicon's address", () => {
   expect(liminalHome("", "https://limicon.org/")).toBe("https://limicon.org/liminal");
   expect(liminalHome(undefined, "https://limicon.org")).toBe("https://limicon.org/liminal");
@@ -91,4 +102,11 @@ test("an edit on Liminal keeps Limicon's own fields as saved", () => {
   const merged = mergeLiminalEdit(saved, posted, false);
   expect(merged).toMatchObject({ title: "New", date: "2027-05-06", start: "19:00", theme: "Play", sessionTypes: ["fun"], recorded: "no", intention: "Rest", imageKey: "x.jpg", yearRound: true });
   expect(mergeLiminalEdit({ ...saved, sessionTypes: ["fun"] }, posted, true).sessionTypes).toEqual(["fun", "in_person"]);
+});
+
+test("A new Liminal event takes only the form's fields, and never Limicon's", () => {
+  const posted = { ...BLANK_SESSION, title: "Circle", date: "2027-05-06", start: "19:00", theme: "Play", sessionTypes: ["fun"], intention: "Rest", repeat: "weekly", repeatNoEnd: true, sameDetails: false };
+  const made = newLiminalEvent(posted, true);
+  expect(made).toMatchObject({ title: "Circle", date: "2027-05-06", theme: "", sessionTypes: ["in_person"], intention: "", recorded: "no", aiAllowed: "no", yearRound: true, repeat: "weekly", repeatNoEnd: true, sameDetails: true });
+  expect(checkSessionForm({ ...made, lengthMinutes: "60", timeZone: "America/Chicago", city: "Austin" }, { publish: true, liminal: true, today: "2027-01-01" }).ok).toBe(true);
 });

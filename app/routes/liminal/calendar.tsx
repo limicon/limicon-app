@@ -28,12 +28,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     listLiminalEvents(db, { viewerId: access.userId, now: new Date(), past, keyword }),
     getViewerZone(db, access.userId ?? NOBODY, request.headers.get("Cookie")),
   ]);
-  return { events, viewerZone, past, keyword, signedIn: access.signedIn };
+  return { events, viewerZone, past, keyword, canHost: access.canHost, signedIn: access.signedIn };
 }
 
 /** Liminal Calendar's events, by day, in the viewer's time zone (LIM-5 to LIM-7). Guests can browse. */
 export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
-  const { events, viewerZone, past, keyword, signedIn } = loaderData;
+  const { events, viewerZone, past, keyword, canHost, signedIn } = loaderData;
   useBrowserZone(viewerZone.source, viewerZone.zone);
   const zone = viewerZone.zone;
   const days = new Map<string, LiminalEvent[]>();
@@ -50,6 +50,11 @@ export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
             Times are in {zoneName(zone)} ({zoneAbbreviation(zone, new Date())}).
           </p>
         </div>
+        {canHost && (
+          <Link to="/liminal/host/new" className="rounded bg-[#3E2A57] px-4 py-2 font-semibold text-white hover:bg-[#2E1F41] dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
+            Add an event
+          </Link>
+        )}
       </div>
 
       <Form method="get" role="search" className="mt-6 flex flex-wrap items-center gap-3">

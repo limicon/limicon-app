@@ -28,19 +28,19 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 
 ### Liminal Calendar's site
 
-- **LIM-5** liminalcalendar.com is served by this app, with Liminal Calendar's own name, look and menu. The app chooses which site to show from the address the visitor used.
+- **LIM-5** liminalcalendar.com is served by this app, with Liminal Calendar's own name, look and menu. The app chooses which site to show from the address the visitor used. Its **About** page (`/liminal/about`) carries over the welcome text from Erik's earlier site, including the support@liminalcalendar.com address.
 - **LIM-6** The calendar shows every published year-round session: Limicon sessions with the box ticked (during Limicon they're on both calendars) and events created on Liminal Calendar. It uses the schedule's List, 3 Day and Monthly layouts, search, filters, time zones and live updates.
 - **LIM-7** Visitors who aren't signed in can browse the calendar as guests: titles, times, hosts, descriptions and "Online" or the city. They sign in to RSVP.
 - **LIM-8** Signed-in people RSVP as on Limicon, and get a calendar invite if invites are set up. The meeting link shows only to people with a place, and to hosts.
 - **LIM-8a** Dates during Limicon are for Limicon ticket holders only. Liminal Calendar lists them with "Part of Limicon: ticket holders only" and a link to Limicon's tickets page, and takes no RSVPs for them from people without a ticket. Ticket holders RSVP from either site, to one set of RSVPs and one capacity.
-- **LIM-9** Every event on Liminal Calendar begins at Limicon, through Host a Session with the box ticked. Its dates during a Limicon are on Limicon's schedule too, and edits made on Liminal during the year show on both, so the schedule is up to date when the next Limicon opens.
+- **LIM-9** Events reach Liminal Calendar two ways. A Limicon session with the box ticked is on both calendars: its dates during a Limicon are on Limicon's schedule too, and edits made on Liminal during the year show on both, so the schedule is up to date when the next Limicon opens. An event added on Liminal Calendar (LIM-12) is on Liminal only.
 
 ### Accounts and roles
 
 - **LIM-10** An account made on either site is the same Limicon account. Browsers keep sign-ins separate for each web address, so once Liminal is on liminalcalendar.com, people sign in there separately, with the same Google account or email. Liminal's sign-in page says so, and that a new account it makes is a Limicon account.
 - **LIM-10a** On liminalcalendar.com, "Continue with your Limicon account" signs someone in with one click when they're already signed in on Limicon in that browser. Anyone who isn't is sent back to sign in with their email or Google.
 - **LIM-11** Any signed-in account that isn't deactivated is a **Liminal member**: it can view the calendar and RSVP. A Liminal account opens nothing on Limicon. The Members area still needs a Limicon ticket or role.
-- **LIM-12** **Liminal hosts** can edit or delete the year-round events they host or co-host. They don't create new events on Liminal Calendar. People become Liminal hosts by hosting at Limicon (LIM-4), or when a Liminal Calendar Manager or Limicon admin promotes them.
+- **LIM-12** **Liminal hosts** add events with **Add an event**, on the calendar and on My events, and edit or delete the year-round events they host or co-host. The add form is the edit form (LIM-15) plus Repeats (every week or every two weeks, with a last date or No end date), and Publish puts the event straight on the calendar. An added event has no Limicon edition, theme or session types, so it never joins Limicon's schedule, nor do the dates a series with no end date adds later. People become Liminal hosts by hosting at Limicon (LIM-4), or when a Liminal Calendar Manager or Limicon admin promotes them.
 - **LIM-13** The **Liminal Calendar Manager** role (Erik) has one permission: changing people between member and host on Liminal Calendar, with a **View members** button in Liminal's menu that only managers and Limicon admins see. It opens a chart of every account: name, when they joined and their role, with a search by name, sorting (name A to Z or Z to A, newest or oldest, role) and a filter by role, and a role picker on each row. Each person's email shows under their name. The role gives nothing on Limicon: no Members area, no admin console. Limicon admins can do the same, and they alone give or remove the Manager role. Limicon admins can also edit or remove any Liminal event.
 - **LIM-14** Deactivating an account (feature-profiles.md, admin console) covers both sites.
 
@@ -74,17 +74,17 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 ### Code
 
 - **One rule for who may do what.** `app/lib/liminal.ts` (pure, with unit tests) decides from an account's facts what it may do on Liminal (`liminalAccess`, `canRsvpTo`, `canSetRole`), as `membership.ts` does for Limicon. It also holds when Limicon is in session (`limiconInSession`), the sign-in return path and the domain rule.
-- **Data.** `app/lib/liminal.server.ts` lists and loads Liminal's events, finds people, and reads and sets Liminal roles. `app/lib/liminal-actions.server.ts` saves an edit: `mergeLiminalEdit` keeps Limicon's own fields, the session form's checks run, then `updateSession`, and `applyToSeriesDates` for later dates. `createSession` still accepts no edition, for events made on Liminal, but no page offers that now.
+- **Data.** `app/lib/liminal.server.ts` lists and loads Liminal's events, finds people, and reads and sets Liminal roles. `app/lib/liminal-actions.server.ts` saves an edit: `mergeLiminalEdit` keeps Limicon's own fields, the session form's checks run, then `updateSession`, and `applyToSeriesDates` for later dates. `createLiminalEvent` saves a new event: `newLiminalEvent` takes only the form's fields, the session form's checks run with the `liminal` option, then `createSession` with no edition.
 - **Pages.** Liminal's routes sit under `/liminal` with their own layout (`app/routes/liminal/`): the calendar (`/liminal`, upcoming or past, with search), event pages (`/liminal/events/:id`, RSVPs), sign-in, My events (`/liminal/host`, editing at `/liminal/host/:id`) and View members (`/liminal/members`). The note during Limicon (LIM-20) is in the layout.
 - **One-click sign-in** (LIM-10a, `app/lib/liminal-handoff.ts`). Liminal's button goes to `/liminal/handoff/start` on Liminal's address, which saves a random state in a cookie and goes to `/liminal/handoff` on Limicon's address. There, for someone signed in, a one-time code tied to that state is saved as hashes in `liminal_handoffs` and sent to `/auth/handoff` on Liminal's address, which uses it up, checks the state cookie, and signs the account in with Supabase's secret key (`signInAs`). To try it locally, see `.dev.vars.example`.
 - **Sign-in.** `/liminal/sign-in` uses Limicon's sign-in and sets a `liminal_return` cookie, so `/auth/callback` sends the person back to the Liminal page they came from. Limicon's own sign-in page clears it.
-- **The domain.** When liminalcalendar.com points at the Worker, `workers/app.ts` sends its home page to `/liminal` on that domain, serves Liminal's pages, sign-in and pictures there, and redirects anything else to Limicon's address (`liminalHostRedirect`).
+- **The domain.** When liminalcalendar.com, or the host `LIMINAL_URL` names, points at the Worker, `workers/app.ts` sends its home page to `/liminal` on that host, serves Liminal's pages, sign-in and pictures there, and redirects anything else to Limicon's address (`liminalHostRedirect`).
 - **The address setting.** `LIMINAL_URL` is Liminal Calendar's home page, defaulting to `APP_URL` + `/liminal`. Limicon's home page note and the Liminal Google calendar's event links use it.
 - **The label.** `SeriesBadge` sits beside `YearRoundBadge` (`app/components/series-badge.tsx`), in violet: `#F1EAF8` background with `#3E2A57` text, and `#33263F` with `#E4D6F3` in dark mode. Neither is a session type's color, so it won't be read as a type. Liminal's pages use the same violet.
 
 ### Setup outside the code
 
-- **Domain.** liminalcalendar.com is added to Cloudflare and routed to the Worker as a custom domain. The calendar's owner either moves the domain to the team's Cloudflare account or points its DNS at it. Then set `LIMINAL_URL` to `https://liminalcalendar.com/liminal`.
+- **Domain.** A Worker's custom domain must be in the Worker's own Cloudflare account, so liminalcalendar.com moves to the Limicon account: add it there (the scan copies its DNS records), then the calendar's owner switches the registrar's nameservers to the two Cloudflare gives. Erik's current site stays up until Limicon starts, so until then only the test subdomain `app.liminalcalendar.com` is a custom domain on the Worker (`routes` in `wrangler.jsonc`), with `LIMINAL_URL` set to it and `https://app.liminalcalendar.com/auth/callback` in Supabase's allowed redirect addresses. When Limicon starts, add `liminalcalendar.com` as a custom domain (this replaces the record pointing at the old site) and set `LIMINAL_URL` to `https://liminalcalendar.com/liminal`. The test subdomain can then go.
 - **Sign-in.** `https://liminalcalendar.com/auth/callback` is added to Supabase's allowed redirect addresses. Google sign-in already goes through Supabase, so Google's client needs no change. Postmark sends Liminal sign-in emails, as it does Limicon's ([config-postmark.md](config-postmark.md)). Signing in on one domain doesn't sign someone in on the other, though it's the same account.
 - **One-click sign-in.** Copy Supabase's secret key (Supabase dashboard, **Project Settings → API Keys**) and save it with `npx wrangler secret put SUPABASE_SECRET_KEY`. The button shows only once the key is set and Liminal has its own address.
 - **Google Calendar.** `npm run calendar:connect` creates the third calendar, makes it public and writes `GOOGLE_LIMINAL_CALENDAR_ID` to `wrangler.jsonc`.
@@ -98,15 +98,15 @@ Each step goes live on its own.
 3. LIM-17 and LIM-18: the third Google calendar. Built; it starts once `npm run calendar:connect` has run again and its id is deployed.
 4. LIM-19: the home page note between Limicons. Built: `LiminalNote` in `app/routes/public/home.tsx`.
 5. LIM-5 to LIM-11 and LIM-20: Liminal's site, with sign-in, guest browsing, the calendar, event pages, RSVPs and the note during Limicon. Built, at `/liminal`; on liminalcalendar.com once the domain points here.
-6. LIM-12 to LIM-16: editing on Liminal, the Manager role and View members. Built.
+6. LIM-12 to LIM-16: adding and editing events on Liminal, the Manager role and View members. Built.
 
 Not built yet, from the requirements above:
 
 - LIM-6: the calendar is a list by day with search, without the schedule's 3 Day and Monthly layouts, filters or live updates.
-- LIM-15: the edit form has no photo upload.
+- LIM-15: the add and edit forms have no photo upload.
 
 The calendar's current users and events aren't moved over. They start fresh: people make accounts here, and hosts re-create their events with Host a Session when Limicon opens.
 
 ## Open questions
 
-- **Guest view, look and emails** are Erik's to decide. Until he does: guests see the calendar as in LIM-7, the site uses the name "Liminal Commons Calendar" from his current site with Limicon's layout, and its emails come from Limicon's sender.
+- **Look and emails.** The site stays plain until the team's design sessions settle fonts and colors, which Liminal then shares with Limicon. Guests browse as on Erik's earlier site and sign up to join (LIM-7). Emails come from Limicon's sender until decided otherwise.

@@ -37,6 +37,9 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
           <NavLink to="/liminal" end className={link}>
             Calendar
           </NavLink>
+          <NavLink to="/liminal/about" className={link}>
+            About
+          </NavLink>
           {canHost && (
             <NavLink to="/liminal/host" className={link}>
               My events

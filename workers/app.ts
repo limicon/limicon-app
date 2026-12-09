@@ -12,8 +12,9 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env) {
-    // liminalcalendar.com points here too (docs/feature-liminal-calendar.md).
-    const elsewhere = liminalHostRedirect(new URL(request.url), env.APP_URL);
+    // Liminal Calendar's own domain points here too (docs/feature-liminal-calendar.md).
+    const liminalUrl = (env as unknown as Record<string, string | undefined>).LIMINAL_URL;
+    const elsewhere = liminalHostRedirect(new URL(request.url), env.APP_URL, liminalUrl);
     if (elsewhere) return Response.redirect(new URL(elsewhere, request.url).toString(), 302);
     return requestHandler(request);
   },

@@ -2,7 +2,7 @@
  * Liminal Calendar, the year-round calendar beside Limicon (docs/feature-liminal-calendar.md).
  * Pure rules, shared by Limicon's pages and Liminal Calendar's.
  */
-import type { SessionFormInput } from "~/lib/session-form";
+import { BLANK_SESSION, type SessionFormInput } from "~/lib/session-form";
 
 /** Liminal Calendar's own domain, which can point at this app alongside Limicon's. */
 export const LIMINAL_DOMAIN = "liminalcalendar.com";
@@ -113,12 +113,24 @@ export function readReturnCookie(cookieHeader: string | null): string | null {
 const LIMINAL_HOST_PATHS = /^\/(liminal(\/|\.data$|$)|auth\/|sign-out|media\/|assets\/|__manifest|favicon)/;
 
 /**
- * Where a request to liminalcalendar.com belongs, when that domain points at this app: its home
+ * Whether a request came to one of Liminal Calendar's own hosts: liminalcalendar.com, or the
+ * host `LIMINAL_URL` names when that isn't Limicon's, such as a test subdomain before the domain
+ * itself switches over.
+ */
+function onLiminalHost(url: URL, appUrl: string, liminalUrl: string | null | undefined): boolean {
+  const host = url.hostname.replace(/^www\./, "");
+  if (host === LIMINAL_DOMAIN) return true;
+  const liminal = new URL(liminalHome(liminalUrl, appUrl)).hostname;
+  return liminal !== new URL(appUrl).hostname && host === liminal.replace(/^www\./, "");
+}
+
+/**
+ * Where a request to Liminal Calendar's own host belongs, when it points at this app: its home
  * page is Liminal Calendar's, and Limicon's own pages move to Limicon's address. Null to serve the
  * request as it is, as for every request to Limicon's own address.
  */
-export function liminalHostRedirect(url: URL, appUrl: string): string | null {
-  if (url.hostname.replace(/^www\./, "") !== LIMINAL_DOMAIN) return null;
+export function liminalHostRedirect(url: URL, appUrl: string, liminalUrl?: string | null): string | null {
+  if (!onLiminalHost(url, appUrl, liminalUrl)) return null;
   if (url.pathname === "/") return `/liminal${url.search}`;
   if (LIMINAL_HOST_PATHS.test(url.pathname)) return null;
   return `${appUrl}${url.pathname}${url.search}`;
@@ -180,5 +192,20 @@ export function mergeLiminalEdit(saved: SessionFormInput, posted: SessionFormInp
     coHosts: posted.coHosts,
     sessionTypes: [...saved.sessionTypes.filter((type) => type !== "in_person"), ...(inPerson ? ["in_person"] : [])],
     yearRound: true,
+  };
+}
+
+/**
+ * A new event from Liminal Calendar's form (LIM-12): the fields the form covers, and how it
+ * repeats. It has no Limicon theme, session types besides in person, or recording, so it stays on
+ * Liminal Calendar and never joins Limicon's schedule.
+ */
+export function newLiminalEvent(posted: SessionFormInput, inPerson: boolean): SessionFormInput {
+  return {
+    ...mergeLiminalEdit({ ...BLANK_SESSION, recorded: "no", aiAllowed: "no" }, posted, inPerson),
+    repeat: posted.repeat,
+    repeatUntil: posted.repeatUntil,
+    repeatNoEnd: posted.repeatNoEnd,
+    sameDetails: true,
   };
 }

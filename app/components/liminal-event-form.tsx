@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
 import { FieldError, inputClass } from "~/components/admin-ui";
@@ -11,17 +11,18 @@ import type { Person, SessionFormInput } from "~/lib/session-form";
 type Errors = Partial<Record<string, string>>;
 
 /**
- * Liminal Calendar's form for editing an event between Limicons (LIM-16): the details hosts change
- * during the year. Limicon's theme, session types, recording and assistant questions aren't on it
- * and stay as saved. It posts the session form's field names, so the server checks it with the
- * same rules.
+ * Liminal Calendar's event form: adding an event (LIM-12), or editing one between Limicons
+ * (LIM-16), with the details hosts change during the year. Limicon's theme, session types,
+ * recording and assistant questions aren't on it, and an edit keeps them as saved. It posts the
+ * session form's field names, so the server checks it with the same rules.
  */
 export function LiminalEventForm({
   initial,
   errors,
   timeZones,
   hostId,
-  laterDates,
+  laterDates = 0,
+  isNew = false,
 }: {
   initial: SessionFormInput;
   errors: Errors;
@@ -29,12 +30,24 @@ export function LiminalEventForm({
   /** The event's host, who can't also be a co-host. */
   hostId: string;
   /** How many of the series' dates come after this one. */
-  laterDates: number;
+  laterDates?: number;
+  /** A new event: it can repeat, and is published rather than saved. */
+  isNew?: boolean;
 }) {
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const [timeZone, setTimeZone] = useState(initial.timeZone);
   const [inPerson, setInPerson] = useState(initial.sessionTypes.includes("in_person"));
+  const [repeat, setRepeat] = useState(initial.repeat);
+  const [noEnd, setNoEnd] = useState(initial.repeatNoEnd);
+  // A new event starts in the host's own time zone, which only the browser knows.
+  useEffect(() => {
+    if (!isNew || errors.timeZone) return;
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (browserZone && timeZones.includes(browserZone)) setTimeZone(browserZone);
+    // Only when the form first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const invalid = (name: string) =>
     errors[name] ? { "aria-invalid": true as const, "aria-errormessage": `${name}-error` } : {};
   const label = "block font-medium";
@@ -117,6 +130,35 @@ export function LiminalEventForm({
           </select>
           <FieldError id="timeZone-error" message={errors.timeZone} />
         </div>
+        {isNew && (
+          <div className="sm:col-span-2">
+            <label htmlFor="repeat" className={label}>
+              Repeats
+            </label>
+            <select id="repeat" name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} className={`mt-1 ${inputClass} sm:max-w-xs`}>
+              <option value="">Doesn't repeat</option>
+              <option value="weekly">Every week</option>
+              <option value="biweekly">Every two weeks</option>
+            </select>
+            {repeat && (
+              <div className="mt-3 flex flex-wrap items-end gap-4">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" name="repeatNoEnd" checked={noEnd} onChange={(e) => setNoEnd(e.target.checked)} />
+                  No end date
+                </label>
+                {!noEnd && (
+                  <div>
+                    <label htmlFor="repeatUntil" className={label}>
+                      Last date
+                    </label>
+                    <input id="repeatUntil" name="repeatUntil" type="date" defaultValue={initial.repeatUntil} className={`mt-1 ${inputClass}`} {...invalid("repeatUntil")} />
+                  </div>
+                )}
+              </div>
+            )}
+            <FieldError id="repeatUntil-error" message={errors.repeatUntil ?? errors.repeat} />
+          </div>
+        )}
       </fieldset>
 
       <fieldset className="grid gap-4">
@@ -202,16 +244,18 @@ export function LiminalEventForm({
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" name="intent" value="save" disabled={busy} className="rounded bg-[#3E2A57] px-5 py-2.5 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
-          Save
+          {isNew ? "Publish" : "Save"}
         </button>
-        <ConfirmButton
-          name="intent"
-          value="delete"
-          message="Delete this date of the event? People who RSVPed lose their place."
-          className="rounded border border-[#B3261E] px-5 py-2.5 font-semibold text-[#B3261E] dark:border-[#F2B8B5] dark:text-[#F2B8B5]"
-        >
-          Delete this date
-        </ConfirmButton>
+        {!isNew && (
+          <ConfirmButton
+            name="intent"
+            value="delete"
+            message="Delete this date of the event? People who RSVPed lose their place."
+            className="rounded border border-[#B3261E] px-5 py-2.5 font-semibold text-[#B3261E] dark:border-[#F2B8B5] dark:text-[#F2B8B5]"
+          >
+            Delete this date
+          </ConfirmButton>
+        )}
       </div>
     </Form>
   );
