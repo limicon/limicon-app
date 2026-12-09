@@ -58,6 +58,8 @@ export const TITLE_MAX = 60;
 export const CO_HOSTS_MAX = 10;
 /** The most extra dates one form can add, so a slip can't flood the calendar. */
 export const REPEATS_MAX = 30;
+/** How far ahead a series with no end date keeps its dates created (LIM-2a). */
+export const OPEN_SERIES_WEEKS = 12;
 
 /** How a new session can repeat. Each date becomes its own session. */
 export const REPEATS = [
@@ -98,6 +100,8 @@ export type SessionFormInput = {
   repeat: string;
   /** The last date a weekly or two-weekly session may fall on. */
   repeatUntil: string;
+  /** "No end date": a year-round weekly or two-weekly session that keeps going (LIM-2). */
+  repeatNoEnd: boolean;
   /** Custom repeats: the other dates and their start times, in the session's time zone. */
   extraDates: string[];
   extraStarts: string[];
@@ -140,6 +144,10 @@ export type SessionValues = {
   added?: AddedAnswer[];
   /** Also on Liminal Calendar, for every date in its series (docs/feature-liminal-calendar.md). */
   yearRound: boolean;
+  /** Whether the first date falls after the event's last day, so it belongs to Liminal Calendar only. */
+  afterEvent: boolean;
+  /** How a series with no end date repeats, for the job that keeps adding its dates; else null. */
+  openSeries: "weekly" | "biweekly" | null;
   /**
    * Further dates for a repeating session, each saved as a session of its own. A date with its own
    * title or description carries it; otherwise it takes the first session's.
@@ -150,6 +158,8 @@ export type SessionValues = {
 export type RepeatDate = {
   startsAt: Date;
   endsAt: Date;
+  /** After the event's last day: on Liminal Calendar only, with no edition. */
+  afterEvent?: boolean;
   title?: string;
   description?: string | null;
   descriptionDoc?: RichDoc | null;
@@ -189,6 +199,7 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
     aiPermissions: list("aiPermissions"),
     repeat: text("repeat"),
     repeatUntil: text("repeatUntil"),
+    repeatNoEnd: text("repeatNoEnd") === "on",
     extraDates: list("extraDates").map((v) => v.trim()),
     extraStarts: list("extraStarts").map((v) => v.trim()),
     sameDetails: text("sameDetails") === "on",
@@ -214,11 +225,12 @@ const oneOf = <T extends { value: string }>(options: readonly T[], value: string
 /**
  * Checks a submitted form. `publish` applies the rules for putting a session on the calendar;
  * a draft needs only a title. `eventWindow` holds the edition's first and last dates
- * ("YYYY-MM-DD"), when they're set.
+ * ("YYYY-MM-DD"), when they're set. A year-round session's dates may fall after the last day.
+ * `today` ("YYYY-MM-DD") is where a series with no end date starts counting its weeks ahead.
  */
 export function checkSessionForm(
   input: SessionFormInput,
-  options: { publish: boolean; eventWindow?: { first: string | null; last: string | null } },
+  options: { publish: boolean; eventWindow?: { first: string | null; last: string | null }; today?: string },
 ): CheckResult {
   const errors: FieldErrors = {};
   const warnings: string[] = [];
@@ -253,7 +265,7 @@ export function checkSessionForm(
 
     const window = options.eventWindow;
     if (!errors.date && window?.first && input.date < window.first) errors.date = "Choose a date within the event.";
-    if (!errors.date && window?.last && input.date > window.last) errors.date = "Choose a date within the event.";
+    if (!errors.date && window?.last && input.date > window.last && !input.yearRound) errors.date = "Choose a date within the event.";
 
     if (!errors.date && !errors.start && !errors.lengthMinutes && !errors.timeZone) {
       const instant = zonedToInstant(input.date, input.start, input.timeZone);
@@ -266,7 +278,8 @@ export function checkSessionForm(
     }
   }
 
-  const repeats = checkRepeats(input, { startsAt, endsAt, eventWindow: options.eventWindow }, errors);
+  const repeats = checkRepeats(input, { startsAt, endsAt, eventWindow: options.eventWindow, today: options.today }, errors);
+  const noEnd = isOpenSeries(input);
 
   // Where.
   const inPerson = input.sessionTypes.includes("in_person");
@@ -334,6 +347,8 @@ export function checkSessionForm(
       aiPermissions: aiAllowed ? input.aiPermissions : [],
       coHostIds,
       yearRound: input.yearRound,
+      afterEvent: Boolean(options.eventWindow?.last && input.date && input.date > options.eventWindow.last),
+      openSeries: noEnd ? (input.repeat as "weekly" | "biweekly") : null,
       repeats,
     },
   };
@@ -348,18 +363,39 @@ function addDays(date: string, days: number): string {
   return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
 
+/** Whether the form asks for a weekly or two-weekly year-round series with no end date. */
+export function isOpenSeries(input: Pick<SessionFormInput, "repeat"> & Partial<Pick<SessionFormInput, "repeatNoEnd" | "yearRound">>): boolean {
+  return Boolean(input.repeatNoEnd && input.yearRound) && (input.repeat === "weekly" || input.repeat === "biweekly");
+}
+
+type RepeatInput = Pick<SessionFormInput, "repeat" | "date" | "start" | "repeatUntil" | "extraDates" | "extraStarts"> &
+  Partial<Pick<SessionFormInput, "repeatNoEnd" | "yearRound">>;
+
+/**
+ * The last date a weekly or two-weekly series is created through: the host's date, the event's
+ * last day, or, with no end date, 12 weeks past today or the first date, whichever is later. The
+ * daily job adds later dates as the window moves on.
+ */
+export function repeatUntil(input: RepeatInput, lastDay: string | null, today?: string): string {
+  if (isOpenSeries(input)) {
+    const from = today && today > input.date ? today : input.date;
+    return DATE.test(from) ? addDays(from, OPEN_SERIES_WEEKS * 7) : "";
+  }
+  return input.repeatUntil || lastDay || "";
+}
+
 /**
  * The further dates and start times a repeating session's form asks for, in the order the form
- * lists them: the host's own rows, or every week or two from the first date until `repeatUntil`
- * (or the event's last day). The editor shows a title and description box for each; the server
- * reads them back in this same order. Stops one past the most allowed, so callers can tell.
+ * lists them: the host's own rows, or every week or two from the first date until `repeatUntil`.
+ * The editor shows a title and description box for each; the server reads them back in this same
+ * order. Stops one past the most allowed, so callers can tell.
  */
-export function repeatRows(input: Pick<SessionFormInput, "repeat" | "date" | "start" | "repeatUntil" | "extraDates" | "extraStarts">, lastDay: string | null): { date: string; start: string }[] {
+export function repeatRows(input: RepeatInput, lastDay: string | null, today?: string): { date: string; start: string }[] {
   if (input.repeat === "custom") {
     return input.extraDates.map((date, i) => ({ date, start: input.extraStarts[i] ?? "" })).filter((row) => row.date || row.start);
   }
   if (input.repeat !== "weekly" && input.repeat !== "biweekly") return [];
-  const until = input.repeatUntil || lastDay || "";
+  const until = repeatUntil(input, lastDay, today);
   if (!DATE.test(until) || !DATE.test(input.date)) return [];
   const step = input.repeat === "weekly" ? 7 : 14;
   const rows: { date: string; start: string }[] = [];
@@ -370,12 +406,30 @@ export function repeatRows(input: Pick<SessionFormInput, "repeat" | "date" | "st
 }
 
 /**
+ * A series' next date after `latest`: a week or two on, at the same clock time in its zone, and
+ * the same length. Where the clocks skip that time, an hour later.
+ */
+export function nextSeriesDate(
+  latest: { startsAt: Date; endsAt: Date; timeZone: string },
+  repeat: "weekly" | "biweekly",
+): { startsAt: Date; endsAt: Date } {
+  const { date, time } = instantToZoned(latest.startsAt, latest.timeZone);
+  const day = addDays(date, repeat === "weekly" ? 7 : 14);
+  let startsAt = zonedToInstant(day, time, latest.timeZone);
+  if (startsAt === "nonexistent") {
+    const [hour, minute] = time.split(":");
+    startsAt = zonedToInstant(day, `${String(Number(hour) + 1).padStart(2, "0")}:${minute}`, latest.timeZone) as Date;
+  }
+  return { startsAt, endsAt: new Date(startsAt.getTime() + (latest.endsAt.getTime() - latest.startsAt.getTime())) };
+}
+
+/**
  * The further dates a repeating session falls on, at the same clock time in its time zone, so a
  * weekly noon session stays at noon across a daylight-saving change. Adds any problems to `errors`.
  */
 function checkRepeats(
   input: SessionFormInput,
-  first: { startsAt: Date | null; endsAt: Date | null; eventWindow?: { first: string | null; last: string | null } },
+  first: { startsAt: Date | null; endsAt: Date | null; eventWindow?: { first: string | null; last: string | null }; today?: string },
   errors: FieldErrors,
 ): { startsAt: Date; endsAt: Date }[] {
   if (!input.repeat) return [];
@@ -388,22 +442,25 @@ function checkRepeats(
     return [];
   }
   const window = first.eventWindow;
-  const outside = (date: string) => Boolean((window?.first && date < window.first) || (window?.last && date > window.last));
+  const after = (date: string) => Boolean(window?.last && date > window.last);
+  // A year-round session's dates may run past the event's last day (LIM-2).
+  const outside = (date: string) => Boolean((window?.first && date < window.first) || (after(date) && !input.yearRound));
 
   const dates: { date: string; start: string }[] = [];
   if (input.repeat === "custom") {
-    const rows = repeatRows(input, window?.last ?? null);
+    const rows = repeatRows(input, window?.last ?? null, first.today);
     if (rows.length === 0) errors.extraDates = "Add at least one more date, or choose not to repeat.";
     else if (rows.some((row) => !DATE.test(row.date) || !TIME.test(row.start))) errors.extraDates = "Give each extra date a start time.";
     else if (rows.some((row) => outside(row.date))) errors.extraDates = "Choose dates within the event.";
     else dates.push(...rows);
   } else {
-    const until = input.repeatUntil || window?.last || "";
+    const until = repeatUntil(input, window?.last ?? null, first.today);
     const step = input.repeat === "weekly" ? 7 : 14;
-    if (!DATE.test(until)) errors.repeatUntil = "Choose the last date it can repeat on.";
-    else if (window?.last && until > window.last) errors.repeatUntil = "Choose a date within the event.";
+    if (input.repeatNoEnd && !input.yearRound) errors.repeatUntil = "To repeat with no end date, tick “This event will continue beyond Limicon”.";
+    else if (!DATE.test(until)) errors.repeatUntil = "Choose the last date it can repeat on.";
+    else if (after(until) && !input.yearRound) errors.repeatUntil = "Choose a date within the event.";
     else {
-      dates.push(...repeatRows(input, window?.last ?? null));
+      dates.push(...repeatRows(input, window?.last ?? null, first.today));
       if (dates.length === 0) errors.repeatUntil = `Choose a date at least ${step === 7 ? "a week" : "two weeks"} after the first one.`;
     }
   }
@@ -423,7 +480,7 @@ function checkRepeats(
     }
     if (seen.has(instant.getTime())) continue;
     seen.add(instant.getTime());
-    repeats.push({ startsAt: instant, endsAt: new Date(instant.getTime() + length), ...ownDetails(input, index, errors) });
+    repeats.push({ startsAt: instant, endsAt: new Date(instant.getTime() + length), afterEvent: after(date), ...ownDetails(input, index, errors) });
   }
   return repeats.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 }
@@ -433,7 +490,8 @@ function checkRepeats(
  * session's. Adds any problems to `errors`.
  */
 function ownDetails(input: SessionFormInput, index: number, errors: FieldErrors): Partial<RepeatDate> {
-  if (input.sameDetails) return {};
+  // A series with no end date copies its latest date onward, so its dates share one title.
+  if (input.sameDetails || isOpenSeries(input)) return {};
   const details: Partial<RepeatDate> = {};
   const title = input.repeatTitles[index] ?? "";
   if ([...title].length > TITLE_MAX) errors.repeatTitles = `Keep session ${index + 2}'s title to ${TITLE_MAX} characters.`;
@@ -448,7 +506,7 @@ function ownDetails(input: SessionFormInput, index: number, errors: FieldErrors)
 }
 
 /** Fills the form from a saved session, showing its times in the zone the host chose. */
-export function sessionToFormInput(session: Omit<SessionValues, "repeats"> & { coHosts?: Person[] }): SessionFormInput {
+export function sessionToFormInput(session: Omit<SessionValues, "repeats" | "afterEvent" | "openSeries"> & { coHosts?: Person[] }): SessionFormInput {
   const start = session.startsAt ? instantToZoned(session.startsAt, session.timeZone) : null;
   const length =
     session.startsAt && session.endsAt
@@ -476,6 +534,7 @@ export function sessionToFormInput(session: Omit<SessionValues, "repeats"> & { c
     coHosts: session.coHosts ?? [],
     repeat: "",
     repeatUntil: "",
+    repeatNoEnd: false,
     extraDates: [],
     extraStarts: [],
     sameDetails: true,
@@ -497,5 +556,5 @@ export const BLANK_SESSION: SessionFormInput = {
   title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
   date: "", start: "", lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "",
   city: "", venueNote: "", recorded: "",
-  recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
+  recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", repeatNoEnd: false, extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
 };

@@ -1,12 +1,13 @@
 import { data, Link, redirect } from "react-router";
 
+import { EndSeries } from "~/components/end-series";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { saveSessionForm } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
-import { getEditableSession, getTakeOffImpact, listOtherDates } from "~/lib/sessions.server";
+import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -42,8 +43,10 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     year: edition?.year ?? null,
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
+    openEnded: await isOpenSeries(services.db(), session.id),
     takeOff: await getTakeOffImpact(services.db(), session.id),
     repeats: Number(query.get("repeats")) || 0,
+    ended: query.has("ended") ? Number(query.get("ended")) || 0 : null,
     saved: query.get("saved"),
     warning: query.get("warning"),
   };
@@ -56,7 +59,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 }
 
 export default function HostEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { published, saved, warning, otherDates, repeats } = loaderData;
+  const { published, saved, warning, otherDates, repeats, openEnded, ended } = loaderData;
   return (
     <>
       <p>
@@ -77,10 +80,20 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
           {warning && <p className="mt-1">{warning}</p>}
         </div>
       )}
-      {otherDates.length > 0 && (
+      {ended !== null && (
+        <div role="status" className="mb-6 rounded-lg border border-[#8CC7D3] bg-[#E6F5F6] p-4 text-[#15383F]">
+          <p className="font-semibold">
+            The series is ended. {ended === 0 ? "No later dates needed removing." : `We removed ${ended === 1 ? "1 later date" : `${ended} later dates`}.`}
+          </p>
+        </div>
+      )}
+      {(otherDates.length > 0 || openEnded) && (
         <section aria-labelledby="other-dates" className="mb-6 rounded-lg border border-[#C9DADC] bg-white p-4 dark:border-[#24363B] dark:bg-[#12201F]">
           <h2 id="other-dates" className="font-semibold">Other dates of this session</h2>
-          <p className="text-sm">Each date is its own session. Changes here apply to this date only.</p>
+          <p className="text-sm">
+            Each date is its own session. Changes here apply to this date only.
+            {openEnded && " This series has no end date: new dates are added as time goes on, copying the latest one."}
+          </p>
           <ul className="mt-2 grid gap-1">
             {otherDates.map((date) => (
               <li key={date.id} className="flex flex-wrap gap-x-2">
@@ -91,6 +104,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
               </li>
             ))}
           </ul>
+          <EndSeries defaultDate={loaderData.input.date} openEnded={openEnded} />
         </section>
       )}
       <SessionEditor

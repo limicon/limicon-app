@@ -6,11 +6,14 @@ import {
   acceptGuidelines,
   createSession,
   deleteSession,
+  endSeries,
+  extendOpenSeries,
   findMembers,
   getEditableSession,
   getTakeOffImpact,
   hasAcceptedGuidelines,
   ineligibleCoHosts,
+  isOpenSeries,
   listOtherDates,
   listHostedSessions,
   updateSession,
@@ -57,7 +60,7 @@ const form: SessionFormInput = {
   sessionTypes: ["dialog", "fun"], experience: ["kid_friendly"], date: "2027-03-17", start: "12:00",
   lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "https://zoom.us/j/1", city: "", venueNote: "",
   recorded: "no", recordingAudience: "", aiAllowed: "yes",
-  aiPermissions: ["transcription"], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
+  aiPermissions: ["transcription"], coHosts: [], repeat: "", repeatUntil: "", repeatNoEnd: false, extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
 };
 
 function values(input: Partial<SessionFormInput> = {}): SessionValues {
@@ -88,7 +91,7 @@ describe("sessions", () => {
         expect.objectContaining({ id, title: form.title, published: true, role: "host" }),
       ]);
       const saved = await getEditableSession(tx, id, { userId: host, isAdmin: false });
-      const { repeats: _, ...saveable } = values();
+      const { repeats: _, afterEvent: _a, openSeries: _o, ...saveable } = values();
       expect(saved).toEqual({ id, published: true, hostId: host, coHosts: [], added: [], ...saveable });
     });
   });
@@ -99,10 +102,10 @@ describe("sessions", () => {
       const answer = (text: string) => [{ id: "q00000001", question: "Snacks?", value: [text], answer: text }];
       const id = await createSession(tx, { userId: host, editionId, values: { ...values(), added: answer("Tea") }, publish: false });
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))!.added).toEqual(answer("Tea"));
-      await updateSession(tx, id, { ...values(), added: answer("Cake") }, false);
+      await updateSession(tx, id, { ...values(), added: answer("Cake") }, false, editionId);
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))!.added).toEqual(answer("Cake"));
       // Publishing a draft from the list saves its columns without the form's added answers.
-      await updateSession(tx, id, values(), true);
+      await updateSession(tx, id, values(), true, editionId);
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))!.added).toEqual(answer("Cake"));
     });
   });
@@ -123,7 +126,7 @@ describe("sessions", () => {
       const { host, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId, values: values(), publish: false });
 
-      await updateSession(tx, id, values({ title: "Renamed", experience: [] }), true);
+      await updateSession(tx, id, values({ title: "Renamed", experience: [] }), true, editionId);
       expect(await getEditableSession(tx, id, { userId: host, isAdmin: false })).toMatchObject({
         title: "Renamed",
         experience: [],
@@ -156,7 +159,7 @@ describe("sessions", () => {
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'registered')`;
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${ada}, 'waitlisted')`;
 
-      await updateSession(tx, id, values(), false);
+      await updateSession(tx, id, values(), false, editionId);
       expect(await getEditableSession(tx, id, { userId: host, isAdmin: false })).toMatchObject({ published: false });
       expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(0);
     });
@@ -174,7 +177,7 @@ describe("sessions", () => {
 
       await tx`update public.sessions set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = ${id}`;
       expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, waitlisted: 1, ended: true });
-      await updateSession(tx, id, values(), false);
+      await updateSession(tx, id, values(), false, editionId);
       expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(3);
     });
   });
@@ -188,7 +191,7 @@ describe("sessions", () => {
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'waitlisted')`;
 
       const coHosts = (ids: string[]) => ids.map((personId) => ({ id: personId, name: "" }));
-      await updateSession(tx, id, values({ coHosts: coHosts([ada, grace, host]) }), true);
+      await updateSession(tx, id, values({ coHosts: coHosts([ada, grace, host]) }), true, editionId);
       const saved = await getEditableSession(tx, id, { userId: grace, isAdmin: false });
       expect(saved?.hostId).toBe(host);
       expect(saved?.coHosts).toEqual([
@@ -202,7 +205,7 @@ describe("sessions", () => {
         { max_participants: 1, waitlist_enabled: true },
       ]);
 
-      await updateSession(tx, id, values({ coHosts: coHosts([grace]) }), true);
+      await updateSession(tx, id, values({ coHosts: coHosts([grace]) }), true, editionId);
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))?.coHosts.map((p) => p.name)).toEqual(["Grace Hopper"]);
       expect(await listHostedSessions(tx, host, editionId)).toHaveLength(1);
     });
@@ -221,8 +224,48 @@ describe("sessions", () => {
 
       // Unticking it on any date unticks the series.
       const [later] = await listOtherDates(tx, id, false);
-      await updateSession(tx, later!.id, values({ yearRound: false }), true);
+      await updateSession(tx, later!.id, values({ yearRound: false }), true, editionId);
       expect(await yearRound(id)).toEqual([false, false, false]);
+    });
+  });
+
+  test("a series with no end date keeps 12 weeks of dates, and ends when its host says", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, editionId } = await setUp(tx);
+      await tx`update public.editions set starts_on = '2027-03-07', ends_on = '2027-04-03' where id = ${editionId}`;
+      const open = checkSessionForm(
+        { ...form, date: "2027-03-17", repeat: "weekly", repeatNoEnd: true, yearRound: true },
+        { publish: true, eventWindow: { first: "2027-03-07", last: "2027-04-03" }, today: "2027-03-01" },
+      );
+      if (!open.ok) throw new Error(JSON.stringify(open.errors));
+      const id = await createSession(tx, { userId: host, editionId, values: open.values, publish: true });
+      const dates = async () =>
+        tx<{ id: string; day: string; editionId: number | null }[]>`
+          select id, to_char(starts_at at time zone time_zone, 'YYYY-MM-DD') as day, edition_id::int as "editionId"
+          from public.sessions where series_id = (select series_id from public.sessions where id = ${id}) order by starts_at
+        `;
+      let all = await dates();
+      expect(all).toHaveLength(13);
+      // Dates during Limicon belong to the edition; later ones to Liminal Calendar only.
+      expect(all.filter((d) => d.editionId === Number(editionId)).map((d) => d.day)).toEqual(["2027-03-17", "2027-03-24", "2027-03-31"]);
+      expect(all.at(-1)).toMatchObject({ day: "2027-06-09", editionId: null });
+      expect(await isOpenSeries(tx, id)).toBe(true);
+
+      // A month on, the job adds dates up to 12 weeks ahead, copying the latest with its host, and
+      // adds nothing more on a second run.
+      const later = new Date("2027-04-14T12:00:00Z");
+      expect(await extendOpenSeries(tx, later)).toBe(4);
+      expect(await extendOpenSeries(tx, later)).toBe(0);
+      all = await dates();
+      expect(all.at(-1)).toMatchObject({ day: "2027-07-07", editionId: null });
+      const [newest] = await tx`select h.profile_id, s.title, s.year_round from public.sessions s join public.session_hosts h on h.session_id = s.id where s.id = ${all.at(-1)!.id}`;
+      expect(newest).toMatchObject({ profile_id: host, title: form.title, year_round: true });
+
+      // Ending it after the third date removes the later dates that haven't started, and the job stops.
+      expect(await endSeries(tx, id, "2027-03-31")).toEqual({ removed: 14, keptThis: true });
+      expect((await dates()).map((d) => d.day)).toEqual(["2027-03-17", "2027-03-24", "2027-03-31"]);
+      expect(await isOpenSeries(tx, id)).toBe(false);
+      expect(await extendOpenSeries(tx, later)).toBe(0);
     });
   });
 
@@ -237,11 +280,11 @@ describe("sessions", () => {
       expect(await role(host)).toBeNull();
 
       // Publishing does, co-hosts included; a manager stays a manager.
-      await updateSession(tx, id, values({ coHosts: [{ id: ada, name: "" }, { id: grace, name: "" }] }), true);
+      await updateSession(tx, id, values({ coHosts: [{ id: ada, name: "" }, { id: grace, name: "" }] }), true, editionId);
       expect([await role(host), await role(ada), await role(grace)]).toEqual(["host", "host", "manager"]);
 
       // Taking it down takes nothing away.
-      await updateSession(tx, id, values(), false);
+      await updateSession(tx, id, values(), false, editionId);
       expect(await role(ada)).toBe("host");
 
       await createSession(tx, { userId: other, editionId, values: values(), publish: true });

@@ -22,7 +22,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
   - Unticking the box while No end date is picked also sets the end back to Limicon's last day.
   - Dates during Limicon are ordinary Limicon sessions on Limicon's schedule, like every other session.
   - Dates after Limicon's last day are on Liminal Calendar only (LIM-9).
-- **LIM-2a** A series with no end date keeps going indefinitely. The app keeps its next 12 weeks of dates created, and a daily job adds each new date as the window moves on. A new date copies the series' latest date, so a host's edit to that date carries forward to later ones. Hosts can end the series from any date's editor: **End this series** asks for a last date, and removes the dates after it, along with their RSVPs and invites.
+- **LIM-2a** A series with no end date keeps going indefinitely. The app keeps its next 12 weeks of dates created, and the Worker's every-minute Cron Trigger adds each new date as the window moves on (`extendOpenSeries`). Its dates share one title and description. A new date copies the series' latest date, so a host's edit to that date carries forward to later ones. Hosts can end any repeating series from a date's edit page: **End this series** asks for a last date to keep, and deletes the dates after it that haven't started, with their RSVPs and invites.
 - **LIM-3** On Limicon's schedule cards and session pages, a year-round session shows an **Offered Year Round** label next to "Recurring session", in its own color. Like the session type colors, the label is text with a color, so it doesn't rely on color alone.
 - **LIM-4** Everyone who hosts or co-hosts a published Limicon session becomes a Liminal host automatically (LIM-12), whether or not they tick the box. Accounts are shared, so a returning host who is already a Liminal member is simply promoted, and nobody has to look them up. Taking the session down or deleting it later takes nothing away.
 
@@ -64,7 +64,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 ### Data
 
 - `sessions.year_round boolean not null default false`: LIM-1's box.
-- `session_series` (new): one row per series with no end date. It holds the series id, its repeat (weekly or every two weeks), and the date the app has created up to. It's the only stored repeat rule; series with an end date still store nothing beyond their sessions. The daily job for LIM-2a runs from the Worker's existing Cron Trigger.
+- `session_series` (new): one row per series with no end date. It holds the series id, its repeat (weekly or every two weeks), and the date the app has created up to. It's the only stored repeat rule; series with an end date still store nothing beyond their sessions. A date within any edition's days joins that edition, so a series continues onto a later Limicon's schedule.
 - `sessions.edition_id` becomes nullable. Events created on Liminal Calendar, and dates after Limicon's last day, have no edition. A check keeps it set unless the session is year round. Limicon's queries already filter by edition, so they leave these out.
 - The rule that a published session needs a theme applies only to sessions with an edition.
 - `profiles.liminal_role text` holds `'host'`, `'manager'` or null (member). A manager can also host. It isn't an admin role, because holding any admin role opens Limicon's Members area (`app/lib/membership.ts`).
@@ -88,7 +88,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 Each step goes live on its own.
 
 1. LIM-1 to LIM-4: the checkbox, `year_round`, the label, and host status. Limicon's site only. Built.
-2. LIM-2 and LIM-2a: repeats past Limicon's last day, No end date, and End this series.
+2. LIM-2 and LIM-2a: repeats past Limicon's last day, No end date, and End this series. Built.
 3. LIM-17 and LIM-18: the third Google calendar.
 4. LIM-19: the home page note between Limicons.
 5. LIM-5 to LIM-11 and LIM-20: Liminal's site on its domain, with sign-in, guest browsing, the calendar, session pages, RSVPs and the note during Limicon.

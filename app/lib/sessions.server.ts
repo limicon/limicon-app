@@ -1,10 +1,11 @@
 import type { Db } from "~/lib/db.server";
 import { storedAnswers } from "~/lib/form-builder";
-import type { Person, RepeatDate, SessionValues } from "~/lib/session-form";
+import { nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
+import { instantToZoned } from "~/lib/zoned-time";
 import type { TakeOffImpact } from "~/lib/take-off";
 
 /** A session as its hosts see it in the editor. */
-export type EditableSession = Omit<SessionValues, "repeats"> & {
+export type EditableSession = Omit<SessionValues, "repeats" | "afterEvent" | "openSeries"> & {
   id: string;
   published: boolean;
   /** The member who created it, who can't be added again as a co-host. */
@@ -109,11 +110,12 @@ export async function createSession(
   // A repeating session is one session per date, linked by a series id (docs/feature-sessions.md).
   const seriesId = v.repeats.length ? crypto.randomUUID() : null;
   const dates: (Omit<RepeatDate, "startsAt" | "endsAt"> & { startsAt: Date | null; endsAt: Date | null })[] = [
-    { startsAt: v.startsAt, endsAt: v.endsAt },
+    { startsAt: v.startsAt, endsAt: v.endsAt, afterEvent: v.afterEvent },
     ...v.repeats,
   ];
   return sql.begin(async (tx) => {
     const ids: string[] = [];
+    if (seriesId && v.openSeries) await tx`insert into public.session_series (id, repeat) values (${seriesId}, ${v.openSeries})`;
     for (const date of dates) {
       const { startsAt, endsAt } = date;
       // A date the host gave its own title or description; the rest share the first one's.
@@ -126,7 +128,7 @@ export async function createSession(
           experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
           privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
         ) values (
-          ${editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey}, ${v.theme},
+          ${date.afterEvent ? null : editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey}, ${v.theme},
           ${v.sessionTypes}::text[], ${v.experience}::text[], ${startsAt}, ${endsAt},
           ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
           ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}, ${v.yearRound}
@@ -162,13 +164,15 @@ export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: 
 
 /**
  * Saves a session's fields and whether it's published. The form has no participant limit, so a
- * limit and waitlist already on the session stay as they are. Callers check permission first.
+ * limit and waitlist already on the session stay as they are. A year-round date moved past the
+ * event's last day leaves the edition, and one moved back into it joins `editionId`. Callers
+ * check permission first.
  */
-export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean) {
+export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number) {
   const v = values;
   await sql.begin(async (tx) => {
     if (!publish) await uninviteOnTakeOff(tx as unknown as Db, sessionId);
-    await updateColumns(tx as unknown as Db, sessionId, v, publish);
+    await updateColumns(tx as unknown as Db, sessionId, v, publish, editionId);
     await saveCoHosts(tx as unknown as Db, sessionId, v.coHostIds);
     await saveYearRound(tx as unknown as Db, sessionId, v.yearRound);
     if (publish) await makeLiminalHosts(tx as unknown as Db, sessionId);
@@ -204,9 +208,10 @@ async function makeLiminalHosts(sql: Db, sessionId: string) {
   `;
 }
 
-async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publish: boolean) {
+async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publish: boolean, editionId: number) {
   await sql`
     update public.sessions set
+      edition_id = ${v.afterEvent && v.yearRound ? null : sql`coalesce(edition_id, ${editionId})`},
       published = ${publish}, title = ${v.title}, description = ${v.description},
       description_doc = ${descriptionJson(sql, v)},
       intention = ${v.intention}, image_key = ${v.imageKey}, theme = ${v.theme},
@@ -259,6 +264,97 @@ export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
     where r.session_id = ${sessionId} and s.id = r.session_id
       and s.published and (s.ends_at is null or s.ends_at > now())
   `;
+}
+
+/**
+ * Ends a session's series after `lastDate` ("YYYY-MM-DD", in each date's own time zone): deletes
+ * the dates after it that haven't started, with their RSVPs and forms, and stops a series with no
+ * end date from adding more (LIM-2a). Says how many dates it removed, and whether `sessionId` was
+ * kept. Callers check that the member may edit `sessionId`; that covers its whole series, which
+ * shares its hosts.
+ */
+export async function endSeries(sql: Db, sessionId: string, lastDate: string): Promise<{ removed: number; keptThis: boolean }> {
+  if (!UUID.test(sessionId) || !/^\d{4}-\d{2}-\d{2}$/.test(lastDate)) return { removed: 0, keptThis: true };
+  return sql.begin(async (tx) => {
+    const [own] = await tx<{ seriesId: string | null }[]>`select series_id as "seriesId" from public.sessions where id = ${sessionId}`;
+    if (!own?.seriesId) return { removed: 0, keptThis: true };
+    await tx`delete from public.session_series where id = ${own.seriesId}`;
+    const removed = await tx`
+      delete from public.sessions
+      where series_id = ${own.seriesId} and starts_at > now()
+        and (starts_at at time zone time_zone)::date > ${lastDate}::date
+      returning id
+    `;
+    return { removed: removed.length, keptThis: !removed.some((row) => row.id === sessionId) };
+  }) as Promise<{ removed: number; keptThis: boolean }>;
+}
+
+/** Whether a session belongs to a series with no end date, which End this series can stop. */
+export async function isOpenSeries(sql: Db, sessionId: string): Promise<boolean> {
+  if (!UUID.test(sessionId)) return false;
+  const rows = await sql`
+    select 1 from public.sessions s join public.session_series r on r.id = s.series_id where s.id = ${sessionId}
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Keeps each series with no end date created 12 weeks ahead (LIM-2a): copies the series' latest
+ * date a week or two on, at the same clock time in its zone, with its hosts, until the window is
+ * full. A date within an edition's days joins that edition, so a series also appears on a later
+ * Limicon's schedule; others belong to Liminal Calendar only. Each series is locked while it's
+ * extended, so overlapping runs don't add a date twice. A series whose dates are all gone ends.
+ * Returns how many dates it added.
+ */
+export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): Promise<number> {
+  const horizon = new Date(now.getTime() + OPEN_SERIES_WEEKS * 7 * 86_400_000);
+  let added = 0;
+  const series = await sql<{ id: string }[]>`select id from public.session_series order by created_at`;
+  for (const { id } of series) {
+    if (added >= limit) break;
+    added += (await sql.begin(async (tx) => {
+      const [locked] = await tx<{ repeat: "weekly" | "biweekly" }[]>`
+        select repeat from public.session_series where id = ${id} for update skip locked
+      `;
+      if (!locked) return 0;
+      let count = 0;
+      while (count + added < limit) {
+        const [latest] = await tx<{ id: string; startsAt: Date; endsAt: Date; timeZone: string }[]>`
+          select id, starts_at as "startsAt", ends_at as "endsAt", time_zone as "timeZone"
+          from public.sessions where series_id = ${id} and starts_at is not null
+          order by starts_at desc limit 1
+        `;
+        if (!latest) {
+          await tx`delete from public.session_series where id = ${id}`;
+          return count;
+        }
+        if (latest.startsAt >= horizon) return count;
+        const next = nextSeriesDate(latest, locked.repeat);
+        const date = instantToZoned(next.startsAt, latest.timeZone).date;
+        const [copy] = await tx<{ id: string }[]>`
+          insert into public.sessions (
+            edition_id, created_by, published, title, description, description_doc, intention, image_key, theme,
+            session_types, experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
+            max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
+          )
+          select
+            (select e.id from public.editions e where e.starts_on <= ${date}::date and e.ends_on >= ${date}::date order by e.year desc limit 1),
+            created_by, published, title, description, description_doc, intention, image_key, theme,
+            session_types, experience, ${next.startsAt}, ${next.endsAt}, time_zone, meeting_link, city, venue_note,
+            max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, true
+          from public.sessions where id = ${latest.id}
+          returning id
+        `;
+        await tx`
+          insert into public.session_hosts (session_id, profile_id, role)
+          select ${copy!.id}, profile_id, role from public.session_hosts where session_id = ${latest.id}
+        `;
+        count++;
+      }
+      return count;
+    })) as number;
+  }
+  return added;
 }
 
 /**

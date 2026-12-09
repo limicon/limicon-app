@@ -4,7 +4,7 @@ import type { RequestServices } from "~/context";
 import { readAddedAnswers, valuesOf } from "~/lib/form-builder";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { checkSessionForm, readSessionForm, sessionToFormInput, type SessionFormInput } from "~/lib/session-form";
-import { createSession, deleteSession, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
+import { createSession, deleteSession, endSeries, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
 
 const HOST_DEACTIVATED =
   "This session's host has a deactivated account, so it can't go on the calendar. To run it without them, host it as a new session.";
@@ -41,7 +41,7 @@ export async function publishDraft(
   if ((await ineligibleCoHosts(db, edition.id, result.values.coHostIds)).length) {
     return { ok: false, problems: ["A co-host isn't registered for this Limicon. Open Edit to change the co-hosts."] };
   }
-  await updateSession(db, sessionId, result.values, true);
+  await updateSession(db, sessionId, result.values, true, edition.id);
   return { ok: true, title: session.title };
 }
 
@@ -76,12 +76,18 @@ export async function saveSessionForm(
     await deleteSession(services.db(), sessionId);
     throw redirect(`${paths.list}?deleted=1`);
   }
+  if (intent === "endSeries" && sessionId) {
+    const lastDate = String(form.get("lastDate") ?? "");
+    const { removed, keptThis } = await endSeries(services.db(), sessionId, lastDate);
+    throw redirect(keptThis ? `${paths.session(sessionId)}?ended=${removed}` : `${paths.list}?deleted=1`);
+  }
 
   const publish = intent === "publish";
   const input = readSessionForm(form);
   const result = checkSessionForm(input, {
     publish,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
+    today: new Date().toISOString().slice(0, 10),
   });
   // Added questions need answers only to publish, like the built-in ones.
   const { additions } = await getMemberForm(services.db(), "host-session");
@@ -108,7 +114,7 @@ export async function saveSessionForm(
   const id =
     sessionId ??
     (await createSession(db, { userId: services.viewer!.userId, editionId: edition.id, values: result.values, publish }));
-  if (sessionId) await updateSession(db, sessionId, result.values, publish);
+  if (sessionId) await updateSession(db, sessionId, result.values, publish, edition.id);
 
   const params = new URLSearchParams({ saved: publish ? "published" : "draft" });
   if (!sessionId && result.values.repeats.length) params.set("repeats", String(result.values.repeats.length));

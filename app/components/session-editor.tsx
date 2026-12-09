@@ -152,6 +152,7 @@ export function SessionEditor({
   const [timeZone, setTimeZone] = useState(initial.timeZone);
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start);
+  const [yearRound, setYearRound] = useState(initial.yearRound);
   const [confirmTakeOff, setConfirmTakeOff] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -308,9 +309,14 @@ export function SessionEditor({
           </select>
           <FieldError id="timeZone-error" message={errors.timeZone} />
         </div>
-        {status === "new" && <RepeatFields initial={initial} errors={errors} lastDay={lastDay} first={{ title, date, start }} />}
+        {status === "new" && (
+          <RepeatFields initial={initial} errors={errors} lastDay={lastDay} first={{ title, date, start }} yearRound={yearRound} setYearRound={setYearRound} />
+        )}
         <label className="flex items-start gap-3">
-          <input type="checkbox" name="yearRound" defaultChecked={initial.yearRound} aria-describedby="yearRound-help" className="mt-1 size-4 shrink-0" />
+          <input
+            type="checkbox" name="yearRound" checked={yearRound} onChange={(e) => setYearRound(e.target.checked)}
+            aria-describedby="yearRound-help" className="mt-1 size-4 shrink-0"
+          />
           <span>
             <span className="block font-medium">{w["yearRound.label"]}</span>
             <span id="yearRound-help" className="block text-sm whitespace-pre-line">{w["yearRound.help"]}</span>
@@ -489,16 +495,36 @@ function RepeatFields({
   errors,
   lastDay,
   first,
+  yearRound,
+  setYearRound,
 }: {
   initial: SessionFormInput;
   errors: FieldErrors;
   lastDay: string | null;
   /** The first session's title, date and start, which the other dates follow. */
   first: { title: string; date: string; start: string };
+  /** The "continues beyond Limicon" box, which lets dates run past the event (LIM-2). */
+  yearRound: boolean;
+  setYearRound: (value: boolean) => void;
 }) {
   const [repeat, setRepeat] = useState(initial.repeat);
   const [until, setUntil] = useState(initial.repeatUntil || lastDay || "");
+  const [noEnd, setNoEnd] = useState(initial.repeatNoEnd);
+  const [askYearRound, setAskYearRound] = useState(false);
   const [same, setSame] = useState(initial.sameDetails);
+  // Without the box, dates stay within the event: no end date ends, and a later date comes back.
+  useEffect(() => {
+    if (yearRound) return;
+    setNoEnd(false);
+    if (lastDay && until > lastDay) setUntil(lastDay);
+    // Only when the box changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearRound]);
+  const pickNoEnd = (checked: boolean) => {
+    if (checked && !yearRound) setAskYearRound(true);
+    else setNoEnd(checked);
+  };
+  const open = noEnd && yearRound && (repeat === "weekly" || repeat === "biweekly");
   const [rows, setRows] = useState(() => {
     const saved = initial.extraDates.map((date, i) => ({ key: i, date, start: initial.extraStarts[i] ?? "" }));
     return saved.length ? saved : [{ key: 0, date: "", start: "" }];
@@ -508,9 +534,10 @@ function RepeatFields({
     setRows(rows.map((row) => (row.key === key ? { ...row, [field]: value } : row)));
   // The same list, in the same order, that the server reads the boxes below against.
   const planned = repeatRows(
-    { repeat, date: first.date, start: first.start, repeatUntil: until, extraDates: rows.map((r) => r.date), extraStarts: rows.map((r) => r.start) },
+    { repeat, date: first.date, start: first.start, repeatUntil: until, repeatNoEnd: noEnd, yearRound, extraDates: rows.map((r) => r.date), extraStarts: rows.map((r) => r.start) },
     lastDay,
   ).slice(0, REPEATS_MAX);
+  const dateMax = yearRound ? undefined : (lastDay ?? undefined);
 
   return (
     <div className="grid gap-4">
@@ -534,15 +561,33 @@ function RepeatFields({
         <div>
           <label htmlFor="repeatUntil" className="block font-medium">Repeat until</label>
           <p id="repeatUntil-help" className="text-sm">
-            {repeat === "weekly" ? "Every week" : "Every two weeks"} on the same day and at the same time, up to and including this date.
+            {open
+              ? `${repeat === "weekly" ? "Every week" : "Every two weeks"} on the same day and at the same time, with no end date. It's on Limicon's schedule for the dates during Limicon, and on Liminal Calendar after that. You can end it later from any date's page.`
+              : `${repeat === "weekly" ? "Every week" : "Every two weeks"} on the same day and at the same time, up to and including this date.`}
           </p>
-          <input
-            id="repeatUntil" name="repeatUntil" type="date" value={until} onChange={(e) => setUntil(e.target.value)} max={lastDay ?? undefined}
-            className={`mt-1 sm:max-w-60 ${input}`}
-            aria-describedby={errors.repeatUntil ? "repeatUntil-help repeatUntil-error" : "repeatUntil-help"}
-            aria-invalid={errors.repeatUntil ? true : undefined}
-          />
+          {!open && (
+            <input
+              id="repeatUntil" name="repeatUntil" type="date" value={until} onChange={(e) => setUntil(e.target.value)} max={dateMax}
+              className={`mt-1 sm:max-w-60 ${input}`}
+              aria-describedby={errors.repeatUntil ? "repeatUntil-help repeatUntil-error" : "repeatUntil-help"}
+              aria-invalid={errors.repeatUntil ? true : undefined}
+            />
+          )}
+          <label className="mt-2 flex items-start gap-3">
+            <input type="checkbox" name="repeatNoEnd" checked={open} onChange={(e) => pickNoEnd(e.target.checked)} className="mt-1 size-4 shrink-0" />
+            <span className="font-medium">No end date</span>
+          </label>
           <FieldError id="repeatUntil-error" message={errors.repeatUntil} />
+          <YearRoundDialog
+            open={askYearRound}
+            onAnswer={(yes) => {
+              setAskYearRound(false);
+              if (yes) {
+                setYearRound(true);
+                setNoEnd(true);
+              } else if (lastDay) setUntil(lastDay);
+            }}
+          />
         </div>
       )}
 
@@ -556,7 +601,7 @@ function RepeatFields({
                 <div>
                   <label htmlFor={`extraDate-${row.key}`} className="block text-sm font-medium">Date {index + 2}</label>
                   <input
-                    id={`extraDate-${row.key}`} name="extraDates" type="date" value={row.date} max={lastDay ?? undefined}
+                    id={`extraDate-${row.key}`} name="extraDates" type="date" value={row.date} max={dateMax}
                     onChange={(e) => setRow(row.key, "date", e.target.value)} className={`mt-1 ${input}`}
                   />
                 </div>
@@ -588,7 +633,7 @@ function RepeatFields({
         </fieldset>
       )}
 
-      {repeat && (
+      {repeat && !open && (
         <div className="grid gap-3">
           <label className="flex items-start gap-3">
             <input type="checkbox" name="sameDetails" checked={same} onChange={(e) => setSame(e.target.checked)} className="mt-1 size-4 shrink-0" />
@@ -770,6 +815,46 @@ function DeleteDialog({ open, onClose, by, published, impact, busy }: { open: bo
         </button>
         <button type="button" onClick={onClose} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
           Cancel
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * Asks a host who picked No end date without the "continues beyond Limicon" box whether to add
+ * the session to Liminal Calendar (LIM-2). Yes ticks the box; No and Escape keep the event's last
+ * day as the end, since dates after Limicon would be listed nowhere without Liminal Calendar.
+ */
+function YearRoundDialog({ open, onAnswer }: { open: boolean; onAnswer: (yes: boolean) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) el.showModal();
+    else if (!open && el.open) el.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="year-round-title"
+      aria-describedby="year-round-body"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      onCancel={(event) => {
+        event.preventDefault();
+        onAnswer(false);
+      }}
+    >
+      <h2 id="year-round-title" className="text-lg font-semibold">Add your event to Liminal Calendar?</h2>
+      <p id="year-round-body" className="mt-2">
+        Your event will only be listed on the Limicon calendar for the duration of Limicon. Would you like to add it to the year-round Liminal Calendar too, so it keeps going after Limicon?
+      </p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button type="button" onClick={() => onAnswer(true)} className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]">
+          Yes, add it
+        </button>
+        <button type="button" onClick={() => onAnswer(false)} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+          No, end it with Limicon
         </button>
       </div>
     </dialog>
