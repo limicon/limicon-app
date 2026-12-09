@@ -33,6 +33,13 @@ export type RequestServices = {
     liminalUrl: string;
     /** Limicon's own address (`APP_URL`), for links from Liminal Calendar back to Limicon. */
     appUrl: string;
+    /**
+     * Supabase's secret key, once set: only for one-click sign-in to Liminal Calendar
+     * (app/lib/liminal-handoff.server.ts). It can act as any account, so nothing else uses it.
+     */
+    supabaseSecretKey: string | null;
+    /** Supabase's API address, for the client the secret key opens. */
+    supabaseUrl: string;
   };
   /** The bucket holding uploaded images and files, served at /media/<key>. */
   media: R2Bucket;

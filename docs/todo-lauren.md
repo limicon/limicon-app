@@ -11,6 +11,12 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 - [x] **Raise Supabase's sign-in email limit to 200 an hour,** under **Authentication → Rate Limits**. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
 - [ ] **Confirm Postmark support has enabled the Bulk API,** which Updates emails and newsletters need. Requested 2026-12-08. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
 
+## Liminal Calendar
+
+- [ ] **Ask Erik to connect liminalcalendar.com,** and to agree to adding `https://liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Save Supabase's secret key as a Worker secret** for one-click sign-in, once the domain is connected. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Have the team update the Privacy Policy** before members join Liminal Calendar: one account works on Limicon and Liminal Calendar, and the Liminal Calendar Manager sees members' names, emails, join dates and roles.
+
 ## Community
 
 - [ ] **Decide with the team who handles a Community report about an admin.** For now every admin sees every report, so that admin can see who reported them and mark the report addressed. Details: [`feature-community.md`](feature-community.md#reports).

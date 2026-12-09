@@ -67,6 +67,8 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
       liminalUrl: liminalHome((env as unknown as Record<string, string | undefined>).LIMINAL_URL, env.APP_URL),
       appUrl: env.APP_URL,
+      supabaseUrl: env.SUPABASE_URL,
+      supabaseSecretKey: (env as unknown as Record<string, string | undefined>).SUPABASE_SECRET_KEY?.trim() || null,
     },
     media: env.MEDIA,
     nonce,

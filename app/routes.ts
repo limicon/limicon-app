@@ -62,6 +62,8 @@ export default [
   // Liminal Calendar: the year-round calendar, a site of its own with its own roles
   // (docs/feature-liminal-calendar.md). Guests can browse it.
   ...prefix("liminal", [
+    route("handoff/start", "routes/liminal/handoff-start.ts"),
+    route("handoff", "routes/liminal/handoff.ts"),
     layout("routes/liminal/layout.tsx", [
       index("routes/liminal/calendar.tsx"),
       route("events/:sessionId", "routes/liminal/event.tsx"),
@@ -110,6 +112,8 @@ export default [
   route("media/:key", "routes/media.ts"),
   route("upload/photo", "routes/upload-photo.ts"),
   route("auth/callback", "routes/auth-callback.tsx"),
+  // One-click sign-in from Limicon to Liminal Calendar (app/lib/liminal-handoff.ts).
+  route("auth/handoff", "routes/auth-handoff.ts"),
   route("sign-out", "routes/sign-out.tsx"),
   // Stripe calls this when a ticket is paid for; it checks Stripe's signature itself.
   route("stripe/webhook", "routes/stripe-webhook.ts"),

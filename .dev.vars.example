@@ -20,3 +20,9 @@ ANTHROPIC_API_KEY=
 # the secret key starts sk_test_. The webhook secret (whsec_) comes from `stripe listen`.
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
+
+# One-click sign-in to Liminal Calendar (docs/feature-liminal-calendar.md, LIM-10a): the secret
+# key that `npx supabase status` prints. The local key only works against the local Supabase.
+# To try it, also set APP_URL=http://localhost:5173 and LIMINAL_URL=http://127.0.0.1:5173/liminal,
+# so the two sites have separate addresses, and start on http://127.0.0.1:5173/liminal/sign-in.
+SUPABASE_SECRET_KEY=

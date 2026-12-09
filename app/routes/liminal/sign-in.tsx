@@ -3,6 +3,7 @@ import { data, redirect } from "react-router";
 import { SignInForm } from "~/components/sign-in-form";
 import { servicesContext } from "~/context";
 import { liminalReturnPath, RETURN_COOKIE } from "~/lib/liminal";
+import { onLiminalOrigin } from "~/lib/liminal-handoff";
 import { startSignIn } from "~/lib/sign-in.server";
 import type { Route } from "./+types/sign-in";
 
@@ -16,10 +17,17 @@ export function meta({}: Route.MetaArgs) {
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { viewer, settings } = context.get(servicesContext);
-  const next = liminalReturnPath(new URL(request.url).searchParams.get("next")) ?? "/liminal";
+  const query = new URL(request.url).searchParams;
+  const next = liminalReturnPath(query.get("next")) ?? "/liminal";
   if (viewer) throw redirect(next);
+  // On liminalcalendar.com, someone signed in on Limicon can carry that sign-in over (LIM-10a).
+  const oneClick = Boolean(settings.supabaseSecretKey) && onLiminalOrigin(request.url, settings.liminalUrl, settings.appUrl);
   return data(
-    { googleEnabled: settings.googleSignInEnabled },
+    {
+      googleEnabled: settings.googleSignInEnabled,
+      oneClickHref: oneClick ? `/liminal/handoff/start?next=${encodeURIComponent(next)}` : null,
+      handoff: query.get("handoff"),
+    },
     { headers: { "Set-Cookie": `${RETURN_COOKIE}=${encodeURIComponent(next)}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax` } },
   );
 }
@@ -42,6 +50,27 @@ export default function LiminalSignIn({ loaderData, actionData }: Route.Componen
   return (
     <main className="mx-auto max-w-md px-4 pt-16 pb-16">
       <h1 className="text-2xl font-semibold">Sign in or create an account</h1>
+      {loaderData.handoff === "signed-out" && (
+        <p role="status" className="mt-4">
+          You aren't signed in on Limicon in this browser, so sign in with your email or Google below instead.
+        </p>
+      )}
+      {loaderData.handoff === "failed" && (
+        <p role="alert" className="mt-4 text-red-700 dark:text-red-400">
+          That didn't work. Try the button again, or sign in with your email or Google below.
+        </p>
+      )}
+      {loaderData.oneClickHref && (
+        <div className="mt-6">
+          <a
+            href={loaderData.oneClickHref}
+            className="block rounded bg-[#3E2A57] px-5 py-3 text-center font-semibold text-white hover:bg-[#2E1F41] dark:bg-[#E4D6F3] dark:text-[#3E2A57]"
+          >
+            Continue with your Limicon account
+          </a>
+          <p className="mt-2 text-sm opacity-80">One click if you're already signed in on Limicon in this browser.</p>
+        </div>
+      )}
       <div className="mt-4 rounded border border-[#CBB9DD] bg-white p-4 dark:border-[#4A3A58] dark:bg-[#211829]">
         <p className="font-semibold">Have a Limicon account? Use the same sign-in here.</p>
         <p className="mt-1">

@@ -10,6 +10,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 Postmark's account is approved and limicon.org verified, and Supabase sends sign-in links through the Sign-in stream's SMTP, so email sign-in works for any address. The app's own email (notifications, Updates, newsletters) still needs its sending code, and the bulk API needs Postmark support to enable it. Details: `docs/config-postmark.md`.
 
+## 2026-12-09 | Lauren (with Opus 5.5) | One-click sign-in to Liminal Calendar uses Supabase's secret key
+
+Browsers keep sign-ins apart per address, so on liminalcalendar.com "Continue with your Limicon account" hands a Limicon sign-in over with a one-time code (`app/lib/liminal-handoff.ts`). Making a session without an email needs Supabase's secret key (`SUPABASE_SECRET_KEY`), which can act as any account; only `signInAs` uses it, after the code checks out. Lauren approved adding it.
+
 ## 2026-12-09 | Lauren (with Opus 5.5) | Liminal Calendar edits Limicon's sessions, and doesn't create its own
 
 Events on Liminal begin at Limicon. Hosts edit them on Liminal between Limicons, and since it's the same session row, the edit shows on Limicon's schedule; Limicon's own fields stay as saved (`mergeLiminalEdit`). An edit can carry to a series' later dates (`applyToSeriesDates`). Erik's View members chart at `/liminal/members` replaces Manage hosts.
