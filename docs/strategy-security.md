@@ -44,6 +44,7 @@ The services above sit in Limicon's Cloudflare account, Supabase organization, G
 ## Reachable without signing in
 
 - The public website, including sign-in and its callback. Everything under `/members` and `/admin` needs an account.
+- Liminal Calendar's calendar and event pages (`/liminal`, `/liminal/events/:id`), with titles, times, hosts' names and descriptions of published year-round sessions. Meeting links and venue details show only to people going and hosts. RSVPing, My events and Manage hosts need an account, and each checks its Liminal role ([`feature-liminal-calendar.md`](feature-liminal-calendar.md)).
 - `/media/<key>`: uploaded images and files, to anyone with the address. Keys are random UUIDs, so addresses can't be guessed, but a shared one works for anyone. Voice notes aren't served there: `/members/feedback/voice/...` gives them only to their author and admins. Profile songs aren't either: `/members/music/...` plays them only to members, while they're on a current member's profile, and before that only to their uploader. Nor are chat pictures: `/members/chats/pictures/...` shows them only to people who can see the message, and their uploader. Pictures on Community posts and comments, and Updates comments, are at `/media/`.
 - `/stripe/webhook`: Stripe's payment notices. It answers 503 until `STRIPE_WEBHOOK_SECRET` is set, then accepts only calls carrying Stripe's signature from the last five minutes ([`feature-tickets.md`](feature-tickets.md)).
 - *Planned:* the Postmark webhook.

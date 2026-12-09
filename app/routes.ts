@@ -59,6 +59,21 @@ export default [
     ]),
   ]),
 
+  // Liminal Calendar: the year-round calendar, a site of its own with its own roles
+  // (docs/feature-liminal-calendar.md). Guests can browse it.
+  ...prefix("liminal", [
+    layout("routes/liminal/layout.tsx", [
+      index("routes/liminal/calendar.tsx"),
+      route("events/:sessionId", "routes/liminal/event.tsx"),
+      route("sign-in", "routes/liminal/sign-in.tsx"),
+      route("host", "routes/liminal/host.tsx"),
+      route("host/new", "routes/liminal/host-new.tsx"),
+      route("host/people", "routes/liminal/host-people.ts"),
+      route("host/:sessionId", "routes/liminal/host-edit.tsx"),
+      route("hosts", "routes/liminal/hosts.tsx"),
+    ]),
+  ]),
+
   // The admin console: open only to people with an admin permission.
   ...prefix("admin", [
     layout("routes/admin/layout.tsx", [

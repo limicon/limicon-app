@@ -5,9 +5,9 @@ import type { RichDoc } from "~/lib/rich-text";
  * The session's photo, and the creator's picture and name for when it has none. A session whose
  * creator's account is gone falls back to its current host.
  */
-const PHOTO_COLUMNS = `s.image_key as "imageKey", creator.avatar_key as "hostAvatarKey",
+export const PHOTO_COLUMNS = `s.image_key as "imageKey", creator.avatar_key as "hostAvatarKey",
   nullif(trim(concat_ws(' ', creator.first_name, creator.last_name)), '') as "hostName"`;
-const CREATOR_JOIN = `left join lateral (
+export const CREATOR_JOIN = `left join lateral (
   select p.avatar_key, p.first_name, p.last_name from public.profiles p
   where p.id = coalesce(s.created_by, (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1))
 ) creator on true`;

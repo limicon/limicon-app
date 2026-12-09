@@ -31,6 +31,8 @@ export type RequestServices = {
     stripeWebhookSecret: string | null;
     /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */
     liminalUrl: string;
+    /** Limicon's own address (`APP_URL`), for links from Liminal Calendar back to Limicon. */
+    appUrl: string;
   };
   /** The bucket holding uploaded images and files, served at /media/<key>. */
   media: R2Bucket;

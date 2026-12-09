@@ -8,6 +8,7 @@
  */
 import type { Db } from "~/lib/db.server";
 import { planChanges, type CalendarChange, type CalendarGuest, type CalendarSession, type GoogleEvent, type SentEvent } from "~/lib/google-calendar";
+import { liminalHome } from "~/lib/liminal";
 
 export type GoogleCalendarConfig = {
   clientId: string;
@@ -36,7 +37,7 @@ export function googleCalendarConfig(env: Record<string, unknown>): GoogleCalend
   };
   if (!Object.values(config).every(Boolean)) return null;
   const liminalId = read("GOOGLE_LIMINAL_CALENDAR_ID");
-  const liminalUrl = read("LIMINAL_URL") || `${config.appUrl.replace(/\/$/, "")}/liminal`;
+  const liminalUrl = liminalHome(read("LIMINAL_URL"), config.appUrl);
   return { ...config, liminal: liminalId ? { calendarId: liminalId, url: liminalUrl } : null };
 }
 

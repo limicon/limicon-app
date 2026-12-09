@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 
 import { servicesContext } from "~/context";
+import { readReturnCookie, RETURN_COOKIE } from "~/lib/liminal";
 import { landingPath } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
 import type { Route } from "./+types/auth-callback";
@@ -17,6 +18,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { data, error } = await services.supabase.auth.exchangeCodeForSession(code);
   if (error) throw redirect("/sign-in?error=link");
+
+  // Someone who signed in on Liminal Calendar goes back there, to the page they started from.
+  const liminal = readReturnCookie(request.headers.get("Cookie"));
+  if (liminal) throw redirect(liminal, { headers: { "Set-Cookie": `${RETURN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } });
 
   // The request began signed out, so look up the new session's membership directly.
   const { status } = await getMembership(services.db(), data.user.id);

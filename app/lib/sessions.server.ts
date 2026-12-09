@@ -104,7 +104,8 @@ export async function getEditableSession(
 /** Creates a session with the member as its host, and returns its id. */
 export async function createSession(
   sql: Db,
-  args: { userId: string; editionId: number; values: SessionValues; publish: boolean },
+  /** `editionId` is null for an event created on Liminal Calendar, which no Limicon lists. */
+  args: { userId: string; editionId: number | null; values: SessionValues; publish: boolean },
 ): Promise<string> {
   const { userId, editionId, values: v, publish } = args;
   // A repeating session is one session per date, linked by a series id (docs/feature-sessions.md).
@@ -166,9 +167,9 @@ export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: 
  * Saves a session's fields and whether it's published. The form has no participant limit, so a
  * limit and waitlist already on the session stay as they are. A year-round date moved past the
  * event's last day leaves the edition, and one moved back into it joins `editionId`. Callers
- * check permission first.
+ * check permission first. Liminal Calendar passes a null `editionId`, so its events never join one.
  */
-export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number) {
+export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number | null) {
   const v = values;
   await sql.begin(async (tx) => {
     if (!publish) await uninviteOnTakeOff(tx as unknown as Db, sessionId);
@@ -208,7 +209,7 @@ async function makeLiminalHosts(sql: Db, sessionId: string) {
   `;
 }
 
-async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publish: boolean, editionId: number) {
+async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publish: boolean, editionId: number | null) {
   await sql`
     update public.sessions set
       edition_id = ${v.afterEvent && v.yearRound ? null : sql`coalesce(edition_id, ${editionId})`},
@@ -338,7 +339,11 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
             max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
           )
           select
-            (select e.id from public.editions e where e.starts_on <= ${date}::date and e.ends_on >= ${date}::date order by e.year desc limit 1),
+            -- A date during a Limicon joins its schedule, unless the series began on Liminal
+            -- Calendar, with no theme or session types for Limicon's schedule.
+            case when theme is not null and session_types <> '{}' then
+              (select e.id from public.editions e where e.starts_on <= ${date}::date and e.ends_on >= ${date}::date order by e.year desc limit 1)
+            end,
             created_by, published, title, description, description_doc, intention, image_key, theme,
             session_types, experience, ${next.startsAt}, ${next.endsAt}, time_zone, meeting_link, city, venue_note,
             max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, true
@@ -447,7 +452,7 @@ export async function ineligibleCoHosts(sql: Db, editionId: number, ids: string[
 }
 
 /** "a•••@example.org": enough to tell two people of the same name apart. */
-function maskEmail(email: string | null): string {
+export function maskEmail(email: string | null): string {
   if (!email) return "";
   const [local = "", domain = ""] = email.split("@");
   return `${local.slice(0, 1)}•••@${domain}`;

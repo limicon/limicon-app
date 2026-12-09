@@ -230,11 +230,18 @@ const oneOf = <T extends { value: string }>(options: readonly T[], value: string
  */
 export function checkSessionForm(
   input: SessionFormInput,
-  options: { publish: boolean; eventWindow?: { first: string | null; last: string | null }; today?: string },
+  options: {
+    publish: boolean;
+    eventWindow?: { first: string | null; last: string | null };
+    today?: string;
+    /** Liminal Calendar's form (LIM-15): no theme, session types or recording question. */
+    liminal?: boolean;
+  },
 ): CheckResult {
   const errors: FieldErrors = {};
   const warnings: string[] = [];
   const { publish } = options;
+  const limicon = publish && !options.liminal;
 
   if (input.imageKey && !IMAGE_KEY.test(input.imageKey)) errors.imageKey = "Upload the photo again.";
 
@@ -242,10 +249,10 @@ export function checkSessionForm(
   else if ([...input.title].length > TITLE_MAX) errors.title = `Keep the title to ${TITLE_MAX} characters.`;
 
   if (input.theme && !THEMES.includes(input.theme as (typeof THEMES)[number])) errors.theme = "Choose a theme from the list.";
-  else if (publish && !input.theme) errors.theme = "Choose a theme to publish.";
+  else if (limicon && !input.theme) errors.theme = "Choose a theme to publish.";
 
   if (input.sessionTypes.some((type) => !oneOf(SESSION_TYPES, type))) errors.sessionTypes = "Choose session types from the list.";
-  else if (publish && input.sessionTypes.length === 0) errors.sessionTypes = "Choose at least one session type to publish.";
+  else if (limicon && input.sessionTypes.length === 0) errors.sessionTypes = "Choose at least one session type to publish.";
 
   if (input.experience.some((flag) => !oneOf(EXPERIENCE, flag))) errors.experience = "Choose from the listed options.";
 
@@ -305,7 +312,7 @@ export function checkSessionForm(
   else if (input.recorded === "yes") {
     if (oneOf(RECORDING_AUDIENCES, input.recordingAudience)) privacy = input.recordingAudience as SessionValues["privacy"];
     else errors.recordingAudience = "Choose who the recording is shared with.";
-  } else if (publish) errors.recorded = "Say whether you'll record the session.";
+  } else if (limicon) errors.recorded = "Say whether you'll record the session.";
 
   // AI assistant consent (provisional).
   const aiAllowed = input.aiAllowed === "yes";

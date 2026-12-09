@@ -72,16 +72,19 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 
 ### Code
 
-- **One rule for who may do what on Liminal.** A pure module (`app/lib/liminal.ts`, with unit tests) decides, from an account's facts, whether it can view, RSVP, host or manage hosts, as `membership.ts` does for Limicon.
-- **Which site.** Middleware reads the request's host and sets a site context (`limicon` or `liminal`). Liminal's routes go under their own layout and refuse requests on Limicon's address, and the other way round. The site context also chooses sign-in emails' links, invites' event links, and Google sign-in's return address.
-- **Shared parts.** The schedule components, session editor, RSVP code and photo upload already exist. They take the site context, rather than being copied.
-- **The label.** `SeriesBadge` sits beside a new `YearRoundBadge` (`app/components/`), in violet: `#F1EAF8` background with `#3E2A57` text, and `#33263F` with `#E4D6F3` in dark mode. Neither is a session type's color, so it won't be read as a type.
+- **One rule for who may do what.** `app/lib/liminal.ts` (pure, with unit tests) decides from an account's facts what it may do on Liminal (`liminalAccess`, `canRsvpTo`, `canSetRole`), as `membership.ts` does for Limicon. It also holds when Limicon is in session (`limiconInSession`), the sign-in return path and the domain rule.
+- **Data.** `app/lib/liminal.server.ts` lists and loads Liminal's events, finds people, and reads and sets Liminal roles. `app/lib/liminal-actions.server.ts` saves the event form through the session form's own checks (`checkSessionForm` with `liminal: true`) and `createSession`/`updateSession` with no edition.
+- **Pages.** Liminal's routes sit under `/liminal` with their own layout (`app/routes/liminal/`): the calendar (`/liminal`, upcoming or past, with search), event pages (`/liminal/events/:id`, RSVPs), sign-in, My events (`/liminal/host`, adding and editing at `/liminal/host/new` and `/liminal/host/:id`) and Manage hosts (`/liminal/hosts`). The note during Limicon (LIM-20) is in the layout.
+- **Sign-in.** `/liminal/sign-in` uses Limicon's sign-in and sets a `liminal_return` cookie, so `/auth/callback` sends the person back to the Liminal page they came from. Limicon's own sign-in page clears it.
+- **The domain.** When liminalcalendar.com points at the Worker, `workers/app.ts` sends its home page to `/liminal` on that domain, serves Liminal's pages, sign-in and pictures there, and redirects anything else to Limicon's address (`liminalHostRedirect`).
+- **The address setting.** `LIMINAL_URL` is Liminal Calendar's home page, defaulting to `APP_URL` + `/liminal`. Limicon's home page note and the Liminal Google calendar's event links use it.
+- **The label.** `SeriesBadge` sits beside `YearRoundBadge` (`app/components/series-badge.tsx`), in violet: `#F1EAF8` background with `#3E2A57` text, and `#33263F` with `#E4D6F3` in dark mode. Neither is a session type's color, so it won't be read as a type. Liminal's pages use the same violet.
 
 ### Setup outside the code
 
-- **Domain.** liminalcalendar.com is added to Cloudflare and routed to the Worker as a custom domain. The calendar's owner either moves the domain to the team's Cloudflare account or points its DNS at it.
-- **Sign-in.** liminalcalendar.com is added to Supabase's allowed redirect addresses. Google sign-in already goes through Supabase, so Google's client needs no change. Postmark sends Liminal sign-in emails, as it does Limicon's ([config-postmark.md](config-postmark.md)).
-- **Google Calendar.** `npm run calendar:connect` creates the third calendar, makes it public and writes `GOOGLE_LIMINAL_CALENDAR_ID` to `wrangler.jsonc`. Set `LIMINAL_URL` to `https://liminalcalendar.com` once the domain points at the Worker.
+- **Domain.** liminalcalendar.com is added to Cloudflare and routed to the Worker as a custom domain. The calendar's owner either moves the domain to the team's Cloudflare account or points its DNS at it. Then set `LIMINAL_URL` to `https://liminalcalendar.com/liminal`.
+- **Sign-in.** `https://liminalcalendar.com/auth/callback` is added to Supabase's allowed redirect addresses. Google sign-in already goes through Supabase, so Google's client needs no change. Postmark sends Liminal sign-in emails, as it does Limicon's ([config-postmark.md](config-postmark.md)). Signing in on one domain doesn't sign someone in on the other, though it's the same account.
+- **Google Calendar.** `npm run calendar:connect` creates the third calendar, makes it public and writes `GOOGLE_LIMINAL_CALENDAR_ID` to `wrangler.jsonc`.
 
 ## Build order
 
@@ -90,9 +93,15 @@ Each step goes live on its own.
 1. LIM-1 to LIM-4: the checkbox, `year_round`, the label, and host status. Limicon's site only. Built.
 2. LIM-2 and LIM-2a: repeats past Limicon's last day, No end date, and End this series. Built.
 3. LIM-17 and LIM-18: the third Google calendar. Built; it starts once `npm run calendar:connect` has run again and its id is deployed.
-4. LIM-19: the home page note between Limicons. Built: `LiminalNote` in `app/routes/public/home.tsx`, linking to `LIMINAL_URL` (default `https://liminalcalendar.com`).
-5. LIM-5 to LIM-11 and LIM-20: Liminal's site on its domain, with sign-in, guest browsing, the calendar, session pages, RSVPs and the note during Limicon.
-6. LIM-12 to LIM-16: Liminal hosting, the Manager role and Manage hosts.
+4. LIM-19: the home page note between Limicons. Built: `LiminalNote` in `app/routes/public/home.tsx`.
+5. LIM-5 to LIM-11 and LIM-20: Liminal's site, with sign-in, guest browsing, the calendar, event pages, RSVPs and the note during Limicon. Built, at `/liminal`; on liminalcalendar.com once the domain points here.
+6. LIM-12 to LIM-16: Liminal hosting, the Manager role and Manage hosts. Built.
+
+Not built yet, from the requirements above:
+
+- LIM-6: the calendar is a list by day with search, without the schedule's 3 Day and Monthly layouts, filters or live updates.
+- LIM-13: Limicon admins give the Manager role from Manage hosts, not from a user's page in the admin console.
+- LIM-15: the event form has a plain-text description and no photo upload, and doesn't set a capacity or waitlist.
 
 The calendar's current users and events aren't moved over. They start fresh: people make accounts here, and hosts re-create their events with Host a Session when Limicon opens.
 

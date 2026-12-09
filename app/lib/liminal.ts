@@ -3,8 +3,16 @@
  * Pure rules, shared by Limicon's pages and Liminal Calendar's.
  */
 
-/** Liminal Calendar's own address, where Limicon's pages send people between Limicons. */
-export const LIMINAL_HOME = "https://liminalcalendar.com";
+/** Liminal Calendar's own domain, which can point at this app alongside Limicon's. */
+export const LIMINAL_DOMAIN = "liminalcalendar.com";
+
+/**
+ * Liminal Calendar's home page: `LIMINAL_URL` when set, such as https://liminalcalendar.com/liminal
+ * once that domain points here, else /liminal at Limicon's own address.
+ */
+export function liminalHome(liminalUrl: string | null | undefined, appUrl: string): string {
+  return (liminalUrl?.trim() || `${appUrl.replace(/\/$/, "")}/liminal`).replace(/\/$/, "");
+}
 
 /**
  * Whether Limicon is in session on `today` ("YYYY-MM-DD"): within the current edition's first
@@ -13,4 +21,104 @@ export const LIMINAL_HOME = "https://liminalcalendar.com";
 export function limiconInSession(edition: { firstDay: string | null; lastDay: string | null } | null, today: string): boolean {
   if (!edition?.firstDay || !edition.lastDay) return false;
   return edition.firstDay <= today && today <= edition.lastDay;
+}
+
+/** Someone's role on Liminal Calendar: null for a member, which is any account. */
+export type LiminalRole = "host" | "manager" | null;
+
+/** What a visitor may do on Liminal Calendar (LIM-11 to LIM-13). */
+export type LiminalAccess = {
+  signedIn: boolean;
+  role: LiminalRole;
+  /** RSVP to events after Limicon: any signed-in account that isn't deactivated. */
+  canRsvp: boolean;
+  /** Has a Limicon ticket or role, so may also RSVP to the dates during Limicon (LIM-8a). */
+  limiconMember: boolean;
+  /** Create events, and edit the ones they host: hosts, managers and Limicon admins. */
+  canHost: boolean;
+  /** Edit or remove any Liminal event: Limicon admins. */
+  canEditAny: boolean;
+  /** Move people between member and host: managers and Limicon admins. */
+  canManage: boolean;
+  /** Make someone a Liminal Calendar Manager, or stop them being one: Limicon admins. */
+  canGrantManager: boolean;
+};
+
+/**
+ * Liminal Calendar's rules, from an account's facts. Its roles have no bearing on Limicon, and
+ * Limicon's none on Liminal, except that Limicon admins can do everything on both.
+ */
+export function liminalAccess(facts: {
+  signedIn: boolean;
+  deactivated: boolean;
+  role: LiminalRole;
+  limiconAdmin: boolean;
+  limiconMember: boolean;
+}): LiminalAccess {
+  const active = facts.signedIn && !facts.deactivated;
+  const admin = active && facts.limiconAdmin;
+  const role = active ? facts.role : null;
+  return {
+    signedIn: facts.signedIn,
+    role,
+    canRsvp: active,
+    limiconMember: active && facts.limiconMember,
+    canHost: admin || role === "host" || role === "manager",
+    canEditAny: admin,
+    canManage: admin || role === "manager",
+    canGrantManager: admin,
+  };
+}
+
+/** Whether someone may RSVP to an event: a date during Limicon is for Limicon's ticket holders. */
+export function canRsvpTo(access: LiminalAccess, event: { editionId: number | null }): boolean {
+  return access.canRsvp && (event.editionId === null || access.limiconMember);
+}
+
+/**
+ * Whether `access` may give `target` the role `next`. Managers move people between member and
+ * host, but can't touch a manager's role or make one; Limicon admins can do all of it.
+ */
+export function canSetRole(access: LiminalAccess, target: LiminalRole, next: LiminalRole): boolean {
+  if (!access.canManage || target === next) return false;
+  if (target === "manager" || next === "manager") return access.canGrantManager;
+  return true;
+}
+
+/** Remembers, across signing in, which Liminal Calendar page to come back to. */
+export const RETURN_COOKIE = "liminal_return";
+
+/** A Liminal Calendar path to return to after signing in, or null for anything else. */
+export function liminalReturnPath(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return /^\/liminal(\/[\w\-/]*)?$/.test(value) ? value : null;
+}
+
+/** The return path from a request's cookies, if it set one. */
+export function readReturnCookie(cookieHeader: string | null): string | null {
+  const raw = cookieHeader
+    ?.split(";")
+    .map((part) => part.trim().split("="))
+    .find(([name]) => name === RETURN_COOKIE)?.[1];
+  if (!raw) return null;
+  try {
+    return liminalReturnPath(decodeURIComponent(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Paths liminalcalendar.com serves itself: its pages, and what signing in and pictures need. */
+const LIMINAL_HOST_PATHS = /^\/(liminal(\/|\.data$|$)|auth\/|sign-out|media\/|assets\/|__manifest|favicon)/;
+
+/**
+ * Where a request to liminalcalendar.com belongs, when that domain points at this app: its home
+ * page is Liminal Calendar's, and Limicon's own pages move to Limicon's address. Null to serve the
+ * request as it is, as for every request to Limicon's own address.
+ */
+export function liminalHostRedirect(url: URL, appUrl: string): string | null {
+  if (url.hostname.replace(/^www\./, "") !== LIMINAL_DOMAIN) return null;
+  if (url.pathname === "/") return `/liminal${url.search}`;
+  if (LIMINAL_HOST_PATHS.test(url.pathname)) return null;
+  return `${appUrl}${url.pathname}${url.search}`;
 }

@@ -2,6 +2,7 @@ import { createRequestHandler } from "react-router";
 
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
+import { liminalHostRedirect } from "../app/lib/liminal";
 import { extendOpenSeries } from "../app/lib/sessions.server";
 
 const requestHandler = createRequestHandler(
@@ -10,7 +11,10 @@ const requestHandler = createRequestHandler(
 );
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    // liminalcalendar.com points here too (docs/feature-liminal-calendar.md).
+    const elsewhere = liminalHostRedirect(new URL(request.url), env.APP_URL);
+    if (elsewhere) return Response.redirect(new URL(elsewhere, request.url).toString(), 302);
     return requestHandler(request);
   },
 

@@ -14,12 +14,15 @@ export function CoHostField({
   excludeIds,
   error,
   describedBy,
+  searchUrl = "/members/host/people",
 }: {
   initial: Person[];
   /** People who can't be added, such as the session's host. */
   excludeIds: string[];
   error?: string;
   describedBy: string;
+  /** Where to search for people: the Members area's members, or Liminal Calendar's accounts. */
+  searchUrl?: string;
 }) {
   const id = useId();
   const [people, setPeople] = useState<Person[]>(initial);
@@ -43,7 +46,7 @@ export function CoHostField({
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/members/host/people?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const response = await fetch(`${searchUrl}?q=${encodeURIComponent(query)}`, { signal: controller.signal });
         const result = (await response.json()) as { people: Match[] };
         setMatches(result.people);
         setResultsFor(query);

@@ -36,7 +36,7 @@ The sync does nothing until all of these are set. Locally they're unset, so it s
 | Setting | Where | Holds |
 |---|---|---|
 | `GOOGLE_CALENDAR_ID`, `GOOGLE_INVITES_CALENDAR_ID` | `wrangler.jsonc` vars | The two calendars' ids. Not secret: the first is the public calendar's address. |
-| `GOOGLE_LIMINAL_CALENDAR_ID`, `LIMINAL_URL` | `wrangler.jsonc` vars | Liminal Calendar's calendar, and its site's address for event links (default: `APP_URL` + `/liminal`). Empty leaves Liminal Calendar out of the sync. |
+| `GOOGLE_LIMINAL_CALENDAR_ID`, `LIMINAL_URL` | `wrangler.jsonc` vars | Liminal Calendar's calendar, and its home page's address, for event links and Limicon's home page note (default: `APP_URL` + `/liminal`). Empty leaves Liminal Calendar out of the sync. |
 | `APP_URL` | `wrangler.jsonc` vars | The app's address, for session page links |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REFRESH_TOKEN` | Worker secrets | The OAuth client and team@'s refresh token |
 

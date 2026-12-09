@@ -10,6 +10,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 Postmark's account is approved and limicon.org verified, and Supabase sends sign-in links through the Sign-in stream's SMTP, so email sign-in works for any address. The app's own email (notifications, Updates, newsletters) still needs its sending code, and the bulk API needs Postmark support to enable it. Details: `docs/config-postmark.md`.
 
+## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar's site runs under /liminal
+
+Liminal Calendar's pages are routes under `/liminal` with their own layout (`app/routes/liminal/`), and its rules are in `app/lib/liminal.ts`. When liminalcalendar.com points at the Worker, `workers/app.ts` sends that domain's home page to `/liminal` and Limicon's pages to Limicon's address, so no route needs to know which domain it's on. Events created there have no edition, theme or session types, and never join Limicon's schedule; publishing needs a theme and types only for sessions with an edition. `LIMINAL_URL` is Liminal's home page address.
+
 ## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar is planned, starting with year-round sessions
 
 liminalcalendar.com will run on this app, with shared accounts (`docs/feature-liminal-calendar.md`). "This event will continue beyond Limicon" sets `sessions.year_round` on the whole series and shows "Offered Year Round". Publishing a Limicon session makes its hosts Liminal hosts (`profiles.liminal_role`), a role apart from Limicon's.

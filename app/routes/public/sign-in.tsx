@@ -1,7 +1,8 @@
-import { redirect } from "react-router";
+import { data, redirect } from "react-router";
 
 import { SignInForm } from "~/components/sign-in-form";
 import { servicesContext } from "~/context";
+import { RETURN_COOKIE } from "~/lib/liminal";
 import { landingPath } from "~/lib/membership";
 import { startSignIn } from "~/lib/sign-in.server";
 import type { Route } from "./+types/sign-in";
@@ -14,11 +15,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { viewer, settings, membership } = context.get(servicesContext);
   if (viewer) throw redirect(landingPath((await membership()).status));
   const query = new URL(request.url).searchParams;
-  return {
-    googleEnabled: settings.googleSignInEnabled,
-    linkFailed: query.has("error"),
-    deactivated: query.has("deactivated"),
-  };
+  // Signing in here lands in Limicon, even after starting to sign in on Liminal Calendar.
+  return data(
+    { googleEnabled: settings.googleSignInEnabled, linkFailed: query.has("error"), deactivated: query.has("deactivated") },
+    { headers: { "Set-Cookie": `${RETURN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } },
+  );
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
