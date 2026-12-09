@@ -137,7 +137,7 @@ export async function createSession(
       await saveCoHosts(tx as unknown as Db, row!.id, v.coHostIds);
       ids.push(row!.id);
     }
-    await makeLiminalHosts(tx as unknown as Db, ids[0]!, v.yearRound);
+    if (publish) await makeLiminalHosts(tx as unknown as Db, ids[0]!);
     return ids[0]!;
   }) as Promise<string>;
 }
@@ -171,13 +171,11 @@ export async function updateSession(sql: Db, sessionId: string, values: SessionV
     await updateColumns(tx as unknown as Db, sessionId, v, publish);
     await saveCoHosts(tx as unknown as Db, sessionId, v.coHostIds);
     await saveYearRound(tx as unknown as Db, sessionId, v.yearRound);
+    if (publish) await makeLiminalHosts(tx as unknown as Db, sessionId);
   });
 }
 
-/**
- * Sets whether a session is year round on every date of its series, since the box describes the
- * series (LIM-2), then makes its hosts Liminal hosts if it is.
- */
+/** Sets whether a session is year round on every date of its series, since the box describes the series (LIM-2). */
 async function saveYearRound(sql: Db, sessionId: string, yearRound: boolean) {
   await sql`
     update public.sessions o set year_round = ${yearRound}, updated_at = now()
@@ -186,15 +184,14 @@ async function saveYearRound(sql: Db, sessionId: string, yearRound: boolean) {
       and (o.id = s.id or (s.series_id is not null and o.series_id = s.series_id))
       and o.year_round <> ${yearRound}
   `;
-  await makeLiminalHosts(sql, sessionId, yearRound);
 }
 
 /**
- * A year-round session's hosts and co-hosts, on every date of its series, become Liminal hosts
- * (LIM-4). Liminal admins keep their role, and unticking the box takes nothing away.
+ * A published Limicon session's hosts and co-hosts, on every date of its series, become Liminal
+ * Calendar hosts (LIM-4), so they can keep hosting there between Limicons. Managers keep their
+ * role, and taking the session down later takes nothing away.
  */
-async function makeLiminalHosts(sql: Db, sessionId: string, yearRound: boolean) {
-  if (!yearRound) return;
+async function makeLiminalHosts(sql: Db, sessionId: string) {
   await sql`
     update public.profiles p set liminal_role = 'host'
     where p.liminal_role is null

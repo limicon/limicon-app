@@ -208,35 +208,44 @@ describe("sessions", () => {
     });
   });
 
-  test("a year-round session marks its whole series, and makes its hosts Liminal hosts", async () => {
+  test("a year-round session marks its whole series", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const { host, other, ada, grace, editionId } = await setUp(tx);
-      const role = async (id: string) => (await tx<{ liminal_role: string | null }[]>`select liminal_role from public.profiles where id = ${id}`)[0]!.liminal_role;
+      const { host, editionId } = await setUp(tx);
       const yearRound = async (id: string) =>
         (await tx<{ year_round: boolean }[]>`select year_round from public.sessions where series_id = (select series_id from public.sessions where id = ${id}) order by starts_at`).map((r) => r.year_round);
-      await tx`update public.profiles set liminal_role = 'admin' where id = ${grace}`;
-
-      const weekly = checkSessionForm({ ...form, repeat: "weekly", repeatUntil: "2027-03-31", yearRound: true, coHosts: [{ id: ada, name: "" }] }, { publish: true });
+      const weekly = checkSessionForm({ ...form, repeat: "weekly", repeatUntil: "2027-03-31", yearRound: true }, { publish: true });
       if (!weekly.ok) throw new Error(JSON.stringify(weekly.errors));
       const id = await createSession(tx, { userId: host, editionId, values: weekly.values, publish: true });
       expect(await yearRound(id)).toEqual([true, true, true]);
-      expect(await role(host)).toBe("host");
-      expect(await role(ada)).toBe("host");
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))?.yearRound).toBe(true);
 
-      // A co-host added later becomes a host too; a Liminal admin stays an admin.
+      // Unticking it on any date unticks the series.
       const [later] = await listOtherDates(tx, id, false);
-      await updateSession(tx, later!.id, values({ yearRound: true, coHosts: [{ id: grace, name: "" }] }), true);
-      expect(await role(grace)).toBe("admin");
-
-      // Unticking it on any date unticks the series, and takes no one's host status away.
       await updateSession(tx, later!.id, values({ yearRound: false }), true);
       expect(await yearRound(id)).toEqual([false, false, false]);
+    });
+  });
+
+  test("hosting a published Limicon session makes its hosts Liminal hosts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, other, ada, grace, editionId } = await setUp(tx);
+      const role = async (id: string) => (await tx<{ liminal_role: string | null }[]>`select liminal_role from public.profiles where id = ${id}`)[0]!.liminal_role;
+      await tx`update public.profiles set liminal_role = 'manager' where id = ${grace}`;
+
+      // A draft makes no one a host.
+      const id = await createSession(tx, { userId: host, editionId, values: values({ coHosts: [{ id: ada, name: "" }] }), publish: false });
+      expect(await role(host)).toBeNull();
+
+      // Publishing does, co-hosts included; a manager stays a manager.
+      await updateSession(tx, id, values({ coHosts: [{ id: ada, name: "" }, { id: grace, name: "" }] }), true);
+      expect([await role(host), await role(ada), await role(grace)]).toEqual(["host", "host", "manager"]);
+
+      // Taking it down takes nothing away.
+      await updateSession(tx, id, values(), false);
       expect(await role(ada)).toBe("host");
 
-      // A session that isn't year round makes no one a Liminal host.
       await createSession(tx, { userId: other, editionId, values: values(), publish: true });
-      expect(await role(other)).toBeNull();
+      expect(await role(other)).toBe("host");
     });
   });
 

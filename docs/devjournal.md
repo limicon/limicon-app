@@ -8,7 +8,7 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar is planned, starting with year-round sessions
 
-liminalcalendar.com will run on this app, with shared accounts (`docs/feature-liminal-calendar.md`). Host a Session's "This event will continue beyond Limicon" sets `sessions.year_round` on the whole series, shows "Offered Year Round" on the schedule, and makes its hosts Liminal hosts (`profiles.liminal_role`).
+liminalcalendar.com will run on this app, with shared accounts (`docs/feature-liminal-calendar.md`). "This event will continue beyond Limicon" sets `sessions.year_round` on the whole series and shows "Offered Year Round". Publishing a Limicon session makes its hosts Liminal hosts (`profiles.liminal_role`), a role apart from Limicon's.
 
 ## 2026-12-07 | Lauren (with Opus 5.5) | Admins can hide a whole form from members
 
