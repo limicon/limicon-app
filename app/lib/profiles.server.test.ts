@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
+import type { ProfileBackground } from "./profile-background";
 import type { ProfileEdit } from "./profile-form";
 import { getOwnSettings, getProfileForEdit, getProfileView, isProfileMusic, listDirectory, listMatchCandidates, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
@@ -153,7 +154,8 @@ describe("profiles", () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await account(tx);
       const photoKey = `${crypto.randomUUID()}.jpg`;
-      for (const background of [{ photoKey }, { colors: ["#15383f"] as [string] }, { colors: ["#8e2a6b", "#b3361e"] as [string, string] }, null]) {
+      const backgrounds: ProfileBackground[] = [{ photoKey, position: { x: 10, y: 90 } }, { colors: ["#15383f"] }, { colors: ["#8e2a6b", "#b3361e"] }, null];
+      for (const background of backgrounds) {
         await saveProfile(tx, ada.id, edit({ background }));
         expect((await getProfileView(tx, ada.id))?.background).toEqual(background);
         expect((await getProfileForEdit(tx, ada.id))?.background).toEqual(background);

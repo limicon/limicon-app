@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { FieldError } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import {
+  BANNER_CLASS,
   backgroundKind,
   backgroundStyle,
+  CENTERED,
+  coverOverflow,
+  dragPosition,
   GRADIENT_PRESETS,
   SOLID_PRESETS,
   type BackgroundKind,
+  type PhotoPosition,
   type ProfileBackground,
 } from "~/lib/profile-background";
+import { mediaUrl } from "~/lib/media";
 
 const KINDS: { kind: BackgroundKind; label: string }[] = [
   { kind: "none", label: "None" },
@@ -22,8 +28,8 @@ const swatch = "block size-9 rounded-full border-2 border-white shadow ring-2 ri
 
 /**
  * The editor's choice of banner for the top of the profile: none, an uploaded photo, a solid color
- * or a gradient, with suggested colors and a picker for any other. A preview shows the colors as
- * they'll look; the photo shows in its own upload preview.
+ * or a gradient, with suggested colors and a picker for any other. The preview is the banner as
+ * it will look; members drag a photo in it to choose which part shows.
  */
 export function ProfileBackgroundField({ initial, error }: { initial: ProfileBackground; error?: string }) {
   const [kind, setKind] = useState<BackgroundKind>(() => backgroundKind(initial));
@@ -54,8 +60,11 @@ export function ProfileBackgroundField({ initial, error }: { initial: ProfileBac
           label="Your profile background"
           endpoint="/upload/photo"
           uploadLabel="Upload a photo"
-          help="PNG, JPEG, GIF or WebP, up to 10 MB. A wide photo, about 1600 × 500, looks best; it's trimmed to fit the banner."
-          previewClassName="h-32 w-full max-w-xl"
+          help="PNG, JPEG, GIF or WebP, up to 10 MB. A wide photo, about 1500 × 500, fits best. Drag it to choose which part shows."
+          renderPreview={(key) => (
+            <DraggableBanner key={key} photoKey={key}
+              initial={initial && "photoKey" in initial && initial.photoKey === key ? initial.position : CENTERED} />
+          )}
         />
       </div>
 
@@ -63,7 +72,7 @@ export function ProfileBackgroundField({ initial, error }: { initial: ProfileBac
         <>
           <input type="hidden" name="backgroundColor1" value={colors[0]} />
           <input type="hidden" name="backgroundColor2" value={colors[1]} />
-          <div aria-hidden="true" className="h-24 w-full max-w-xl rounded border border-[#C9DADC] dark:border-[#24363B]"
+          <div aria-hidden="true" className={`${BANNER_CLASS} border border-[#C9DADC] dark:border-[#24363B]`}
             style={backgroundStyle(kind === "gradient" ? { colors: gradient } : { colors: [solid] })} />
           <fieldset>
             <legend className="text-sm font-semibold">Suggestions</legend>
@@ -107,6 +116,75 @@ export function ProfileBackgroundField({ initial, error }: { initial: ProfileBac
         </>
       )}
       <FieldError id="background-error" message={error} />
+    </div>
+  );
+}
+
+const STEP = 5;
+
+/**
+ * The photo in the banner's shape, dragged with a mouse, finger or the arrow keys to choose which
+ * part shows. A photo the banner's shape already fits has nothing trimmed, so it doesn't move.
+ */
+function DraggableBanner({ photoKey, initial }: { photoKey: string; initial: PhotoPosition }) {
+  const [position, setPosition] = useState(initial);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; from: PhotoPosition } | null>(null);
+
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setNatural({ width: image.naturalWidth, height: image.naturalHeight });
+    image.src = mediaUrl(photoKey);
+  }, [photoKey]);
+
+  const overflow = () => {
+    const rect = frame.current?.getBoundingClientRect();
+    return natural && rect ? coverOverflow(natural, rect) : { x: 0, y: 0 };
+  };
+  const room = natural ? overflow() : { x: 0, y: 0 };
+  const movable = room.x > 0.5 || room.y > 0.5;
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (!movable) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, from: position };
+  }
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (start) setPosition(dragPosition(start.from, event.clientX - start.x, event.clientY - start.y, overflow()));
+  }
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    // The arrow moves the view the way it points, which shows more of that side of the photo.
+    setPosition((p) => ({
+      x: room.x > 0.5 ? Math.min(100, Math.max(0, p.x + move[0])) : p.x,
+      y: room.y > 0.5 ? Math.min(100, Math.max(0, p.y + move[1])) : p.y,
+    }));
+  }
+
+  return (
+    <div className="grid gap-2">
+      <input type="hidden" name="backgroundPhotoX" value={position.x} />
+      <input type="hidden" name="backgroundPhotoY" value={position.y} />
+      <div
+        ref={frame}
+        role={movable ? "slider" : "img"}
+        tabIndex={movable ? 0 : undefined}
+        aria-label={movable ? "Your profile background. Drag it, or use the arrow keys, to choose which part shows." : "Your profile background"}
+        aria-valuetext={movable ? `${position.x}% across, ${position.y}% down` : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onKeyDown={onKeyDown}
+        className={`${BANNER_CLASS} touch-none border border-[#C9DADC] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15383F] dark:border-[#24363B] dark:focus-visible:outline-white ${movable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        style={backgroundStyle({ photoKey, position })}
+      />
+      {movable && <p className="text-sm opacity-80">Drag the photo to choose which part shows.</p>}
     </div>
   );
 }

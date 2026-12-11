@@ -76,7 +76,7 @@ export type ProfileView = {
   projects: ProfileProject[];
 };
 
-type BackgroundColumns = { backgroundPhotoKey: string | null; backgroundColors: string[] | null };
+type BackgroundColumns = { backgroundPhotoKey: string | null; backgroundColors: string[] | null; backgroundPhotoX: number | null; backgroundPhotoY: number | null };
 
 const fullName = (alias: string) => `nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), '')`;
 
@@ -89,6 +89,7 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
            case when p.show_email then u.email end as email, p.show_rsvps as "showRsvps",
            p.show_activity as "showActivity", p.music_key as "musicKey", p.allow_messages as "allowMessages",
            p.background_photo_key as "backgroundPhotoKey", p.background_colors as "backgroundColors",
+           p.background_photo_x as "backgroundPhotoX", p.background_photo_y as "backgroundPhotoY",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword, 'key', k.key) order by k.position)
@@ -100,8 +101,8 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
     where p.id = ${profileId} and ${sql.unsafe(isCurrentMember("p"))}
   `;
   if (!row) return null;
-  const { keywords, backgroundPhotoKey, backgroundColors, ...rest } = row;
-  const background = backgroundFromColumns(backgroundPhotoKey, backgroundColors);
+  const { keywords, backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY, ...rest } = row;
+  const background = backgroundFromColumns(backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY);
   const pick = (kind: string) => keywords.filter((k) => k.kind === kind).map(({ keyword, key }) => ({ keyword, key }));
   return { ...rest, background, skills: pick("skill"), interests: pick("interest") };
 }
@@ -114,6 +115,7 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
            p.show_email as "showEmail", p.show_rsvps as "showRsvps",
            p.show_activity as "showActivity", p.music_key as "musicKey",
            p.background_photo_key as "backgroundPhotoKey", p.background_colors as "backgroundColors",
+           p.background_photo_x as "backgroundPhotoX", p.background_photo_y as "backgroundPhotoY",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword) order by k.position)
@@ -124,8 +126,8 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
     where p.id = ${userId}
   `;
   if (!row) return null;
-  const { keywords, backgroundPhotoKey, backgroundColors, ...rest } = row;
-  const background = backgroundFromColumns(backgroundPhotoKey, backgroundColors);
+  const { keywords, backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY, ...rest } = row;
+  const background = backgroundFromColumns(backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY);
   const pick = (kind: string) => keywords.filter((k) => k.kind === kind).map((k) => k.keyword);
   return { ...rest, background, skills: pick("skill"), interests: pick("interest") };
 }
@@ -146,7 +148,8 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
         headline = ${edit.headline}, bio = ${edit.bio}, location = ${edit.location}, business_name = ${edit.businessName},
         titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps},
         show_activity = ${edit.showActivity}, music_key = ${edit.musicKey},
-        background_photo_key = ${background.photoKey}, background_colors = ${background.colors}, updated_at = now()
+        background_photo_key = ${background.photoKey}, background_photo_x = ${background.photoX}, background_photo_y = ${background.photoY},
+        background_colors = ${background.colors}, updated_at = now()
       where id = ${userId}
     `;
     if (newLinks) await tx`delete from public.profile_links where profile_id = ${userId}`;

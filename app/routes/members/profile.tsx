@@ -4,7 +4,7 @@ import { formatWhen, primaryButton, secondaryButton } from "~/components/admin-u
 import { ProfileMusicButton } from "~/components/profile-music";
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
-import { backgroundStyle } from "~/lib/profile-background";
+import { BANNER_CLASS, backgroundStyle } from "~/lib/profile-background";
 import { linkUrl, platformById } from "~/lib/profile-links";
 import { fullTimeRange } from "~/lib/format-time";
 import { getProfileView, listProfileRsvps, listRecentActivity, type ProfileRsvp } from "~/lib/profiles.server";
@@ -54,20 +54,24 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
     .map((link) => ({ ...link, url: linkUrl(link.platform, link.value), platform: platformById(link.platform) }))
     .filter((link) => link.url && link.platform);
   const website = links.find((link) => link.platform!.id === "website");
+  // The first website has its own Visit website button, so it doesn't repeat as an icon.
+  const iconLinks = links.filter((link) => link !== website);
   const projectKeywords = (keywords: string) => keywords.split(",").map((k) => k.trim()).filter(Boolean);
 
   return (
     <article>
       {/* The member's banner. The text stays below it, so it reads on any photo or color. */}
       {profile.background && (
-        <div aria-hidden="true" className="h-36 rounded-xl sm:h-52" style={backgroundStyle(profile.background)} />
+        <div aria-hidden="true" className={BANNER_CLASS} style={backgroundStyle(profile.background)} />
       )}
       <header className={`relative flex flex-col gap-5 sm:flex-row sm:items-start ${profile.musicKey ? "sm:pr-16" : ""} ${profile.background ? "mt-4 px-2 sm:px-6" : ""}`}>
         {profile.musicKey && (
           <ProfileMusicButton key={`${profile.id} ${profile.musicKey}`} musicKey={profile.musicKey} className="absolute top-0 right-0" />
         )}
         <Avatar name={profile.name} avatarKey={profile.avatarKey}
-          className={`size-32 text-4xl ${profile.background ? "-mt-20 ring-4 ring-[#F4F7F7] dark:ring-[#0B1417]" : ""}`} />
+          className={profile.background
+            ? "-mt-12 size-24 text-3xl ring-4 ring-[#F4F7F7] sm:-mt-20 sm:size-32 sm:text-4xl dark:ring-[#0B1417]"
+            : "size-32 text-4xl"} />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-semibold">{profile.name}</h1>
           {profile.headline && <p className="mt-1 text-lg">{profile.headline}</p>}
@@ -110,9 +114,9 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
             )}
           </div>
 
-          {links.length > 0 && (
+          {iconLinks.length > 0 && (
             <ul aria-label="Links" className="mt-4 flex flex-wrap gap-1">
-              {links.map((link, i) => (
+              {iconLinks.map((link, i) => (
                 <li key={i}>
                   <a
                     href={link.url!}

@@ -131,7 +131,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
 
       <Form method="post" className="grid gap-8" noValidate>
         <fieldset className={fieldset}>
-          <legend className={legend}>About you</legend>
+          <legend className={legend}>Picture, background and music</legend>
           <div>
             <p className={label}>Profile picture</p>
             <ImageUploadField
@@ -146,6 +146,28 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
             />
             <FieldError id="avatarKey-error" message={errors.avatarKey} />
           </div>
+          <div>
+            <p className={label}>Background</p>
+            <p className={help}>A banner across the top of your profile, behind your picture: a photo of your own, a solid color or a gradient.</p>
+            <div className="mt-2">
+              <ProfileBackgroundField initial={profile.background} error={errors.background} />
+            </div>
+          </div>
+          <div>
+            <p className={label}>Music</p>
+            <p id="music-help" className={help}>
+              Add a song that plays when members open your profile. They can mute it with the speaker button at the top right.
+              Some browsers wait for a click before playing sound. Use an MP3, M4A or WAV file, up to 10 MB, and only music you
+              have the right to share, such as your own.
+            </p>
+            <div className="mt-2">
+              <ProfileMusicField initialKey={profile.musicKey} error={errors.musicKey} />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset className={fieldset}>
+          <legend className={legend}>About you</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="firstName" className={label}>First name</label>
@@ -204,12 +226,6 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
               aria-invalid={errors.businessName ? true : undefined} aria-describedby={describe("businessName", "businessName-help")} className={inputClass} />
             <FieldError id="businessName-error" message={errors.businessName} />
           </div>
-        </fieldset>
-
-        <fieldset className={fieldset}>
-          <legend className={legend}>Background</legend>
-          <p className={help}>A banner across the top of your profile, behind your picture: a photo of your own, a solid color or a gradient.</p>
-          <ProfileBackgroundField initial={profile.background} error={errors.background} />
         </fieldset>
 
         <fieldset className={fieldset}>
@@ -317,16 +333,6 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
             </div>
           )}
           <FieldError id="projects-error" message={errors.projects} />
-        </fieldset>
-
-        <fieldset className={fieldset}>
-          <legend className={legend}>Music</legend>
-          <p id="music-help" className={help}>
-            Add a song that plays when members open your profile. They can mute it with the speaker button at the top right.
-            Some browsers wait for a click before playing sound. Use an MP3, M4A or WAV file, up to 10 MB, and only music you
-            have the right to share, such as your own.
-          </p>
-          <ProfileMusicField initialKey={profile.musicKey} error={errors.musicKey} />
         </fieldset>
 
         <fieldset className={fieldset}>
