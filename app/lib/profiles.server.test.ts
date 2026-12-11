@@ -27,7 +27,7 @@ async function account(tx: Db, ticket = true) {
 
 const edit = (overrides: Partial<ProfileEdit> = {}): ProfileEdit => ({
   firstName: "Ada", lastName: "Lovelace", avatarKey: null, headline: "Weaving numbers", bio: "I wrote the first program.\n\nAnd notes.", location: "London",
-  businessName: null, titles: ["Analyst"], showEmail: false, showRsvps: false, showActivity: true, musicKey: null,
+  businessName: null, titles: ["Analyst"], showEmail: false, showRsvps: false, showActivity: true, musicKey: null, background: null,
   links: [{ platform: "website", value: "ada.example" }, { platform: "instagram", value: "@ada" }],
   skills: ["Maths", "Poetry"], interests: ["Looms"],
   projects: [{ keywords: "Analytical engine, notes", description: "The first program." }],
@@ -146,6 +146,19 @@ describe("profiles", () => {
       expect(settings.showActivity).toBe(false);
       await saveOwnSettings(tx, ada.id, { ...settings, showActivity: true });
       expect(await listRecentActivity(tx, ada.id)).toHaveLength(2);
+    });
+  });
+
+  test("saves a background photo, solid color or gradient, one at a time", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx);
+      const photoKey = `${crypto.randomUUID()}.jpg`;
+      for (const background of [{ photoKey }, { colors: ["#15383f"] as [string] }, { colors: ["#8e2a6b", "#b3361e"] as [string, string] }, null]) {
+        await saveProfile(tx, ada.id, edit({ background }));
+        expect((await getProfileView(tx, ada.id))?.background).toEqual(background);
+        expect((await getProfileForEdit(tx, ada.id))?.background).toEqual(background);
+      }
+      await expect(tx`update public.profiles set background_photo_key = ${photoKey}, background_colors = ${["#15383f"]} where id = ${ada.id}`).rejects.toThrow();
     });
   });
 

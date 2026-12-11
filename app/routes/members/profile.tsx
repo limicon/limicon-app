@@ -4,6 +4,7 @@ import { formatWhen, primaryButton, secondaryButton } from "~/components/admin-u
 import { ProfileMusicButton } from "~/components/profile-music";
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
+import { backgroundStyle } from "~/lib/profile-background";
 import { linkUrl, platformById } from "~/lib/profile-links";
 import { fullTimeRange } from "~/lib/format-time";
 import { getProfileView, listProfileRsvps, listRecentActivity, type ProfileRsvp } from "~/lib/profiles.server";
@@ -57,11 +58,16 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
 
   return (
     <article>
-      <header className={`relative flex flex-col gap-5 sm:flex-row sm:items-start ${profile.musicKey ? "sm:pr-16" : ""}`}>
+      {/* The member's banner. The text stays below it, so it reads on any photo or color. */}
+      {profile.background && (
+        <div aria-hidden="true" className="h-36 rounded-xl sm:h-52" style={backgroundStyle(profile.background)} />
+      )}
+      <header className={`relative flex flex-col gap-5 sm:flex-row sm:items-start ${profile.musicKey ? "sm:pr-16" : ""} ${profile.background ? "mt-4 px-2 sm:px-6" : ""}`}>
         {profile.musicKey && (
           <ProfileMusicButton key={`${profile.id} ${profile.musicKey}`} musicKey={profile.musicKey} className="absolute top-0 right-0" />
         )}
-        <Avatar name={profile.name} avatarKey={profile.avatarKey} className="size-32 text-4xl" />
+        <Avatar name={profile.name} avatarKey={profile.avatarKey}
+          className={`size-32 text-4xl ${profile.background ? "-mt-20 ring-4 ring-[#F4F7F7] dark:ring-[#0B1417]" : ""}`} />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-semibold">{profile.name}</h1>
           {profile.headline && <p className="mt-1 text-lg">{profile.headline}</p>}

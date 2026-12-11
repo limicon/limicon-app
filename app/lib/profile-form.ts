@@ -3,6 +3,7 @@
  * Shared by the editor's action and its tests.
  */
 import { IMAGE_KEY } from "~/lib/media";
+import { parseBackground, type ProfileBackground } from "~/lib/profile-background";
 import { linkUrl, MAX_LINKS, platformById } from "~/lib/profile-links";
 import { MUSIC_KEY } from "~/lib/profile-music";
 
@@ -43,6 +44,8 @@ export type ProfileEdit = {
   showActivity: boolean;
   /** Their profile's song in the media bucket. */
   musicKey: string | null;
+  /** The banner across the top of their profile. */
+  background: ProfileBackground;
   links: ProfileLink[];
   skills: string[];
   interests: string[];
@@ -88,6 +91,9 @@ export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: P
 
   const avatar = text(form, "avatarKey");
   if (avatar && !IMAGE_KEY.test(avatar)) errors.avatarKey = "Upload the picture again.";
+
+  const { background, error: backgroundError } = parseBackground(form);
+  if (backgroundError) errors.background = backgroundError;
 
   const music = text(form, "musicKey");
   if (music && !MUSIC_KEY.test(music)) errors.musicKey = "Upload the song again.";
@@ -153,6 +159,7 @@ export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: P
       showRsvps: form.get("showRsvps") === "on",
       showActivity: form.get("showActivity") === "on",
       musicKey: music || null,
+      background,
       links,
       skills,
       interests,

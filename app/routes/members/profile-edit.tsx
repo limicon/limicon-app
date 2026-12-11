@@ -4,6 +4,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { KeywordInput } from "~/components/keyword-input";
+import { ProfileBackgroundField } from "~/components/profile-background-field";
 import { ProfileMusicField } from "~/components/profile-music";
 import { Icon } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
@@ -203,6 +204,12 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
               aria-invalid={errors.businessName ? true : undefined} aria-describedby={describe("businessName", "businessName-help")} className={inputClass} />
             <FieldError id="businessName-error" message={errors.businessName} />
           </div>
+        </fieldset>
+
+        <fieldset className={fieldset}>
+          <legend className={legend}>Background</legend>
+          <p className={help}>A banner across the top of your profile, behind your picture: a photo of your own, a solid color or a gradient.</p>
+          <ProfileBackgroundField initial={profile.background} error={errors.background} />
         </fieldset>
 
         <fieldset className={fieldset}>

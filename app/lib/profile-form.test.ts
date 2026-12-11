@@ -37,7 +37,7 @@ describe("parseProfileForm", () => {
       firstName: "Ada", lastName: "Lovelace", avatarKey: null, headline: "Weaving numbers",
       bio: "I wrote the first program.\n\nAnd notes on the engine.", location: null,
       businessName: "Engines Ltd", titles: ["Analyst", "Writer"], showEmail: true, showRsvps: true, showActivity: true,
-      musicKey: "music/3f2a1b4c-0000-4000-8000-000000000001.mp3",
+      musicKey: "music/3f2a1b4c-0000-4000-8000-000000000001.mp3", background: null,
       links: [{ platform: "website", value: "ada.example" }],
       skills: ["Maths", "poetry"], interests: ["Looms"],
       projects: [{ keywords: "engine, notes", description: "The first program." }],
@@ -54,9 +54,9 @@ describe("parseProfileForm", () => {
       ["linkPlatform", "linkedin"], ["linkValue", "https://evil.example/ada"],
       ["linkPlatform", "website"], ["linkValue", "javascript:alert(1)"],
       ["projectKeywords", ""], ["projectDescription", "No keywords"],
-      ["skillDraft", "x".repeat(41)],
+      ["skillDraft", "x".repeat(41)], ["backgroundKind", "photo"],
     ]));
-    expect(Object.keys(errors).sort()).toEqual(["avatarKey", "firstName", "link-0", "link-1", "musicKey", "project-0", "skills"]);
+    expect(Object.keys(errors).sort()).toEqual(["avatarKey", "background", "firstName", "link-0", "link-1", "musicKey", "project-0", "skills"]);
   });
 
   test("allows at most ten links", () => {
