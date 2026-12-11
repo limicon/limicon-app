@@ -67,21 +67,23 @@ export async function rsvp(sql: Db, args: { sessionId: string; userId: string })
 }
 
 /**
- * Cancels a member's RSVP. When that frees a place, the earliest waitlisted RSVP becomes
- * registered, in the same locked transaction.
+ * Cancels a member's RSVP. When that frees a place before the session ends, the earliest
+ * waitlisted RSVP becomes registered, in the same locked transaction. Nobody is moved up once it
+ * has ended: a registered RSVP is what opens a "Session participants only" recording
+ * (docs/feature-content.md), so it can't be gained after the fact.
  */
 export async function cancelRsvp(sql: Db, args: { sessionId: string; userId: string }) {
   const { sessionId, userId } = args;
   if (!UUID.test(sessionId)) return;
   await sql.begin(async (tx) => {
-    const [session] = await tx<{ capacity: number | null }[]>`
-      select max_participants as capacity from public.sessions where id = ${sessionId} for update
+    const [session] = await tx<{ capacity: number | null; ended: boolean }[]>`
+      select max_participants as capacity, ends_at <= now() as ended from public.sessions where id = ${sessionId} for update
     `;
     const [removed] = await tx<{ status: RsvpStatus }[]>`
       delete from public.session_rsvps where session_id = ${sessionId} and profile_id = ${userId}
       returning status
     `;
-    if (!session || removed?.status !== "registered") return;
+    if (!session || session.ended || removed?.status !== "registered") return;
     await tx`
       update public.session_rsvps set status = 'registered'
       where (session_id, profile_id) = (

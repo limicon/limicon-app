@@ -1,6 +1,7 @@
 /**
  * The members' forms that admins change in the console's Forms pages (docs/feature-admin-console.md
- * → Forms): Host a Session, Host Feedback, Session Harvest and the Incident Report. Each form lists
+ * → Forms): Host a Session, Host Feedback, Session Harvest, Submit your session content and the
+ * Incident Report. Each form lists
  * the text of its built-in questions, by a key that never changes, with the wording that ships with
  * the app. Admins reword them and hide the optional ones; what each stores and what the app does
  * with it stay in code. The questions and sections admins add are in app/lib/form-builder.ts.
@@ -19,6 +20,7 @@ import {
   YES_NO_OPTIONS,
   type Option,
 } from "~/lib/incidents";
+import { CONTENT_QUESTIONS } from "~/lib/session-content";
 import { AI_PERMISSIONS, RECORDING_AUDIENCES } from "~/lib/session-form";
 
 export type WordingItem = {
@@ -44,7 +46,7 @@ export type WordingSection = {
   showIf?: { field: string; values: string[] };
 };
 
-export const FORM_IDS = ["host-session", "host-feedback", "harvest", "incident"] as const;
+export const FORM_IDS = ["host-session", "host-feedback", "harvest", "session-content", "incident"] as const;
 export type FormId = (typeof FORM_IDS)[number];
 
 export type FormInfo = {
@@ -253,6 +255,35 @@ export const FORMS: Record<FormId, FormInfo> = {
           optional(item("feedBack", "Question", HARVEST_QUESTIONS.feedBack)),
           optional(item("attractedRepelled", "Question", HARVEST_QUESTIONS.attractedRepelled)),
           optional(item("oneWord", "Question", HARVEST_QUESTIONS.oneWord)),
+        ],
+      },
+    ],
+  },
+  "session-content": {
+    id: "session-content",
+    title: FEEDBACK_KINDS.content.title,
+    summary: "Hosts and co-hosts fill it in after each session they hosted, to share its files and recording on the Content page.",
+    memberPath: "/members/feedback/content",
+    whenShown:
+      "It appears on a host's Home after a session they hosted or co-hosted ends, with a count of the forms they still have to fill in. Until then nobody sees it.",
+    sections: [
+      { heading: "Top of the page", items: [item("intro", "Introduction", FEEDBACK_KINDS.content.intro, true)] },
+      {
+        heading: "Files",
+        slot: "files",
+        items: [optional(item("files", "Question", CONTENT_QUESTIONS.files, true)), item("filesHelp", "Hint", CONTENT_QUESTIONS.filesHelp)],
+      },
+      {
+        heading: "Recording",
+        slot: "recording",
+        items: [
+          optional(item("recording", "Question", CONTENT_QUESTIONS.recording)),
+          item("recordingHelp", "Hint", CONTENT_QUESTIONS.recordingHelp, true),
+          item("link", "Choice", CONTENT_QUESTIONS.link),
+          item("linkLabel", "Question, after Link", CONTENT_QUESTIONS.linkLabel),
+          item("file", "Choice", CONTENT_QUESTIONS.file),
+          item("fileLabel", "Question, after File", CONTENT_QUESTIONS.fileLabel),
+          item("fileHelp", "Hint", CONTENT_QUESTIONS.fileHelp, true),
         ],
       },
     ],

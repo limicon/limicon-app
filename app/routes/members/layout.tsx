@@ -56,6 +56,7 @@ const sections = [
   { to: "/members/schedule", label: "Schedule" },
   { to: "/members/host", label: "Host a session" },
   { to: "/members/community", label: "Community" },
+  { to: "/members/content", label: "Content" },
 ];
 
 /**

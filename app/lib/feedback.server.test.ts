@@ -2,7 +2,19 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import type { HostFeedback } from "./feedback";
-import { countFeedback, getDraft, getHarvest, getHostFeedback, listFeedback, saveDraft, saveHarvest, saveHostFeedback } from "./feedback.server";
+import {
+  countFeedback,
+  getDraft,
+  getHarvest,
+  getHostFeedback,
+  getSessionContent,
+  listFeedback,
+  saveDraft,
+  saveHarvest,
+  saveHostFeedback,
+  saveSessionContent,
+} from "./feedback.server";
+import type { SessionContent } from "./session-content";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -66,10 +78,11 @@ describe("session feedback", () => {
         await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${waitlisted}, 'waitlisted')`;
       }
 
-      expect(await countFeedback(tx, host, editionId)).toEqual({ host: { sessions: 1, pending: 1 }, harvest: { sessions: 0, pending: 0 } });
-      expect(await countFeedback(tx, guest, editionId)).toEqual({ host: { sessions: 0, pending: 0 }, harvest: { sessions: 1, pending: 1 } });
+      const none = { sessions: 0, pending: 0 };
+      expect(await countFeedback(tx, host, editionId)).toEqual({ host: { sessions: 1, pending: 1 }, harvest: none, content: { sessions: 1, pending: 1 } });
+      expect(await countFeedback(tx, guest, editionId)).toEqual({ host: none, harvest: { sessions: 1, pending: 1 }, content: none });
       // Members who didn't RSVP may still harvest the session, without a badge.
-      expect(await countFeedback(tx, waitlisted, editionId)).toEqual({ host: { sessions: 0, pending: 0 }, harvest: { sessions: 1, pending: 0 } });
+      expect(await countFeedback(tx, waitlisted, editionId)).toEqual({ host: none, harvest: { sessions: 1, pending: 0 }, content: none });
       expect((await listFeedback(tx, "host", host, editionId)).map((s) => s.sessionId)).toEqual([ended]);
       expect((await listFeedback(tx, "harvest", guest, editionId)).map((s) => s.sessionId)).toEqual([ended]);
       expect(await listFeedback(tx, "harvest", waitlisted, editionId)).toEqual([]);
@@ -172,6 +185,29 @@ describe("session feedback", () => {
       await tx`insert into public.session_hosts (session_id, profile_id, role) values (${ended}, ${host}, 'host')`;
       expect(await saveHarvest(tx, host, editionId, ended, { takeaway: "x", feedBack: null, attractedRepelled: null, oneWord: null, voiceNoteKey: null })).toBe(false);
       expect(await saveHostFeedback(tx, host, editionId, "not-a-uuid", answers)).toBe(false);
+    });
+  });
+
+  test("hosts share session content, and only hosts", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await edition(tx);
+      const [host, guest] = [await account(tx), await account(tx)];
+      const id = await session(tx, editionId);
+      await tx`insert into public.session_hosts (session_id, profile_id, role) values (${id}, ${host}, 'host')`;
+      const content: SessionContent = {
+        files: [{ key: "content/3f2a0000-0000-4000-8000-000000000001.pdf", name: "Slides.pdf", size: 1200 }],
+        recordingLink: "https://zoom.us/rec/share/abc",
+        recordingFiles: [{ key: "content/3f2a0000-0000-4000-8000-000000000002.mp4", name: "Recording.mp4", size: 99, role: "video" }],
+      };
+
+      expect(await saveDraft(tx, "content", host, editionId, id, content)).toBe("saved");
+      expect(await countFeedback(tx, host, editionId)).toMatchObject({ content: { sessions: 1, pending: 1 } });
+      expect(await saveSessionContent(tx, host, editionId, id, content)).toBe(true);
+      expect(await getDraft(tx, "content", host, id)).toBeNull();
+      expect(await getSessionContent(tx, host, id)).toMatchObject(content);
+      expect(await countFeedback(tx, host, editionId)).toMatchObject({ content: { sessions: 1, pending: 0 } });
+      expect(await listFeedback(tx, "content", host, editionId)).toMatchObject([{ sessionId: id, draft: false }]);
+      expect(await saveSessionContent(tx, guest, editionId, id, content)).toBe(false);
     });
   });
 });

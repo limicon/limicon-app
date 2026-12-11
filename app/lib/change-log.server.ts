@@ -61,6 +61,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   },
   host_feedback: { one: "host feedback form", many: "host feedback forms", label: (r, p) => person(r.profile_id, p) },
   session_harvests: { one: "session harvest", many: "session harvests", label: (r, p) => person(r.profile_id, p) },
+  session_content: { one: "session content form", many: "session content forms", label: (r, p) => person(r.profile_id, p) },
   registration_answers: {
     one: "registration answer",
     many: "registration answers",
@@ -76,7 +77,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
  * session's RSVPs, the page counts it there. Deleted or changed on its own, it's its own line.
  */
 const DEPENDENT = new Set([
-  "session_rsvps", "host_feedback", "session_harvests", "registration_answers", "update_post_likes", "update_comment_likes", "community_post_likes",
+  "session_rsvps", "host_feedback", "session_harvests", "session_content", "registration_answers", "update_post_likes", "update_comment_likes", "community_post_likes",
   "community_comment_likes", "session_hosts",
 ]);
 

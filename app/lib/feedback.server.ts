@@ -1,6 +1,7 @@
 import type { Db } from "~/lib/db.server";
-import type { FeedbackKind, Harvest, HostDraft, HostFeedback } from "~/lib/feedback";
+import { FEEDBACK_KIND_LIST, type FeedbackKind, type Harvest, type HostDraft, type HostFeedback } from "~/lib/feedback";
 import { storedAnswers } from "~/lib/form-builder";
+import type { SessionContent } from "~/lib/session-content";
 
 /**
  * Which sessions the forms cover: published sessions of the current edition that have ended.
@@ -20,23 +21,24 @@ function registered(sql: Db, userId: string) {
 
 /**
  * Who owes which form, which the "New Form" badge counts: a host or co-host owes Session Host
- * Feedback, and a member with a registered RSVP (not a waitlisted one) owes a Session Harvest.
- * Hosts never hold RSVPs to their own sessions, so nobody owes both forms for one session.
+ * Feedback and Submit your session content, and a member with a registered RSVP (not a waitlisted
+ * one) owes a Session Harvest. Hosts never hold RSVPs to their own sessions, so nobody owes both a
+ * host's form and a harvest for one session.
  */
 function owes(sql: Db, kind: FeedbackKind, userId: string) {
-  return kind === "host" ? hosts(sql, userId) : registered(sql, userId);
+  return kind === "harvest" ? registered(sql, userId) : hosts(sql, userId);
 }
 
 /**
- * Who may fill in which form. Only hosts send Host Feedback, but any member may send a harvest for
- * any session they didn't host, since some join without RSVPing.
+ * Who may fill in which form. Only hosts send Host Feedback and session content, but any member
+ * may send a harvest for any session they didn't host, since some join without RSVPing.
  */
 function mayAnswer(sql: Db, kind: FeedbackKind, userId: string) {
-  return kind === "host" ? hosts(sql, userId) : sql`not ${hosts(sql, userId)}`;
+  return kind === "harvest" ? sql`not ${hosts(sql, userId)}` : hosts(sql, userId);
 }
 
 function answersTable(sql: Db, kind: FeedbackKind) {
-  return kind === "host" ? sql`public.host_feedback` : sql`public.session_harvests`;
+  return kind === "host" ? sql`public.host_feedback` : kind === "harvest" ? sql`public.session_harvests` : sql`public.session_content`;
 }
 
 /** Whether a member has a draft. One never outlives its form's submission, which deletes it. */
@@ -62,8 +64,8 @@ export async function countFeedback(sql: Db, userId: string, editionId: number):
     `;
     return row ?? { sessions: 0, pending: 0 };
   };
-  const [host, harvest] = await Promise.all([count("host"), count("harvest")]);
-  return { host, harvest };
+  const [host, harvest, content] = await Promise.all(FEEDBACK_KIND_LIST.map(count));
+  return { host: host!, harvest: harvest!, content: content! };
 }
 
 export type FeedbackSession = {
@@ -95,8 +97,8 @@ export async function listFeedback(sql: Db, kind: FeedbackKind, userId: string, 
 /** One session a member may fill in this form for, or null when they may not. */
 export async function getOwedSession(sql: Db, kind: FeedbackKind, userId: string, editionId: number, sessionId: string) {
   if (!UUID.test(sessionId)) return null;
-  const [session] = await sql<{ sessionId: string; title: string; startsAt: Date; endsAt: Date }[]>`
-    select s.id as "sessionId", s.title, s.starts_at as "startsAt", s.ends_at as "endsAt"
+  const [session] = await sql<{ sessionId: string; title: string; startsAt: Date; endsAt: Date; privacy: string }[]>`
+    select s.id as "sessionId", s.title, s.starts_at as "startsAt", s.ends_at as "endsAt", s.privacy
     from public.sessions s
     where s.id = ${sessionId} and ${ended(sql, editionId)} and ${mayAnswer(sql, kind, userId)}
   `;
@@ -173,8 +175,37 @@ export async function saveHarvest(sql: Db, userId: string, editionId: number, se
   return true;
 }
 
+/** A host's submitted content for a session, or null before they submit. */
+export async function getSessionContent(sql: Db, userId: string, sessionId: string) {
+  const [row] = await sql<(SessionContent & { submittedAt: Date })[]>`
+    select files, recording_link as "recordingLink", recording_files as "recordingFiles", added_answers as added,
+      submitted_at as "submittedAt"
+    from public.session_content where session_id = ${sessionId} and profile_id = ${userId}
+  `;
+  return row ? { ...row, added: storedAnswers(row.added) } : null;
+}
+
+/**
+ * Submits a host's session content, replacing earlier content and any draft. Returns false, saving
+ * nothing, unless they host the session and it has ended. Callers check the files are theirs.
+ */
+export async function saveSessionContent(sql: Db, userId: string, editionId: number, sessionId: string, content: SessionContent) {
+  if (!(await getOwedSession(sql, "content", userId, editionId, sessionId))) return false;
+  const c = content;
+  await sql`
+    insert into public.session_content (session_id, profile_id, files, recording_link, recording_files, added_answers)
+    values (${sessionId}, ${userId}, ${sql.json(c.files as never)}, ${c.recordingLink}, ${sql.json(c.recordingFiles as never)},
+      ${sql.json((c.added ?? []) as never)})
+    on conflict (session_id, profile_id) do update set
+      files = excluded.files, recording_link = excluded.recording_link, recording_files = excluded.recording_files,
+      added_answers = excluded.added_answers, updated_at = now()
+  `;
+  await deleteDraft(sql, "content", userId, sessionId);
+  return true;
+}
+
 /** The answers a draft of each form holds. */
-export type DraftAnswers = { host: HostDraft; harvest: Harvest };
+export type DraftAnswers = { host: HostDraft; harvest: Harvest; content: SessionContent };
 
 /** A member's own draft of a form, or null when there isn't one. */
 export async function getDraft<K extends FeedbackKind>(sql: Db, kind: K, userId: string, sessionId: string): Promise<DraftAnswers[K] | null> {

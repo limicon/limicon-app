@@ -7,7 +7,7 @@ import { WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
 import { customFormPath } from "~/lib/custom-forms";
 import { listCustomForms } from "~/lib/custom-forms.server";
-import { FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
+import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
 import { countFeedback } from "~/lib/feedback.server";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { hiddenForms } from "~/lib/form-wording.server";
@@ -22,7 +22,7 @@ export function meta({}: Route.MetaArgs) {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition, canHost } = await services.membership();
-  // The Host Feedback box shows once a session the member hosted has ended, and the Harvest box once
+  // The Host Feedback and session content boxes show once a session the member hosted has ended, and the Harvest box once
   // any session they could harvest has. Each badge counts the forms still to submit, drafts included.
   // A form admins hid in Admin → Forms has no box at all.
   const db = services.db();
@@ -59,6 +59,7 @@ function saveTour(intent: "tour-stop" | "tour-end", stop = 0) {
 const feedbackText: Record<FeedbackKind, string> = {
   host: "Tell the Organizing Team how the sessions you hosted went.",
   harvest: "Share what you took away from the sessions you joined.",
+  content: "Share the files and recordings from the sessions you hosted.",
 };
 
 const areaBox = "block h-full rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]";
@@ -70,6 +71,7 @@ const areas: Area[] = [
   { to: "/members/schedule", title: "Schedule", text: "Every session on the calendar, and the ones you've joined." },
   { to: "/members/host", title: "Host a session", text: "Offer a session of your own. Anyone with a ticket can host." },
   { to: "/members/community", title: "Community", text: "Talk with other members, and find people who share your interests." },
+  { to: "/members/content", title: "Content", text: "Recordings, slides and notes from the sessions that have happened." },
 ];
 
 /** The last box while shown, so it's in the same place whichever feedback boxes show. */
@@ -86,8 +88,8 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   // The Members layout counts the posts this member hasn't seen.
   const unseenUpdates = useRouteLoaderData<typeof layoutLoader>("routes/members/layout")?.unseenUpdates ?? 0;
   const { hidden } = loaderData;
-  const feedbackAreas = (["host", "harvest"] as const)
-    .filter((kind) => (loaderData.feedback?.[kind].sessions ?? 0) > 0 && !hidden.includes(kind === "host" ? "host-feedback" : "harvest"))
+  const feedbackAreas = FEEDBACK_KIND_LIST
+    .filter((kind) => (loaderData.feedback?.[kind].sessions ?? 0) > 0 && !hidden.includes(FEEDBACK_FORM_IDS[kind]))
     .map((kind) => ({ to: `/members/feedback/${kind}`, title: FEEDBACK_KINDS[kind].title, text: feedbackText[kind], pending: loaderData.feedback![kind].pending }));
   const customAreas: Area[] = loaderData.customForms.map((form) => ({ to: customFormPath(form.slug), title: form.title, text: form.intro }));
   return (

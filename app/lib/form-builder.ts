@@ -154,6 +154,17 @@ export const BUILTIN_CHOICES: Record<FormId, BuiltinChoice[]> = {
     },
   ],
   harvest: [],
+  "session-content": [
+    {
+      field: "recordingKinds",
+      slot: "recording",
+      labelKey: "recording",
+      options: [
+        { value: "link", labelKey: "link", label: "Link" },
+        { value: "file", labelKey: "file", label: "File" },
+      ],
+    },
+  ],
   incident: [
     { field: "contactBy", slot: "followUp", labelKey: "contactBy", options: keyed("contactBy", CONTACT_OPTIONS) },
     { field: "place", slot: "whenWhere", labelKey: "place", options: [...keyed("place", PLACE_OPTIONS), { value: "other", label: "Other" }] },
@@ -184,6 +195,7 @@ const builtinHideKeys: Record<FormId, Record<string, string>> = {
   "host-session": { experience: "experience.label" },
   "host-feedback": {},
   harvest: {},
+  "session-content": { recordingKinds: "recording" },
   incident: { askedToStop: "askedToStop" },
 };
 const builtinHideKey = (id: BuilderId, field: string) => (id === CUSTOM ? undefined : builtinHideKeys[id][field]);

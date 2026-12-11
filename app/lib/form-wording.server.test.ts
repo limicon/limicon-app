@@ -39,6 +39,7 @@ describe("saving a members' form", () => {
         ["host-session", 0, 0],
         ["host-feedback", 0, 0],
         ["harvest", 0, 0],
+        ["session-content", 0, 0],
         ["incident", 0, 0],
       ]);
 
@@ -75,6 +76,7 @@ describe("saving a members' form", () => {
         ["host-session", true],
         ["host-feedback", true],
         ["harvest", true],
+        ["session-content", true],
         ["incident", false],
       ]);
       const sent = await getShownForm(tx, "incident").then(() => null, (thrown: unknown) => thrown);

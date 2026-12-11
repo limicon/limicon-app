@@ -154,6 +154,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.notifications (recipient_id, actor_id, kind, post_id) values (${user!.id}, ${user!.id}, 'mention', ${communityPost!.id})`;
       await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${session!.id}, ${user!.id}, '{energizing}', false)`;
       await tx`insert into public.session_harvests (session_id, profile_id, one_word) values (${session!.id}, ${user!.id}, 'Alive')`;
+      await tx`insert into public.session_content (session_id, profile_id, recording_link) values (${session!.id}, ${user!.id}, 'https://zoom.us/rec/x')`;
       await tx`insert into public.session_series (id, repeat) values (gen_random_uuid(), 'weekly')`;
       await tx`insert into public.liminal_handoffs (code_hash, state_hash, profile_id, expires_at) values ('code', 'state', ${user!.id}, now())`;
       await tx`insert into public.feedback_drafts (kind, session_id, profile_id, answers) values ('harvest', ${session!.id}, ${user!.id}, '{}')`;

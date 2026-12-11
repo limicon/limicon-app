@@ -3,11 +3,23 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { primaryButton, secondaryButton } from "~/components/admin-ui";
 import { HarvestQuestions, HostQuestions, required } from "~/components/feedback-questions";
+import { ContentQuestions } from "~/components/session-content-questions";
 import { servicesContext } from "~/context";
-import { FEEDBACK_KINDS, isFeedbackKind, parseHarvest, parseHostDraft, parseHostFeedback } from "~/lib/feedback";
+import { FEEDBACK_FORM_IDS, FEEDBACK_KINDS, isFeedbackKind, parseHarvest, parseHostDraft, parseHostFeedback } from "~/lib/feedback";
 import { hasRequired, readAddedAnswers, storedAnswers } from "~/lib/form-builder";
 import { getShownForm } from "~/lib/form-wording.server";
-import { getDraft, getHarvest, getHostFeedback, getOwedSession, saveDraft, saveHarvest, saveHostFeedback } from "~/lib/feedback.server";
+import {
+  getDraft,
+  getHarvest,
+  getHostFeedback,
+  getOwedSession,
+  getSessionContent,
+  saveDraft,
+  saveHarvest,
+  saveHostFeedback,
+  saveSessionContent,
+} from "~/lib/feedback.server";
+import { contentKeys, parseSessionContent, type SessionContent } from "~/lib/session-content";
 import { fullTimeRange } from "~/lib/format-time";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/feedback-form";
@@ -26,16 +38,18 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const session = edition ? await getOwedSession(db, kind, userId, edition.id, params.sessionId) : null;
   if (!session) throw data("Not found", { status: 404 });
   const id = session.sessionId;
-  const [{ zone }, { wording, additions }, host, harvest] = await Promise.all([
+  const [{ zone }, { wording, additions }, host, harvest, content] = await Promise.all([
     getViewerZone(db, userId, request.headers.get("Cookie")),
-    getShownForm(db, kind === "host" ? "host-feedback" : "harvest"),
+    getShownForm(db, FEEDBACK_FORM_IDS[kind]),
     kind === "host" ? getHostFeedback(db, userId, id) : null,
     kind === "harvest" ? getHarvest(db, userId, id) : null,
+    kind === "content" ? getSessionContent(db, userId, id) : null,
   ]);
-  const submitted = Boolean(host ?? harvest);
-  const [hostDraft, harvestDraft] = await Promise.all([
+  const submitted = Boolean(host ?? harvest ?? content);
+  const [hostDraft, harvestDraft, contentDraft] = await Promise.all([
     kind === "host" && !submitted ? getDraft(db, "host", userId, id) : null,
     kind === "harvest" && !submitted ? getDraft(db, "harvest", userId, id) : null,
+    kind === "content" && !submitted ? getDraft(db, "content", userId, id) : null,
   ]);
   const withAdded = <T extends { added?: unknown }>(answers: T | null) => (answers ? { ...answers, added: storedAnswers(answers.added) } : null);
   return {
@@ -45,9 +59,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     session,
     when: fullTimeRange(session.startsAt, session.endsAt, zone),
     submitted,
-    draft: Boolean(hostDraft ?? harvestDraft),
+    draft: Boolean(hostDraft ?? harvestDraft ?? contentDraft),
     host: withAdded(host ?? hostDraft),
     harvest: withAdded(harvest ?? harvestDraft),
+    content: withAdded(content ?? contentDraft),
   };
 }
 
@@ -66,7 +81,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!(await getOwedSession(db, kind, userId, edition.id, sessionId))) throw data("Not found", { status: 404 });
   const form = await request.formData();
   const asDraft = form.get("intent") === "draft";
-  const formId = kind === "host" ? "host-feedback" : "harvest";
+  const formId = FEEDBACK_FORM_IDS[kind];
   const added = readAddedAnswers(formId, (await getShownForm(db, formId)).additions, form, { draft: asDraft });
 
   const fail = (errors: Record<string, string>) => ({ errors });
@@ -82,9 +97,35 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return object?.customMetadata?.uploadedBy === userId ? null : fail({ voiceNote: "That voice note didn't upload. Record it again." });
   };
 
+  /**
+   * New files must be ones this member uploaded, and their sizes are what storage holds. Files
+   * already on their form or draft stay as they are.
+   */
+  const checkFiles = async (answers: SessionContent) => {
+    const earlier = new Set(contentKeys((await getSessionContent(db, userId, sessionId)) ?? (await getDraft(db, "content", userId, sessionId))));
+    const sizes = new Map<string, number>();
+    for (const key of contentKeys(answers)) {
+      if (earlier.has(key)) continue;
+      const object = await services.media.head(key);
+      if (object?.customMetadata?.uploadedBy !== userId) return null;
+      sizes.set(key, object.size);
+    }
+    const sized = <T extends { key: string; size: number }>(f: T) => ({ ...f, size: sizes.get(f.key) ?? f.size });
+    return { ...answers, files: answers.files.map(sized), recordingFiles: answers.recordingFiles.map(sized) };
+  };
+
   // A replaced or removed recording stays in storage for admins: the archive keeps its key.
   let outcome: "saved" | "submitted" | "not-found";
-  if (kind === "host") {
+  if (kind === "content") {
+    const parsed = parseSessionContent(form);
+    if (!parsed.ok || Object.keys(added.errors).length) return fail({ ...(parsed.ok ? {} : parsed.errors), ...added.errors });
+    const checked = await checkFiles(parsed.value);
+    if (!checked) return fail({ files: "A file didn't finish uploading. Remove it and add it again." });
+    const answers = { ...checked, added: added.answers };
+    outcome = asDraft
+      ? await saveDraft(db, "content", userId, edition.id, sessionId, answers)
+      : (await saveSessionContent(db, userId, edition.id, sessionId, answers)) ? "saved" : "not-found";
+  } else if (kind === "host") {
     if (asDraft) {
       const parsed = parseHostDraft(form);
       if (!parsed.ok || Object.keys(added.errors).length) return fail({ ...(parsed.ok ? {} : parsed.errors), ...added.errors });
@@ -116,7 +157,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 export default function FeedbackFormPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { kind, wording, additions, session, when, submitted, draft, host, harvest } = loaderData;
+  const { kind, wording, additions, session, when, submitted, draft, host, harvest, content } = loaderData;
   const errors: Record<string, string> = actionData?.errors ?? {};
   const [recording, setRecording] = useState(false);
   const navigation = useNavigation();
@@ -143,7 +184,16 @@ export default function FeedbackFormPage({ loaderData, actionData }: Route.Compo
         {kind === "host" || hasRequired(additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
       </p>
       <Form method="post" className="mt-6 grid gap-6" noValidate>
-        {kind === "host" ? (
+        {kind === "content" ? (
+          <ContentQuestions
+            wording={wording}
+            additions={additions}
+            saved={content}
+            errors={errors}
+            onBusy={setRecording}
+            participantsOnly={session.privacy === "participants"}
+          />
+        ) : kind === "host" ? (
           <HostQuestions wording={wording} additions={additions} saved={host} errors={errors} onBusy={setRecording} />
         ) : (
           <HarvestQuestions wording={wording} additions={additions} saved={harvest} errors={errors} onBusy={setRecording} />
@@ -157,7 +207,7 @@ export default function FeedbackFormPage({ loaderData, actionData }: Route.Compo
               {savingDraft ? "Saving…" : "Save as draft"}
             </button>
           )}
-          {recording && <span className="text-sm">Finish your voice note first.</span>}
+          {recording && <span className="text-sm">{kind === "content" ? "Wait for your file to finish uploading." : "Finish your voice note first."}</span>}
         </div>
       </Form>
     </div>

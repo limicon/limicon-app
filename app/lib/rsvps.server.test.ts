@@ -100,6 +100,20 @@ describe("cancelRsvp", () => {
       expect(await getRsvpSummary(tx, sessionId, third)).toMatchObject({ registered: 1, waitlisted: 1, mine: "waitlisted" });
     });
   });
+
+  test("promotes no one once the session has ended, so nobody gains a place after the fact", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const sessionId = await session(tx, { capacity: 1, waitlist: true });
+      const [first, second] = [await account(tx), await account(tx)];
+      for (const userId of [first, second]) await rsvp(tx, { sessionId, userId });
+      await tx`update public.sessions set starts_at = '2001-01-01T12:00:00Z', ends_at = '2001-01-01T13:00:00Z' where id = ${sessionId}`;
+
+      await cancelRsvp(tx, { sessionId, userId: first });
+
+      expect(await getRsvpSummary(tx, sessionId, second)).toMatchObject({ registered: 0, waitlisted: 1, mine: "waitlisted" });
+      expect(await rsvp(tx, { sessionId, userId: first })).toBe("not-found");
+    });
+  });
 });
 
 describe("a session's attendees", () => {

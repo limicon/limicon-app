@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-11 | Lauren (with Opus 5.5) | Content page and Submit your session content
+
+Hosts share files and Zoom recordings after each session with a third after-session form, and members find them on `/members/content` with a playlist. Uploads go to R2 in 10 MB parts, so recordings up to 5 GB fit. A "Session participants only" recording opens only for its hosts, registered RSVPs and admins; others get a pop-up, and no waitlisted member is moved up once a session ends. Details: `docs/feature-content.md`.
+
 ## 2026-12-09 | Lauren (with Opus 5.5) | Liminal hosts add events again
 
 Hosts need to add events between Limicons, so Liminal Calendar's Add an event is back (`/liminal/host/new`, `createLiminalEvent`). Added events have no edition, theme or session types, so they stay on Liminal only. Events from Limicon with "continue beyond Limicon" ticked still show on both and are edited the same way.

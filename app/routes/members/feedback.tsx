@@ -2,7 +2,7 @@ import { data, Link } from "react-router";
 
 import { card, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
-import { FEEDBACK_KINDS, isFeedbackKind } from "~/lib/feedback";
+import { FEEDBACK_FORM_IDS, FEEDBACK_KINDS, isFeedbackKind } from "~/lib/feedback";
 import { listFeedback } from "~/lib/feedback.server";
 import { getShownForm } from "~/lib/form-wording.server";
 import { fullTimeRange } from "~/lib/format-time";
@@ -22,7 +22,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const [sessions, { zone }, wording] = await Promise.all([
     edition ? listFeedback(db, params.kind, userId, edition.id) : Promise.resolve([]),
     getViewerZone(db, userId, request.headers.get("Cookie")),
-    getShownForm(db, params.kind === "host" ? "host-feedback" : "harvest").then((form) => form.wording),
+    getShownForm(db, FEEDBACK_FORM_IDS[params.kind]).then((form) => form.wording),
   ]);
   const query = new URL(request.url).searchParams;
   return { kind: params.kind, intro: wording.intro!, sessions, zone, saved: query.has("sent") ? "submitted" : query.has("draft") ? "draft" : null };
@@ -80,6 +80,11 @@ export default function FeedbackList({ loaderData }: Route.ComponentProps) {
         </FormSection>
       )}
 
+      {kind === "content" && (
+        <p className="mt-8 text-sm">
+          What you share shows on the <Link to="/members/content" className="underline">Content</Link> page.
+        </p>
+      )}
       {kind === "harvest" && (
         <p className="mt-8 text-sm">
           Joined a session without RSVPing? Open it on the <Link to="/members/schedule" className="underline">Schedule</Link> and choose

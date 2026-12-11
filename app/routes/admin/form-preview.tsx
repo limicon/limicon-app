@@ -4,6 +4,7 @@ import { data, Link } from "react-router";
 import { primaryButton, secondaryButton } from "~/components/admin-ui";
 import { HarvestQuestions, HostQuestions, required } from "~/components/feedback-questions";
 import { IncidentForm } from "~/components/incident-form";
+import { ContentQuestions } from "~/components/session-content-questions";
 import { SessionEditor } from "~/components/session-editor";
 import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
@@ -111,10 +112,10 @@ function FormBody({
     );
   }
   if (id === "incident") return <IncidentForm {...loaderData} wording={wording} additions={additions} errors={{}} preview />;
-  return <FeedbackPreview kind={id === "host-feedback" ? "host" : "harvest"} wording={wording} additions={additions} />;
+  return <FeedbackPreview kind={id === "host-feedback" ? "host" : id === "session-content" ? "content" : "harvest"} wording={wording} additions={additions} />;
 }
 
-function FeedbackPreview({ kind, wording, additions }: { kind: "host" | "harvest"; wording: Wording; additions: FormAdditions }) {
+function FeedbackPreview({ kind, wording, additions }: { kind: "host" | "harvest" | "content"; wording: Wording; additions: FormAdditions }) {
   const [, setRecording] = useState(false);
   const props = { wording, additions, saved: null, errors: {}, onBusy: setRecording, preview: true };
   return (
@@ -128,7 +129,7 @@ function FeedbackPreview({ kind, wording, additions }: { kind: "host" | "harvest
         {kind === "host" || hasRequired(additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
       </p>
       <form className="mt-6 grid gap-6" noValidate onSubmit={(event) => event.preventDefault()}>
-        {kind === "host" ? <HostQuestions {...props} /> : <HarvestQuestions {...props} />}
+        {kind === "host" ? <HostQuestions {...props} /> : kind === "content" ? <ContentQuestions {...props} /> : <HarvestQuestions {...props} />}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" disabled className={`${primaryButton} opacity-60`}>Submit</button>
           <button type="button" disabled className={`${secondaryButton} py-2 opacity-60`}>Save as draft</button>

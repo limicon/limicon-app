@@ -1,14 +1,20 @@
 /**
- * The two forms members fill in after a session ends: Session Host Feedback for its hosts and
- * co-hosts, and Session Harvest for the members registered for it. The questions are the
- * Organizing Team's Google Forms from the last edition; the app already knows each person's email
- * and session, so those questions are left out. Shared by server and page code.
+ * The forms members fill in after a session ends: Session Host Feedback and Submit your session
+ * content for its hosts and co-hosts, and Session Harvest for the members registered for it. The
+ * feedback questions are the Organizing Team's Google Forms from the last edition; the app already
+ * knows each person's email and session, so those questions are left out. The content form's
+ * questions are in app/lib/session-content.ts. Shared by server and page code.
  */
 
 import type { AddedAnswer } from "~/lib/form-builder";
 import { VOICE_KEY } from "~/lib/voice-notes";
 
-export type FeedbackKind = "host" | "harvest";
+export type FeedbackKind = "host" | "harvest" | "content";
+
+export const FEEDBACK_KIND_LIST: readonly FeedbackKind[] = ["host", "harvest", "content"];
+
+/** Each kind's form in Admin → Forms (app/lib/form-wording.ts). */
+export const FEEDBACK_FORM_IDS = { host: "host-feedback", harvest: "harvest", content: "session-content" } as const;
 
 export const FEEDBACK_KINDS: Record<FeedbackKind, { title: string; intro: string; empty: string }> = {
   host: {
@@ -20,6 +26,11 @@ export const FEEDBACK_KINDS: Record<FeedbackKind, { title: string; intro: string
     title: "Session Harvest",
     intro: "Share what you're taking away from each session you joined.",
     empty: "Once a session you RSVP'd to has ended, its harvest form appears here.",
+  },
+  content: {
+    title: "Submit your session content",
+    intro: "Share the files and recording from each session you hosted. Members find them on the Content page.",
+    empty: "Once a session you host has ended, its content form appears here.",
   },
 };
 
@@ -206,5 +217,5 @@ export function parseHarvest(form: FormData): Parsed<Harvest> {
 }
 
 export function isFeedbackKind(value: string | undefined): value is FeedbackKind {
-  return value === "host" || value === "harvest";
+  return value === "host" || value === "harvest" || value === "content";
 }
