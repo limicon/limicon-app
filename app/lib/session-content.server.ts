@@ -38,13 +38,16 @@ export type SharedContent = {
   recordingFiles: RecordingFile[];
   /** False when the recording is for the session's participants only and the viewer isn't one. */
   recordingVisible: boolean;
+  submittedAt: Date;
+  recordingLinkAddedAt: Date | null;
 };
 
 /** Every host's submitted content for the edition's published sessions that have ended, earliest submitted first. */
 export async function listSharedContent(sql: Db, editionId: number, viewerId: string, isAdmin: boolean): Promise<SharedContent[]> {
   return await sql<SharedContent[]>`
     select c.session_id as "sessionId", c.files, c.recording_link as "recordingLink", c.recording_files as "recordingFiles",
-      ${recordingVisible(sql, viewerId, isAdmin)} as "recordingVisible"
+      ${recordingVisible(sql, viewerId, isAdmin)} as "recordingVisible", c.submitted_at as "submittedAt",
+      c.recording_link_added_at as "recordingLinkAddedAt"
     from public.session_content c join public.sessions s on s.id = c.session_id
     where s.edition_id = ${editionId} and s.published and s.ends_at <= now()
     order by c.submitted_at
@@ -69,4 +72,27 @@ export async function contentFileShared(sql: Db, key: string, viewerId: string, 
     ) as ok
   `;
   return row?.ok ?? false;
+}
+
+/** How far a member got in a recording. */
+export type Progress = { position: number; duration: number | null; finished: boolean };
+
+/** The viewer's place in each recording they've started, by content key. */
+export async function listProgress(sql: Db, viewerId: string): Promise<Record<string, Progress>> {
+  const rows = await sql<({ key: string } & Progress)[]>`
+    select content_key as key, position_seconds as position, duration_seconds as duration, finished
+    from public.content_progress where profile_id = ${viewerId}
+  `;
+  return Object.fromEntries(rows.map(({ key, ...progress }) => [key, progress]));
+}
+
+/** Saves the viewer's place in a recording, replacing the last one. */
+export async function saveProgress(sql: Db, viewerId: string, key: string, progress: Progress) {
+  await sql`
+    insert into public.content_progress (profile_id, content_key, position_seconds, duration_seconds, finished)
+    values (${viewerId}, ${key}, ${progress.position}, ${progress.duration}, ${progress.finished})
+    on conflict (profile_id, content_key) do update set
+      position_seconds = excluded.position_seconds, duration_seconds = excluded.duration_seconds,
+      finished = excluded.finished, updated_at = now()
+  `;
 }

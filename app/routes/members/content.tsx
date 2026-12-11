@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useRevalidator } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Form, Link, useRevalidator, useSubmit } from "react-router";
 
+import { primaryButton } from "~/components/admin-ui";
 import { SessionPhoto } from "~/components/session-photo";
 import { servicesContext } from "~/context";
 import { dayHeading, dayKey, timeRange } from "~/lib/format-time";
 import { listScheduledSessions } from "~/lib/schedule.server";
-import { contentFileUrl, fileSize, gatherContent, type PlaylistItem, type SessionMedia, type Shared } from "~/lib/session-content";
-import { listSharedContent } from "~/lib/session-content.server";
+import { contentFileUrl, fileSize, gatherContent, matchesSearch, type PlaylistItem, type SessionMedia, type Shared } from "~/lib/session-content";
+import { SESSION_TYPES, THEMES } from "~/lib/session-form";
+import { listProgress, listSharedContent, type Progress } from "~/lib/session-content.server";
+import { sessionPhoto, type SessionPhoto as Photo } from "~/lib/photos";
 import { sessionColor } from "~/lib/type-colors";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/content";
@@ -18,7 +21,9 @@ export function meta({}: Route.MetaArgs) {
 /**
  * Every session of the edition that has ended, most recent first, with what its hosts shared
  * through Submit your session content, and the playlist of its recordings. A session joins the
- * page as soon as it ends: the list is read on every visit.
+ * page as soon as it ends: the list is read on every visit. The search (`q`) matches titles and
+ * hosts' names; the theme and session type filters are the schedule's. The playlist holds only the
+ * sessions the list shows.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
@@ -26,15 +31,37 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = services.db();
   const userId = services.viewer!.userId;
   const { zone } = await getViewerZone(db, userId, request.headers.get("Cookie"));
-  const [sessions, shared] = edition
+  const params = new URL(request.url).searchParams;
+  const theme = params.get("theme");
+  const sessionType = params.get("type");
+  const filters = {
+    keyword: params.get("q")?.trim().slice(0, 100) || null,
+    theme: theme && (THEMES as readonly string[]).includes(theme) ? theme : null,
+    sessionType: sessionType && SESSION_TYPES.some((t) => t.value === sessionType) ? sessionType : null,
+  };
+  const [ended, shared] = edition
     ? await Promise.all([
-        listScheduledSessions(db, edition.id, { viewerId: userId, mineOnly: false, now: new Date(), past: true, theme: null, sessionType: null, keyword: null }),
+        listScheduledSessions(db, edition.id, {
+          viewerId: userId,
+          mineOnly: false,
+          now: new Date(),
+          past: true,
+          theme: filters.theme,
+          sessionType: filters.sessionType,
+          keyword: null,
+        }),
         listSharedContent(db, edition.id, userId, isAdmin),
       ])
     : [[], []];
+  const sessions = ended.filter((session) => matchesSearch(session, filters.keyword));
   const { media, playlist } = gatherContent(sessions, shared);
+  // Only for recordings the page shows, so a kept recording's key never reaches it.
+  const playable = new Set(Object.values(media).flatMap((m) => [...m.videos, ...m.audios].flatMap((item) => (item.source ? [item.source] : []))));
+  const saved = playable.size ? await listProgress(db, userId) : {};
+  const progress = Object.fromEntries(Object.entries(saved).filter(([key]) => playable.has(key)));
   return {
     year: edition?.year ?? null,
+    filters,
     zone,
     sessions: sessions.map(({ id, title, sessionTypes, startsAt, endsAt, hosts, imageKey, hostAvatarKey, hostName }) => ({
       id,
@@ -49,6 +76,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     })),
     media,
     playlist,
+    progress,
   };
 }
 
@@ -58,7 +86,9 @@ type Playing = { kind: "video" | "audio"; key: string; title: string };
 const REFRESH_MS = 10 * 60 * 1000;
 
 export default function Content({ loaderData }: Route.ComponentProps) {
-  const { year, zone, sessions, media, playlist } = loaderData;
+  const { year, zone, sessions, media, playlist, filters } = loaderData;
+  const progress = useProgress(loaderData.progress);
+  const filtered = Boolean(filters.keyword || filters.theme || filters.sessionType);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [locked, setLocked] = useState(false);
   const player = useRef<HTMLDivElement>(null);
@@ -93,19 +123,38 @@ export default function Content({ loaderData }: Route.ComponentProps) {
         Recordings, slides and notes from {year ? `Limicon ${year}` : "Limicon"} sessions that have happened, most recent first. Each
         session appears here once it ends, with whatever its hosts have shared.
       </p>
+      {/* A new key after each search resets the boxes, as when Clear empties them. */}
+      <SearchBar key={JSON.stringify(filters)} filters={filters} />
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <aside
           ref={player}
           aria-labelledby="playlist"
           className="flex max-h-[80vh] flex-col overflow-hidden rounded-lg border border-[#C9DADC] bg-white lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-2rem)] dark:border-[#24363B] dark:bg-[#12201F]"
         >
-          <Playlist playlist={playlist} playing={playing} onPlay={play} onLocked={() => setLocked(true)} zone={zone} />
+          <Playlist
+            playlist={playlist}
+            sessions={sessions}
+            progress={progress}
+            playing={playing}
+            onPlay={play}
+            onLocked={() => setLocked(true)}
+            zone={zone}
+          />
         </aside>
 
         <div className="lg:col-start-1 lg:row-start-1">
           {days.length === 0 ? (
-            <p>No sessions have happened yet. Each one appears here once it ends.</p>
+            <p>
+              {filtered ? (
+                <>
+                  No sessions that have happened match your search.{" "}
+                  <Link to="/members/content" className="underline">Clear search and filters</Link>
+                </>
+              ) : (
+                "No sessions have happened yet. Each one appears here once it ends."
+              )}
+            </p>
           ) : (
             <div className="grid gap-8">
               {days.map(({ key, sessions: daySessions }) => (
@@ -128,6 +177,54 @@ export default function Content({ loaderData }: Route.ComponentProps) {
       </div>
       <ParticipantsOnly open={locked} onClose={() => setLocked(false)} />
     </div>
+  );
+}
+
+/**
+ * The search, always in view, and the schedule's theme and session type filters. The filters
+ * apply as soon as they change; the search waits for Enter or the button.
+ */
+function SearchBar({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
+  const submit = useSubmit();
+  const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
+  const label = "mb-1 block text-sm font-medium";
+  const filtered = Boolean(filters.keyword || filters.theme || filters.sessionType);
+  return (
+    <Form
+      method="get"
+      role="search"
+      className="mt-4 grid gap-4 rounded-lg border border-[#C9DADC] bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-end dark:border-[#24363B] dark:bg-[#12201F]"
+      onChange={(event) => {
+        if ((event.target as HTMLElement).tagName === "SELECT") void submit(event.currentTarget);
+      }}
+    >
+      <div>
+        <label htmlFor="q" className={label}>Search</label>
+        <div className="flex gap-2">
+          <input id="q" name="q" type="search" defaultValue={filters.keyword ?? ""} placeholder="Title, host or co-host" className={`${field} min-w-0 flex-1`} />
+          <button type="submit" className={`${primaryButton} shrink-0`}>Search</button>
+        </div>
+      </div>
+      <div>
+        <label htmlFor="theme" className={label}>Theme</label>
+        <select id="theme" name="theme" defaultValue={filters.theme ?? ""} className={field}>
+          <option value="">All themes</option>
+          {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="type" className={label}>Session type</label>
+        <select id="type" name="type" defaultValue={filters.sessionType ?? ""} className={field}>
+          <option value="">All types</option>
+          {SESSION_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+        </select>
+      </div>
+      {filtered && (
+        <Link to="/members/content" className="justify-self-start text-sm underline sm:col-span-3">
+          Clear search and filters
+        </Link>
+      )}
+    </Form>
   );
 }
 
@@ -167,15 +264,59 @@ function ParticipantsOnly({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-/** The player, and every recording earliest first; a recording plays the next one when it ends. */
+/** A recording counts as watched once this much of it has played. */
+const WATCHED = 0.95;
+
+/** Past this many seconds, a recording shows Resume and picks up where the viewer left it. */
+const STARTED = 1;
+
+/** How often a playing recording saves its place, in seconds. */
+const SAVE_EVERY = 10;
+
+type Progressed = {
+  get: (key: string) => Progress | undefined;
+  /** Saves the place on the server, and shows it at once. */
+  save: (key: string, media: HTMLMediaElement, ended?: boolean) => void;
+};
+
+/** The viewer's place in each recording: as the page loaded, then as they play. */
+function useProgress(loaded: Record<string, Progress>): Progressed {
+  const [local, setLocal] = useState<Record<string, Progress>>({});
+  const get = useCallback((key: string) => local[key] ?? loaded[key], [local, loaded]);
+  const save = useCallback((key: string, media: HTMLMediaElement, ended = false) => {
+    const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : null;
+    const position = ended && duration ? duration : media.currentTime;
+    const finished = ended || (duration !== null && position >= duration * WATCHED);
+    setLocal((now) => ({ ...now, [key]: { position, duration, finished } }));
+    const body = new FormData();
+    body.set("key", key);
+    body.set("position", String(position));
+    if (duration) body.set("duration", String(duration));
+    body.set("finished", String(finished));
+    // A plain request, so saving doesn't reload the page's data; keepalive lets it finish as the page closes.
+    void fetch("/members/content/progress", { method: "POST", body, keepalive: true }).catch(() => null);
+  }, []);
+  return { get, save };
+}
+
+/**
+ * The player, and every recording, the most recently added first, each with its session's picture
+ * (its own photo, else its host's profile picture) and whether the viewer has watched it: grayed out with Start over once
+ * watched, Resume when partly watched, and Play otherwise. A recording picks up where the viewer
+ * left it, and plays the next one down when it ends.
+ */
 function Playlist({
   playlist,
+  sessions,
+  progress,
   playing,
   onPlay,
   onLocked,
   zone,
 }: {
   playlist: PlaylistItem[];
+  sessions: CardSession[];
+  progress: Progressed;
   playing: Playing | null;
   onPlay: (item: Playing) => void;
   onLocked: () => void;
@@ -191,9 +332,51 @@ function Playlist({
   };
   // Until something is chosen, the first recording that plays here is ready to start.
   const shown = playing ?? playlist.map(toPlaying).find(Boolean) ?? null;
+  const lastSaved = useRef(0);
+  const byId = new Map(sessions.map((session) => [session.id, session]));
+  const element = useRef<HTMLMediaElement | null>(null);
+  const resumed = useRef<string | null>(null);
+
+  /** A watched recording starts over; a partly watched one resumes. Once per recording shown. */
+  const resume = (key: string, media: HTMLMediaElement) => {
+    if (resumed.current === key) return;
+    resumed.current = key;
+    const place = progress.get(key);
+    if (place && !place.finished && place.position > STARTED) media.currentTime = place.position;
+    lastSaved.current = media.currentTime;
+  };
+  // The page's first player can load before its handlers are attached, so it misses loadedmetadata.
+  const shownKey = shown?.key;
+  useEffect(() => {
+    const media = element.current;
+    if (shownKey && media && media.readyState >= HTMLMediaElement.HAVE_METADATA) resume(shownKey, media);
+  });
+
+  const mediaEvents = (key: string) => ({
+    ref: (media: HTMLMediaElement | null) => {
+      element.current = media;
+    },
+    onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => resume(key, event.currentTarget),
+    onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      const media = event.currentTarget;
+      if (Math.abs(media.currentTime - lastSaved.current) < SAVE_EVERY) return;
+      lastSaved.current = media.currentTime;
+      progress.save(key, media);
+    },
+    onPause: (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      if (!event.currentTarget.ended) progress.save(key, event.currentTarget);
+    },
+    onEnded: (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      progress.save(key, event.currentTarget, true);
+      playNext();
+    },
+  });
+
   return (
     <>
-      <h2 id="playlist" className="px-4 pt-3 text-lg font-semibold">Playlist</h2>
+      <h2 id="playlist" className="px-4 pt-3 text-lg font-semibold">
+        Playlist <span className="text-sm font-normal opacity-80">· newest first</span>
+      </h2>
       {shown && (
         <div className="px-4 pt-2">
           {shown.kind === "video" ? (
@@ -203,13 +386,13 @@ function Playlist({
               controls
               autoPlay={Boolean(playing)}
               preload="metadata"
-              onEnded={playNext}
+              {...mediaEvents(shown.key)}
               className="aspect-video w-full rounded bg-black"
             >
               Your browser can't play this video.
             </video>
           ) : (
-            <audio key={shown.key} src={contentFileUrl(shown.key)} controls autoPlay={Boolean(playing)} preload="metadata" onEnded={playNext} className="w-full">
+            <audio key={shown.key} src={contentFileUrl(shown.key)} controls autoPlay={Boolean(playing)} preload="metadata" {...mediaEvents(shown.key)} className="w-full">
               Your browser can't play this recording.
             </audio>
           )}
@@ -222,20 +405,28 @@ function Playlist({
       {playlist.length === 0 ? (
         <p className="px-4 pt-2 pb-4 text-sm">Recordings appear here as hosts share them.</p>
       ) : (
-        <ol className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-[#C9DADC] dark:border-[#24363B]">
+        <ol className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-[#C9DADC] py-1 dark:border-[#24363B]">
           {playlist.map((item) => {
             const current = playing?.key === item.source;
-            const date = dayHeading(dayKey(item.startsAt, zone));
-            const row = "flex w-full items-start gap-3 px-4 py-2 text-left hover:bg-[#F4F7F7] dark:hover:bg-[#162826]";
+            const session = byId.get(item.sessionId);
+            const place = item.source && item.kind !== "link" ? progress.get(item.source) : undefined;
+            const state: Watch = item.source === null ? "locked" : item.kind === "link" ? "link" : place?.finished ? "watched" : place && place.position > STARTED ? "resume" : "new";
+            const row = "flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-[#F4F7F7] dark:hover:bg-[#162826]";
             const body = (
               <>
-                <Icon name={item.source === null ? "lock" : item.kind === "link" ? "link" : item.kind === "audio" ? "audio" : "play"} className="mt-1 size-4 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block font-medium break-words">{item.title}</span>
+                <Thumbnail
+                  photo={session ? sessionPhoto(session) : null}
+                  state={state}
+                  fraction={place?.duration ? place.position / place.duration : 0}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-sm font-semibold break-words">{item.title}</span>
+                  {session && session.hosts.length > 0 && <span className="block truncate text-xs">{session.hosts.join(", ")}</span>}
                   <span className="block text-xs opacity-80">
-                    {date}
-                    {item.source === null ? " · participants only" : item.kind === "link" && " · opens on another site"}
+                    {dayHeading(dayKey(item.startsAt, zone))}
+                    {state === "locked" ? " · participants only" : state === "link" && " · opens on another site"}
                   </span>
+                  <span className="sr-only">{WATCH_LABELS[state]}</span>
                 </span>
               </>
             );
@@ -261,6 +452,53 @@ function Playlist({
         </ol>
       )}
     </>
+  );
+}
+
+type Watch = "new" | "resume" | "watched" | "locked" | "link";
+
+/** What a screen reader hears for each row, as the picture shows it. */
+const WATCH_LABELS: Record<Watch, string> = {
+  new: ", not watched yet",
+  resume: ", partly watched: resumes where you left off",
+  watched: ", watched: starts over",
+  locked: ", for participants only",
+  link: "",
+};
+
+/**
+ * A playlist row's picture, as on YouTube: the session's picture (sessionPhoto), with Play,
+ * Resume and a bar of how far they got, or grayed out with Start over once watched.
+ */
+function Thumbnail({ photo, state, fraction }: { photo: Photo | null; state: Watch; fraction: number }) {
+  const badge = "flex items-center justify-center rounded-full bg-black/65 text-white";
+  return (
+    <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-[#0B1417]">
+      {photo && (
+        <img
+          src={photo.src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          // Limicon's logo sits inside the box; a photo fills it.
+          className={`size-full ${photo.kind === "logo" ? "object-contain" : "object-cover"} ${state === "watched" ? "opacity-60 grayscale" : ""}`}
+        />
+      )}
+      <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
+        {state === "resume" ? (
+          <span className="rounded bg-black/70 px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">Resume</span>
+        ) : (
+          <span className={`${badge} size-9`}>
+            <Icon name={state === "watched" ? "replay" : state === "locked" ? "lock" : state === "link" ? "link" : "play"} className="size-5" />
+          </span>
+        )}
+      </span>
+      {(state === "resume" || state === "watched") && (
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-white/40">
+          <span className="block h-full bg-[#E5484D]" style={{ width: `${Math.round((state === "watched" ? 1 : fraction) * 100)}%` }} />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -380,6 +618,7 @@ const ICON_PATHS = {
   transcript: "M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z",
   file: "M6 2c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6H6zm7 7V3.5L18.5 9H13z",
   link: "M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z",
+  replay: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
   lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
 } as const;
 

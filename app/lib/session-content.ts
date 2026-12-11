@@ -117,7 +117,12 @@ export function guessRole(name: string): RecordingRole {
 }
 
 export type ContentFile = { key: string; name: string; size: number };
-export type RecordingFile = ContentFile & { role: RecordingRole };
+export type RecordingFile = ContentFile & {
+  role: RecordingRole;
+  /** When it was first shared, stamped on save (stampAdded). Missing on drafts. */
+  addedAt?: string;
+};
+
 
 export type SessionContent = {
   files: ContentFile[];
@@ -150,8 +155,10 @@ export function readLink(value: string): string | null {
   }
 }
 
-function readFiles(form: { getAll(name: string): unknown[] }, name: string): (ContentFile & { role?: string })[] | null {
-  const files: (ContentFile & { role?: string })[] = [];
+type Posted = ContentFile & { role?: string };
+
+function readFiles(form: { getAll(name: string): unknown[] }, name: string): Posted[] | null {
+  const files: Posted[] = [];
   for (const raw of form.getAll(name)) {
     let value: unknown;
     try {
@@ -219,6 +226,27 @@ export function contentKeys(content: Pick<SessionContent, "files" | "recordingFi
   return content ? [...content.files, ...content.recordingFiles].map((f) => f.key) : [];
 }
 
+/**
+ * When each recording was first shared, for the playlist's newest-first order: a file or link
+ * already on the submitted form keeps its time, so editing the form moves nothing up, and a new
+ * one gets `now`.
+ */
+export function stampAdded(
+  earlier: { recordingFiles: RecordingFile[]; recordingLink: string | null; recordingLinkAddedAt: string | null } | null,
+  next: Pick<SessionContent, "recordingFiles" | "recordingLink">,
+  now: string,
+): { recordingFiles: RecordingFile[]; recordingLinkAddedAt: string | null } {
+  const known = new Map((earlier?.recordingFiles ?? []).map((f) => [f.key, f.addedAt]));
+  return {
+    recordingFiles: next.recordingFiles.map((f) => ({ ...f, addedAt: known.get(f.key) ?? now })),
+    recordingLinkAddedAt: !next.recordingLink
+      ? null
+      : earlier?.recordingLink === next.recordingLink && earlier.recordingLinkAddedAt
+        ? earlier.recordingLinkAddedAt
+        : now,
+  };
+}
+
 /** A size such as "4.2 MB". */
 export function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -236,6 +264,8 @@ export type Submission = {
   recordingFiles: RecordingFile[];
   /** False when the recording is for the session's participants only and the viewer isn't one. */
   recordingVisible: boolean;
+  submittedAt: Date | string;
+  recordingLinkAddedAt: Date | string | null;
 };
 
 /**
@@ -263,11 +293,15 @@ export type PlaylistItem = {
   kind: "video" | "audio" | "link";
   /** As in Shared: null for a recording kept for the session's participants. */
   source: string | null;
+  /** When a host shared it, as an ISO time. */
+  addedAt: string;
 };
+
+const iso = (time: Date | string) => new Date(time).toISOString();
 
 /**
  * Each session's media, from every host's submission, and the playlist: one entry for each of a
- * session's recordings, earliest session first. The playlist takes a session's video; its audio
+ * session's recordings, the most recently added first. The playlist takes a session's video; its audio
  * only when it has no video, and its links only when it has neither, so Zoom's video and audio of
  * one recording play once. A recording the viewer may not open (`recordingVisible` false) keeps
  * its place, without its key or address.
@@ -277,6 +311,7 @@ export function gatherContent(
   submissions: readonly Submission[],
 ): { media: Record<string, SessionMedia>; playlist: PlaylistItem[] } {
   const media: Record<string, SessionMedia> = {};
+  const added = new Map<Shared, string>();
   const known = new Set(sessions.map((s) => s.id));
   for (const sub of submissions) {
     if (!known.has(sub.sessionId)) continue;
@@ -286,10 +321,13 @@ export function gatherContent(
     // A kept recording's id must not be its key either.
     const id = (real: string) => (open ? real : `${sub.sessionId}:${Object.values(m).flat().length}`);
     if (sub.recordingLink && !m.links.some((l) => l.source === sub.recordingLink && open)) {
-      m.links.push({ id: id(sub.recordingLink), name: "", source: open ? sub.recordingLink : null });
+      const shared = { id: id(sub.recordingLink), name: "", source: open ? sub.recordingLink : null };
+      m.links.push(shared);
+      added.set(shared, iso(sub.recordingLinkAddedAt ?? sub.submittedAt));
     }
     for (const f of sub.recordingFiles) {
       const shared = { id: id(f.key), name: f.name, source: open ? f.key : null };
+      added.set(shared, iso(f.addedAt ?? sub.submittedAt));
       if (f.role === "video") m.videos.push(shared);
       else if (f.role === "audio") m.audios.push(shared);
       else if (f.role === "transcript") m.transcripts.push(shared);
@@ -298,13 +336,31 @@ export function gatherContent(
   }
 
   const playlist: PlaylistItem[] = [];
-  const earliest = [...sessions].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() || a.title.localeCompare(b.title));
-  for (const session of earliest) {
+  for (const session of sessions) {
     const m = media[session.id];
     if (!m) continue;
     const base = { sessionId: session.id, title: session.title, startsAt: session.startsAt };
     const [kind, items] = m.videos.length ? (["video", m.videos] as const) : m.audios.length ? (["audio", m.audios] as const) : (["link", m.links] as const);
-    playlist.push(...items.map((item) => ({ ...base, id: item.id, kind, source: item.source })));
+    playlist.push(...items.map((item) => ({ ...base, id: item.id, kind, source: item.source, addedAt: added.get(item)! })));
   }
+  // Most recently added first; recordings added together keep their session's order.
+  playlist.sort((a, b) => b.addedAt.localeCompare(a.addedAt) || new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() || a.title.localeCompare(b.title));
   return { media, playlist };
+}
+
+/** Lowercase, without accents, so "jose" finds "José". */
+function fold(text: string) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/**
+ * Whether a session matches the Content page's search: every word typed appears in its title or
+ * in a host's or co-host's name, in any order, ignoring case and accents. A blank search matches
+ * everything.
+ */
+export function matchesSearch(session: { title: string; hosts: readonly string[] }, query: string | null): boolean {
+  const words = fold(query ?? "").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fold([session.title, ...session.hosts].join(" "));
+  return words.every((word) => haystack.includes(word));
 }

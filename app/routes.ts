@@ -47,6 +47,7 @@ export default [
       route("settings", "routes/members/settings.tsx"),
       route("content", "routes/members/content.tsx"),
       route("content/upload", "routes/members/content-upload.ts"),
+      route("content/progress", "routes/members/content-progress.ts"),
       route("content/files/:key", "routes/members/content-file.ts"),
       route("feedback/voice/:key?", "routes/members/feedback-voice.ts"),
       route("feedback/:kind", "routes/members/feedback.tsx"),

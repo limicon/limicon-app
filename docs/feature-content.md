@@ -29,6 +29,8 @@ Files are kept under `content/` in the media bucket and served at `/members/cont
 
 The page lists every published session of the current edition that has ended, most recent first, grouped under day headings such as "Wednesday, March 17" in the member's time zone. A session joins the list as soon as it ends: the list is read fresh on every visit, and an open page checks again every 10 minutes. Upcoming sessions never show.
 
+A **search bar** at the top is always in view. Search finds sessions whose title or host and co-host names hold every word typed, in any order, ignoring capitals and accents (`matchesSearch`), so "breath maria" finds María's breathwork session. Descriptions aren't searched. Beside it are the schedule's **Theme** and **Session type** filters, which apply as soon as they're chosen. The playlist then holds only the sessions the list shows, and **Clear search and filters** brings everything back.
+
 Each session is a card in the schedule's style: its session type color, picture, title (linking to the session's page), hosts and co-hosts, and time. Under it is a button for each thing shared, and none for what wasn't:
 
 - ▶ **Video**: plays in the playlist's player.
@@ -37,7 +39,16 @@ Each session is a card in the schedule's style: its session type color, picture,
 - 📄 **Transcript**: opens in a new tab.
 - A file button with its name and size for each other file.
 
-The **Playlist** box sits at the top right, tall and narrow, and stays in view while the list scrolls (on a phone it comes first, above the list). It has a player and every recording, earliest session first. Choosing one plays it, and when it ends the next one plays. Each session is in it once: its video; its audio only when nobody uploaded a video; and its link only when there's neither. Links open in a new tab, since another site's player can't play on the page.
+The **Playlist** box sits at the top right, tall and narrow, and stays in view while the list scrolls (on a phone it comes first, above the list). It has a player and every recording, **most recently added first**, whenever its session was. Each recording is stamped with when it was first submitted (`stampAdded`): editing the form keeps a recording's stamp, so fixing a typo doesn't move it up, and a changed link counts as new. Choosing one plays it, and when it ends the next one down plays.
+
+Each row looks like YouTube's: a picture on the left and the session's title, hosts and date on the right. The picture is the session's, by the schedule's rule (`sessionPhoto` in `app/lib/photos.ts`): the photo given with the session, else the host's profile picture, else Limicon's logo. On it:
+
+- **Play** when the member hasn't watched it.
+- **Resume** when they've watched part of it, with a red bar showing how far. It picks up where they left off.
+- A grayed-out picture with **Start over** (a circular arrow) once they've watched it, which starts it from the beginning. A recording counts as watched once it ends or 95% has played.
+- A lock for a participants-only recording, and an open-in-new-tab mark for a link.
+
+The player saves the member's place every 10 seconds while it plays, and when it's paused or ends, to `/members/content/progress` (`app/routes/members/content-progress.ts`), in `content_progress`: one row per member per recording file, read only by that member, so it follows them between devices. The route saves a place only in a recording the member may open. Links play on another site, so they have no place. Each session is in it once: its video; its audio only when nobody uploaded a video; and its link only when there's neither. Links open in a new tab, since another site's player can't play on the page.
 
 Code: `app/routes/members/content.tsx`, `gatherContent` in `app/lib/session-content.ts`, and `app/lib/session-content.server.ts`.
 

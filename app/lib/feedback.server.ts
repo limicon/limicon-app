@@ -1,7 +1,7 @@
 import type { Db } from "~/lib/db.server";
 import { FEEDBACK_KIND_LIST, type FeedbackKind, type Harvest, type HostDraft, type HostFeedback } from "~/lib/feedback";
 import { storedAnswers } from "~/lib/form-builder";
-import type { SessionContent } from "~/lib/session-content";
+import { stampAdded, type RecordingFile, type SessionContent } from "~/lib/session-content";
 
 /**
  * Which sessions the forms cover: published sessions of the current edition that have ended.
@@ -192,13 +192,22 @@ export async function getSessionContent(sql: Db, userId: string, sessionId: stri
 export async function saveSessionContent(sql: Db, userId: string, editionId: number, sessionId: string, content: SessionContent) {
   if (!(await getOwedSession(sql, "content", userId, editionId, sessionId))) return false;
   const c = content;
+  const [earlier] = await sql<{ recordingFiles: RecordingFile[]; recordingLink: string | null; recordingLinkAddedAt: Date | null }[]>`
+    select recording_files as "recordingFiles", recording_link as "recordingLink", recording_link_added_at as "recordingLinkAddedAt"
+    from public.session_content where session_id = ${sessionId} and profile_id = ${userId}
+  `;
+  const stamped = stampAdded(
+    earlier ? { ...earlier, recordingLinkAddedAt: earlier.recordingLinkAddedAt?.toISOString() ?? null } : null,
+    c,
+    new Date().toISOString(),
+  );
   await sql`
-    insert into public.session_content (session_id, profile_id, files, recording_link, recording_files, added_answers)
-    values (${sessionId}, ${userId}, ${sql.json(c.files as never)}, ${c.recordingLink}, ${sql.json(c.recordingFiles as never)},
-      ${sql.json((c.added ?? []) as never)})
+    insert into public.session_content (session_id, profile_id, files, recording_link, recording_link_added_at, recording_files, added_answers)
+    values (${sessionId}, ${userId}, ${sql.json(c.files as never)}, ${c.recordingLink}, ${stamped.recordingLinkAddedAt},
+      ${sql.json(stamped.recordingFiles as never)}, ${sql.json((c.added ?? []) as never)})
     on conflict (session_id, profile_id) do update set
-      files = excluded.files, recording_link = excluded.recording_link, recording_files = excluded.recording_files,
-      added_answers = excluded.added_answers, updated_at = now()
+      files = excluded.files, recording_link = excluded.recording_link, recording_link_added_at = excluded.recording_link_added_at,
+      recording_files = excluded.recording_files, added_answers = excluded.added_answers, updated_at = now()
   `;
   await deleteDraft(sql, "content", userId, sessionId);
   return true;

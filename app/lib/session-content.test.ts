@@ -1,6 +1,17 @@
 import { describe, expect, test } from "vitest";
 
-import { cleanFileName, contentExtension, contentType, gatherContent, guessRole, parseSessionContent, readLink, type Submission } from "./session-content";
+import {
+  cleanFileName,
+  contentExtension,
+  contentType,
+  gatherContent,
+  guessRole,
+  matchesSearch,
+  parseSessionContent,
+  readLink,
+  stampAdded,
+  type Submission,
+} from "./session-content";
 
 const KEY = (n: number, ext: string) => `content/3f2a0000-0000-4000-8000-00000000000${n}.${ext}`;
 
@@ -86,9 +97,18 @@ describe("gatherContent", () => {
     { id: "early", title: "Early", startsAt: new Date("2027-03-17T12:00:00Z") },
     { id: "quiet", title: "Quiet", startsAt: new Date("2027-03-17T15:00:00Z") },
   ];
-  const sub = (sessionId: string, over: Partial<Submission>): Submission => ({ sessionId, files: [], recordingLink: null, recordingFiles: [], recordingVisible: true, ...over });
+  const sub = (sessionId: string, over: Partial<Submission>): Submission => ({
+    sessionId,
+    files: [],
+    recordingLink: null,
+    recordingFiles: [],
+    recordingVisible: true,
+    submittedAt: "2027-03-19T12:00:00Z",
+    recordingLinkAddedAt: null,
+    ...over,
+  });
 
-  test("sorts each recording into its button, and plays the playlist earliest first, once per recording", () => {
+  test("sorts each recording into its button, and lists each recording once, sessions added together earliest first", () => {
     const { media, playlist } = gatherContent(sessions, [
       sub("late", { recordingLink: "https://zoom.us/rec/late" }),
       sub("early", {
@@ -136,5 +156,67 @@ describe("gatherContent", () => {
     expect(media.early).toMatchObject({ videos: [{ source: null }], links: [{ source: null }], files: [{ source: KEY(1, "pdf") }] });
     expect(playlist).toMatchObject([{ sessionId: "early", kind: "video", source: null }]);
     expect(JSON.stringify({ media, playlist })).not.toMatch(/zoom\.us|00000000002/);
+  });
+});
+
+describe("the playlist's order", () => {
+  const sessions = [
+    { id: "a", title: "A", startsAt: new Date("2027-03-17T12:00:00Z") },
+    { id: "b", title: "B", startsAt: new Date("2027-03-18T12:00:00Z") },
+  ];
+  const base = { files: [], recordingVisible: true, recordingLinkAddedAt: null, submittedAt: new Date("2027-03-19T00:00:00Z") };
+
+  test("puts the most recently added recording on top, whenever its session was", () => {
+    const { playlist } = gatherContent(sessions, [
+      { ...base, sessionId: "a", recordingLink: null, recordingFiles: [{ key: KEY(1, "mp4"), name: "a.mp4", size: 1, role: "video", addedAt: "2027-03-21T00:00:00Z" }] },
+      { ...base, sessionId: "b", recordingLink: "https://zoom.us/rec/b", recordingLinkAddedAt: new Date("2027-03-20T00:00:00Z"), recordingFiles: [] },
+    ]);
+    expect(playlist.map((item) => [item.sessionId, item.addedAt])).toEqual([
+      ["a", "2027-03-21T00:00:00.000Z"],
+      ["b", "2027-03-20T00:00:00.000Z"],
+    ]);
+  });
+
+  test("counts a recording saved without a time from when its form was submitted", () => {
+    const { playlist } = gatherContent(sessions, [
+      { ...base, sessionId: "a", recordingLink: null, recordingFiles: [{ key: KEY(1, "m4a"), name: "a.m4a", size: 1, role: "audio" }] },
+    ]);
+    expect(playlist[0]).toMatchObject({ addedAt: "2027-03-19T00:00:00.000Z" });
+  });
+});
+
+describe("stampAdded", () => {
+  const video = { key: KEY(1, "mp4"), name: "v.mp4", size: 1, role: "video" as const };
+  const audio = { key: KEY(2, "m4a"), name: "a.m4a", size: 1, role: "audio" as const };
+
+  test("keeps the time of a recording already shared, and stamps a new one now", () => {
+    const earlier = { recordingFiles: [{ ...video, addedAt: "2027-03-18T00:00:00Z" }], recordingLink: "https://zoom.us/rec/x", recordingLinkAddedAt: "2027-03-18T00:00:00Z" };
+    expect(stampAdded(earlier, { recordingFiles: [video, audio], recordingLink: "https://zoom.us/rec/x" }, "NOW")).toEqual({
+      recordingFiles: [{ ...video, addedAt: "2027-03-18T00:00:00Z" }, { ...audio, addedAt: "NOW" }],
+      recordingLinkAddedAt: "2027-03-18T00:00:00Z",
+    });
+  });
+
+  test("stamps a changed link now, and none when there's no link", () => {
+    const earlier = { recordingFiles: [], recordingLink: "https://zoom.us/rec/x", recordingLinkAddedAt: "2027-03-18T00:00:00Z" };
+    expect(stampAdded(earlier, { recordingFiles: [], recordingLink: "https://zoom.us/rec/y" }, "NOW").recordingLinkAddedAt).toBe("NOW");
+    expect(stampAdded(null, { recordingFiles: [video], recordingLink: null }, "NOW")).toEqual({ recordingFiles: [{ ...video, addedAt: "NOW" }], recordingLinkAddedAt: null });
+  });
+});
+
+describe("matchesSearch", () => {
+  const session = { title: "Breathwork at Dawn", hosts: ["María López", "Sam Okafor"] };
+
+  test("finds every word typed in the title or a host's or co-host's name, ignoring case and accents", () => {
+    expect(matchesSearch(session, "breath")).toBe(true);
+    expect(matchesSearch(session, "maria BREATH")).toBe(true);
+    expect(matchesSearch(session, "okafor")).toBe(true);
+    expect(matchesSearch(session, "  ")).toBe(true);
+    expect(matchesSearch(session, null)).toBe(true);
+  });
+
+  test("leaves out a session missing any word", () => {
+    expect(matchesSearch(session, "breath yoga")).toBe(false);
+    expect(matchesSearch(session, "sunset")).toBe(false);
   });
 });

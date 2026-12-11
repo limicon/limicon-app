@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-11 | Lauren (with Opus 5.5) | Content search, and the playlist: newest first with watch progress
+
+The Content page's playlist lists recordings by when hosts added them, newest first, with YouTube-style rows: the session's picture (its photo, else its host's profile picture), and the member's own progress, shown as Play, Resume or a grayed-out Start over. Progress is saved per member in `content_progress`, so it follows them between devices; it isn't archived, since it's rewritten every few seconds. Recording files carry their `addedAt` in `session_content.recording_files`, and a link's is in `recording_link_added_at`. The page also gained a search bar (title and host names) and the schedule's Theme and Session type filters.
+
 ## 2026-12-11 | Lauren (with Opus 5.5) | Content page and Submit your session content
 
 Hosts share files and Zoom recordings after each session with a third after-session form, and members find them on `/members/content` with a playlist. Uploads go to R2 in 10 MB parts, so recordings up to 5 GB fit. A "Session participants only" recording opens only for its hosts, registered RSVPs and admins; others get a pop-up, and no waitlisted member is moved up once a session ends. Details: `docs/feature-content.md`.

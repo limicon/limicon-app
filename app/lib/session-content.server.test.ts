@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import { saveSessionContent } from "./feedback.server";
-import { contentFileShared, hostsEndedSession, listSharedContent } from "./session-content.server";
+import { contentFileShared, hostsEndedSession, listProgress, listSharedContent, saveProgress } from "./session-content.server";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -66,6 +66,32 @@ describe("session content", () => {
       // The session's other files are for every member.
       expect(await contentFileShared(tx, slides, member, false)).toBe(true);
       expect(await contentFileShared(tx, "content/3f2a0000-0000-4000-8000-000000000009.pdf", member, false)).toBe(false);
+    });
+  });
+
+  test("stamps when each recording was added, and keeps it when the form is saved again", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { editionId, sessionId, host } = await setUp(tx, "members");
+      const recording = { key: video, name: "Video.mp4", size: 1, role: "video" as const };
+      await saveSessionContent(tx, host, editionId, sessionId, { files: [], recordingLink: "https://zoom.us/rec/x", recordingFiles: [recording] });
+      const [first] = await listSharedContent(tx, editionId, host, false);
+      await tx`update public.session_content set recording_files = jsonb_set(recording_files, '{0,addedAt}', '"2001-01-02T00:00:00.000Z"'),
+        recording_link_added_at = '2001-01-02T00:00:00Z'`;
+      await saveSessionContent(tx, host, editionId, sessionId, { files: [], recordingLink: "https://zoom.us/rec/x", recordingFiles: [recording] });
+      const [again] = await listSharedContent(tx, editionId, host, false);
+      expect(first!.recordingFiles[0]!.addedAt).toEqual(expect.any(String));
+      expect(again!.recordingFiles[0]!.addedAt).toBe("2001-01-02T00:00:00.000Z");
+      expect(again!.recordingLinkAddedAt).toEqual(new Date("2001-01-02T00:00:00Z"));
+    });
+  });
+
+  test("keeps each member's own place in a recording", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, guest } = await setUp(tx, "members");
+      await saveProgress(tx, guest, video, { position: 30, duration: 600, finished: false });
+      await saveProgress(tx, guest, video, { position: 600, duration: 600, finished: true });
+      expect(await listProgress(tx, guest)).toEqual({ [video]: { position: 600, duration: 600, finished: true } });
+      expect(await listProgress(tx, host)).toEqual({});
     });
   });
 });
