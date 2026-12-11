@@ -24,8 +24,8 @@ async function session(tx: Db, opts: { capacity?: number; waitlist?: boolean; pu
   `;
   const startsAt = opts.past ? "2001-01-01T12:00:00Z" : "2099-03-17T12:00:00Z";
   const [row] = await tx<{ id: string }[]>`
-    insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published, max_participants, waitlist_enabled)
-    values (${edition!.id}, 'RSVP test', 'Consciousness Exploration', '{dialog}', ${startsAt},
+    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published, max_participants, waitlist_enabled)
+    values (${edition!.id}, 'RSVP test', '{dialog}', ${startsAt},
             ${startsAt}::timestamptz + interval '1 hour', 'UTC', ${opts.published ?? true}, ${opts.capacity ?? null}, ${opts.waitlist ?? false})
     returning id
   `;

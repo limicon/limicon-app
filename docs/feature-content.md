@@ -29,7 +29,7 @@ Files are kept under `content/` in the media bucket and served at `/members/cont
 
 The page lists every published session of the current edition that has ended, most recent first, grouped under day headings such as "Wednesday, March 17" in the member's time zone. A session joins the list as soon as it ends: the list is read fresh on every visit, and an open page checks again every 10 minutes. Upcoming sessions never show.
 
-A **search bar** at the top is always in view. Search finds sessions whose title or host and co-host names hold every word typed, in any order, ignoring capitals and accents (`matchesSearch`), so "breath maria" finds María's breathwork session. Descriptions aren't searched. Beside it are the schedule's **Theme** and **Session type** filters, which apply as soon as they're chosen. The playlist then holds only the sessions the list shows, and **Clear search and filters** brings everything back.
+A **search bar** at the top is always in view. Search finds sessions whose title or host and co-host names hold every word typed, in any order, ignoring capitals and accents (`matchesSearch`), so "breath maria" finds María's breathwork session. Descriptions aren't searched. Beside it is the schedule's **Session type** filter, which applies as soon as it's chosen. The playlist then holds only the sessions the list shows, and **Clear search and filters** brings everything back.
 
 Each session is a card in the schedule's style: its session type color, picture, title (linking to the session's page), hosts and co-hosts, and time. Under it is a button for each thing shared, and none for what wasn't:
 

@@ -75,7 +75,7 @@ export async function getEditableSession(
 ): Promise<EditableSession | null> {
   if (!UUID.test(sessionId)) return null;
   const [row] = await sql<EditableSession[]>`
-    select s.id, s.published, s.title, s.description, s.description_doc as "descriptionDoc", s.intention, s.theme,
+    select s.id, s.published, s.title, s.description, s.description_doc as "descriptionDoc", s.intention,
            s.image_key as "imageKey", s.session_types as "sessionTypes", s.experience,
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.meeting_link as "meetingLink", s.city, s.venue_note as "venueNote",
@@ -125,11 +125,11 @@ export async function createSession(
       const doc = date.descriptionDoc !== undefined ? (date.descriptionDoc ? sql.json(date.descriptionDoc as never) : null) : descriptionJson(sql, v);
       const [row] = await tx<{ id: string }[]>`
         insert into public.sessions (
-          edition_id, created_by, published, title, description, description_doc, intention, image_key, theme, session_types,
+          edition_id, created_by, published, title, description, description_doc, intention, image_key, session_types,
           experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
           privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
         ) values (
-          ${date.afterEvent ? null : editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey}, ${v.theme},
+          ${date.afterEvent ? null : editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey},
           ${v.sessionTypes}::text[], ${v.experience}::text[], ${startsAt}, ${endsAt},
           ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
           ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}, ${v.yearRound}
@@ -215,7 +215,7 @@ async function updateColumns(sql: Db, sessionId: string, v: SessionValues, publi
       edition_id = ${v.afterEvent && v.yearRound ? null : sql`coalesce(edition_id, ${editionId})`},
       published = ${publish}, title = ${v.title}, description = ${v.description},
       description_doc = ${descriptionJson(sql, v)},
-      intention = ${v.intention}, image_key = ${v.imageKey}, theme = ${v.theme},
+      intention = ${v.intention}, image_key = ${v.imageKey},
       session_types = ${v.sessionTypes}::text[], experience = ${v.experience}::text[],
       starts_at = ${v.startsAt}, ends_at = ${v.endsAt}, time_zone = ${v.timeZone},
       meeting_link = ${v.meetingLink}, city = ${v.city}, venue_note = ${v.venueNote},
@@ -334,17 +334,17 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
         const date = instantToZoned(next.startsAt, latest.timeZone).date;
         const [copy] = await tx<{ id: string }[]>`
           insert into public.sessions (
-            edition_id, created_by, published, title, description, description_doc, intention, image_key, theme,
+            edition_id, created_by, published, title, description, description_doc, intention, image_key,
             session_types, experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
             max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
           )
           select
             -- A date during a Limicon joins its schedule, unless the series began on Liminal
-            -- Calendar, with no theme or session types for Limicon's schedule.
-            case when theme is not null and session_types <> '{}' then
+            -- Calendar, with no session type besides in person (isLimiconSession).
+            case when array_remove(session_types, 'in_person') <> '{}' then
               (select e.id from public.editions e where e.starts_on <= ${date}::date and e.ends_on >= ${date}::date order by e.year desc limit 1)
             end,
-            created_by, published, title, description, description_doc, intention, image_key, theme,
+            created_by, published, title, description, description_doc, intention, image_key,
             session_types, experience, ${next.startsAt}, ${next.endsAt}, time_zone, meeting_link, city, venue_note,
             max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, true
           from public.sessions where id = ${latest.id}
@@ -377,7 +377,7 @@ export async function laterSeriesDates(sql: Db, sessionId: string): Promise<stri
  * Copies an edited date's details to other dates of its series (`ids`): title, description,
  * where, meeting link and co-hosts. Each date also moves by `dayShift` days and takes the edited
  * date's start time, length and time zone, so "now on Thursdays at 7" carries through the series.
- * Limicon's own fields (theme, types other than in person, recording) stay as each date has them.
+ * Limicon's own fields (types other than in person, recording) stay as each date has them.
  */
 export async function applyToSeriesDates(
   sql: Db,

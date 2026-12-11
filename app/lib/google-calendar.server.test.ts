@@ -44,8 +44,8 @@ async function session(tx: Db) {
     returning id
   `;
   const [row] = await tx<{ id: string }[]>`
-    insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published, meeting_link)
-    values (${edition!.id}, 'Calendar test', 'Consciousness Exploration', '{dialog}', '2099-03-17T12:00:00Z',
+    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published, meeting_link)
+    values (${edition!.id}, 'Calendar test', '{dialog}', '2099-03-17T12:00:00Z',
             '2099-03-17T13:00:00Z', 'UTC', true, 'https://zoom.example/j/1')
     returning id
   `;

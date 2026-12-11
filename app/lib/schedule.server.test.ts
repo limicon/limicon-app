@@ -13,7 +13,6 @@ const upcoming: ScheduleFilters = {
   mineOnly: false,
   now,
   past: false,
-  theme: null,
   sessionType: null,
   keyword: null,
 };
@@ -34,10 +33,10 @@ async function setUp(tx: Db) {
   const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2108) returning id`;
   const editionId = Number(edition!.id);
 
-  const session = async (title: string, startsAt: string, opts: { published?: boolean; theme?: string; types?: string[]; description?: string } = {}) => {
+  const session = async (title: string, startsAt: string, opts: { published?: boolean; types?: string[]; description?: string } = {}) => {
     const [row] = await tx<{ id: string }[]>`
-      insert into public.sessions (edition_id, title, description, theme, session_types, starts_at, ends_at, time_zone, published)
-      values (${editionId}, ${title}, ${opts.description ?? null}, ${opts.theme ?? "Consciousness Exploration"},
+      insert into public.sessions (edition_id, title, description, session_types, starts_at, ends_at, time_zone, published)
+      values (${editionId}, ${title}, ${opts.description ?? null},
               ${opts.types ?? ["dialog"]}::text[], ${startsAt}, ${startsAt}::timestamptz + interval '1 hour',
               'America/Toronto', ${opts.published ?? true})
       returning id
@@ -46,7 +45,7 @@ async function setUp(tx: Db) {
     return row!.id;
   };
 
-  const later = await session("Later", "2027-03-18T15:00:00Z", { theme: "Play, Games and Experimentation", types: ["fun"] });
+  const later = await session("Later", "2027-03-18T15:00:00Z", { types: ["fun"] });
   const sooner = await session("Sooner", "2027-03-17T13:00:00Z", { description: "Mycelial networks" });
   const happening = await session("Happening now", "2027-03-17T11:30:00Z");
   const finished = await session("Finished", "2027-03-16T15:00:00Z");
@@ -85,13 +84,12 @@ describe("listScheduledSessions", () => {
     });
   });
 
-  test("filters by theme, session type and keyword", async () => {
+  test("filters by session type and keyword", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId } = await setUp(tx);
       const titles = async (filters: Partial<ScheduleFilters>) =>
         (await listScheduledSessions(tx, editionId, { ...upcoming, ...filters })).map((s) => s.title);
 
-      expect(await titles({ theme: "Play, Games and Experimentation" })).toEqual(["Later"]);
       expect(await titles({ sessionType: "fun" })).toEqual(["Later"]);
       expect(await titles({ keyword: "MYCELIAL" })).toEqual(["Sooner"]);
       expect(await titles({ keyword: "hopper" })).toEqual(["Sooner"]);

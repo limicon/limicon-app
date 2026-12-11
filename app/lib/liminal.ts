@@ -173,7 +173,7 @@ export function roleName(role: LiminalRole): string {
 
 /**
  * An event as saved, with the fields Liminal's edit form covers taken from what it posted: the
- * details hosts change during the year. Limicon's own fields (theme, session types other than in
+ * details hosts change during the year. Limicon's own fields (session types other than in
  * person, recording, the assistant, intention, photo) stay as saved, so the session still belongs
  * on Limicon's schedule (LIM-16).
  */
@@ -197,7 +197,7 @@ export function mergeLiminalEdit(saved: SessionFormInput, posted: SessionFormInp
 
 /**
  * A new event from Liminal Calendar's form (LIM-12): the fields the form covers, and how it
- * repeats. It has no Limicon theme, session types besides in person, or recording, so it stays on
+ * repeats. It has no Limicon session types besides in person, or recording, so it stays on
  * Liminal Calendar and never joins Limicon's schedule.
  */
 export function newLiminalEvent(posted: SessionFormInput, inPerson: boolean): SessionFormInput {

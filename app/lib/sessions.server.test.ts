@@ -56,7 +56,7 @@ async function limitToOne(tx: Db, sessionId: string) {
 }
 
 const form: SessionFormInput = {
-  title: "Thresholds and transitions", description: "", intention: "", imageKey: "3f2a1b4c-0000-4000-8000-000000000001.webp", theme: "Personal Growth and Inner Work",
+  title: "Thresholds and transitions", description: "", intention: "", imageKey: "3f2a1b4c-0000-4000-8000-000000000001.webp",
   sessionTypes: ["dialog", "fun"], experience: ["kid_friendly"], date: "2027-03-17", start: "12:00",
   lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "https://zoom.us/j/1", city: "", venueNote: "",
   recorded: "no", recordingAudience: "", aiAllowed: "yes",
@@ -360,7 +360,7 @@ describe("sessions", () => {
       sql.begin(async (raw) => {
         const tx = raw as unknown as Db;
         const { host, editionId } = await setUp(tx);
-        await createSession(tx, { userId: host, editionId, values: { ...values(), theme: null }, publish: true });
+        await createSession(tx, { userId: host, editionId, values: { ...values(), sessionTypes: [] }, publish: true });
       }),
     ).rejects.toThrow(/sessions_published_complete/);
   });

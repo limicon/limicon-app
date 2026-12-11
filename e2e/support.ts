@@ -103,7 +103,8 @@ export async function setName(email: string, first: string, last: string) {
 export async function publishSession(args: {
   hostEmail: string;
   title: string;
-  theme: string;
+  /** Session types; a dialog unless given. */
+  types?: string[];
   startsAt: string;
   minutes: number;
   timeZone: string;
@@ -111,8 +112,8 @@ export async function publishSession(args: {
 }) {
   return withDb(async (sql) => {
     const [row] = await sql<{ id: string }[]>`
-      insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, meeting_link, published)
-      values ((select id from public.editions order by year desc limit 1), ${args.title}, ${args.theme}, '{dialog}',
+      insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, meeting_link, published)
+      values ((select id from public.editions order by year desc limit 1), ${args.title}, ${args.types ?? ["dialog"]}::text[],
               ${args.startsAt}, ${args.startsAt}::timestamptz + ${`${args.minutes} minutes`}::interval, ${args.timeZone},
               ${args.meetingLink ?? null}, true)
       returning id

@@ -94,8 +94,8 @@ describe("profiles", () => {
       const session = async (title: string, hoursAway: number, opts: { published?: boolean; status?: string } = {}) => {
         const startsAt = new Date(Date.now() + hoursAway * 3_600_000);
         const [row] = await tx<{ id: string }[]>`
-          insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published)
-          select id, ${title}, 'Consciousness Exploration', '{dialog}', ${startsAt},
+          insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published)
+          select id, ${title}, '{dialog}', ${startsAt},
                  ${startsAt}::timestamptz + interval '1 hour', 'UTC', ${opts.published ?? true}
           from public.editions order by year desc limit 1
           returning id

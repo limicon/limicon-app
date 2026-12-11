@@ -17,7 +17,6 @@ test("a session shows the logo, then its host's picture, then its own photo", as
   const id = await publishSession({
     hostEmail: email,
     title,
-    theme: "Personal Growth and Inner Work",
     startsAt: "2027-03-17T16:00:00Z",
     minutes: 60,
     timeZone: "America/Toronto",

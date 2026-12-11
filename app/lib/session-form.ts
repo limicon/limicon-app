@@ -7,18 +7,6 @@ import { cleanRichText, plainToRichText, readRichText, richTextToPlain, type Ric
 import { IMAGE_KEY } from "~/lib/media";
 import { instantToZoned, isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
 
-export const THEMES = [
-  "Collective Sensemaking and Systems Thinking",
-  "Spirituality, Ritual and Contemplative Practice",
-  "Practical Tools, Skills and Resources",
-  "Personal Growth and Inner Work",
-  "Consciousness Exploration",
-  "Play, Games and Experimentation",
-  "Community, Belonging and Relational Culture",
-  "Creative Expression and Storytelling",
-  "Conference Meta and Co-Creation Spaces",
-] as const;
-
 export const SESSION_TYPES = [
   { value: "presentation", label: "Speaker/Presentation" },
   { value: "dialog", label: "Dialog/Inquiry" },
@@ -29,6 +17,15 @@ export const SESSION_TYPES = [
   { value: "fun", label: "Fun!" },
   { value: "in_person", label: "In-Person" },
 ] as const;
+
+/**
+ * Whether a session belongs on Limicon's schedule: Limicon's sessions have a session type besides
+ * in person, which Liminal Calendar's events never do (LIM-15), so the session types say which
+ * calendar a session started on.
+ */
+export function isLimiconSession(sessionTypes: readonly string[]): boolean {
+  return sessionTypes.some((type) => type !== "in_person");
+}
 
 export const EXPERIENCE = [
   { value: "breakouts", label: "Breakouts used" },
@@ -80,7 +77,6 @@ export type SessionFormInput = {
   intention: string;
   /** The session photo's key in the media bucket, or "" for none. */
   imageKey: string;
-  theme: string;
   sessionTypes: string[];
   experience: string[];
   date: string;
@@ -126,7 +122,6 @@ export type SessionValues = {
   intention: string | null;
   /** The session's photo in the media bucket; schedules fall back to the host's picture. */
   imageKey: string | null;
-  theme: string | null;
   sessionTypes: string[];
   experience: string[];
   startsAt: Date | null;
@@ -183,7 +178,6 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
     description: text("description"),
     intention: text("intention"),
     imageKey: text("imageKey"),
-    theme: text("theme"),
     sessionTypes: list("sessionTypes"),
     experience: list("experience"),
     date: text("date"),
@@ -234,7 +228,7 @@ export function checkSessionForm(
     publish: boolean;
     eventWindow?: { first: string | null; last: string | null };
     today?: string;
-    /** Liminal Calendar's form (LIM-15): no theme, session types or recording question. */
+    /** Liminal Calendar's form (LIM-15): no session types or recording question. */
     liminal?: boolean;
   },
 ): CheckResult {
@@ -248,11 +242,8 @@ export function checkSessionForm(
   if (!input.title) errors.title = "Give the session a title.";
   else if ([...input.title].length > TITLE_MAX) errors.title = `Keep the title to ${TITLE_MAX} characters.`;
 
-  if (input.theme && !THEMES.includes(input.theme as (typeof THEMES)[number])) errors.theme = "Choose a theme from the list.";
-  else if (limicon && !input.theme) errors.theme = "Choose a theme to publish.";
-
   if (input.sessionTypes.some((type) => !oneOf(SESSION_TYPES, type))) errors.sessionTypes = "Choose session types from the list.";
-  else if (limicon && input.sessionTypes.length === 0) errors.sessionTypes = "Choose at least one session type to publish.";
+  else if (limicon && !isLimiconSession(input.sessionTypes)) errors.sessionTypes = "Choose at least one session type besides In-Person to publish.";
 
   if (input.experience.some((flag) => !oneOf(EXPERIENCE, flag))) errors.experience = "Choose from the listed options.";
 
@@ -340,7 +331,6 @@ export function checkSessionForm(
       descriptionDoc,
       intention: input.intention || null,
       imageKey: input.imageKey || null,
-      theme: input.theme || null,
       sessionTypes: input.sessionTypes,
       experience: input.experience,
       startsAt,
@@ -524,7 +514,6 @@ export function sessionToFormInput(session: Omit<SessionValues, "repeats" | "aft
     description: JSON.stringify(session.descriptionDoc ?? plainToRichText(session.description ?? "")),
     intention: session.intention ?? "",
     imageKey: session.imageKey ?? "",
-    theme: session.theme ?? "",
     sessionTypes: session.sessionTypes,
     experience: session.experience,
     date: start?.date ?? "",
@@ -560,7 +549,7 @@ function readDescription(value: string): RichDoc | null {
 
 /** A new session's form before the host fills anything in. */
 export const BLANK_SESSION: SessionFormInput = {
-  title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
+  title: "", description: "", intention: "", imageKey: "", sessionTypes: [], experience: [],
   date: "", start: "", lengthMinutes: "60", timeZone: "America/Toronto", meetingLink: "",
   city: "", venueNote: "", recorded: "",
   recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", repeatNoEnd: false, extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,

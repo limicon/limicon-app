@@ -47,8 +47,8 @@ export async function publishDraft(
 
 /** A saved session's answers, as the form would post them, for checking added questions. */
 function savedValues(input: SessionFormInput, added: Parameters<typeof valuesOf>[1]) {
-  const { theme, sessionTypes, experience, recorded, aiAllowed, aiPermissions } = input;
-  return valuesOf({ theme, sessionTypes, experience, recorded, aiAllowed, aiPermissions }, added);
+  const { sessionTypes, experience, recorded, aiAllowed, aiPermissions } = input;
+  return valuesOf({ sessionTypes, experience, recorded, aiAllowed, aiPermissions }, added);
 }
 
 /** Where the editor's pages live: the Members area's for hosts, the admin console's for admins. */

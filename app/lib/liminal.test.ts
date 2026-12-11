@@ -97,16 +97,16 @@ test("View members reads its search, sort and filter, ignoring anything unknown"
 });
 
 test("an edit on Liminal keeps Limicon's own fields as saved", () => {
-  const saved = { ...BLANK_SESSION, title: "Old", theme: "Play", sessionTypes: ["fun", "in_person"], recorded: "no", intention: "Rest", imageKey: "x.jpg" };
-  const posted = { ...BLANK_SESSION, title: "New", date: "2027-05-06", start: "19:00", theme: "", sessionTypes: [], intention: "" };
+  const saved = { ...BLANK_SESSION, title: "Old", sessionTypes: ["fun", "in_person"], recorded: "no", intention: "Rest", imageKey: "x.jpg" };
+  const posted = { ...BLANK_SESSION, title: "New", date: "2027-05-06", start: "19:00", sessionTypes: [], intention: "" };
   const merged = mergeLiminalEdit(saved, posted, false);
-  expect(merged).toMatchObject({ title: "New", date: "2027-05-06", start: "19:00", theme: "Play", sessionTypes: ["fun"], recorded: "no", intention: "Rest", imageKey: "x.jpg", yearRound: true });
+  expect(merged).toMatchObject({ title: "New", date: "2027-05-06", start: "19:00", sessionTypes: ["fun"], recorded: "no", intention: "Rest", imageKey: "x.jpg", yearRound: true });
   expect(mergeLiminalEdit({ ...saved, sessionTypes: ["fun"] }, posted, true).sessionTypes).toEqual(["fun", "in_person"]);
 });
 
 test("A new Liminal event takes only the form's fields, and never Limicon's", () => {
-  const posted = { ...BLANK_SESSION, title: "Circle", date: "2027-05-06", start: "19:00", theme: "Play", sessionTypes: ["fun"], intention: "Rest", repeat: "weekly", repeatNoEnd: true, sameDetails: false };
+  const posted = { ...BLANK_SESSION, title: "Circle", date: "2027-05-06", start: "19:00", sessionTypes: ["fun"], intention: "Rest", repeat: "weekly", repeatNoEnd: true, sameDetails: false };
   const made = newLiminalEvent(posted, true);
-  expect(made).toMatchObject({ title: "Circle", date: "2027-05-06", theme: "", sessionTypes: ["in_person"], intention: "", recorded: "no", aiAllowed: "no", yearRound: true, repeat: "weekly", repeatNoEnd: true, sameDetails: true });
+  expect(made).toMatchObject({ title: "Circle", date: "2027-05-06", sessionTypes: ["in_person"], intention: "", recorded: "no", aiAllowed: "no", yearRound: true, repeat: "weekly", repeatNoEnd: true, sameDetails: true });
   expect(checkSessionForm({ ...made, lengthMinutes: "60", timeZone: "America/Chicago", city: "Austin" }, { publish: true, liminal: true, today: "2027-01-01" }).ok).toBe(true);
 });

@@ -104,8 +104,8 @@ describe("sessions", () => {
       const editionId = await newEdition(tx);
       const host = await newAccount(tx, "Hostie");
       const [session] = await tx<{ id: string }[]>`
-        insert into public.sessions (edition_id, title, time_zone, theme, session_types, starts_at, ends_at, published)
-        values (${editionId}, 'Morning circle', 'UTC', 'Personal Growth and Inner Work', '{dialog}',
+        insert into public.sessions (edition_id, title, time_zone, session_types, starts_at, ends_at, published)
+        values (${editionId}, 'Morning circle', 'UTC', '{dialog}',
                 '2099-03-10T15:00Z', '2099-03-10T16:00Z', true)
         returning id
       `;

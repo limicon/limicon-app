@@ -7,7 +7,7 @@ import { servicesContext } from "~/context";
 import { dayHeading, dayKey, timeRange } from "~/lib/format-time";
 import { listScheduledSessions } from "~/lib/schedule.server";
 import { contentFileUrl, fileSize, gatherContent, matchesSearch, type PlaylistItem, type SessionMedia, type Shared } from "~/lib/session-content";
-import { SESSION_TYPES, THEMES } from "~/lib/session-form";
+import { SESSION_TYPES } from "~/lib/session-form";
 import { listProgress, listSharedContent, type Progress } from "~/lib/session-content.server";
 import { sessionPhoto, type SessionPhoto as Photo } from "~/lib/photos";
 import { sessionColor } from "~/lib/type-colors";
@@ -22,7 +22,7 @@ export function meta({}: Route.MetaArgs) {
  * Every session of the edition that has ended, most recent first, with what its hosts shared
  * through Submit your session content, and the playlist of its recordings. A session joins the
  * page as soon as it ends: the list is read on every visit. The search (`q`) matches titles and
- * hosts' names; the theme and session type filters are the schedule's. The playlist holds only the
+ * hosts' names; the session type filter is the schedule's. The playlist holds only the
  * sessions the list shows.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -32,11 +32,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const userId = services.viewer!.userId;
   const { zone } = await getViewerZone(db, userId, request.headers.get("Cookie"));
   const params = new URL(request.url).searchParams;
-  const theme = params.get("theme");
   const sessionType = params.get("type");
   const filters = {
     keyword: params.get("q")?.trim().slice(0, 100) || null,
-    theme: theme && (THEMES as readonly string[]).includes(theme) ? theme : null,
     sessionType: sessionType && SESSION_TYPES.some((t) => t.value === sessionType) ? sessionType : null,
   };
   const [ended, shared] = edition
@@ -46,7 +44,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           mineOnly: false,
           now: new Date(),
           past: true,
-          theme: filters.theme,
           sessionType: filters.sessionType,
           keyword: null,
         }),
@@ -88,7 +85,7 @@ const REFRESH_MS = 10 * 60 * 1000;
 export default function Content({ loaderData }: Route.ComponentProps) {
   const { year, zone, sessions, media, playlist, filters } = loaderData;
   const progress = useProgress(loaderData.progress);
-  const filtered = Boolean(filters.keyword || filters.theme || filters.sessionType);
+  const filtered = Boolean(filters.keyword || filters.sessionType);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [locked, setLocked] = useState(false);
   const player = useRef<HTMLDivElement>(null);
@@ -181,19 +178,19 @@ export default function Content({ loaderData }: Route.ComponentProps) {
 }
 
 /**
- * The search, always in view, and the schedule's theme and session type filters. The filters
- * apply as soon as they change; the search waits for Enter or the button.
+ * The search, always in view, and the schedule's session type filter. The filter
+ * applies as soon as they change; the search waits for Enter or the button.
  */
 function SearchBar({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
   const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
   const label = "mb-1 block text-sm font-medium";
-  const filtered = Boolean(filters.keyword || filters.theme || filters.sessionType);
+  const filtered = Boolean(filters.keyword || filters.sessionType);
   return (
     <Form
       method="get"
       role="search"
-      className="mt-4 grid gap-4 rounded-lg border border-[#C9DADC] bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-end dark:border-[#24363B] dark:bg-[#12201F]"
+      className="mt-4 grid gap-4 rounded-lg border border-[#C9DADC] bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:items-end dark:border-[#24363B] dark:bg-[#12201F]"
       onChange={(event) => {
         if ((event.target as HTMLElement).tagName === "SELECT") void submit(event.currentTarget);
       }}
@@ -206,13 +203,6 @@ function SearchBar({ filters }: { filters: Route.ComponentProps["loaderData"]["f
         </div>
       </div>
       <div>
-        <label htmlFor="theme" className={label}>Theme</label>
-        <select id="theme" name="theme" defaultValue={filters.theme ?? ""} className={field}>
-          <option value="">All themes</option>
-          {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
-        </select>
-      </div>
-      <div>
         <label htmlFor="type" className={label}>Session type</label>
         <select id="type" name="type" defaultValue={filters.sessionType ?? ""} className={field}>
           <option value="">All types</option>
@@ -220,7 +210,7 @@ function SearchBar({ filters }: { filters: Route.ComponentProps["loaderData"]["f
         </select>
       </div>
       {filtered && (
-        <Link to="/members/content" className="justify-self-start text-sm underline sm:col-span-3">
+        <Link to="/members/content" className="justify-self-start text-sm underline sm:col-span-2">
           Clear search and filters
         </Link>
       )}

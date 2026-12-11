@@ -19,7 +19,7 @@ import { getScheduleLayout, saveScheduleLayout } from "~/lib/schedule-layout.ser
 import { listScheduledSessions, scheduleVersion, type ScheduledSession } from "~/lib/schedule.server";
 import { publishDraft } from "~/lib/session-actions.server";
 import { listHostedSessions, type HostedSession } from "~/lib/sessions.server";
-import { SESSION_TYPES, THEMES } from "~/lib/session-form";
+import { SESSION_TYPES } from "~/lib/session-form";
 import { sessionColor } from "~/lib/type-colors";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/schedule";
@@ -60,7 +60,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
 
   const params = new URL(request.url).searchParams;
-  const theme = params.get("theme");
   const sessionType = params.get("type");
   const view: ScheduleView = params.get("view") === "mine" ? "mine" : params.get("view") === "hosting" ? "hosting" : "all";
   const now = new Date();
@@ -84,7 +83,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     hostingOnly: view === "hosting",
     now,
     past: layout === "list" && params.get("when") === "past",
-    theme: theme && (THEMES as readonly string[]).includes(theme) ? theme : null,
     sessionType: sessionType && SESSION_TYPES.some((t) => t.value === sessionType) ? sessionType : null,
     keyword: params.get("q")?.trim().slice(0, 100) || null,
   };
@@ -124,7 +122,7 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
   useBrowserZone(viewerZone.source, zone);
 
   const days = groupByDay(sessions, zone);
-  const filtered = Boolean(filters.theme || filters.sessionType || filters.keyword);
+  const filtered = Boolean(filters.sessionType || filters.keyword);
 
   return (
     <>
@@ -299,7 +297,6 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
             <TypeLabels types={session.sessionTypes} />
             <SeriesBadge recurring={session.recurring} />
             <YearRoundBadge yearRound={session.yearRound} />
-            {session.theme && <span>Theme: {session.theme}</span>}
             {session.city && <span>In person, {session.city}</span>}
           </p>
           {session.hosts.length > 0 && <p className="text-sm">With {session.hosts.join(", ")}</p>}
@@ -445,7 +442,7 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
   const [params] = useSearchParams();
   const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
   const label = "mb-1 block text-sm font-medium";
-  const applied = [filters.keyword, filters.theme, filters.sessionType, filters.past].filter(Boolean).length;
+  const applied = [filters.keyword, filters.sessionType, filters.past].filter(Boolean).length;
   return (
     <details open={applied > 0} className="group mt-4 rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold [&::-webkit-details-marker]:hidden">
@@ -473,14 +470,7 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
             <button type="submit" className={`${primaryButton} shrink-0`}>Search</button>
           </div>
         </div>
-        <div className={`grid gap-4 ${filters.layout === "list" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-          <div>
-            <label htmlFor="theme" className={label}>Theme</label>
-            <select id="theme" name="theme" defaultValue={filters.theme ?? ""} className={field}>
-              <option value="">All themes</option>
-              {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
-            </select>
-          </div>
+        <div className={`grid gap-4 ${filters.layout === "list" ? "sm:grid-cols-2" : ""}`}>
           <div>
             <label htmlFor="type" className={label}>Session type</label>
             <select id="type" name="type" defaultValue={filters.sessionType ?? ""} className={field}>

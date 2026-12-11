@@ -16,7 +16,6 @@ test("members browse, search and open sessions in their own time zone, and see n
   const id = await publishSession({
     hostEmail: email,
     title: `Thresholds ${run}`,
-    theme: "Personal Growth and Inner Work",
     startsAt: "2027-03-17T16:00:00Z",
     minutes: 90,
     timeZone: "America/Toronto",
@@ -25,7 +24,7 @@ test("members browse, search and open sessions in their own time zone, and see n
   await publishSession({
     hostEmail: email,
     title: `Games ${run}`,
-    theme: "Play, Games and Experimentation",
+    types: ["fun"],
     startsAt: "2027-03-18T16:00:00Z",
     minutes: 60,
     timeZone: "America/Toronto",
@@ -46,12 +45,11 @@ test("members browse, search and open sessions in their own time zone, and see n
   const thresholds = page.getByRole("article", { name: `Thresholds ${run}` });
   await expect(thresholds).toContainText("4:00");
   await expect(thresholds).toContainText("5:30 PM");
-  await expect(thresholds).toContainText("Theme: Personal Growth and Inner Work");
   await expect(thresholds).toContainText(`With Ada Lovelace-${run}`);
   await expect(page.getByRole("heading", { name: "Wednesday, March 17" })).toBeVisible();
 
-  // Filter by theme.
-  await page.getByLabel("Theme", { exact: true }).selectOption("Play, Games and Experimentation");
+  // Filter by session type.
+  await page.getByLabel("Session type", { exact: true }).selectOption("Fun!");
   await expect(page.getByRole("article", { name: `Games ${run}` })).toBeVisible();
   await expect(thresholds).toHaveCount(0);
   // Filters stay open while applied, and say how many.
@@ -73,7 +71,6 @@ test("members browse, search and open sessions in their own time zone, and see n
   await publishSession({
     hostEmail: email,
     title: `Arrived later ${run}`,
-    theme: "Consciousness Exploration",
     startsAt: "2027-03-19T16:00:00Z",
     minutes: 60,
     timeZone: "America/Toronto",
@@ -92,7 +89,6 @@ test("members pick their time zone in Settings, or follow their device's", async
   await publishSession({
     hostEmail: email,
     title: `Zoned ${run}`,
-    theme: "Consciousness Exploration",
     startsAt: "2027-03-17T16:00:00Z",
     minutes: 60,
     timeZone: "UTC",
@@ -131,7 +127,7 @@ test("members RSVP in one click and find those sessions, and their own, on My Sc
   await signIn(page, request, email);
   await giveTicket(email);
   const session = (title: string, startsAt: string, hostEmail = otherHost) =>
-    publishSession({ hostEmail, title, theme: "Consciousness Exploration", startsAt, minutes: 60, timeZone: "UTC" });
+    publishSession({ hostEmail, title, startsAt, minutes: 60, timeZone: "UTC" });
   const id = await session(`Going ${run}`, "2027-03-17T16:00:00Z");
   await session(`Not going ${run}`, "2027-03-18T16:00:00Z");
   await session(`Hosting ${run}`, "2027-03-19T16:00:00Z", email);
@@ -169,7 +165,7 @@ test("members switch between the list, 3 Day and Monthly views, and move through
   await signIn(page, request, email);
   await giveTicket(email);
   const session = (title: string, startsAt: string, minutes = 60) =>
-    publishSession({ hostEmail: email, title, theme: "Consciousness Exploration", startsAt, minutes, timeZone: "America/Toronto" });
+    publishSession({ hostEmail: email, title, startsAt, minutes, timeZone: "America/Toronto" });
   // Two at once on 17 March, 16:00 London time, and one the next day.
   const id = await session(`Thresholds ${run}`, "2027-03-17T16:00:00Z", 90);
   await session(`Overlap ${run}`, "2027-03-17T16:30:00Z");
@@ -254,7 +250,7 @@ test("the meeting link appears only after RSVPing, and RSVP and Join opens it ne
   await context.route("https://meet.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>In the meeting</h1>" }));
   const link = (name: string) => `https://meet.example/${name}-${run}`;
   const session = (title: string, startsAt: string, name: string) =>
-    publishSession({ hostEmail: host, title, theme: "Consciousness Exploration", startsAt, minutes: 60, timeZone: "UTC", meetingLink: link(name) });
+    publishSession({ hostEmail: host, title, startsAt, minutes: 60, timeZone: "UTC", meetingLink: link(name) });
 
   // Well before the start: RSVP, and the link takes the button's place.
   const later = await session(`Later ${run}`, "2027-03-17T16:00:00Z", "later");
@@ -294,7 +290,7 @@ test("hosts see and email who RSVPed, and can't edit a session that has ended", 
   await signIn(page, request, email);
   await giveTicket(email);
   const session = (title: string, startsAt: string, hostEmail = email) =>
-    publishSession({ hostEmail, title, theme: "Consciousness Exploration", startsAt, minutes: 60, timeZone: "UTC" });
+    publishSession({ hostEmail, title, startsAt, minutes: 60, timeZone: "UTC" });
   const upcoming = await session(`Upcoming ${run}`, "2027-03-17T16:00:00Z");
   const ended = await session(`Ended ${run}`, "2026-01-05T16:00:00Z");
   const notMine = await session(`Not mine ${run}`, "2027-03-17T16:00:00Z", guest);
@@ -346,7 +342,6 @@ test.describe("on a phone", () => {
     await publishSession({
       hostEmail: email,
       title: `Phone ${run}`,
-      theme: "Consciousness Exploration",
       startsAt: "2027-03-17T16:00:00Z",
       minutes: 60,
       timeZone: "UTC",

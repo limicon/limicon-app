@@ -116,7 +116,6 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("photo.help", "Hint", "Shown beside your session on the schedule. Without one, members see your profile picture, or Limicon's logo.", true),
           optional(item("intention.label", "Question", "Intention")),
           item("intention.help", "Hint", "The purpose of the session, or what you hope people take away.", true),
-          item("theme.label", "Question", "Theme"),
           item("sessionTypes.label", "Question", "Session type"),
           optional(item("experience.label", "Question", "Participant experience")),
         ],

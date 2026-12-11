@@ -24,7 +24,7 @@ import {
   TYPE_OPTIONS,
   YES_NO_OPTIONS,
 } from "~/lib/incidents";
-import { AI_PERMISSIONS, EXPERIENCE, SESSION_TYPES, THEMES } from "~/lib/session-form";
+import { AI_PERMISSIONS, EXPERIENCE, SESSION_TYPES } from "~/lib/session-form";
 
 /** A form made from scratch: only added questions, in the one slot `CUSTOM_SLOT`. */
 export const CUSTOM = "custom";
@@ -124,7 +124,6 @@ const yesNo = [
 
 export const BUILTIN_CHOICES: Record<FormId, BuiltinChoice[]> = {
   "host-session": [
-    { field: "theme", slot: "about", labelKey: "theme.label", options: THEMES.map((theme) => ({ value: theme, label: theme })) },
     { field: "sessionTypes", slot: "about", labelKey: "sessionTypes.label", options: valued(SESSION_TYPES) },
     { field: "experience", slot: "about", labelKey: "experience.label", options: valued(EXPERIENCE) },
     {

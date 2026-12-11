@@ -12,8 +12,8 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   await page.goto("/members");
   await expect(page.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
 
-  const ended = await publishSession({ hostEmail: email, title: `Ended ${run}`, theme: "Consciousness Exploration", startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
-  await publishSession({ hostEmail: email, title: `Upcoming ${run}`, theme: "Consciousness Exploration", startsAt: "2099-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
+  const ended = await publishSession({ hostEmail: email, title: `Ended ${run}`, startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
+  await publishSession({ hostEmail: email, title: `Upcoming ${run}`, startsAt: "2099-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
 
   await page.goto("/members");
   const box = page.getByRole("link", { name: /Session Host Feedback/ });
@@ -85,7 +85,7 @@ test("members who RSVP'd fill in a Session Harvest after the session ends", asyn
   const email = newEmail();
   await signIn(page, request, email);
   await giveTicket(email);
-  const ended = await publishSession({ hostEmail: host, title: `Harvested ${run}`, theme: "Consciousness Exploration", startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
+  const ended = await publishSession({ hostEmail: host, title: `Harvested ${run}`, startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
   await rsvpTo(email, ended);
 
   await page.goto("/members");
@@ -116,8 +116,8 @@ test("members harvest a session they joined without RSVPing from its own page, a
   const email = newEmail();
   await signIn(page, request, email);
   await giveTicket(email);
-  const first = await publishSession({ hostEmail: host, title: `Drop-in ${run}`, theme: "Consciousness Exploration", startsAt: "2026-01-12T16:00:00Z", minutes: 60, timeZone: "UTC" });
-  const second = await publishSession({ hostEmail: host, title: `Walk-in ${run}`, theme: "Consciousness Exploration", startsAt: "2026-01-13T16:00:00Z", minutes: 60, timeZone: "UTC" });
+  const first = await publishSession({ hostEmail: host, title: `Drop-in ${run}`, startsAt: "2026-01-12T16:00:00Z", minutes: 60, timeZone: "UTC" });
+  const second = await publishSession({ hostEmail: host, title: `Walk-in ${run}`, startsAt: "2026-01-13T16:00:00Z", minutes: 60, timeZone: "UTC" });
 
   // The harvest page doesn't list sessions they didn't RSVP to.
   await page.goto("/members/feedback/harvest");

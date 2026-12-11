@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Db } from "./db.server";
 import type { MemberQuery } from "./liminal";
 import { canEditLiminalEvent, findLiminalPeople, getLiminalEvent, getLiminalRole, listLiminalEvents, listLiminalMembers, setLiminalRole } from "./liminal.server";
-import { BLANK_SESSION, checkSessionForm, THEMES, type SessionFormInput } from "./session-form";
+import { BLANK_SESSION, checkSessionForm, type SessionFormInput } from "./session-form";
 import { applyToSeriesDates, createSession, extendOpenSeries, laterSeriesDates } from "./sessions.server";
 import { connectTestDb } from "./test-db";
 
@@ -45,7 +45,7 @@ describe("Liminal Calendar's events", () => {
       const id = await createSession(tx, { userId: host, editionId: null, values: liminalValues({}), publish: true });
       // A Limicon-only session isn't Liminal's.
       const limicon = checkSessionForm(
-        { ...BLANK_SESSION, title: `Limicon only ${tag}`, date: "2105-03-05", start: "10:00", theme: THEMES[0], sessionTypes: ["fun"], recorded: "no", timeZone: "America/Chicago" },
+        { ...BLANK_SESSION, title: `Limicon only ${tag}`, date: "2105-03-05", start: "10:00", sessionTypes: ["fun"], recorded: "no", timeZone: "America/Chicago" },
         { publish: false },
       );
       if (!limicon.ok) throw new Error(JSON.stringify(limicon.errors));
@@ -66,7 +66,7 @@ describe("Liminal Calendar's events", () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId: null, values: liminalValues({}), publish: true });
-      await tx`update public.sessions set edition_id = ${editionId}, theme = ${THEMES[0]}, session_types = '{fun}' where id = ${id}`;
+      await tx`update public.sessions set edition_id = ${editionId}, session_types = '{fun}' where id = ${id}`;
       const as = (userId: string, canHost: boolean, canEditAny = false) => canEditLiminalEvent(tx, id, { userId, canHost, canEditAny });
       expect(await as(host, true)).toBe(true);
       // A host the manager made a member again can't, nor can someone who doesn't host it.
@@ -109,7 +109,7 @@ describe("Liminal Calendar's events", () => {
       // Only this series, so other open series in the database don't use up the job's run.
       await tx`delete from public.session_series where id <> (select series_id from public.sessions where id = ${id})`;
       // The dates added later fall during Limicon 2105 but join no edition, since the event has no
-      // theme or session types for Limicon's schedule.
+      // session type besides in person, which Limicon's sessions have.
       expect(await extendOpenSeries(tx, new Date("2105-03-20T00:00:00Z"))).toBeGreaterThan(0);
       const dates = await tx<{ editionId: number | null }[]>`
         select o.edition_id as "editionId" from public.sessions s join public.sessions o on o.series_id = s.series_id where s.id = ${id}

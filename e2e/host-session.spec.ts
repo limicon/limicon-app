@@ -34,10 +34,8 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
 
   // Publishing asks for what's missing.
   await page.getByRole("button", { name: "Publish to the calendar" }).click();
-  await expect(page.getByText("Choose a theme to publish.")).toBeVisible();
-  await expect(page.getByText("Choose at least one session type to publish.")).toBeVisible();
+  await expect(page.getByText("Choose at least one session type besides In-Person to publish.")).toBeVisible();
 
-  await page.getByLabel("Theme").selectOption("Personal Growth and Inner Work");
   await page.getByRole("button", { name: /^Session type/ }).click();
   await page.getByRole("checkbox", { name: /Dialog\/Inquiry/ }).check();
   await page.getByLabel("Date").fill("2027-03-17");
@@ -96,7 +94,7 @@ test("the take-off warning tells members with a place and the waitlist apart", a
   await signIn(page, request, email);
   await giveTicket(email);
   const id = await publishSession({
-    hostEmail: email, title: "Waitlisted circle", theme: "Personal Growth and Inner Work",
+    hostEmail: email, title: "Waitlisted circle",
     startsAt: "2027-03-17T16:00:00Z", minutes: 60, timeZone: "America/Toronto",
   });
   const going = newEmail();
@@ -128,7 +126,6 @@ test("a host publishes a series in parts, each with its own title, and the sched
   await expect(page).toHaveURL("/members/host/new");
 
   await page.getByLabel("Session title").fill(`Part 1 ${run}`);
-  await page.getByLabel("Theme").selectOption("Personal Growth and Inner Work");
   await page.getByRole("button", { name: /^Session type/ }).click();
   await page.getByRole("checkbox", { name: /Dialog\/Inquiry/ }).check();
   await page.getByLabel("Date", { exact: true }).fill("2027-03-17");

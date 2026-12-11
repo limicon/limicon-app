@@ -6,7 +6,7 @@ import { servicesContext } from "~/context";
 import { fullTimeRange } from "~/lib/format-time";
 import { saveLiminalEvent } from "~/lib/liminal-actions.server";
 import { canEditLiminalEvent, requireLiminalAccount } from "~/lib/liminal.server";
-import { sessionToFormInput } from "~/lib/session-form";
+import { isLimiconSession, sessionToFormInput } from "~/lib/session-form";
 import { getEditableSession, isOpenSeries, laterSeriesDates, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
@@ -39,7 +39,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     title: session.title,
     input: sessionToFormInput(session),
     laterDates: later.length,
-    onLimicon: session.theme !== null,
+    onLimicon: isLimiconSession(session.sessionTypes),
     hostId: session.hostId ?? services.viewer!.userId,
     otherDates,
     openEnded,

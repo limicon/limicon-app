@@ -22,8 +22,8 @@ async function setUp(tx: Db, privacy: string, ended = true) {
   `;
   const startsAt = ended ? "2001-01-01T12:00:00Z" : "2099-03-17T12:00:00Z";
   const [session] = await tx<{ id: string }[]>`
-    insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published, privacy)
-    values (${edition!.id}, 'Content test', 'Consciousness Exploration', '{dialog}', ${startsAt},
+    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published, privacy)
+    values (${edition!.id}, 'Content test', '{dialog}', ${startsAt},
             ${startsAt}::timestamptz + interval '1 hour', 'UTC', true, ${privacy})
     returning id
   `;

@@ -12,7 +12,7 @@ type Errors = Partial<Record<string, string>>;
 
 /**
  * Liminal Calendar's event form: adding an event (LIM-12), or editing one between Limicons
- * (LIM-16), with the details hosts change during the year. Limicon's theme, session types,
+ * (LIM-16), with the details hosts change during the year. Limicon's session types,
  * recording and assistant questions aren't on it, and an edit keeps them as saved. It posts the
  * session form's field names, so the server checks it with the same rules.
  */

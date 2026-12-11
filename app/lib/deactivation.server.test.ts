@@ -30,8 +30,8 @@ async function newEdition(tx: Db) {
 /** A complete session starting `inHours` from now and lasting an hour. */
 async function newSession(tx: Db, editionId: number, hosts: { host: string; coHost?: string }, inHours: number, published = true) {
   const [row] = await tx<{ id: string }[]>`
-    insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published)
-    values (${editionId}, 'Test session', 'Praxis', '{dialog}', now() + ${`${inHours} hours`}::interval,
+    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published)
+    values (${editionId}, 'Test session', '{dialog}', now() + ${`${inHours} hours`}::interval,
             now() + ${`${inHours + 1} hours`}::interval, 'UTC', ${published})
     returning id
   `;

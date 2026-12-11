@@ -227,7 +227,6 @@ export type AdminSession = {
   id: string;
   title: string;
   published: boolean;
-  theme: string | null;
   startsAt: Date | null;
   endsAt: Date | null;
   timeZone: string;
@@ -238,7 +237,7 @@ export type AdminSession = {
 /** Every session in an edition, drafts included, soonest first and undated drafts last. */
 export async function listAllSessions(sql: Db, editionId: number): Promise<AdminSession[]> {
   return sql<AdminSession[]>`
-    select s.id, s.title, s.published, s.theme,
+    select s.id, s.title, s.published,
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.updated_at as "updatedAt",
            (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered')::int as registered,

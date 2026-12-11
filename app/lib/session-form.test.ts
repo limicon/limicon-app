@@ -6,7 +6,6 @@ const complete: SessionFormInput = {
   title: "Thresholds and transitions",
   description: "We talk about the in-between.",
   intention: "", imageKey: "",
-  theme: "Personal Growth and Inner Work",
   sessionTypes: ["dialog"],
   experience: ["ok_to_listen"],
   date: "2027-03-17",
@@ -33,7 +32,7 @@ const draft = (input: Partial<SessionFormInput>) =>
 
 function emptyForm(): SessionFormInput {
   return {
-    title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
+    title: "", description: "", intention: "", imageKey: "", sessionTypes: [], experience: [],
     date: "", start: "", lengthMinutes: "", timeZone: "America/Toronto", meetingLink: "",
     city: "", venueNote: "", recorded: "",
     recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", repeatNoEnd: false, extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
@@ -70,11 +69,11 @@ describe("checkSessionForm", () => {
     expect(draft({ title: "x".repeat(60) }).ok).toBe(true);
   });
 
-  test("needs a theme, a session type, a time and a recording answer to publish", () => {
+  test("needs a session type, a time and a recording answer to publish", () => {
     const result = checkSessionForm({ ...emptyForm(), title: "An idea" }, { publish: true });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(Object.keys(result.errors).sort()).toEqual(["date", "lengthMinutes", "recorded", "sessionTypes", "start", "theme"]);
+    expect(Object.keys(result.errors).sort()).toEqual(["date", "lengthMinutes", "recorded", "sessionTypes", "start"]);
   });
 
   test("saves a draft with the form's default length but no date or start", () => {
@@ -137,7 +136,12 @@ describe("checkSessionForm", () => {
 
   test("rejects options that aren't on the form", () => {
     expect(checkSessionForm({ ...complete, sessionTypes: ["karaoke"] }, { publish: true }).ok).toBe(false);
-    expect(checkSessionForm({ ...complete, theme: "Anything" }, { publish: true }).ok).toBe(false);
+  });
+
+  test("needs a session type besides In-Person to publish on Limicon's schedule, but not on Liminal's", () => {
+    expect(checkSessionForm({ ...complete, sessionTypes: ["in_person"], city: "Toronto" }, { publish: true }).ok).toBe(false);
+    expect(checkSessionForm({ ...complete, sessionTypes: ["in_person", "fun"], city: "Toronto" }, { publish: true }).ok).toBe(true);
+    expect(checkSessionForm({ ...complete, sessionTypes: ["in_person"], city: "Toronto", recorded: "no" }, { publish: true, liminal: true }).ok).toBe(true);
     expect(checkSessionForm({ ...complete, timeZone: "Nowhere/Else" }, { publish: true }).ok).toBe(false);
   });
 });

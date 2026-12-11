@@ -15,7 +15,6 @@ import {
   REPEATS_MAX,
   repeatRows,
   SESSION_TYPES,
-  THEMES,
   TITLE_MAX,
   type FieldErrors,
   type SessionFormInput,
@@ -171,7 +170,7 @@ export function SessionEditor({
   const titleLength = [...title].length;
   const shown = (key: string) => !additions.hidden.includes(key);
   const hasErrors = Object.keys(errors).length > 0 || Object.keys(addedErrors).length > 0;
-  const builtin = { theme: initial.theme, sessionTypes: initial.sessionTypes, experience: initial.experience, recorded: initial.recorded, aiAllowed: initial.aiAllowed, aiPermissions: initial.aiPermissions };
+  const builtin = { sessionTypes: initial.sessionTypes, experience: initial.experience, recorded: initial.recorded, aiAllowed: initial.aiAllowed, aiPermissions: initial.aiPermissions };
 
   return (
     <Form ref={formRef} method="post" className="grid gap-6" noValidate onSubmit={preview ? (event) => event.preventDefault() : undefined}>
@@ -230,14 +229,6 @@ export function SessionEditor({
         ) : (
           <input type="hidden" name="intention" value={initial.intention} />
         )}
-        <div>
-          <label htmlFor="theme" className="block font-medium">{w["theme.label"]}</label>
-          <select id="theme" name="theme" defaultValue={initial.theme} className={`mt-1 ${input}`} {...errorProps("theme", errors)}>
-            <option value="">Choose a theme</option>
-            {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
-          </select>
-          <FieldError id="theme-error" message={errors.theme} />
-        </div>
         <div>
           <p id="sessionTypes-label" className="block font-medium">{w["sessionTypes.label"]} <span className="font-normal">(choose one or more)</span></p>
           <MultiSelect

@@ -14,7 +14,7 @@ test("deactivating takes the member's sessions off the calendar, and a co-host c
   await giveTicket(coHostEmail);
   const title = `Leaving ${crypto.randomUUID().slice(0, 8)}`;
   const sessionId = await publishSession({
-    hostEmail, title, theme: "Praxis", startsAt: new Date(Date.now() + 86_400_000).toISOString(), minutes: 60, timeZone: "UTC",
+    hostEmail, title, startsAt: new Date(Date.now() + 86_400_000).toISOString(), minutes: 60, timeZone: "UTC",
   });
   await withDb(async (sql) => {
     await sql`insert into public.session_hosts (session_id, profile_id, role) select ${sessionId}, id, 'co-host' from auth.users where email = ${coHostEmail}`;
@@ -22,7 +22,7 @@ test("deactivating takes the member's sessions off the calendar, and a co-host c
   });
   // They're also going to a session the co-host runs.
   const attendingId = await publishSession({
-    hostEmail: coHostEmail, title: `Staying ${title}`, theme: "Praxis", startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), minutes: 60, timeZone: "UTC",
+    hostEmail: coHostEmail, title: `Staying ${title}`, startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), minutes: 60, timeZone: "UTC",
   });
   await withDb((sql) => sql`insert into public.session_rsvps (session_id, profile_id, status) select ${attendingId}, id, 'registered' from auth.users where email = ${hostEmail}`);
   await coHost.goto("/members/schedule");

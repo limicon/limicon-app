@@ -115,7 +115,6 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                   </div>
                   <p className="mt-1 text-sm">
                     {session.startsAt ? sessionTime(session.startsAt, session.endsAt!, session.timeZone) : "No date yet"}
-                    {session.theme ? ` · ${session.theme}` : ""}
                   </p>
                   <p className="mt-1 text-sm opacity-80">Hosted by {session.hosts.length ? session.hosts.join(", ") : "nobody"}</p>
                 </div>

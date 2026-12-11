@@ -190,7 +190,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **SES-3** Hosts can save a draft, publish, edit and delete their own sessions, until a published session ends. There is no approval step and no limit on the number of sessions.
 - **SES-4** Published sessions appear on the calendar immediately. Admins can unpublish or edit any session.
 - **SES-5** Hosts can add co-hosts who are registered members.
-- **SES-6** Publishing requires a title, theme, at least one session type, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.
+- **SES-6** Publishing requires a title, at least one session type besides In-Person, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.
 - **SES-7** The form offers help to hosts without a video room, pointing them to team@limicon.org for a shared room.
 - **SES-8** Hosts choose a privacy option and an AI consent option. The final wording of both waits for the AI consensus (see AI and privacy).
 - **SES-9** Withdrawn (2026-11-28): Organizing Team meetings are ordinary sessions, repeating where they recur, with no separate co-creation flag.
@@ -199,8 +199,8 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 ### Sessions calendar and RSVP
 
 - **CAL-1** Three views: three-day, month and chronological list. Each member's last-picked view is their default, and the admin console counts how many members use each.
-- **CAL-2** Filter and search by day, week, theme, session type and keyword.
-- **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Theme is a filter.
+- **CAL-2** Filter and search by day, week, session type and keyword.
+- **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Session type is also a filter.
 - **CAL-3** Times display in the viewer's time zone, with a selector in their Settings to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
 - **CAL-4** Any create, edit or cancel shows on every open calendar within 10 seconds, without a page reload. Open calendar pages check for changes every 10 seconds while they're visible, and reload their data when something changed.
 - **CAL-5** Members RSVP and cancel an RSVP in one click. The host form sets no participant limit; a session that has one keeps its capacity and waitlist. An online session's meeting link shows only to members with a place and its hosts. From 15 minutes before the start, RSVPing also opens it. Hosts can see who RSVPed, with links to their profiles, and start an email to everyone going, in BCC.
@@ -209,7 +209,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **CAL-8** Members subscribe to My Schedule through an ICS feed and add single sessions to Google, Apple or Outlook calendars.
 - **CAL-9** Admins can turn the Host a Session form on and off. The calendar is always visible to members. When the form is off, Host a session stays in its place but grayed out, and members can't start a new session; admins always can.
 - **CAL-10** Session detail pages show:
-  - description, theme and format
+  - description and session types
   - host and time
   - the meeting link, to members with a place and the hosts only
   - the privacy option and RSVP count
@@ -272,8 +272,7 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 | Session title | Text | Yes | Maximum 60 characters, with a live counter |
 | About this session | Textarea | No | What participants should expect, with any links to materials and references |
 | Intention | Textarea | No | Purpose or hoped-for takeaways |
-| Theme | Single select | Yes | Collective Sensemaking and Systems Thinking; Spirituality, Ritual and Contemplative Practice; Practical Tools, Skills and Resources; Personal Growth and Inner Work; Consciousness Exploration; Play, Games and Experimentation; Community, Belonging and Relational Culture; Creative Expression and Storytelling; Conference Meta and Co-Creation Spaces |
-| Session type | Drop-down list, one or more | Yes to publish | Speaker/Presentation, Dialog/Inquiry, Collaborating/Building, Limicon Meta, Practice/Ritual, Connecting/Relating, Fun!, In-Person, listed by name only. In-Person sessions show a city and a venue note instead of a meeting link |
+| Session type | Drop-down list, one or more | Yes to publish, including one besides In-Person | Speaker/Presentation, Dialog/Inquiry, Collaborating/Building, Limicon Meta, Practice/Ritual, Connecting/Relating, Fun!, In-Person, listed by name only. In-Person sessions show a city and a venue note instead of a meeting link |
 | Participant experience | Drop-down list, any number | No | Breakouts used, No late arrivals, Bots allowed (participants' own AI note-takers), OK to listen, Kid friendly |
 | Date | Date picker | Yes to publish | Within the event window set by admins |
 | Start time and length | Time picker and minutes | Yes to publish | 15 minutes to 12 hours, so a session can run past midnight. Entered in the host's time zone, stored in UTC; the end is the start plus the length |
@@ -313,7 +312,7 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 
 ### Content tab
 
-- **CNT-1** Sessions are listed in chronological order, with search and filters by edition, theme and format.
+- **CNT-1** Sessions are listed in chronological order, with search and filters by edition and session type.
 - **CNT-2** Each session page gathers the session details, content uploads (FRM-2), recordings and harvest highlights. What it shows is limited to what the session's privacy option allows.
 - **CNT-3** Recordings play on the site. YouTube embeds remain a fallback if video hosting costs exceed the budget.
 - **CNT-4** Each edition's content stays available to the members of that edition, including as alumni.
@@ -371,7 +370,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | registration\_answers | Answers to registration questions, given before paying | profile, edition, question (a field's key), answer, answered\_at (when agreed, for agreements) |
 | registrations | Each person's place in registering for an edition | profile, edition, tier, questions\_saved\_at, welcome\_step, tour\_stop |
 | contacts, contact\_tags | Migrated and mailing list contacts | email, name, source, tags |
-| sessions | A session | edition, title, description, intention, theme, format, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
+| sessions | A session | edition, title, description, intention, session types, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
 | session\_hosts | Host and co-host link | session, profile, role |
 | host\_guideline\_acceptances | Guideline sign-off | profile, edition, accepted\_at |
 | session\_rsvps | Attendance | session, profile, status (registered or waitlisted), wants\_reminder, created\_at |

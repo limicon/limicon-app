@@ -106,7 +106,6 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
             <TypeLabels types={session.sessionTypes} />
             <SeriesBadge recurring={session.recurring} />
             <YearRoundBadge yearRound={session.yearRound} />
-            {session.theme && <span>Theme: {session.theme}</span>}
           </p>
         </div>
       </div>

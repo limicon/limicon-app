@@ -1,7 +1,7 @@
 /**
  * Saving edits from Liminal Calendar's event form (LIM-16). Liminal edits the same sessions as
  * Limicon's schedule, so a change made between Limicons shows on both. The form covers the
- * details hosts change during the year; Limicon's own fields (theme, session types, recording,
+ * details hosts change during the year; Limicon's own fields (session types, recording,
  * added questions) stay as saved. Callers check the viewer may edit it (`canEditLiminalEvent`), or
  * for a new event that they may host.
  */
@@ -10,7 +10,7 @@ import { data, redirect } from "react-router";
 import type { RequestServices } from "~/context";
 import { mergeLiminalEdit, newLiminalEvent } from "~/lib/liminal";
 import { inactiveLiminalPeople, sessionEditionWindow } from "~/lib/liminal.server";
-import { checkSessionForm, readSessionForm, sessionToFormInput } from "~/lib/session-form";
+import { checkSessionForm, isLimiconSession, readSessionForm, sessionToFormInput } from "~/lib/session-form";
 import { applyToSeriesDates, createSession, deleteSession, endSeries, getEditableSession, laterSeriesDates, updateSession } from "~/lib/sessions.server";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -62,8 +62,8 @@ export async function saveLiminalEvent(request: Request, services: RequestServic
   const window = await sessionEditionWindow(db, sessionId);
   const result = checkSessionForm(input, {
     publish: saved.published,
-    // A session with Limicon's theme and types keeps Limicon's rules; one without them is Liminal's.
-    liminal: !base.theme,
+    // A session with Limicon's types keeps Limicon's rules; one without them is Liminal's.
+    liminal: !isLimiconSession(base.sessionTypes),
     eventWindow: { first: null, last: window.lastDay },
     today: new Date().toISOString().slice(0, 10),
   });

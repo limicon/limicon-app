@@ -26,7 +26,6 @@ const SERIES_COLUMNS = `exists (
 export type ScheduledSession = {
   id: string;
   title: string;
-  theme: string | null;
   sessionTypes: string[];
   startsAt: Date;
   endsAt: Date;
@@ -79,7 +78,6 @@ export type ScheduleFilters = {
    * first. Replaces the upcoming-or-past choice.
    */
   range?: { from: Date; to: Date } | null;
-  theme: string | null;
   sessionType: string | null;
   keyword: string | null;
 };
@@ -96,7 +94,7 @@ export async function listScheduledSessions(
 ): Promise<ScheduledSession[]> {
   const pattern = filters.keyword ? `%${filters.keyword.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   return sql<ScheduledSession[]>`
-    select s.id, s.title, s.theme, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
+    select s.id, s.title, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,
            coalesce((
              select array_agg(
@@ -123,7 +121,6 @@ export async function listScheduledSessions(
             ? sql`s.ends_at <= ${filters.now}`
             : sql`s.ends_at > ${filters.now}`
       }
-      and (${filters.theme}::text is null or s.theme = ${filters.theme})
       and (${filters.sessionType}::text is null or ${filters.sessionType} = any (s.session_types))
       and (
         ${pattern}::text is null
@@ -150,7 +147,7 @@ export async function getSessionDetails(
 ): Promise<SessionDetails | null> {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return null;
   const [row] = await sql<SessionDetails[]>`
-    select s.id, s.title, s.theme, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
+    select s.id, s.title, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,
            coalesce((
              select array_agg(
