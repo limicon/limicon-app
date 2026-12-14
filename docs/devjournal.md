@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-14 | Lauren (with Opus 5.5) | Wix-style website editing and a site-wide theme
+
+Pages can have free-layout sections: text boxes, images, buttons and shapes dragged anywhere, with snapping, per-device layouts for tablets and phones, effects and photo or gradient backgrounds. The editor undoes, autosaves drafts and publishes. A Theme panel recolors and refonts the whole site through color tokens. Details: `docs/feature-admin-console.md`.
+
 ## 2026-12-11 | Lauren (with Opus 5.5) | Sessions have session types, no themes
 
 Sessions no longer have a theme: the Host a Session form, schedule, session pages, Content page and admin list drop it, and `sessions.theme` is gone. Publishing on Limicon now needs a session type besides In-Person, since that is how the app tells Limicon's sessions from Liminal Calendar's events (`isLimiconSession`).

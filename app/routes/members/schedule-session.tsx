@@ -110,7 +110,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
-      <section className="mt-6 grid gap-3 rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]" aria-labelledby="rsvp">
+      <section className="mt-6 grid gap-3 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" aria-labelledby="rsvp">
         <h2 id="rsvp" className="font-semibold">Going</h2>
         <p>
           {rsvps.capacity === null
@@ -147,7 +147,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         )}
       </section>
 
-      <section className="mt-6 rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]" aria-labelledby="where">
+      <section className="mt-6 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" aria-labelledby="where">
         <h2 id="where" className="font-semibold">{inPerson ? "Where" : "How to join"}</h2>
         {inPerson ? (
           <p className="mt-1">{[session.city, session.venueNote].filter(Boolean).join(" · ") || "Location coming soon."}</p>
@@ -201,7 +201,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
 
       {canEdit && !finished && (
         <p className="mt-8">
-          <Link to={`/members/host/${session.id}`} className="rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]">
+          <Link to={`/members/host/${session.id}`} className="rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3">
             Edit this session
           </Link>
         </p>
@@ -241,7 +241,7 @@ function HowToJoin({ session, rsvps, full, now }: { session: SessionDetails; rsv
             onClick={rsvpAndJoin.join}
             disabled={rsvpAndJoin.busy}
             aria-label={`RSVP and Join ${session.title}`}
-            className="rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] disabled:opacity-60 dark:bg-[#F3E6D7] dark:text-[#15383F]"
+            className="rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
           >
             {rsvpAndJoin.busy ? "Joining…" : "RSVP and Join"}
           </button>

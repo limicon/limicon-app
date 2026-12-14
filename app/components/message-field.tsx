@@ -111,7 +111,7 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
       />
       {picture && (
         <div className="relative mt-2 w-fit">
-          <img src={picture.url} alt="Your picture" className="max-h-32 rounded border border-[#C9DADC] dark:border-[#24363B]" />
+          <img src={picture.url} alt="Your picture" className="max-h-32 rounded border border-brand-c9dadc dark:border-brand-24363b" />
           <button
             type="button"
             title="Remove the picture"

@@ -134,7 +134,7 @@ export default function SocialEditorImpl({
     <div className="relative min-w-0 flex-1">
       <input ref={field} type="hidden" name={name} value={doc ? JSON.stringify(doc) : ""} />
       {kept.map((m) => <input key={m.id} type="hidden" name="mention" value={m.id} />)}
-      <div className="rounded border border-[#9DB5B9] bg-white focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-[#1F6F86] dark:border-[#3A5359] dark:bg-[#0F1C1E] dark:focus-within:outline-[#8CC7D3]">
+      <div className="rounded border border-brand-9db5b9 bg-white focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-brand-1f6f86 dark:border-brand-3a5359 dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3">
         {post && editor && <Toolbar editor={editor} blocks media={false} />}
         <div className={post ? "" : "flex items-end"}>
           <div
@@ -180,7 +180,7 @@ function EmojiButton({ editor, above }: { editor: Editor; above: boolean }) {
           id={id}
           role="group"
           aria-label="Emojis"
-          className={`absolute right-0 z-30 grid max-h-56 w-72 max-w-[70vw] grid-cols-8 overflow-y-auto rounded-lg border border-[#C9DADC] bg-white p-2 shadow-lg dark:border-[#24363B] dark:bg-[#12201F] ${above ? "bottom-full mb-1" : "mt-1"}`}
+          className={`absolute right-0 z-30 grid max-h-56 w-72 max-w-[70vw] grid-cols-8 overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-2 shadow-lg dark:border-brand-24363b dark:bg-brand-12201f ${above ? "bottom-full mb-1" : "mt-1"}`}
         >
           {EMOJI.map((emoji) => (
             <button

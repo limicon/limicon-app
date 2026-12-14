@@ -45,7 +45,7 @@ export function ShareFormButton({ title, path, kind = "form" }: { title: string;
           id={`${id}-panel`}
           role="group"
           aria-label={`Share ${name}`}
-          className="absolute right-0 z-20 mt-2 grid w-80 max-w-[calc(100vw-2rem)] gap-3 rounded-lg border border-[#C9DADC] bg-white p-4 text-[#15383F] shadow-lg dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0]"
+          className="absolute right-0 z-20 mt-2 grid w-80 max-w-[calc(100vw-2rem)] gap-3 rounded-lg border border-brand-c9dadc bg-white p-4 text-brand-15383f shadow-lg dark:border-brand-24363b dark:bg-brand-12201f dark:text-brand-e3eef0"
         >
           <label htmlFor={`${id}-url`} className="text-sm font-medium">Link to {name}</label>
           <input id={`${id}-url`} readOnly value={url} onFocus={(event) => event.currentTarget.select()} className={`${inputClass} text-sm`} />

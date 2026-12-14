@@ -85,7 +85,7 @@ const statusLook: Record<TicketStatus, { label: string; className: string }> = {
   paid: { label: "Paid", className: "bg-[#CDEBE3] text-[#0F4A3C]" },
   pending: { label: "Incomplete", className: "bg-[#F8D7D4] text-[#7A1C14]" },
   comp: { label: "Comped", className: "bg-[#D6E6F5] text-[#173A5C]" },
-  refunded: { label: "Refunded", className: "bg-[#E2E8E9] text-[#2F4447]" },
+  refunded: { label: "Refunded", className: "bg-brand-e2e8e9 text-brand-2f4447" },
 };
 
 /**
@@ -172,9 +172,9 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
       {users.length === 0 ? (
         <p>Nobody matches.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+        <div className="overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#EEF3F3] dark:bg-[#16262A]">
+            <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>
                 {heading(filters.sort === "last" ? "last" : "first", filters.sort === "last" ? "Person (last name)" : "Person")}
                 {heading("ticket", "Ticket")}
@@ -187,7 +187,7 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
             </thead>
             <tbody>
               {users.map((user) => (
-                <tr key={user.id} className="border-t border-[#E2E8E9] dark:border-[#24363B]">
+                <tr key={user.id} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
                   <td className="px-3 py-2">
                     {isAdmin ? (
                       <Link to={`/admin/users/${user.id}`} className="font-semibold underline">

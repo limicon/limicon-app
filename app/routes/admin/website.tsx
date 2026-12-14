@@ -89,6 +89,7 @@ export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
       <div className="mb-6 flex flex-wrap gap-3">
         <Link to="/admin/website/new" className={primaryButton}>+ Add a page</Link>
         <a href="/?edit=1" className={secondaryButton}>Edit the website, starting at the home page</a>
+        <a href="/?edit=1&panel=theme" className={secondaryButton}>🎨 Change the site's colors and fonts</a>
       </div>
 
       <ul className="grid gap-3">

@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { subscribeLinks } from "~/lib/google-calendar";
 
 const primary =
-  "inline-block rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]";
-const secondary = "inline-block rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]";
+  "inline-block rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+const secondary = "inline-block rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3";
 
 /**
  * The note at the top of the schedule: members get a calendar invitation for each session they
@@ -55,7 +55,7 @@ function CalendarSubscribe({ calendarId, invites }: { calendarId: string; invite
         ref={dialog}
         aria-labelledby="calendar-subscribe-title"
         onClick={(event) => { if (event.target === dialog.current) dialog.current.close(); }}
-        className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-lg bg-white p-0 text-[#15383F] backdrop:bg-black/50 dark:bg-[#0F1C1E] dark:text-[#E4ECEC]"
+        className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-lg bg-white p-0 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-0f1c1e dark:text-brand-e4ecec"
       >
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">

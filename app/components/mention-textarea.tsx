@@ -190,7 +190,7 @@ export function MentionList({ id, open, suggestions, active, setActive, choose }
       role="listbox"
       aria-label="People to mention"
       hidden={!open}
-      className="absolute left-0 z-30 mt-1 w-72 max-w-full overflow-hidden rounded-lg border border-[#C9DADC] bg-white py-1 text-left text-base font-normal text-[#15383F] shadow-lg dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="absolute left-0 z-30 mt-1 w-72 max-w-full overflow-hidden rounded-lg border border-brand-c9dadc bg-white py-1 text-left text-base font-normal text-brand-15383f shadow-lg dark:border-brand-24363b dark:bg-brand-12201f dark:text-brand-e3eef0"
     >
       {suggestions.map((person, i) => (
         <li
@@ -203,11 +203,11 @@ export function MentionList({ id, open, suggestions, active, setActive, choose }
             choose(person);
           }}
           onMouseEnter={() => setActive(i)}
-          className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-[#E1EEF0] dark:bg-[#1C3238]" : ""}`}
+          className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-brand-e1eef0 dark:bg-brand-1c3238" : ""}`}
         >
           {person.id === EVERYONE ? (
             <>
-              <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-[#F3E6D7] text-sm font-bold text-[#15383F]">@</span>
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-warm-f3e6d7 text-sm font-bold text-brand-15383f">@</span>
               <span><span className="font-semibold">@everyone</span> <span className="text-sm opacity-75">· tags all members</span></span>
             </>
           ) : (

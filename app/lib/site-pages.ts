@@ -2,14 +2,16 @@
  * The public website's pages: their sections, and reading a page posted from the page editor.
  * Shared by the editor, the pages and the server, so all three agree on what a section holds.
  *
- * A page is a list of sections. The editor posts their order and kinds as `sections` (JSON of
- * `{ id, type }`), and each section's content as fields named `<field>:<id>`; the server rebuilds
- * the sections from those fields, keeping only what each kind uses.
+ * A page is a list of sections. The editor keeps the whole page as one value, so it can undo,
+ * redo and autosave it, and posts it as JSON in a field called `page`: `{ meta, sections }`. The
+ * server rebuilds the sections from it, keeping only what each kind uses.
  */
 import { MEDIA_KEY } from "~/lib/media";
-import { readRichText, safeHref, type RichDoc } from "~/lib/rich-text";
+import { cleanRichText, safeHref, type RichDoc } from "~/lib/rich-text";
+import { cleanColor, FONTS, type ColorRef, type FontKey } from "~/lib/site-theme";
 
 export const SECTION_KINDS = [
+  { type: "canvas", label: "Free layout", help: "Text boxes, images, buttons and shapes you place anywhere, like a poster." },
   { type: "text", label: "Text", help: "Headings, paragraphs, lists, links and images, like a document." },
   { type: "image", label: "Image", help: "One picture, with an optional caption." },
   { type: "imageText", label: "Image and text", help: "A picture beside text." },
@@ -19,35 +21,156 @@ export const SECTION_KINDS = [
 ] as const;
 export type SectionType = (typeof SECTION_KINDS)[number]["type"];
 
-export const BACKGROUNDS = [
+/** Whether text on a background is dark or light. */
+export type Ink = "dark" | "light";
+
+/** A section's background. The first three are the starting styles; the rest admins design. */
+export type Background =
+  | { kind: "plain" | "tint" | "dark" }
+  | { kind: "color"; color: ColorRef; ink: Ink }
+  | { kind: "gradient"; from: ColorRef; to: ColorRef; angle: number; ink: Ink }
+  | { kind: "image"; imageKey: string | null; overlay: ColorRef; overlayOpacity: number; fixed: boolean; ink: Ink };
+export type BackgroundKind = Background["kind"];
+
+export const BACKGROUND_KINDS: { value: BackgroundKind; label: string }[] = [
   { value: "plain", label: "Plain" },
   { value: "tint", label: "Tinted" },
   { value: "dark", label: "Dark" },
+  { value: "color", label: "Color" },
+  { value: "gradient", label: "Gradient" },
+  { value: "image", label: "Photo" },
+];
+
+/** How a section or element comes into view as visitors scroll to it. */
+export const EFFECTS = [
+  { value: "none", label: "None" },
+  { value: "fade", label: "Fade in" },
+  { value: "rise", label: "Rise up" },
+  { value: "zoom", label: "Grow in" },
+  { value: "slide-left", label: "Slide in from the left" },
+  { value: "slide-right", label: "Slide in from the right" },
 ] as const;
-export type Background = (typeof BACKGROUNDS)[number]["value"];
+export type Effect = (typeof EFFECTS)[number]["value"];
 
 export type SiteButton = { label: string; href: string; style: "primary" | "secondary" };
 
-export type Section = { id: string; background: Background } & (
+/** The screens a free-layout section is laid out for, and the width each layout is drawn at. */
+export const DEVICES = [
+  { key: "desktop", label: "Desktop", width: 1000 },
+  { key: "tablet", label: "Tablet", width: 768 },
+  { key: "mobile", label: "Phone", width: 375 },
+] as const;
+export type Device = (typeof DEVICES)[number]["key"];
+export const DESIGN_WIDTH: Record<Device, number> = { desktop: 1000, tablet: 768, mobile: 375 };
+
+/** Where an element sits, in pixels of its layout's width (DESIGN_WIDTH). */
+export type Box = { x: number; y: number; w: number; h: number };
+
+type ElementBase = {
+  id: string;
+  /** The desktop layout, and the tablet and phone layouts once they're arranged by hand. */
+  at: { desktop: Box; tablet: Box | null; mobile: Box | null };
+  hide: Record<Device, boolean>;
+  effect: Effect;
+  /** 0 to 100. */
+  opacity: number;
+  /** Degrees, -180 to 180. */
+  rotate: number;
+  shadow: boolean;
+  /** Where clicking it goes, or "" for nowhere. Buttons use their own `href`. */
+  link: string;
+};
+
+/** A font for a text box or button: the theme's heading or body font, or one of its own. */
+export type FontChoice = "heading" | "body" | FontKey;
+
+export type TextElement = ElementBase & {
+  kind: "text";
+  doc: RichDoc | null;
+  font: FontChoice;
+  /** Font size in pixels on desktop; tablets scale it with the layout. */
+  size: number;
+  /** Font size on phones, or null to work it out from `size`. */
+  sizeMobile: number | null;
+  weight: number;
+  lineHeight: number;
+  /** Letter spacing in hundredths of the font size. */
+  letterSpacing: number;
+  color: ColorRef;
+  fill: ColorRef | null;
+  padding: number;
+  radius: number;
+};
+export type ImageElement = ElementBase & {
+  kind: "image";
+  imageKey: string | null;
+  alt: string;
+  fit: "cover" | "contain";
+  radius: number;
+  border: ColorRef | null;
+  borderWidth: number;
+};
+export type ButtonElement = ElementBase & {
+  kind: "button";
+  label: string;
+  href: string;
+  variant: "filled" | "outline" | "text";
+  color: ColorRef;
+  textColor: ColorRef;
+  font: FontChoice;
+  size: number;
+  /** Corner radius in pixels, or null for the theme's. */
+  radius: number | null;
+};
+export type ShapeElement = ElementBase & {
+  kind: "shape";
+  shape: "rect" | "ellipse" | "line";
+  fill: ColorRef | null;
+  /** A second color makes the fill a gradient. */
+  fillTo: ColorRef | null;
+  stroke: ColorRef | null;
+  strokeWidth: number;
+  radius: number;
+};
+export type CanvasElement = TextElement | ImageElement | ButtonElement | ShapeElement;
+export type ElementKind = CanvasElement["kind"];
+
+type CanvasFields = {
+  type: "canvas";
+  /** The section's height on each screen, in pixels of that layout's width. */
+  height: { desktop: number; tablet: number | null; mobile: number | null };
+  /**
+   * Whether tablets and phones have layouts of their own. Without one, tablets show the desktop
+   * layout scaled to fit, and phones show the elements one under another, top to bottom.
+   */
+  custom: { tablet: boolean; mobile: boolean };
+  elements: CanvasElement[];
+};
+
+export type Section = { id: string; background: Background; effect: Effect } & (
   | { type: "event" }
   | { type: "text"; doc: RichDoc | null }
   | { type: "image"; imageKey: string | null; alt: string; caption: string; size: "medium" | "full" }
   | { type: "imageText"; imageKey: string | null; alt: string; doc: RichDoc | null; imageSide: "left" | "right" }
   | { type: "columns"; columns: (RichDoc | null)[] }
   | { type: "buttons"; buttons: SiteButton[]; align: "left" | "center" }
+  | CanvasFields
 );
+export type CanvasSection = Extract<Section, { type: "canvas" }>;
 
 export type PageMeta = { title: string; slug: string; menuLabel: string; inMenu: boolean; published: boolean };
 
 export const SECTIONS_MAX = 60;
+export const ELEMENTS_MAX = 80;
 export const TITLE_MAX = 120;
 export const MENU_LABEL_MAX = 40;
 export const BUTTONS_MAX = 4;
+export const CANVAS_HEIGHT_MAX = 4000;
 
 /** Addresses the app already uses, which a page can't take. */
 export const RESERVED_SLUGS = new Set([
   "home", "admin", "members", "members-only", "account", "sign-in", "sign-out", "tickets", "faq",
-  "privacy", "conduct", "media", "auth", "api", "assets", "favicon.ico",
+  "privacy", "conduct", "media", "auth", "api", "assets", "favicon.ico", "liminal", "policies", "upload",
   // The console's address for a page not yet saved: /admin/website/new.
   "new",
 ]);
@@ -67,9 +190,23 @@ export function slugFromTitle(title: string) {
   );
 }
 
-/** A new section, empty, ready for the editor. */
+/** A short random id for a new section or element. */
+export function newId() {
+  return crypto.randomUUID().slice(0, 12);
+}
+
+const doc = (...paragraphs: { text: string; heading?: 2 | 3 }[]): RichDoc => ({
+  type: "doc",
+  content: paragraphs.map((p) =>
+    p.heading
+      ? { type: "heading", attrs: { level: p.heading, textAlign: "left" }, content: [{ type: "text", text: p.text }] }
+      : { type: "paragraph", content: [{ type: "text", text: p.text }] },
+  ),
+} as RichDoc);
+
+/** A new section, ready for the editor. A free layout starts with a heading and a line of text. */
 export function newSection(type: SectionType, id: string): Section {
-  const base = { id, background: "plain" as Background };
+  const base = { id, background: { kind: "plain" } as Background, effect: "none" as Effect };
   switch (type) {
     case "event":
       return { ...base, type };
@@ -83,88 +220,234 @@ export function newSection(type: SectionType, id: string): Section {
       return { ...base, type, columns: [null, null] };
     case "buttons":
       return { ...base, type, buttons: [{ label: "", href: "", style: "primary" }], align: "left" };
+    case "canvas":
+      return {
+        ...base,
+        type,
+        height: { desktop: 420, tablet: null, mobile: null },
+        custom: { tablet: false, mobile: false },
+        elements: [
+          { ...(newElement("text", newId(), { x: 80, y: 80, w: 840, h: 80 }) as TextElement), doc: doc({ text: "Your headline", heading: 2 }), size: 44, font: "heading" },
+          { ...(newElement("text", newId(), { x: 80, y: 190, w: 560, h: 60 }) as TextElement), doc: doc({ text: "Double-click to write. Drag to move." }) },
+        ],
+      };
   }
 }
 
-/** Cleans sections read back from the database, dropping anything malformed. */
-export function cleanStoredSections(value: unknown): Section[] {
-  if (!Array.isArray(value)) return [];
-  const sections: Section[] = [];
-  for (const raw of value.slice(0, SECTIONS_MAX)) {
-    const s = raw as Record<string, unknown>;
-    if (!s || typeof s.id !== "string" || !ID.test(s.id)) continue;
-    const get = (name: string) => s[name];
-    const section = buildSection(String(s.type), s.id, {
-      get: (name) => get(name),
-      getAll: (name) => (Array.isArray(get(name)) ? (get(name) as unknown[]) : []),
-      doc: (value) => readRichTextValue(value),
-    });
-    if (section) sections.push(section);
+const NO_HIDE: Record<Device, boolean> = { desktop: false, tablet: false, mobile: false };
+
+/** A new element at `box` on the desktop layout. */
+export function newElement(kind: ElementKind, id: string, box: Box): CanvasElement {
+  const base = { id, at: { desktop: box, tablet: null, mobile: null }, hide: { ...NO_HIDE }, effect: "none" as Effect, opacity: 100, rotate: 0, shadow: false, link: "" };
+  switch (kind) {
+    case "text":
+      return {
+        ...base, kind, doc: null, font: "body", size: 18, sizeMobile: null, weight: 400, lineHeight: 1.4,
+        letterSpacing: 0, color: "theme:deep", fill: null, padding: 0, radius: 0,
+      };
+    case "image":
+      return { ...base, kind, imageKey: null, alt: "", fit: "cover", radius: 0, border: null, borderWidth: 0 };
+    case "button":
+      return { ...base, kind, label: "Register", href: "/tickets", variant: "filled", color: "theme:main", textColor: "theme:white", font: "body", size: 17, radius: null };
+    case "shape":
+      return { ...base, kind, shape: "rect", fill: "theme:soft", fillTo: null, stroke: null, strokeWidth: 0, radius: 0 };
   }
-  return sections;
 }
 
-function readRichTextValue(value: unknown): RichDoc | null {
-  if (value && typeof value === "object") return readRichText(JSON.stringify(value));
-  return null;
-}
-
-type Source = {
-  get(name: string): unknown;
-  getAll(name: string): unknown[];
-  doc(value: unknown): RichDoc | null;
-};
+// ---------------------------------------------------------------------------------------------
+// Cleaning what's stored or posted. Anything unexpected is dropped or set back to a default.
 
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const pick = <T extends string>(value: unknown, options: readonly T[], fallback: T): T =>
   options.includes(value as T) ? (value as T) : fallback;
+const num = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
+};
+const bool = (value: unknown) => value === true;
 const imageKey = (value: unknown) => (typeof value === "string" && MEDIA_KEY.test(value) ? value : null);
+const color = (value: unknown, fallback: ColorRef) => cleanColor(value, fallback) ?? fallback;
+const optionalColor = (value: unknown) => (value === null || value === "" ? null : cleanColor(value, null));
+const obj = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+const docOf = (value: unknown): RichDoc | null => (value && typeof value === "object" ? cleanRichText(value) : null);
+const FONT_CHOICES = ["heading", "body", ...FONTS.map((f) => f.key)] as readonly FontChoice[];
+const EFFECT_VALUES = EFFECTS.map((e) => e.value);
 
-function buildSection(type: string, id: string, src: Source): Section | null {
-  const background = pick(src.get("background"), ["plain", "tint", "dark"] as const, "plain");
-  const base = { id, background };
-  switch (type) {
-    case "event":
-      return { ...base, type };
+export function cleanBackground(value: unknown): Background {
+  // Pages saved before designed backgrounds stored one of the starting styles by name.
+  if (typeof value === "string") return { kind: pick(value, ["plain", "tint", "dark"] as const, "plain") };
+  const v = obj(value);
+  const ink = pick(v.ink, ["dark", "light"] as const, "dark");
+  switch (v.kind) {
+    case "color":
+      return { kind: "color", color: color(v.color, "theme:soft"), ink };
+    case "gradient":
+      return { kind: "gradient", from: color(v.from, "theme:deep"), to: color(v.to, "theme:main"), angle: num(v.angle, 0, 360, 180), ink };
+    case "image":
+      return {
+        kind: "image",
+        imageKey: imageKey(v.imageKey),
+        overlay: color(v.overlay, "theme:night"),
+        overlayOpacity: num(v.overlayOpacity, 0, 90, 30),
+        fixed: bool(v.fixed),
+        ink,
+      };
+    default:
+      return { kind: pick(v.kind, ["plain", "tint", "dark"] as const, "plain") };
+  }
+}
+
+function cleanBox(value: unknown, device: Device): Box | null {
+  const v = obj(value);
+  if (!Object.keys(v).length) return null;
+  const width = DESIGN_WIDTH[device];
+  const w = num(v.w, 4, width * 2, 200);
+  return {
+    x: num(v.x, -width, width * 2, 0),
+    y: num(v.y, -2000, CANVAS_HEIGHT_MAX, 0),
+    w,
+    h: num(v.h, 1, CANVAS_HEIGHT_MAX, 40),
+  };
+}
+
+/** Only page links, https:// and mailto: addresses can be links, as in rich text. */
+const link = (value: unknown) => safeHref(str(value, 2000)) ?? "";
+
+function cleanElement(value: unknown): CanvasElement | null {
+  const v = obj(value);
+  if (typeof v.id !== "string" || !ID.test(v.id)) return null;
+  const at = obj(v.at);
+  const desktop = cleanBox(at.desktop, "desktop");
+  if (!desktop) return null;
+  const hide = obj(v.hide);
+  const base = {
+    id: v.id,
+    at: { desktop, tablet: cleanBox(at.tablet, "tablet"), mobile: cleanBox(at.mobile, "mobile") },
+    hide: { desktop: bool(hide.desktop), tablet: bool(hide.tablet), mobile: bool(hide.mobile) },
+    effect: pick(v.effect, EFFECT_VALUES, "none"),
+    opacity: num(v.opacity, 0, 100, 100),
+    rotate: num(v.rotate, -180, 180, 0),
+    shadow: bool(v.shadow),
+    link: link(v.link),
+  };
+  switch (v.kind) {
     case "text":
-      return { ...base, type, doc: src.doc(src.get("doc")) };
+      return {
+        ...base,
+        kind: "text",
+        doc: docOf(v.doc),
+        font: pick(v.font, FONT_CHOICES, "body"),
+        size: num(v.size, 8, 200, 18),
+        sizeMobile: v.sizeMobile === null || v.sizeMobile === undefined ? null : num(v.sizeMobile, 8, 120, 18),
+        weight: num(v.weight, 100, 900, 400),
+        lineHeight: num(v.lineHeight, 0.8, 3, 1.4),
+        letterSpacing: num(v.letterSpacing, -10, 50, 0),
+        color: color(v.color, "theme:deep"),
+        fill: optionalColor(v.fill),
+        padding: num(v.padding, 0, 120, 0),
+        radius: num(v.radius, 0, 500, 0),
+      };
     case "image":
       return {
         ...base,
-        type,
-        imageKey: imageKey(src.get("imageKey")),
-        alt: str(src.get("alt"), 300),
-        caption: str(src.get("caption"), 300),
-        size: pick(src.get("size"), ["medium", "full"] as const, "medium"),
+        kind: "image",
+        imageKey: imageKey(v.imageKey),
+        alt: str(v.alt, 300),
+        fit: pick(v.fit, ["cover", "contain"] as const, "cover"),
+        radius: num(v.radius, 0, 1000, 0),
+        border: optionalColor(v.border),
+        borderWidth: num(v.borderWidth, 0, 40, 0),
+      };
+    case "button":
+      return {
+        ...base,
+        kind: "button",
+        label: str(v.label, 60),
+        href: link(v.href),
+        variant: pick(v.variant, ["filled", "outline", "text"] as const, "filled"),
+        color: color(v.color, "theme:main"),
+        textColor: color(v.textColor, "theme:white"),
+        font: pick(v.font, FONT_CHOICES, "body"),
+        size: num(v.size, 10, 60, 17),
+        radius: v.radius === null || v.radius === undefined ? null : num(v.radius, 0, 999, 0),
+      };
+    case "shape":
+      return {
+        ...base,
+        kind: "shape",
+        shape: pick(v.shape, ["rect", "ellipse", "line"] as const, "rect"),
+        fill: optionalColor(v.fill),
+        fillTo: optionalColor(v.fillTo),
+        stroke: optionalColor(v.stroke),
+        strokeWidth: num(v.strokeWidth, 0, 40, 0),
+        radius: num(v.radius, 0, 1000, 0),
+      };
+    default:
+      return null;
+  }
+}
+
+/** Rebuilds one section, or null when it isn't one the site knows. */
+function cleanSection(value: unknown): Section | null {
+  const s = obj(value);
+  if (typeof s.id !== "string" || !ID.test(s.id)) return null;
+  const base = { id: s.id, background: cleanBackground(s.background), effect: pick(s.effect, EFFECT_VALUES, "none") };
+  switch (s.type) {
+    case "event":
+      return { ...base, type: "event" };
+    case "text":
+      return { ...base, type: "text", doc: docOf(s.doc) };
+    case "image":
+      return {
+        ...base,
+        type: "image",
+        imageKey: imageKey(s.imageKey),
+        alt: str(s.alt, 300),
+        caption: str(s.caption, 300),
+        size: pick(s.size, ["medium", "full"] as const, "medium"),
       };
     case "imageText":
       return {
         ...base,
-        type,
-        imageKey: imageKey(src.get("imageKey")),
-        alt: str(src.get("alt"), 300),
-        doc: src.doc(src.get("doc")),
-        imageSide: pick(src.get("imageSide"), ["left", "right"] as const, "left"),
+        type: "imageText",
+        imageKey: imageKey(s.imageKey),
+        alt: str(s.alt, 300),
+        doc: docOf(s.doc),
+        imageSide: pick(s.imageSide, ["left", "right"] as const, "left"),
       };
     case "columns": {
-      const columns = src.getAll("columns").slice(0, 3).map((c) => src.doc(c));
+      const columns = (Array.isArray(s.columns) ? s.columns : []).slice(0, 3).map(docOf);
       while (columns.length < 2) columns.push(null);
-      return { ...base, type, columns };
+      return { ...base, type: "columns", columns };
     }
     case "buttons": {
-      const raw = src.getAll("buttons").slice(0, BUTTONS_MAX) as Record<string, unknown>[];
+      const raw = (Array.isArray(s.buttons) ? s.buttons : []).slice(0, BUTTONS_MAX).map(obj);
       const buttons = raw
-        .map((b) => ({
-          label: str(b?.label, 60),
-          href: safeHref(str(b?.href, 2000)) ?? "",
-          style: pick(b?.style, ["primary", "secondary"] as const, "primary"),
-        }))
+        .map((b) => ({ label: str(b.label, 60), href: link(b.href), style: pick(b.style, ["primary", "secondary"] as const, "primary") }))
         .filter((b) => b.label && b.href);
-      return { ...base, type, buttons, align: pick(src.get("align"), ["left", "center"] as const, "left") };
+      return { ...base, type: "buttons", buttons, align: pick(s.align, ["left", "center"] as const, "left") };
+    }
+    case "canvas": {
+      const height = obj(s.height);
+      const custom = obj(s.custom);
+      const optionalHeight = (value: unknown) => (value === null || value === undefined ? null : num(value, 40, CANVAS_HEIGHT_MAX, 400));
+      return {
+        ...base,
+        type: "canvas",
+        height: { desktop: num(height.desktop, 40, CANVAS_HEIGHT_MAX, 400), tablet: optionalHeight(height.tablet), mobile: optionalHeight(height.mobile) },
+        custom: { tablet: bool(custom.tablet), mobile: bool(custom.mobile) },
+        elements: (Array.isArray(s.elements) ? s.elements : []).slice(0, ELEMENTS_MAX).map(cleanElement).filter((e) => e !== null),
+      };
     }
     default:
       return null;
   }
+}
+
+/** Cleans sections read back from the database or posted from the editor, dropping anything malformed. */
+export function cleanStoredSections(value: unknown): Section[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, SECTIONS_MAX).map(cleanSection).filter((s) => s !== null);
 }
 
 export type PageErrors = Partial<Record<"title" | "slug" | "menuLabel" | "sections", string>> & {
@@ -172,61 +455,66 @@ export type PageErrors = Partial<Record<"title" | "slug" | "menuLabel" | "sectio
   section?: Record<string, string>;
 };
 
+/** A page's settings as posted, cleaned without checking them, for a draft. */
+export function cleanMeta(value: unknown, isHome: boolean): PageMeta {
+  const m = obj(value);
+  return {
+    title: str(m.title, TITLE_MAX),
+    slug: isHome ? "home" : str(m.slug, 60).toLowerCase(),
+    menuLabel: str(m.menuLabel, MENU_LABEL_MAX),
+    inMenu: isHome ? false : bool(m.inMenu),
+    published: isHome ? true : bool(m.published),
+  };
+}
+
+/** The editor's `page` field: its settings and sections. Null when it can't be read. */
+export function parsePagePost(value: unknown): { meta: unknown; sections: unknown } | null {
+  try {
+    const parsed = JSON.parse(String(value ?? ""));
+    return parsed && typeof parsed === "object" ? { meta: parsed.meta, sections: parsed.sections } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Reads a page posted from the editor. `isHome` keeps the front page's address and keeps it
- * published. Returns the page, or what was posted with the problems to fix.
+ * Reads a page posted from the editor to publish it. `isHome` keeps the front page's address and
+ * keeps it published. Returns the page, or the problems to fix.
  */
 export function readPageForm(
-  form: { get(name: string): unknown; getAll(name: string): unknown[] },
+  form: { get(name: string): unknown },
   isHome: boolean,
 ): { ok: true; meta: PageMeta; sections: Section[] } | { ok: false; errors: PageErrors } {
+  const posted = parsePagePost(form.get("page"));
+  if (!posted) return { ok: false, errors: { sections: "The page couldn't be read. Reload it and try again." } };
   const errors: PageErrors = {};
-  const title = str(form.get("title"), 1000);
+  const m = obj(posted.meta);
+  const title = str(m.title, 1000);
   if (!title) errors.title = "Give the page a title.";
   else if ([...title].length > TITLE_MAX) errors.title = `Keep the title to ${TITLE_MAX} characters.`;
-  const slug = isHome ? "home" : str(form.get("slug"), 100).toLowerCase();
+  const slug = isHome ? "home" : str(m.slug, 100).toLowerCase();
   if (!isHome) {
     if (!SLUG.test(slug)) errors.slug = "Use lowercase letters, numbers and dashes, such as our-history.";
     else if (RESERVED_SLUGS.has(slug)) errors.slug = "Another part of the site uses that address. Choose another.";
   }
-  const menuLabel = str(form.get("menuLabel"), 1000);
+  const menuLabel = str(m.menuLabel, 1000);
   if ([...menuLabel].length > MENU_LABEL_MAX) errors.menuLabel = `Keep the menu name to ${MENU_LABEL_MAX} characters.`;
 
-  let order: { id: string; type: string }[] = [];
-  try {
-    const parsed = JSON.parse(String(form.get("sections") ?? "[]"));
-    if (Array.isArray(parsed)) order = parsed.filter((s) => s && typeof s.id === "string" && ID.test(s.id) && typeof s.type === "string");
-  } catch {
-    errors.sections = "The page couldn't be read. Reload it and try again.";
-  }
-  if (order.length > SECTIONS_MAX) errors.sections = `Keep the page to ${SECTIONS_MAX} sections.`;
-
-  const sections: Section[] = [];
-  for (const { id, type } of order.slice(0, SECTIONS_MAX)) {
-    const field = (name: string) => form.get(`${name}:${id}`);
-    const all = (name: string) => form.getAll(`${name}:${id}`);
-    const section = buildSection(type, id, {
-      get: field,
-      getAll: (name) => {
-        if (name === "columns") return all("column");
-        if (name === "buttons") {
-          const labels = all("btnLabel");
-          const hrefs = all("btnHref");
-          const styles = all("btnStyle");
-          return labels.map((label, i) => ({ label, href: hrefs[i], style: styles[i] }));
-        }
-        return all(name);
-      },
-      doc: (value) => readRichText(value),
-    });
-    if (!section) continue;
-    if (section.type === "buttons") {
-      const labels = all("btnLabel").map((v) => str(v, 60));
-      const hrefs = all("btnHref").map((v) => str(v, 2000));
-      const bad = labels.findIndex((label, i) => (label || hrefs[i]) && (!label || !safeHref(hrefs[i])));
-      if (bad >= 0) (errors.section ??= {})[id] = "Each button needs a label and a link starting with https://, mailto: or /.";
+  const raw = Array.isArray(posted.sections) ? posted.sections : [];
+  if (raw.length > SECTIONS_MAX) errors.sections = `Keep the page to ${SECTIONS_MAX} sections.`;
+  // A button with a label but no safe link would vanish on save, so it's pointed out instead.
+  for (const s of raw.slice(0, SECTIONS_MAX).map(obj)) {
+    if (typeof s.id !== "string") continue;
+    const badButton = (label: unknown, href: unknown) => (str(label, 60) || str(href, 2000)) && (!str(label, 60) || !safeHref(str(href, 2000)));
+    if (s.type === "buttons" && (Array.isArray(s.buttons) ? s.buttons : []).map(obj).some((b) => badButton(b.label, b.href))) {
+      (errors.section ??= {})[s.id] = "Each button needs a label and a link starting with https://, mailto: or /.";
     }
-    sections.push(section);
+    if (s.type === "canvas" && (Array.isArray(s.elements) ? s.elements : []).map(obj).some((e) => e.kind === "button" && badButton(e.label, e.href))) {
+      (errors.section ??= {})[s.id] = "Each button needs a label and a link starting with https://, mailto: or /.";
+    }
+    if (s.type === "canvas" && Array.isArray(s.elements) && s.elements.length > ELEMENTS_MAX) {
+      (errors.section ??= {})[s.id] = `Keep a free layout section to ${ELEMENTS_MAX} elements.`;
+    }
   }
 
   if (Object.keys(errors).length) return { ok: false, errors };
@@ -236,10 +524,10 @@ export function readPageForm(
       title,
       slug,
       menuLabel,
-      inMenu: isHome ? false : form.get("inMenu") === "on",
-      published: isHome ? true : form.get("published") === "on",
+      inMenu: isHome ? false : bool(m.inMenu),
+      published: isHome ? true : bool(m.published),
     },
-    sections,
+    sections: cleanStoredSections(raw),
   };
 }
 

@@ -72,7 +72,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         </span>
       </div>
       {saved && !actionData && (
-        <div role="status" className="mb-6 rounded-lg border border-[#8CC7D3] bg-[#E6F5F6] p-4 text-[#15383F]">
+        <div role="status" className="mb-6 rounded-lg border border-brand-8cc7d3 bg-brand-e6f5f6 p-4 text-brand-15383f">
           <p className="font-semibold">
             {saved === "published" ? "Saved, and on the calendar." : "Saved as a draft. Only you can see it."}
             {repeats > 0 && ` We also made ${repeats === 1 ? "a session" : `${repeats} sessions`} for the other ${repeats === 1 ? "date" : "dates"}, listed below.`}
@@ -81,14 +81,14 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         </div>
       )}
       {ended !== null && (
-        <div role="status" className="mb-6 rounded-lg border border-[#8CC7D3] bg-[#E6F5F6] p-4 text-[#15383F]">
+        <div role="status" className="mb-6 rounded-lg border border-brand-8cc7d3 bg-brand-e6f5f6 p-4 text-brand-15383f">
           <p className="font-semibold">
             The series is ended. {ended === 0 ? "No later dates needed removing." : `We removed ${ended === 1 ? "1 later date" : `${ended} later dates`}.`}
           </p>
         </div>
       )}
       {(otherDates.length > 0 || openEnded) && (
-        <section aria-labelledby="other-dates" className="mb-6 rounded-lg border border-[#C9DADC] bg-white p-4 dark:border-[#24363B] dark:bg-[#12201F]">
+        <section aria-labelledby="other-dates" className="mb-6 rounded-lg border border-brand-c9dadc bg-white p-4 dark:border-brand-24363b dark:bg-brand-12201f">
           <h2 id="other-dates" className="font-semibold">Other dates of this session</h2>
           <p className="text-sm">
             Each date is its own session. Changes here apply to this date only.

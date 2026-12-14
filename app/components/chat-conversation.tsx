@@ -52,9 +52,9 @@ export function ChatConversation({ chatKey, path, name, header, messages, more, 
   }, [version]);
 
   return (
-    <section aria-labelledby="chat-with" className="flex h-[calc(100dvh-20rem)] min-h-96 flex-col overflow-hidden rounded-lg border border-[#C9DADC] bg-white md:h-[calc(100dvh-7rem)] dark:border-[#24363B] dark:bg-[#12201F]">
-      <header className="flex items-center gap-3 border-b border-[#C9DADC] p-4 dark:border-[#24363B]">
-        <Link to="/members/chats" className="rounded px-2 py-1 font-semibold hover:bg-[#15383F]/10 dark:hover:bg-white/10">
+    <section aria-labelledby="chat-with" className="flex h-[calc(100dvh-20rem)] min-h-96 flex-col overflow-hidden rounded-lg border border-brand-c9dadc bg-white md:h-[calc(100dvh-7rem)] dark:border-brand-24363b dark:bg-brand-12201f">
+      <header className="flex items-center gap-3 border-b border-brand-c9dadc p-4 dark:border-brand-24363b">
+        <Link to="/members/chats" className="rounded px-2 py-1 font-semibold hover:bg-brand-15383f/10 dark:hover:bg-white/10">
           <span aria-hidden="true">←</span><span className="sr-only">All chats</span>
         </Link>
         {header}
@@ -94,7 +94,7 @@ export function ChatConversation({ chatKey, path, name, header, messages, more, 
                   {message.body && (
                     <div
                       className={`w-fit rounded-2xl px-4 py-2 [overflow-wrap:anywhere] ${
-                        message.mine ? "ml-auto bg-[#15383F] text-[#F3E6D7] dark:bg-[#2A5F6C]" : "bg-[#E1EEF0] dark:bg-[#1C3238]"
+                        message.mine ? "ml-auto bg-brand-15383f text-warm-f3e6d7 dark:bg-brand-2a5f6c" : "bg-brand-e1eef0 dark:bg-brand-1c3238"
                       }`}
                     >
                       <SocialText body={message.body} doc={message.doc} />
@@ -122,7 +122,7 @@ export function ChatConversation({ chatKey, path, name, header, messages, more, 
         </ol>
       </div>
 
-      <footer className="border-t border-[#C9DADC] p-4 dark:border-[#24363B]">
+      <footer className="border-t border-brand-c9dadc p-4 dark:border-brand-24363b">
         {earlier ? (
           <Link to={path} className="underline">Back to the latest messages</Link>
         ) : (

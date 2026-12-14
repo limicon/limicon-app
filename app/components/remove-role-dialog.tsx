@@ -44,7 +44,7 @@ export function RemoveRoleDialog({
     <dialog
       ref={dialog}
       aria-labelledby={`${id}-title`}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       onCancel={(event) => {
         event.preventDefault();
         onClose();

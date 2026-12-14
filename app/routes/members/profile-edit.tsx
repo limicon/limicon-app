@@ -303,7 +303,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
           {projects.map((project, i) => {
             const error = errors[`project-${i}`];
             return (
-              <div key={project.key} className="grid gap-3 border-t border-[#C9DADC] pt-4 first:border-t-0 first:pt-0 dark:border-[#24363B]">
+              <div key={project.key} className="grid gap-3 border-t border-brand-c9dadc pt-4 first:border-t-0 first:pt-0 dark:border-brand-24363b">
                 <div>
                   <label htmlFor={`project-${i}-keywords`} className={label}>Project {i + 1}: a few keywords</label>
                   <p id={`project-${i}-help`} className={help}>Separate them with commas, such as "community garden, food sovereignty".</p>

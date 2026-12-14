@@ -162,7 +162,7 @@ export default function AdminCustomFormEdit({ loaderData, actionData }: Route.Co
             + Add a section
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+        <div className="flex flex-wrap items-center gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save form"}</button>
           <Link to="/admin/forms" className={`${secondaryButton} py-2`}>Cancel</Link>
           {form.responses === 0 && (

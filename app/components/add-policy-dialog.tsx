@@ -38,7 +38,7 @@ export function AddPolicyDialog() {
       <dialog
         ref={dialog}
         aria-labelledby={`${id}-heading`}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       >
         <h2 id={`${id}-heading`} className="text-xl font-semibold">Add New Policy</h2>
         <p className="mt-1 text-sm">When you save, it's public straight away, with a link in the site map at the bottom of the website.</p>

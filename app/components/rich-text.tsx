@@ -62,6 +62,7 @@ function render(node: RichNode, key: number, text: { mentions: Mention[]; inheri
         else if (mark.type === "italic") out = <em>{out}</em>;
         else if (mark.type === "underline") out = <u>{out}</u>;
         else if (mark.type === "strike") out = <s>{out}</s>;
+        else if (mark.type === "textStyle") out = <span style={{ color: mark.attrs.color, backgroundColor: mark.attrs.backgroundColor }}>{out}</span>;
         else if (mark.type === "link") {
           const external = /^https?:/i.test(mark.attrs.href);
           out = (

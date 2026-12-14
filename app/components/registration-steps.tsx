@@ -16,7 +16,7 @@ const STEPS = [
 export type StepId = (typeof STEPS)[number]["id"];
 
 const price = (cents: number) => (cents === 0 ? "Free" : formatDollars(cents));
-const primary = "rounded bg-[#1F5F68] px-4 py-2 font-medium text-white disabled:opacity-60";
+const primary = "rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white disabled:opacity-60";
 const problem = "rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]";
 const note = "rounded border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]";
 
@@ -44,7 +44,7 @@ export function RegistrationProgressBar({ current, reached, comp = false }: { cu
             </>
           );
           return (
-            <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "border-b-2 border-[#1F5F68] pb-1 font-semibold dark:border-[#8CC7D3]" : "pb-1"}>
+            <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "border-b-2 border-brand-1f5f68 pb-1 font-semibold dark:border-brand-8cc7d3" : "pb-1"}>
               {opens ? <Link to={`/tickets?step=${step.id}`} className="underline">{text}</Link> : text}
             </li>
           );
@@ -80,7 +80,7 @@ export function TicketChoices({ tiers, chosen, error }: { tiers: Tier[]; chosen:
           {tiers.map((tier) => (
             <label
               key={tier.id}
-              className="flex cursor-pointer items-center gap-3 rounded-lg border border-[#C9DADC] p-4 has-[:checked]:border-[#1F5F68] has-[:checked]:ring-2 has-[:checked]:ring-[#1F5F68] dark:border-[#24363B]"
+              className="flex cursor-pointer items-center gap-3 rounded-lg border border-brand-c9dadc p-4 has-[:checked]:border-brand-1f5f68 has-[:checked]:ring-2 has-[:checked]:ring-brand-1f5f68 dark:border-brand-24363b"
             >
               <input type="radio" name="tierId" value={tier.id} defaultChecked={tier.id === chosen} required className="size-4" />
               <span className="flex-1 font-medium">{tier.name}</span>
@@ -144,7 +144,7 @@ export function Payment({
         <p className="mt-4">Your answers are saved. Tickets aren't priced yet. Once they are, come back here to choose one and pay.</p>
       ) : (
         <>
-          <div className="mt-4 flex max-w-md items-center justify-between gap-3 rounded-lg border border-[#C9DADC] p-4 dark:border-[#24363B]">
+          <div className="mt-4 flex max-w-md items-center justify-between gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b">
             <span>
               <span className="block font-medium">{tier.name} ticket</span>
               <Link to="/tickets?step=contact#ticket" className="text-sm underline">Change your ticket</Link>
@@ -179,11 +179,11 @@ export function Payment({
                     spellCheck={false}
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
-                    className="w-full min-w-0 rounded border border-[#9DB5B9] bg-white px-3 py-2 uppercase aria-[invalid=true]:border-[#B3261E] dark:border-[#3A5359] dark:bg-[#0F1C1E]"
+                    className="w-full min-w-0 rounded border border-brand-9db5b9 bg-white px-3 py-2 uppercase aria-[invalid=true]:border-[#B3261E] dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
                     {...(couponError ? { "aria-invalid": true, "aria-describedby": "coupon-error" } : {})}
                   />
                   {/* First in the form, so pressing Enter in the box applies the code rather than checking out. */}
-                  <button type="submit" name="intent" value="coupon" disabled={busy} className="rounded border border-[#1F5F68] px-4 py-2 font-medium disabled:opacity-60 dark:border-[#8CC7D3]">
+                  <button type="submit" name="intent" value="coupon" disabled={busy} className="rounded border border-brand-1f5f68 px-4 py-2 font-medium disabled:opacity-60 dark:border-brand-8cc7d3">
                     Apply
                   </button>
                 </div>

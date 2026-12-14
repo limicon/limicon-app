@@ -124,7 +124,7 @@ export function WelcomeTour({ start = 0, onStop, onEnd }: { start?: number; onSt
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-text`}
       onClose={onEnd}
-      className="m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm opacity-80">{at + 1} of {TOUR_STOPS.length}</p>
@@ -136,7 +136,7 @@ export function WelcomeTour({ start = 0, onStop, onEnd }: { start?: number; onSt
       <div id={`${id}-text`} className="mt-3 grid gap-4 sm:min-h-56 sm:content-start">
         <p>{stop.text}</p>
         {stop.later && (
-          <div className="rounded-lg border border-[#C9DADC] bg-[#F4F7F7] p-4 dark:border-[#24363B] dark:bg-[#0B1417]">
+          <div className="rounded-lg border border-brand-c9dadc bg-brand-f4f7f7 p-4 dark:border-brand-24363b dark:bg-brand-0b1417">
             <p className="text-sm font-semibold">Shows up later</p>
             {stop.picture && <div aria-hidden="true" className="mt-2 flex flex-wrap items-center gap-2">{stop.picture}</div>}
             <p className="mt-2">{stop.later}</p>

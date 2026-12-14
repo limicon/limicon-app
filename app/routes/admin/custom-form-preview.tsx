@@ -37,7 +37,7 @@ export default function AdminCustomFormPreview({ loaderData }: Route.ComponentPr
           <ShareFormButton title={title} path={customFormPath(slug)} />
         </div>
       </div>
-      <p className="mt-3 max-w-[68ch] rounded bg-[#E3EEF0] px-4 py-3 text-sm font-medium dark:bg-[#24363B]">
+      <p className="mt-3 max-w-[68ch] rounded bg-brand-e3eef0 px-4 py-3 text-sm font-medium dark:bg-brand-24363b">
         A preview of what members see. Try any answer: nothing is sent or saved.
       </p>
       <form className="mt-6 grid max-w-3xl gap-6" noValidate onSubmit={(event) => event.preventDefault()}>

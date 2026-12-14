@@ -164,6 +164,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.member_forms (id, texts) values ('harvest', '{"takeaway": "What stays with you?"}') on conflict (id) do nothing`;
       const [customForm] = await tx<{ id: string }[]>`insert into public.custom_forms (slug, title) values ('rls-test-form', 'RLS test form') returning id`;
       await tx`insert into public.custom_form_responses (form_id, profile_id) values (${customForm!.id}, ${user!.id})`;
+      await tx`insert into public.site_page_drafts (page_id, draft) select id, '{}' from public.site_pages where slug = 'home'`;
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`
@@ -205,7 +206,8 @@ describe("row-level security backstop", () => {
         }
       }
     });
-  });
+    // Several hundred round trips, one set per table, so it outgrows the default 5 seconds.
+  }, 30_000);
 });
 
 describe("new accounts", () => {

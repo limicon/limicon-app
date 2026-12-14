@@ -29,7 +29,7 @@ export function ChatDialog({ open, onClose, title, closeLabel = "Cancel", childr
       ref={dialog}
       aria-labelledby={`${id}-title`}
       onClose={onClose}
-      className="mx-auto mt-[10vh] max-h-[85vh] w-[min(28rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="mx-auto mt-[10vh] max-h-[85vh] w-[min(28rem,calc(100%-2rem))] overflow-y-auto rounded-lg p-6 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id={`${id}-title`} className="text-lg font-semibold">{title}</h2>

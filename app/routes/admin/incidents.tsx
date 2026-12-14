@@ -101,7 +101,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
                 </p>
                 <Hidden incident={incident} />
                 <Answers incident={incident} />
-                <Form method="post" className="mt-6 grid gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+                <Form method="post" className="mt-6 grid gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
                   <input type="hidden" name="incidentId" value={incident.id} />
                   <div>
                     <label htmlFor={`how-${incident.id}`} className="block text-sm font-medium">How was it addressed?</label>
@@ -132,7 +132,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
         ) : (
           <ul className="mt-3 grid gap-4">
             {addressed.map((incident) => (
-              <li key={incident.id} id={`incident-${incident.id}`} className={`${card} scroll-mt-4 target:border-[#15383F] target:ring-2 target:ring-[#15383F] dark:target:ring-[#8CC7D3]`}>
+              <li key={incident.id} id={`incident-${incident.id}`} className={`${card} scroll-mt-4 target:border-brand-15383f target:ring-2 target:ring-brand-15383f dark:target:ring-brand-8cc7d3`}>
                 <p>
                   <Reporter incident={incident} /> sent this report{" "}
                   <span className="text-sm opacity-80">on {stamp(incident.createdAt)}</span>{" "}

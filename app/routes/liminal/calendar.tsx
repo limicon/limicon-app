@@ -134,7 +134,7 @@ export function EventLabels({ event }: { event: Pick<LiminalEvent, "recurring" |
     <p className="mt-2 flex flex-wrap gap-2">
       {event.recurring && <span className={`${pill} bg-[#F1EAF8] text-[#3E2A57] dark:bg-[#33263F] dark:text-[#E4D6F3]`}>Repeats</span>}
       {event.inPerson && <span className={`${pill} bg-[#FCEBD9] text-[#5A3410] dark:bg-[#3D2A17] dark:text-[#F4D9BC]`}>In person{event.city ? ` · ${event.city}` : ""}</span>}
-      {event.editionId !== null && <span className={`${pill} bg-[#E8F1F2] text-[#15383F] dark:bg-[#12201F] dark:text-[#E3EEF0]`}>During Limicon · ticket holders</span>}
+      {event.editionId !== null && <span className={`${pill} bg-brand-e8f1f2 text-brand-15383f dark:bg-brand-12201f dark:text-brand-e3eef0`}>During Limicon · ticket holders</span>}
       {event.myRsvp === "registered" && <span className={`${pill} bg-[#CDEBE3] text-[#0F4A3C]`}>Going</span>}
       {event.myRsvp === "waitlisted" && <span className={`${pill} bg-[#FFF1C2] text-[#4A3A00]`}>Waitlisted</span>}
       {event.myRsvp === "hosting" && <span className={`${pill} bg-[#CDEBE3] text-[#0F4A3C]`}>You're hosting</span>}

@@ -7,7 +7,7 @@ import { EVERYONE, splitMentions, type Mention } from "~/lib/mentions";
  * surrounding text's color, such as on a post's background.
  */
 export function MentionPieces({ body, mentions, inherit = false }: { body: string; mentions: Mention[]; inherit?: boolean }) {
-  const color = inherit ? "underline" : "text-[#1F6F86] hover:underline dark:text-[#8CC7D3]";
+  const color = inherit ? "underline" : "text-brand-1f6f86 hover:underline dark:text-brand-8cc7d3";
   return splitMentions(body, mentions).map((segment, i) =>
     "mention" in segment ? (
       segment.mention.id === EVERYONE ? (

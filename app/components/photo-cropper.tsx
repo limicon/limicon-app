@@ -82,7 +82,7 @@ export function PhotoCropper({
     <dialog
       ref={dialog}
       aria-labelledby={`${id}-title`}
-      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg bg-white p-5 text-[#15383F] backdrop:bg-black/60 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg bg-white p-5 text-brand-15383f backdrop:bg-black/60 dark:bg-brand-12201f dark:text-brand-e3eef0"
       onCancel={(event) => {
         event.preventDefault();
         close(null);
@@ -104,7 +104,7 @@ export function PhotoCropper({
             tabIndex={crop?.fit ? -1 : 0}
             aria-label="Photo position"
             aria-describedby={`${id}-help`}
-            className="relative mx-auto mt-4 aspect-square w-full max-w-80 touch-none select-none overflow-hidden rounded-md bg-[#0B1417] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[#15383F] dark:focus-visible:outline-[#8CC7D3] data-[movable=true]:cursor-grab data-[movable=true]:active:cursor-grabbing"
+            className="relative mx-auto mt-4 aspect-square w-full max-w-80 touch-none select-none overflow-hidden rounded-md bg-brand-0b1417 outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3 data-[movable=true]:cursor-grab data-[movable=true]:active:cursor-grabbing"
             data-movable={Boolean(crop && !crop.fit)}
             onPointerDown={(event) => {
               if (!crop || crop.fit) return;
@@ -143,7 +143,7 @@ export function PhotoCropper({
                 style={{ left: pct(place.x), top: pct(place.y), width: `${place.width * FRAME * 100}%`, height: `${place.height * FRAME * 100}%` }}
               />
             ) : (
-              <p role="status" className="absolute inset-0 grid place-items-center text-sm text-[#F3E6D7]">Opening the photo…</p>
+              <p role="status" className="absolute inset-0 grid place-items-center text-sm text-warm-f3e6d7">Opening the photo…</p>
             )}
             <div
               aria-hidden="true"
@@ -164,7 +164,7 @@ export function PhotoCropper({
                 value={crop?.zoom ?? 1}
                 disabled={!crop || crop.fit}
                 onChange={(event) => natural && crop && setCrop(zoomTo(natural, crop, Number(event.target.value)))}
-                className="mt-1 w-full accent-[#15383F] disabled:opacity-50 dark:accent-[#8CC7D3]"
+                className="mt-1 w-full accent-brand-15383f disabled:opacity-50 dark:accent-brand-8cc7d3"
               />
             </div>
             <label className="flex items-start gap-3">
@@ -173,7 +173,7 @@ export function PhotoCropper({
                 checked={crop?.fit ?? false}
                 disabled={!crop}
                 onChange={(event) => crop && setCrop({ ...crop, fit: event.target.checked })}
-                className="mt-1 size-4 shrink-0 accent-[#15383F] dark:accent-[#8CC7D3]"
+                className="mt-1 size-4 shrink-0 accent-brand-15383f dark:accent-brand-8cc7d3"
               />
               <span>
                 <span className="block font-medium">Fit the whole photo</span>

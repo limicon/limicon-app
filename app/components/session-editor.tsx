@@ -71,7 +71,7 @@ function useChanged(form: React.RefObject<HTMLFormElement | null>, startChanged:
 }
 
 const input =
-  "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E] aria-[invalid=true]:border-[#B3261E]";
+  "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E]";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -84,7 +84,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 
 function Fieldset({ legend, children }: { legend: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-5 rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]">
+    <fieldset className="grid gap-5 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
       <legend className="px-1 text-lg font-semibold">{legend}</legend>
       {children}
     </fieldset>
@@ -202,7 +202,7 @@ export function SessionEditor({
           <p id="imageKey-help" className="text-sm whitespace-pre-line">{w["photo.help"]}</p>
           <div className="mt-2">
             {preview ? (
-              <button type="button" disabled className="rounded border border-[#15383F] px-3 py-1.5 text-sm font-semibold opacity-60 dark:border-[#8CC7D3]">Upload a photo</button>
+              <button type="button" disabled className="rounded border border-brand-15383f px-3 py-1.5 text-sm font-semibold opacity-60 dark:border-brand-8cc7d3">Upload a photo</button>
             ) : (
             <ImageUploadField
               name="imageKey"
@@ -407,10 +407,10 @@ export function SessionEditor({
 
       {preview ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] opacity-60 dark:bg-[#F3E6D7] dark:text-[#15383F]">
+          <button type="button" disabled className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
             Publish to the calendar
           </button>
-          <button type="button" disabled className="rounded border border-[#15383F] px-5 py-2.5 font-semibold opacity-60 dark:border-[#8CC7D3]">Save draft</button>
+          <button type="button" disabled className="rounded border border-brand-15383f px-5 py-2.5 font-semibold opacity-60 dark:border-brand-8cc7d3">Save draft</button>
           <p className="text-sm">This is a preview, so nothing here is saved.</p>
         </div>
       ) : (
@@ -419,13 +419,13 @@ export function SessionEditor({
           <>
             <button
               type="submit" name="intent" value="publish" disabled={busy || !changed}
-              className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] disabled:cursor-not-allowed disabled:bg-[#9DB5B9] disabled:text-[#F4F7F7] dark:bg-[#F3E6D7] dark:text-[#15383F] dark:disabled:bg-[#3A5359] dark:disabled:text-[#9DB5B9]"
+              className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:cursor-not-allowed disabled:bg-brand-9db5b9 disabled:text-brand-f4f7f7 dark:bg-warm-f3e6d7 dark:text-brand-15383f dark:disabled:bg-brand-3a5359 dark:disabled:text-brand-9db5b9"
             >
               {changed ? "Save changes" : <><span aria-hidden="true">✓ </span>Saved</>}
             </button>
             <button
               type="button" onClick={() => setConfirmTakeOff(true)} disabled={busy} aria-haspopup="dialog"
-              className="rounded border border-[#15383F] px-5 py-2.5 font-semibold disabled:opacity-60 dark:border-[#8CC7D3]"
+              className="rounded border border-brand-15383f px-5 py-2.5 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3"
             >
               Take off the calendar
             </button>
@@ -433,12 +433,12 @@ export function SessionEditor({
           </>
         ) : (
           <>
-            <button type="submit" name="intent" value="publish" disabled={busy} className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] disabled:opacity-60 dark:bg-[#F3E6D7] dark:text-[#15383F]">
+            <button type="submit" name="intent" value="publish" disabled={busy} className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
               Publish to the calendar
             </button>
             <button
               type="submit" name="intent" value="draft" disabled={busy || !changed}
-              className="rounded border border-[#15383F] px-5 py-2.5 font-semibold disabled:cursor-not-allowed disabled:border-[#C9DADC] disabled:bg-[#EEF3F3] disabled:text-[#5E7377] dark:border-[#8CC7D3] dark:disabled:border-[#24363B] dark:disabled:bg-[#0F1C1E] dark:disabled:text-[#7F9599]"
+              className="rounded border border-brand-15383f px-5 py-2.5 font-semibold disabled:cursor-not-allowed disabled:border-brand-c9dadc disabled:bg-brand-eef3f3 disabled:text-brand-5e7377 dark:border-brand-8cc7d3 dark:disabled:border-brand-24363b dark:disabled:bg-brand-0f1c1e dark:disabled:text-brand-7f9599"
             >
               {status === "draft" && !changed ? <><span aria-hidden="true">✓ </span>Draft saved</> : "Save draft"}
             </button>
@@ -617,7 +617,7 @@ function RepeatFields({
           </ul>
           <button
             type="button" onClick={() => setRows([...rows, { key: nextKey, date: "", start: rows.at(-1)?.start ?? "" }])}
-            className="mt-3 rounded border border-[#15383F] px-4 py-2 text-sm font-semibold dark:border-[#8CC7D3]"
+            className="mt-3 rounded border border-brand-15383f px-4 py-2 text-sm font-semibold dark:border-brand-8cc7d3"
           >
             + Add another date
           </button>
@@ -640,7 +640,7 @@ function RepeatFields({
             ) : (
               <ol className="grid gap-4" aria-label="Each session's title and description">
                 {planned.map((row, i) => (
-                  <li key={i} className="grid gap-2 rounded border border-[#DCE6E7] p-3 dark:border-[#24363B]">
+                  <li key={i} className="grid gap-2 rounded border border-brand-dce6e7 p-3 dark:border-brand-24363b">
                     <p className="font-medium">
                       Session {i + 2}
                       {/^\d{4}-\d{2}-\d{2}$/.test(row.date) && <span className="font-normal">: {dayHeading(row.date)}</span>}
@@ -732,7 +732,7 @@ function MultiSelect({
         aria-describedby={describedBy} aria-invalid={invalid || undefined}
         className={`flex items-center justify-between gap-3 text-left ${input}`}
       >
-        <span id={`${name}-summary`} className={chosen.length ? "" : "text-[#5E7377] dark:text-[#9DB5B9]"}>
+        <span id={`${name}-summary`} className={chosen.length ? "" : "text-brand-5e7377 dark:text-brand-9db5b9"}>
           {chosen.length ? chosen.join(", ") : placeholder}
         </span>
         <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -741,10 +741,10 @@ function MultiSelect({
       </button>
       <div
         id={listId} role="group" aria-labelledby={labelledBy} hidden={!open}
-        className="absolute inset-x-0 z-20 mt-1 grid gap-1 rounded border border-[#9DB5B9] bg-white p-2 shadow-lg dark:border-[#3A5359] dark:bg-[#0F1C1E]"
+        className="absolute inset-x-0 z-20 mt-1 grid gap-1 rounded border border-brand-9db5b9 bg-white p-2 shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
       >
         {options.map((option) => (
-          <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 hover:bg-[#EEF3F3] dark:hover:bg-[#1C3A40]">
+          <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 hover:bg-brand-eef3f3 dark:hover:bg-brand-1c3a40">
             <input
               type="checkbox" name={name} value={option.value} checked={value.includes(option.value)}
               onChange={(e) => onChange(e.target.checked ? [...value, option.value] : value.filter((v) => v !== option.value))}
@@ -781,7 +781,7 @@ function DeleteDialog({ open, onClose, by, published, impact, busy }: { open: bo
       ref={dialog}
       aria-labelledby="delete-title"
       aria-describedby="delete-body"
-      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -805,7 +805,7 @@ function DeleteDialog({ open, onClose, by, published, impact, busy }: { open: bo
         >
           Delete
         </button>
-        <button type="button" onClick={onClose} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+        <button type="button" onClick={onClose} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
           Cancel
         </button>
       </div>
@@ -831,7 +831,7 @@ function YearRoundDialog({ open, onAnswer }: { open: boolean; onAnswer: (yes: bo
       ref={dialog}
       aria-labelledby="year-round-title"
       aria-describedby="year-round-body"
-      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       onCancel={(event) => {
         event.preventDefault();
         onAnswer(false);
@@ -842,10 +842,10 @@ function YearRoundDialog({ open, onAnswer }: { open: boolean; onAnswer: (yes: bo
         Your event will only be listed on the Limicon calendar for the duration of Limicon. Would you like to add it to the year-round Liminal Calendar too, so it keeps going after Limicon?
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={() => onAnswer(true)} className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]">
+        <button type="button" onClick={() => onAnswer(true)} className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
           Yes, add it
         </button>
-        <button type="button" onClick={() => onAnswer(false)} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+        <button type="button" onClick={() => onAnswer(false)} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
           No, end it with Limicon
         </button>
       </div>
@@ -871,7 +871,7 @@ function TakeOffDialog({ open, onClose, impact, busy }: { open: boolean; onClose
       ref={dialog}
       aria-labelledby="take-off-title"
       aria-describedby="take-off-body"
-      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -891,7 +891,7 @@ function TakeOffDialog({ open, onClose, impact, busy }: { open: boolean; onClose
         >
           Take it off
         </button>
-        <button type="button" onClick={onClose} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+        <button type="button" onClick={onClose} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
           Keep it on the calendar
         </button>
       </div>

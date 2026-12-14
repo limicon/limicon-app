@@ -222,7 +222,7 @@ function GroupDetails({ group, userId }: { group: Group; userId: string }) {
       {problem(remove) && <p role="alert" className={problemText}>{problem(remove)}</p>}
 
       {!group.blocked && (
-        <add.Form method="post" action={action} className="mt-3 border-t border-[#C9DADC] dark:border-[#24363B]">
+        <add.Form method="post" action={action} className="mt-3 border-t border-brand-c9dadc dark:border-brand-24363b">
           <input type="hidden" name="intent" value="add" />
           <PeoplePicker key={round} label="Add people" except={group.people.map((p) => p.id)} />
           <p className="text-sm opacity-80">People you add see only messages sent after they join.</p>
@@ -231,7 +231,7 @@ function GroupDetails({ group, userId }: { group: Group; userId: string }) {
         </add.Form>
       )}
 
-      <leave.Form method="post" action={action} className="mt-5 border-t border-[#C9DADC] pt-4 dark:border-[#24363B]">
+      <leave.Form method="post" action={action} className="mt-5 border-t border-brand-c9dadc pt-4 dark:border-brand-24363b">
         <input type="hidden" name="intent" value="leave" />
         <ConfirmButton
           message="Leave this group? You won't be able to read it any more. The messages you sent will stay."

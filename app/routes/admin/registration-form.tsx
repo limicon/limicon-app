@@ -153,7 +153,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
           <p className="w-full text-sm opacity-80">{kindHelp[newKind]}</p>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+        <div className="mt-2 flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>Save form</button>
           <Link to="/admin/settings#tickets" className={secondaryButton}>Cancel</Link>
         </div>
@@ -186,7 +186,7 @@ function FieldRow({
   const textLabel = kind === "headline" ? "Headline" : kind === "paragraph" ? "Text" : "Question";
 
   return (
-    <div className={`${card} grid gap-3 ${kind === "headline" ? "border-l-4 border-l-[#15383F] dark:border-l-[#8CC7D3]" : ""}`}>
+    <div className={`${card} grid gap-3 ${kind === "headline" ? "border-l-4 border-l-brand-15383f dark:border-l-brand-8cc7d3" : ""}`}>
       <input type="hidden" name="key" value={row.key} />
       <div className="flex flex-wrap items-end gap-3">
         <div>

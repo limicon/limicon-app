@@ -290,7 +290,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </div>
           <Link to="/admin/settings/form" className={primaryButton}>Edit</Link>
         </div>
-        <div className="mt-4 grid gap-6 rounded-lg border-2 border-dashed border-[#C9DADC] bg-[#F4F7F7] p-4 dark:border-[#24363B] dark:bg-[#0B1417]" aria-label="Preview of the registration form">
+        <div className="mt-4 grid gap-6 rounded-lg border-2 border-dashed border-brand-c9dadc bg-brand-f4f7f7 p-4 dark:border-brand-24363b dark:bg-brand-0b1417" aria-label="Preview of the registration form">
           <p className="text-2xl font-semibold">Register for Limicon {year}</p>
           <RegistrationFields fields={fields} input={blankRegistration(fields)} email={null} preview />
         </div>
@@ -414,7 +414,7 @@ function LinksForm({ initial, errors, message, busy }: { initial: MemberLink[]; 
         {rows.map((row, index) => {
           const rowErrors = errors[index] ?? {};
           return (
-            <li key={row.key} className="grid items-start gap-2 rounded border border-[#E2E8E9] p-3 sm:grid-cols-[12rem_1fr_auto] dark:border-[#24363B]">
+            <li key={row.key} className="grid items-start gap-2 rounded border border-brand-e2e8e9 p-3 sm:grid-cols-[12rem_1fr_auto] dark:border-brand-24363b">
               <div>
                 <label htmlFor={`label-${row.key}`} className="block text-sm font-medium">Name</label>
                 <input
@@ -566,7 +566,7 @@ function EventForm({
           <RichTextEditor name="about" initial={about} label="About the event" />
         </div>
       </div>
-      <div className="flex flex-wrap gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+      <div className="flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
         <button type="submit" disabled={busy} className={primaryButton}>Save</button>
         <button type="button" disabled={busy} onClick={() => setVersion((v) => v + 1)} className={secondaryButton}>
           Cancel
@@ -687,7 +687,7 @@ function CompTickets({
       </Form>
 
       {result && (
-        <div role="status" className="rounded-md border border-[#C9DADC] p-3 text-sm dark:border-[#24363B]">
+        <div role="status" className="rounded-md border border-brand-c9dadc p-3 text-sm dark:border-brand-24363b">
           <p className="font-semibold">
             {result.results.filter((r) => r.outcome === "issued").length} issued,{" "}
             {result.results.filter((r) => r.outcome === "invited").length} waiting for a first sign-in

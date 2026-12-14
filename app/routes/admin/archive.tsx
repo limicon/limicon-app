@@ -166,7 +166,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                     {line.earlierVersion && (
                       <details className="mt-2 text-sm">
                         <summary className="cursor-pointer underline">See the earlier version</summary>
-                        <div className="mt-2 border-l-4 border-[#C9DADC] pl-3 dark:border-[#24363B]">
+                        <div className="mt-2 border-l-4 border-brand-c9dadc pl-3 dark:border-brand-24363b">
                           <p className="font-semibold">{line.earlierVersion.title || "(no post title)"}</p>
                           <RichText doc={line.earlierVersion.body} className="mt-2" />
                           <Form method="post" className="mt-3">
@@ -184,7 +184,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                       </details>
                     )}
                     {line.records.map((r) => (
-                      <div key={r.id} className="mt-2 border-l-4 border-[#C9DADC] pl-3 text-sm dark:border-[#24363B]">
+                      <div key={r.id} className="mt-2 border-l-4 border-brand-c9dadc pl-3 text-sm dark:border-brand-24363b">
                         <p className="break-words">
                           <span className="font-semibold">{r.by ?? "Unknown"}</span>
                           {r.writtenAt && ` wrote this ${stamp(r.writtenAt)}`}

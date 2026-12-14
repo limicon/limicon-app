@@ -1,3 +1,5 @@
+import type { ShouldRevalidateFunctionArgs } from "react-router";
+
 import { SitePage } from "~/components/site-page";
 import { servicesContext } from "~/context";
 import { limiconInSession } from "~/lib/liminal";
@@ -21,6 +23,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   return { ...page, liminalUrl: betweenLimicons ? services.settings.liminalUrl : null };
 }
 
+/** Autosaving a draft changes nothing the page loads, so it doesn't load the page again. */
+export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return formData?.get("intent") === "save-draft" ? false : defaultShouldRevalidate;
+}
+
 export async function action({ context, request }: Route.ActionArgs) {
   return savePageAction(request, context.get(servicesContext), "home");
 }
@@ -28,7 +35,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 /** The front page, built from sections admins arrange; it starts with the event. */
 export default function Home({ loaderData, actionData }: Route.ComponentProps) {
   const { liminalUrl, ...page } = loaderData;
-  return <SitePage {...page} errors={actionData?.errors} notice={liminalUrl ? <LiminalNote url={liminalUrl} /> : null} />;
+  return <SitePage {...page} errors={actionData && "errors" in actionData ? actionData.errors : undefined} notice={liminalUrl ? <LiminalNote url={liminalUrl} /> : null} />;
 }
 
 /** Between Limicons: some events run all year, on Liminal Calendar. */

@@ -137,7 +137,7 @@ function Matches({ matches, query }: { matches: MemberMatch[]; query: string }) 
                   <Link to={`/members/people/${match.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
                     {match.name}
                   </Link>
-                  <span className="rounded-full bg-[#15383F] px-3 py-0.5 text-sm font-semibold text-white dark:bg-[#E3EEF0] dark:text-[#15383F]">
+                  <span className="rounded-full bg-brand-15383f px-3 py-0.5 text-sm font-semibold text-white dark:bg-brand-e3eef0 dark:text-brand-15383f">
                     {match.percent}% match
                   </span>
                 </div>

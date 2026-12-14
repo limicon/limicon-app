@@ -65,15 +65,15 @@ export default function Chats({ loaderData }: Route.ComponentProps) {
       {chats.length === 0 ? (
         <p className="mt-8">No chats yet. Choose New chat to message another member privately, or New group chat to talk with several.</p>
       ) : (
-        <ul className="mt-6 overflow-hidden rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+        <ul className="mt-6 overflow-hidden rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           {chats.map((chat) => (
-            <li key={chat.group?.id ?? chat.person?.id} className="border-b border-[#C9DADC] last:border-b-0 dark:border-[#24363B]">
+            <li key={chat.group?.id ?? chat.person?.id} className="border-b border-brand-c9dadc last:border-b-0 dark:border-brand-24363b">
               <Link
                 to={chat.group ? `/members/chats/groups/${chat.group.id}` : `/members/chats/${chat.person?.id}`}
-                className="flex items-center gap-3 p-4 hover:bg-[#15383F]/5 dark:hover:bg-white/5"
+                className="flex items-center gap-3 p-4 hover:bg-brand-15383f/5 dark:hover:bg-white/5"
               >
                 {chat.group ? (
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#E1EEF0] dark:bg-[#1C3238]">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-e1eef0 dark:bg-brand-1c3238">
                     <Icon name="message" className="size-5" />
                   </span>
                 ) : (

@@ -1,34 +1,57 @@
-import { useState } from "react";
-import { Form, Link, useNavigation } from "react-router";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Link, useFetcher, useNavigation, useRouteLoaderData, useSubmit } from "react-router";
 
 import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { CanvasEditor, ElementInspector, type Selection } from "~/components/canvas-editor";
+import { BackgroundFields, EffectField } from "~/components/editor-controls";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import { SectionBody, SectionShell } from "~/components/site-sections";
+import { ThemePanel } from "~/components/theme-panel";
+import { usePopover } from "~/components/use-popover";
+import { addElement, duplicate as duplicateElement } from "~/lib/canvas";
 import type { EventDetails } from "~/lib/event.server";
+import { canRedo, canUndo, preview, record, redo, settle, startHistory, undo, type History } from "~/lib/history";
 import {
-  BACKGROUNDS,
   BUTTONS_MAX,
+  DESIGN_WIDTH,
+  DEVICES,
   MENU_LABEL_MAX,
+  newId,
   newSection,
   SECTION_KINDS,
   SECTIONS_MAX,
   slugFromTitle,
   TITLE_MAX,
+  type CanvasElement,
+  type Device,
   type PageErrors,
   type PageMeta,
   type Section,
   type SectionType,
 } from "~/lib/site-pages";
+import { DEFAULT_THEME, themeVars, type SiteTheme } from "~/lib/site-theme";
+
+/** The editor's document: the page's settings and its sections. */
+export type PageDoc = { meta: PageMeta; sections: Section[] };
 
 /**
- * Builds a page from sections, laid out as the page will look: add a section anywhere, move it
- * up or down, remove it, and fill it in place. Saving posts the whole page to the current route;
- * Cancel goes to `cancelHref` and drops the changes. Used on the page itself and in the console.
+ * How a change joins the undo history: as a step, as part of a drag or a burst of typing, or
+ * not at all, for what the editor works out itself (a text box's height).
+ */
+export type ChangeMode = "record" | "preview" | "silent";
+
+/**
+ * Builds a page from sections, laid out as the page will look. Sections can be added anywhere,
+ * moved, copied and removed; free-layout sections take text boxes, images, buttons and shapes
+ * placed anywhere (canvas-editor.tsx). Every change can be undone, and the work is saved as a
+ * draft as it goes, so only Publish shows it to visitors. The device buttons show and arrange the
+ * page as tablets and phones see it; the Theme panel tries out colors and fonts for the whole site.
  */
 export function PageEditor({
   meta,
-  sections: initial,
+  sections: initialSections,
+  draft,
   isHome,
   isNew = false,
   event,
@@ -37,6 +60,8 @@ export function PageEditor({
 }: {
   meta: PageMeta;
   sections: Section[];
+  /** Unpublished changes an editor left, which the editor opens on. */
+  draft?: { meta: PageMeta; sections: Section[]; savedAt: string | Date; savedBy: string | null } | null;
   isHome: boolean;
   isNew?: boolean;
   event: EventDetails | null;
@@ -44,199 +69,474 @@ export function PageEditor({
   cancelHref: string;
 }) {
   const busy = useNavigation().state !== "idle";
-  const [sections, setSections] = useState(initial);
-  const [slugTouched, setSlugTouched] = useState(!isNew);
-  const [slug, setSlug] = useState(meta.slug);
+  const submit = useSubmit();
+  const [history, setHistory] = useState<History<PageDoc>>(() =>
+    startHistory(draft ? { meta: draft.meta, sections: draft.sections } : { meta, sections: initialSections }),
+  );
+  // Bumped when undo or redo replaces the document, so text editors start again from it.
+  const [revision, setRevision] = useState(0);
+  const doc = history.present;
+  const [device, setDevice] = useState<Device>("desktop");
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
+  const [slugTouched, setSlugTouched] = useState(!isNew);
+  const [previewing, setPreviewing] = useState(false);
+  // Times show in the editor's own time zone, which the server doesn't know.
+  const [inBrowser, setInBrowser] = useState(false);
+  useEffect(() => setInBrowser(true), []);
 
+  // --- Changes and history ---------------------------------------------------------------------
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const change = useCallback((next: (doc: PageDoc) => PageDoc, mode: ChangeMode = "record") => {
+    setHistory((h) =>
+      mode === "record" ? record(h, next(h.present)) : mode === "preview" ? preview(h, next(h.present)) : { ...h, present: next(h.present) },
+    );
+  }, []);
+  const endGesture = useCallback(() => setHistory((h) => settle(h)), []);
+  /** Typing becomes one undo step once it pauses. */
+  const typed = useCallback((next: (doc: PageDoc) => PageDoc) => {
+    change(next, "preview");
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(endGesture, 800);
+  }, [change, endGesture]);
+  const setSection = useCallback((id: string, next: (s: Section) => Section, mode: ChangeMode = "record") =>
+    change((d) => ({ ...d, sections: d.sections.map((s) => (s.id === id ? next(s) : s)) }), mode), [change]);
+  const setMeta = (patch: Partial<PageMeta>) => typed((d) => ({ ...d, meta: { ...d.meta, ...patch } }));
+  const doUndo = useCallback(() => {
+    setHistory((h) => undo(h));
+    setRevision((r) => r + 1);
+  }, []);
+  const doRedo = useCallback(() => {
+    setHistory((h) => redo(h));
+    setRevision((r) => r + 1);
+  }, []);
+
+  // --- Autosave --------------------------------------------------------------------------------
+  const draftSaver = useFetcher<{ draftSavedAt: string | null }>();
+  const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(draft ? new Date(draft.savedAt) : null);
+  const [pendingSave, setPendingSave] = useState(false);
+  const firstDoc = useRef(doc);
+  useEffect(() => {
+    if (isNew || doc === firstDoc.current) return;
+    setPendingSave(true);
+    const timer = setTimeout(() => {
+      void draftSaver.submit({ intent: "save-draft", page: JSON.stringify(doc) }, { method: "post" });
+      setPendingSave(false);
+    }, 1500);
+    return () => clearTimeout(timer);
+    // The fetcher's identity changes as it works; only a new document starts a save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, isNew]);
+  useEffect(() => {
+    if (draftSaver.data?.draftSavedAt) setDraftSavedAt(new Date(draftSaver.data.draftSavedAt));
+  }, [draftSaver.data]);
+  const unsaved = pendingSave || draftSaver.state !== "idle";
+  useEffect(() => {
+    if (!unsaved && !isNew) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (isNew && doc === firstDoc.current) return;
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved, isNew, doc]);
+
+  const publish = () => {
+    clearTimeout(settleTimer.current);
+    submit({ intent: "save-page", page: JSON.stringify(doc) }, { method: "post" });
+  };
+
+  // --- Theme -----------------------------------------------------------------------------------
+  const savedTheme = useRouteLoaderData<{ theme: SiteTheme }>("root")?.theme ?? DEFAULT_THEME;
+  const [theme, setTheme] = useState<SiteTheme>(savedTheme);
+  const [themeOpen, setThemeOpen] = useState(false);
+  // "Change the site's colors and fonts" on the console's Website page opens the editor on the Theme panel.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("panel") === "theme") setThemeOpen(true);
+  }, []);
+  const themeSaver = useFetcher();
+  useEffect(() => setTheme(savedTheme), [savedTheme]);
+
+  // --- Keyboard --------------------------------------------------------------------------------
+  const clipboard = useRef<CanvasElement | null>(null);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      const typing = target.closest("input, textarea, select, [contenteditable=true]");
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && event.key.toLowerCase() === "z" && !typing) {
+        event.preventDefault();
+        if (event.shiftKey) doRedo();
+        else doUndo();
+        return;
+      }
+      if (mod && event.key.toLowerCase() === "y" && !typing) {
+        event.preventDefault();
+        doRedo();
+        return;
+      }
+      if (typing || !selection?.elementId) return;
+      const { sectionId, elementId } = selection;
+      const section = doc.sections.find((s) => s.id === sectionId);
+      if (section?.type !== "canvas") return;
+      const element = section.elements.find((e) => e.id === elementId);
+      if (!element) return;
+      if (event.key === "Escape") setSelection({ sectionId });
+      else if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        setSection(sectionId, (s) => (s.type === "canvas" ? { ...s, elements: s.elements.filter((e) => e.id !== elementId) } : s));
+        setSelection({ sectionId });
+      } else if (mod && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        const copy = duplicateElement(element);
+        setSection(sectionId, (s) => (s.type === "canvas" ? addElement(s, copy) : s));
+        setSelection({ sectionId, elementId: copy.id });
+      } else if (mod && event.key.toLowerCase() === "c") {
+        clipboard.current = structuredClone(element);
+      } else if (mod && event.key.toLowerCase() === "v" && clipboard.current) {
+        event.preventDefault();
+        const copy = duplicateElement(clipboard.current);
+        setSection(sectionId, (s) => (s.type === "canvas" ? addElement(s, copy) : s));
+        setSelection({ sectionId, elementId: copy.id });
+      } else if (event.key.startsWith("Arrow")) {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent("canvas-nudge", { detail: { key: event.key, by: event.shiftKey ? 10 : 1 } }));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selection, doc, doUndo, doRedo, setSection]);
+
+  // --- Sections --------------------------------------------------------------------------------
   const add = (index: number, type: SectionType) => {
-    setSections((all) => [...all.slice(0, index), newSection(type, crypto.randomUUID().slice(0, 12)), ...all.slice(index)]);
+    const section = newSection(type, newId());
+    change((d) => ({ ...d, sections: [...d.sections.slice(0, index), section, ...d.sections.slice(index)] }));
     setAdding(null);
+    setSelection({ sectionId: section.id });
   };
   const move = (index: number, by: -1 | 1) =>
-    setSections((all) => {
-      const next = [...all];
+    change((d) => {
+      const next = [...d.sections];
       const [s] = next.splice(index, 1);
       next.splice(index + by, 0, s!);
-      return next;
+      return { ...d, sections: next };
+    });
+  const copySection = (index: number) =>
+    change((d) => {
+      const copy = { ...structuredClone(d.sections[index]!), id: newId() };
+      if (copy.type === "canvas") copy.elements = copy.elements.map((e) => ({ ...e, id: newId() }));
+      return { ...d, sections: [...d.sections.slice(0, index + 1), copy, ...d.sections.slice(index + 1)] };
     });
   const sectionErrors = errors.section ?? {};
+  const selectedSection = selection ? doc.sections.find((s) => s.id === selection.sectionId) : undefined;
+  const selectedElement =
+    selectedSection?.type === "canvas" && selection?.elementId ? selectedSection.elements.find((e) => e.id === selection.elementId) : undefined;
 
-  const Adder = ({ index }: { index: number }) =>
-    adding === index ? (
-      <div className="mx-auto my-3 max-w-5xl rounded-lg border-2 border-dashed border-[#2E6B78] bg-white p-4 dark:bg-[#12201F]">
-        <p className="mb-3 font-semibold">Add a section</p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {SECTION_KINDS.map((k) => (
-            <button key={k.type} type="button" onClick={() => add(index, k.type)} className="rounded border border-[#C9DADC] p-3 text-left hover:border-[#15383F] dark:border-[#24363B]">
-              <span className="block font-semibold">{k.label}</span>
-              <span className="block text-sm opacity-80">{k.help}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={() => setAdding(null)} className="mt-3 text-sm underline">Cancel</button>
-      </div>
-    ) : (
-      <div className="group relative mx-auto flex max-w-5xl justify-center py-1">
-        <button
-          type="button"
-          disabled={sections.length >= SECTIONS_MAX}
-          onClick={() => setAdding(index)}
-          className="rounded-full border border-dashed border-[#2E6B78] bg-white px-3 py-1 text-sm font-semibold text-[#15383F] hover:bg-[#E6F5F6] dark:bg-[#12201F] dark:text-[#E3EEF0]"
-        >
-          + Add section
-        </button>
-      </div>
-    );
+  const frameWidth = device === "desktop" ? undefined : DESIGN_WIDTH[device];
 
   return (
-    <Form method="post" className="pb-24">
-      <input type="hidden" name="intent" value="save-page" />
-      <input type="hidden" name="sections" value={JSON.stringify(sections.map(({ id, type }) => ({ id, type })))} />
-
-      <div className="sticky top-0 z-20 border-b border-[#C9DADC] bg-[#FFF8E1] px-4 py-3 shadow-sm dark:border-[#24363B] dark:bg-[#3A3214]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3">
-          <p className="mr-auto font-semibold">
-            Editing {isNew ? "a new page" : `“${meta.title}”`}
-            <span className="ml-2 font-normal opacity-80">Changes show once you save.</span>
+    <div className="pb-24" onPointerDown={(event) => {
+      // A click outside every section lets go of what was selected.
+      if (!(event.target as HTMLElement).closest("[data-section], aside, [data-keep-selection]")) setSelection(null);
+    }}>
+      {/* Top bar */}
+      <div data-keep-selection className="sticky top-0 z-40 border-b border-brand-c9dadc bg-[#FFF8E1] px-4 py-2 text-brand-15383f shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto min-w-0 font-semibold">
+            <span className="truncate">Editing {isNew ? "a new page" : `“${doc.meta.title || meta.title}”`}</span>
+            <span className="ml-2 text-sm font-normal" role="status">
+              {isNew ? "Publish once to start saving as you go." : unsaved ? "Saving draft…" : draftSavedAt ? `Draft saved${inBrowser ? ` ${draftSavedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. Visitors see it once you publish.` : "No unpublished changes."}
+            </span>
           </p>
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save"}</button>
-          <Link to={cancelHref} className={secondaryButton}>Cancel</Link>
+          <div role="group" aria-label="Show the page as on" className="flex overflow-hidden rounded border border-brand-9db5b9 bg-white">
+            {DEVICES.map((d) => (
+              <button
+                key={d.key}
+                type="button"
+                aria-pressed={device === d.key}
+                onClick={() => setDevice(d.key)}
+                className={`px-3 py-1.5 text-sm ${device === d.key ? "bg-brand-15383f text-white" : ""}`}
+              >
+                {d.key === "desktop" ? "🖥" : d.key === "tablet" ? "▭" : "📱"} {d.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={doUndo} disabled={!canUndo(history)} title="Undo (⌘Z)" className={`${secondaryButton} bg-white disabled:opacity-40`}>↶ Undo</button>
+          <button type="button" onClick={doRedo} disabled={!canRedo(history)} title="Redo (⇧⌘Z)" className={`${secondaryButton} bg-white disabled:opacity-40`}>↷ Redo</button>
+          <button type="button" aria-pressed={themeOpen} onClick={() => { setThemeOpen(!themeOpen); setSelection(null); }} className={`${secondaryButton} bg-white`}>🎨 Theme</button>
+          <button type="button" aria-pressed={previewing} onClick={() => { setPreviewing(!previewing); setSelection(null); }} className={`${secondaryButton} bg-white`}>
+            {previewing ? "✎ Back to editing" : "👁 Preview"}
+          </button>
+          {draftSavedAt && !isNew && (
+            <button
+              type="button"
+              onClick={() => confirm("Throw away every change since the page was last published? This can't be undone.") && submit({ intent: "discard-draft" }, { method: "post" })}
+              className={`${dangerButton} bg-white`}
+            >
+              Discard changes
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={publish} className={primaryButton}>{busy ? "Publishing…" : "Publish"}</button>
+          <Link to={cancelHref} className={`${secondaryButton} bg-white`}>Close</Link>
         </div>
+        {draft && !isNew && history.past.length === 0 && (
+          <p className="mt-1 text-sm">
+            This opened on unpublished changes{draft.savedBy ? ` ${draft.savedBy} made` : ""}. Publish them, keep working, or discard them.
+          </p>
+        )}
       </div>
 
-      {(Object.keys(errors).length > 0) && (
-        <p role="alert" className="mx-auto mt-4 max-w-5xl rounded border border-[#B3261E] bg-white p-3 font-medium text-[#B3261E] dark:bg-[#12201F] dark:text-[#F2B8B5]">
-          {errors.sections ?? "Some things need fixing. They're marked below."}
+      {Object.keys(errors).length > 0 && (
+        <p role="alert" className="mx-auto mt-4 max-w-5xl rounded border border-[#B3261E] bg-white p-3 font-medium text-[#B3261E]">
+          {errors.sections ?? "Some things need fixing before this can be published. They're marked below."}
         </p>
       )}
 
-      <details open={isNew || Boolean(errors.title || errors.slug || errors.menuLabel)} className="mx-auto mt-4 max-w-5xl rounded-lg border border-[#C9DADC] bg-white p-4 dark:border-[#24363B] dark:bg-[#12201F]">
-        <summary className="cursor-pointer font-semibold">Page settings</summary>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="page-title" className="block text-sm font-medium">Title</label>
-            <input
-              id="page-title"
-              name="title"
-              maxLength={TITLE_MAX}
-              defaultValue={meta.title}
-              onChange={(event) => {
-                if (!slugTouched) setSlug(slugFromTitle(event.target.value));
-              }}
-              className={`${inputClass} mt-1`}
-              {...(errors.title ? { "aria-invalid": true, "aria-describedby": "page-title-error" } : {})}
-            />
-            <FieldError id="page-title-error" message={errors.title} />
-          </div>
-          {!isHome && (
-            <div>
-              <label htmlFor="page-slug" className="block text-sm font-medium">Address</label>
-              <div className="mt-1 flex items-center gap-1">
-                <span className="opacity-70">/</span>
-                <input
-                  id="page-slug"
-                  name="slug"
-                  value={slug}
-                  onChange={(event) => {
-                    setSlugTouched(true);
-                    setSlug(event.target.value.toLowerCase());
-                  }}
-                  className={inputClass}
-                  {...(errors.slug ? { "aria-invalid": true, "aria-describedby": "page-slug-error" } : {})}
+      {!previewing && (
+        <PageSettings meta={doc.meta} isHome={isHome} isNew={isNew} errors={errors} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} onChange={setMeta} />
+      )}
+
+      {/* The page, drawn in the theme being tried out, at the width of the device chosen. */}
+      <div className="mt-4 overflow-x-auto">
+        <div
+          className={`mx-auto bg-white font-sans text-gray-900 ${device === "desktop" ? "min-w-[1024px]" : "shadow-[0_0_0_1px_#c9dadc,0_8px_30px_rgb(0_0_0/0.12)]"}`}
+          style={{ ...(themeVars(theme) as CSSProperties), fontFamily: "var(--font-body)", width: frameWidth }}
+        >
+          {!previewing && <Adder index={0} adding={adding} setAdding={setAdding} add={add} full={doc.sections.length >= SECTIONS_MAX} />}
+          {doc.sections.map((section, index) => (
+            <div key={section.id} data-section>
+              <div className={previewing ? "" : `relative ${selection?.sectionId === section.id ? "outline-2 outline-offset-[-2px] outline-brand-2e6b78" : "outline-1 outline-offset-[-1px] outline-brand-2e6b78/30 outline-dashed"}`}>
+                {!previewing && (
+                  <SectionToolbar
+                    section={section}
+                    index={index}
+                    count={doc.sections.length}
+                    onSelect={() => setSelection({ sectionId: section.id })}
+                    onMove={(by) => move(index, by)}
+                    onCopy={() => copySection(index)}
+                    onRemove={() => change((d) => ({ ...d, sections: d.sections.filter((s) => s.id !== section.id) }))}
+                    onChange={(next) => setSection(section.id, next)}
+                  />
+                )}
+                <EditableSection
+                  key={`${section.id}-${revision}`}
+                  section={section}
+                  event={event}
+                  device={device}
+                  previewing={previewing}
+                  selection={selection?.sectionId === section.id ? selection : null}
+                  onSelect={setSelection}
+                  onChange={(next, mode) => setSection(section.id, next, mode)}
+                  onTyped={(next) => typed((d) => ({ ...d, sections: d.sections.map((s) => (s.id === section.id ? next(s) : s)) }))}
+                  onGestureEnd={endGesture}
                 />
+                {sectionErrors[section.id] && (
+                  <p role="alert" className="mx-auto max-w-5xl px-4 pb-4 font-medium text-[#B3261E]">{sectionErrors[section.id]}</p>
+                )}
               </div>
-              <FieldError id="page-slug-error" message={errors.slug} />
+              {!previewing && <Adder index={index + 1} adding={adding} setAdding={setAdding} add={add} full={doc.sections.length >= SECTIONS_MAX} />}
             </div>
-          )}
-          {!isHome && (
-            <>
-              <div>
-                <label htmlFor="page-menu" className="block text-sm font-medium">Name in the menu <span className="font-normal">(optional)</span></label>
-                <input id="page-menu" name="menuLabel" maxLength={MENU_LABEL_MAX} defaultValue={meta.menuLabel} placeholder="The title" className={`${inputClass} mt-1`} />
-                <FieldError id="page-menu-error" message={errors.menuLabel} />
-              </div>
-              <div className="grid content-end gap-2">
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="inMenu" defaultChecked={meta.inMenu} className="size-4" />
-                  Show in the site menu
-                </label>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="published" defaultChecked={meta.published} className="size-4" />
-                  Published: anyone can see this page
-                </label>
-              </div>
-            </>
-          )}
-          {isHome && <p className="text-sm opacity-80 sm:self-end">The front page is always published, at the site's main address.</p>}
-        </div>
-      </details>
-
-      <div className="mt-4">
-        <Adder index={0} />
-        {sections.map((section, index) => (
-          <div key={section.id}>
-            <div className="relative outline-2 outline-offset-[-2px] outline-[#2E6B78]/40 outline-dashed">
-              <SectionToolbar
-                section={section}
-                index={index}
-                count={sections.length}
-                onMove={(by) => move(index, by)}
-                onRemove={() => setSections((all) => all.filter((s) => s.id !== section.id))}
-              />
-              <EditableSection section={section} event={event} />
-              {sectionErrors[section.id] && (
-                <p role="alert" className="mx-auto max-w-5xl px-4 pb-4 font-medium text-[#B3261E] dark:text-[#F2B8B5]">{sectionErrors[section.id]}</p>
-              )}
-            </div>
-            <Adder index={index + 1} />
-          </div>
-        ))}
-        {sections.length === 0 && <p className="mx-auto max-w-5xl px-4 py-6 text-center opacity-80">This page is empty. Add a section to start.</p>}
-      </div>
-    </Form>
-  );
-}
-
-function SectionToolbar({
-  section,
-  index,
-  count,
-  onMove,
-  onRemove,
-}: {
-  section: Section;
-  index: number;
-  count: number;
-  onMove: (by: -1 | 1) => void;
-  onRemove: () => void;
-}) {
-  const kind = SECTION_KINDS.find((k) => k.type === section.type)!;
-  return (
-    <div className="flex flex-wrap items-center gap-2 bg-[#2E6B78] px-3 py-1.5 text-sm text-white">
-      <span className="mr-auto font-semibold">{kind.label}</span>
-      <label className="flex items-center gap-1">
-        Background
-        <select name={`background:${section.id}`} defaultValue={section.background} className="rounded px-1 py-0.5 text-[#15383F]">
-          {BACKGROUNDS.map((b) => (
-            <option key={b.value} value={b.value}>{b.label}</option>
           ))}
-        </select>
-      </label>
-      <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move this ${kind.label.toLowerCase()} section up`} className="rounded px-2 hover:bg-white/20 disabled:opacity-40">↑</button>
-      <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Move this ${kind.label.toLowerCase()} section down`} className="rounded px-2 hover:bg-white/20 disabled:opacity-40">↓</button>
-      <button type="button" onClick={() => confirm(`Remove this ${kind.label.toLowerCase()} section? It's gone for good when you save.`) && onRemove()} className="rounded px-2 font-semibold hover:bg-white/20">Remove</button>
+          {doc.sections.length === 0 && <p className="mx-auto max-w-5xl px-4 py-6 text-center opacity-80">This page is empty. Add a section to start.</p>}
+        </div>
+      </div>
+
+      {themeOpen && (
+        <ThemePanel
+          theme={theme}
+          saved={savedTheme}
+          onChange={setTheme}
+          saving={themeSaver.state !== "idle"}
+          onSave={() => void themeSaver.submit({ intent: "save-theme", theme: JSON.stringify(theme) }, { method: "post" })}
+          onClose={() => setThemeOpen(false)}
+        />
+      )}
+      {!themeOpen && !previewing && selectedSection?.type === "canvas" && selectedElement && (
+        <ElementInspector
+          key={`${selectedElement.id}-${revision}`}
+          section={selectedSection}
+          element={selectedElement}
+          device={device}
+          onChange={(next, mode) => setSection(selectedSection.id, (s) => (s.type === "canvas" ? next(s) : s), mode)}
+          onGestureEnd={endGesture}
+          onSelect={setSelection}
+          onClose={() => setSelection({ sectionId: selectedSection.id })}
+        />
+      )}
     </div>
   );
 }
 
-/** A section's fields, laid out where its content will appear. */
-function EditableSection({ section, event }: { section: Section; event: EventDetails | null }) {
+function PageSettings({ meta, isHome, isNew, errors, slugTouched, onSlugTouched, onChange }: {
+  meta: PageMeta;
+  isHome: boolean;
+  isNew: boolean;
+  errors: PageErrors;
+  slugTouched: boolean;
+  onSlugTouched: () => void;
+  onChange: (patch: Partial<PageMeta>) => void;
+}) {
+  return (
+    <details open={isNew || Boolean(errors.title || errors.slug || errors.menuLabel)} className="mx-auto mt-4 max-w-5xl rounded-lg border border-brand-c9dadc bg-white p-4 text-brand-15383f">
+      <summary className="cursor-pointer font-semibold">Page settings</summary>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="page-title" className="block text-sm font-medium">Title</label>
+          <input
+            id="page-title"
+            maxLength={TITLE_MAX}
+            value={meta.title}
+            onChange={(event) => onChange({ title: event.target.value, ...(slugTouched || isHome ? {} : { slug: slugFromTitle(event.target.value) }) })}
+            className={`${inputClass} mt-1`}
+            {...(errors.title ? { "aria-invalid": true, "aria-describedby": "page-title-error" } : {})}
+          />
+          <FieldError id="page-title-error" message={errors.title} />
+        </div>
+        {!isHome && (
+          <div>
+            <label htmlFor="page-slug" className="block text-sm font-medium">Address</label>
+            <div className="mt-1 flex items-center gap-1">
+              <span className="opacity-70">/</span>
+              <input
+                id="page-slug"
+                value={meta.slug}
+                onChange={(event) => {
+                  onSlugTouched();
+                  onChange({ slug: event.target.value.toLowerCase() });
+                }}
+                className={inputClass}
+                {...(errors.slug ? { "aria-invalid": true, "aria-describedby": "page-slug-error" } : {})}
+              />
+            </div>
+            <FieldError id="page-slug-error" message={errors.slug} />
+          </div>
+        )}
+        {!isHome && (
+          <>
+            <div>
+              <label htmlFor="page-menu" className="block text-sm font-medium">Name in the menu <span className="font-normal">(optional)</span></label>
+              <input id="page-menu" maxLength={MENU_LABEL_MAX} value={meta.menuLabel} onChange={(event) => onChange({ menuLabel: event.target.value })} placeholder="The title" className={`${inputClass} mt-1`} />
+              <FieldError id="page-menu-error" message={errors.menuLabel} />
+            </div>
+            <div className="grid content-end gap-2">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={meta.inMenu} onChange={(event) => onChange({ inMenu: event.target.checked })} className="size-4" />
+                Show in the site menu
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={meta.published} onChange={(event) => onChange({ published: event.target.checked })} className="size-4" />
+                Published: anyone can see this page once you publish
+              </label>
+            </div>
+          </>
+        )}
+        {isHome && <p className="text-sm opacity-80 sm:self-end">The front page is always published, at the site's main address.</p>}
+      </div>
+    </details>
+  );
+}
+
+function Adder({ index, adding, setAdding, add, full }: {
+  index: number;
+  adding: number | null;
+  setAdding: (index: number | null) => void;
+  add: (index: number, type: SectionType) => void;
+  full: boolean;
+}) {
+  return adding === index ? (
+    <div data-keep-selection className="mx-auto my-3 max-w-5xl rounded-lg border-2 border-dashed border-brand-2e6b78 bg-white p-4 text-brand-15383f">
+      <p className="mb-3 font-semibold">Add a section</p>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {SECTION_KINDS.map((k) => (
+          <button key={k.type} type="button" onClick={() => add(index, k.type)} className="rounded border border-brand-c9dadc p-3 text-left hover:border-brand-15383f">
+            <span className="block font-semibold">{k.label}</span>
+            <span className="block text-sm opacity-80">{k.help}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={() => setAdding(null)} className="mt-3 text-sm underline">Cancel</button>
+    </div>
+  ) : (
+    <div className="relative mx-auto flex max-w-5xl justify-center py-1">
+      <button
+        type="button"
+        disabled={full}
+        onClick={() => setAdding(index)}
+        className="rounded-full border border-dashed border-brand-2e6b78 bg-white px-3 py-1 text-sm font-semibold text-brand-15383f hover:bg-brand-e6f5f6"
+      >
+        + Add section
+      </button>
+    </div>
+  );
+}
+
+function SectionToolbar({ section, index, count, onSelect, onMove, onCopy, onRemove, onChange }: {
+  section: Section;
+  index: number;
+  count: number;
+  onSelect: () => void;
+  onMove: (by: -1 | 1) => void;
+  onCopy: () => void;
+  onRemove: () => void;
+  onChange: (next: (s: Section) => Section) => void;
+}) {
+  const kind = SECTION_KINDS.find((k) => k.type === section.type)!;
+  const look = usePopover<HTMLDivElement>();
+  return (
+    <div className="relative z-20 flex flex-wrap items-center gap-2 bg-brand-2e6b78 px-3 py-1.5 font-sans text-sm text-white" onPointerDown={onSelect}>
+      <span className="mr-auto font-semibold">{kind.label}</span>
+      <div ref={look.box} className="relative">
+        <button ref={look.button} type="button" aria-expanded={look.open} onClick={() => look.setOpen(!look.open)} className="rounded px-2 py-0.5 hover:bg-white/20">
+          Background and effect ▾
+        </button>
+        {look.open && (
+          <div className="absolute top-full right-0 z-50 mt-1 grid w-72 gap-3 rounded border border-brand-9db5b9 bg-white p-3 text-brand-15383f shadow-xl">
+            <BackgroundFields idPrefix={section.id} value={section.background} onChange={(background) => onChange((s) => ({ ...s, background }))} />
+            <EffectField label="As it scrolls into view" value={section.effect} onChange={(effect) => onChange((s) => ({ ...s, effect }))} />
+          </div>
+        )}
+      </div>
+      <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move this ${kind.label.toLowerCase()} section up`} className="rounded px-2 hover:bg-white/20 disabled:opacity-40">↑</button>
+      <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Move this ${kind.label.toLowerCase()} section down`} className="rounded px-2 hover:bg-white/20 disabled:opacity-40">↓</button>
+      <button type="button" onClick={onCopy} className="rounded px-2 hover:bg-white/20">Copy</button>
+      <button type="button" onClick={() => confirm(`Remove this ${kind.label.toLowerCase()} section? Undo brings it back.`) && onRemove()} className="rounded px-2 font-semibold hover:bg-white/20">Remove</button>
+    </div>
+  );
+}
+
+/** A section's content, edited where it will appear. */
+function EditableSection({ section, event, device, previewing, selection, onSelect, onChange, onTyped, onGestureEnd }: {
+  section: Section;
+  event: EventDetails | null;
+  device: Device;
+  previewing: boolean;
+  selection: Selection | null;
+  onSelect: (selection: Selection | null) => void;
+  onChange: (next: (s: Section) => Section, mode?: ChangeMode) => void;
+  onTyped: (next: (s: Section) => Section) => void;
+  onGestureEnd: () => void;
+}) {
+  const shell = (children: React.ReactNode) => (
+    <SectionShell background={section.background} canvas={section.type === "canvas"}>{children}</SectionShell>
+  );
+  if (previewing) return shell(<SectionBody section={section} event={event} signedIn />);
   const id = section.id;
   switch (section.type) {
+    case "canvas":
+      return shell(
+        <CanvasEditor
+          section={section}
+          device={device}
+          selection={selection}
+          onSelect={onSelect}
+          onChange={(next, mode) => onChange((s) => (s.type === "canvas" ? next(s) : s), mode)}
+          onTyped={(next) => onTyped((s) => (s.type === "canvas" ? next(s) : s))}
+          onGestureEnd={onGestureEnd}
+        />,
+      );
     case "event":
-      return (
-        <SectionShell background={section.background}>
+      return shell(
+        <>
           <div className="pointer-events-none opacity-90">
             <SectionBody section={section} event={event} signedIn />
           </div>
@@ -244,120 +544,109 @@ function EditableSection({ section, event }: { section: Section; event: EventDet
             The event's image, name, teaser, dates and About come from the{" "}
             <Link to="/admin/settings" className="underline">Settings page</Link> in the admin console.
           </p>
-        </SectionShell>
+        </>,
       );
     case "text":
-      return (
-        <SectionShell background={section.background}>
-          <div className="max-w-3xl text-[#15383F]">
-            <RichTextEditor name={`doc:${id}`} initial={section.doc} label="Text" />
-          </div>
-        </SectionShell>
+      return shell(
+        <div className="max-w-3xl text-brand-15383f">
+          <RichTextEditor initial={section.doc} label="Text" onChange={(doc) => onTyped((s) => ({ ...s, doc }))} />
+        </div>,
       );
     case "image":
-      return (
-        <SectionShell background={section.background}>
-          <div className="mx-auto grid max-w-3xl gap-3">
-            <ImageUploadField name={`imageKey:${id}`} initialKey={section.imageKey} label={section.alt || "The image"} />
-            <SmallInput name={`alt:${id}`} label="Describe the image, for people who can't see it" defaultValue={section.alt} />
-            <SmallInput name={`caption:${id}`} label="Caption (optional)" defaultValue={section.caption} />
-            <SmallSelect name={`size:${id}`} label="Width" defaultValue={section.size} options={[{ value: "medium", label: "Medium" }, { value: "full", label: "Full width" }]} />
-          </div>
-        </SectionShell>
+      return shell(
+        <div className="mx-auto grid max-w-3xl gap-3 text-brand-15383f">
+          <ImageUploadField name={`imageKey-${id}`} initialKey={section.imageKey} label={section.alt || "The image"} onUploaded={(imageKey) => onChange((s) => ({ ...s, imageKey }))} />
+          <SmallInput id={`alt-${id}`} label="Describe the image, for people who can't see it" value={section.alt} onChange={(alt) => onTyped((s) => ({ ...s, alt }))} />
+          <SmallInput id={`caption-${id}`} label="Caption (optional)" value={section.caption} onChange={(caption) => onTyped((s) => ({ ...s, caption }))} />
+          <SmallSelect id={`size-${id}`} label="Width" value={section.size} options={[{ value: "medium", label: "Medium" }, { value: "full", label: "Full width" }]} onChange={(size) => onChange((s) => ({ ...s, size: size as "medium" }))} />
+        </div>,
       );
     case "imageText":
-      return (
-        <SectionShell background={section.background}>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="grid content-start gap-3">
-              <ImageUploadField name={`imageKey:${id}`} initialKey={section.imageKey} label={section.alt || "The image"} />
-              <SmallInput name={`alt:${id}`} label="Describe the image" defaultValue={section.alt} />
-              <SmallSelect name={`imageSide:${id}`} label="Image on the" defaultValue={section.imageSide} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} />
-            </div>
-            <div className="text-[#15383F]">
-              <RichTextEditor name={`doc:${id}`} initial={section.doc} label="Text beside the image" />
-            </div>
+      return shell(
+        <div className="grid gap-6 text-brand-15383f md:grid-cols-2">
+          <div className="grid content-start gap-3">
+            <ImageUploadField name={`imageKey-${id}`} initialKey={section.imageKey} label={section.alt || "The image"} onUploaded={(imageKey) => onChange((s) => ({ ...s, imageKey }))} />
+            <SmallInput id={`alt-${id}`} label="Describe the image" value={section.alt} onChange={(alt) => onTyped((s) => ({ ...s, alt }))} />
+            <SmallSelect id={`side-${id}`} label="Image on the" value={section.imageSide} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} onChange={(imageSide) => onChange((s) => ({ ...s, imageSide: imageSide as "left" }))} />
           </div>
-        </SectionShell>
+          <RichTextEditor initial={section.doc} label="Text beside the image" onChange={(doc) => onTyped((s) => ({ ...s, doc }))} />
+        </div>,
       );
     case "columns":
-      return <ColumnsEditor section={section} />;
+      return shell(
+        <>
+          <div className="mb-3 flex items-center gap-2 text-sm">
+            <span>Columns:</span>
+            {[2, 3].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={section.columns.length === n}
+                onClick={() => onChange((s) => (s.type === "columns" ? { ...s, columns: Array.from({ length: n }, (_, i) => s.columns[i] ?? null) } : s))}
+                className={`rounded border px-2 py-0.5 ${section.columns.length === n ? "bg-brand-15383f text-warm-f3e6d7" : ""}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className={`grid gap-4 text-brand-15383f ${section.columns.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+            {section.columns.map((column, i) => (
+              <RichTextEditor
+                key={i}
+                initial={column}
+                label={`Column ${i + 1}`}
+                onChange={(doc) => onTyped((s) => (s.type === "columns" ? { ...s, columns: s.columns.map((c, j) => (j === i ? doc : c)) } : s))}
+              />
+            ))}
+          </div>
+        </>,
+      );
     case "buttons":
-      return <ButtonsEditor section={section} />;
+      return shell(
+        <div className="grid gap-3">
+          {section.buttons.map((b, i) => {
+            const set = (patch: Partial<typeof b>) => onTyped((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
+            return (
+              <div key={i} className="grid items-end gap-2 rounded bg-white/90 p-3 text-brand-15383f sm:grid-cols-[1fr_1.5fr_auto_auto]">
+                <SmallInput id={`btn-label-${id}-${i}`} label={`Button ${i + 1} text`} value={b.label} onChange={(label) => set({ label })} />
+                <SmallInput id={`btn-href-${id}-${i}`} label="Links to" value={b.href} placeholder="/tickets or https://…" onChange={(href) => set({ href })} />
+                <SmallSelect id={`btn-style-${id}-${i}`} label="Style" value={b.style} options={[{ value: "primary", label: "Filled" }, { value: "secondary", label: "Outline" }]} onChange={(style) => set({ style: style as "primary" })} />
+                <button type="button" onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.filter((_, j) => j !== i) } : s))} className={dangerButton}>Remove</button>
+              </div>
+            );
+          })}
+          <div className="flex flex-wrap items-end gap-3">
+            <button
+              type="button"
+              disabled={section.buttons.length >= BUTTONS_MAX}
+              onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: [...s.buttons, { label: "", href: "", style: "primary" }] } : s))}
+              className={`${secondaryButton} bg-white text-brand-15383f`}
+            >
+              + Add button
+            </button>
+            <div className="text-brand-15383f">
+              <SmallSelect id={`align-${id}`} label="Line up" value={section.align} options={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }]} onChange={(align) => onChange((s) => ({ ...s, align: align as "left" }))} />
+            </div>
+          </div>
+        </div>,
+      );
   }
 }
 
-function ColumnsEditor({ section }: { section: Extract<Section, { type: "columns" }> }) {
-  const [count, setCount] = useState(section.columns.length);
-  return (
-    <SectionShell background={section.background}>
-      <div className="mb-3 flex items-center gap-2 text-sm">
-        <span>Columns:</span>
-        {[2, 3].map((n) => (
-          <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)} className={`rounded border px-2 py-0.5 ${count === n ? "bg-[#15383F] text-[#F3E6D7]" : ""}`}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className={`grid gap-4 text-[#15383F] ${count === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-        {Array.from({ length: count }, (_, i) => (
-          <RichTextEditor key={i} name={`column:${section.id}`} initial={section.columns[i] ?? null} label={`Column ${i + 1}`} />
-        ))}
-      </div>
-    </SectionShell>
-  );
-}
-
-function ButtonsEditor({ section }: { section: Extract<Section, { type: "buttons" }> }) {
-  const [rows, setRows] = useState(() => section.buttons.map((b, key) => ({ ...b, key })));
-  const [next, setNext] = useState(rows.length);
-  const id = section.id;
-  return (
-    <SectionShell background={section.background}>
-      <div className="grid gap-3">
-        {rows.map((b, i) => (
-          <div key={b.key} className="grid items-end gap-2 rounded bg-white/90 p-3 text-[#15383F] sm:grid-cols-[1fr_1.5fr_auto_auto]">
-            <SmallInput name={`btnLabel:${id}`} label={`Button ${i + 1} text`} defaultValue={b.label} />
-            <SmallInput name={`btnHref:${id}`} label="Links to" defaultValue={b.href} placeholder="/tickets or https://…" />
-            <SmallSelect name={`btnStyle:${id}`} label="Style" defaultValue={b.style} options={[{ value: "primary", label: "Filled" }, { value: "secondary", label: "Outline" }]} />
-            <button type="button" onClick={() => confirm(`Remove button ${i + 1}?`) && setRows((all) => all.filter((r) => r.key !== b.key))} className={dangerButton}>Remove</button>
-          </div>
-        ))}
-        <div className="flex flex-wrap items-end gap-3">
-          <button
-            type="button"
-            disabled={rows.length >= BUTTONS_MAX}
-            onClick={() => {
-              setRows((all) => [...all, { label: "", href: "", style: "primary", key: next }]);
-              setNext((n) => n + 1);
-            }}
-            className={`${secondaryButton} bg-white text-[#15383F]`}
-          >
-            + Add button
-          </button>
-          <div className="text-[#15383F]">
-            <SmallSelect name={`align:${id}`} label="Line up" defaultValue={section.align} options={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }]} />
-          </div>
-        </div>
-      </div>
-    </SectionShell>
-  );
-}
-
-function SmallInput({ name, label, defaultValue, placeholder }: { name: string; label: string; defaultValue: string; placeholder?: string }) {
+function SmallInput({ id, label, value, onChange, placeholder }: { id: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-medium">{label}</label>
-      <input id={name} name={name} defaultValue={defaultValue} placeholder={placeholder} className={`${inputClass} mt-1 text-[#15383F]`} />
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <input id={id} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} className={`${inputClass} mt-1 text-brand-15383f`} />
     </div>
   );
 }
 
-function SmallSelect({ name, label, defaultValue, options }: { name: string; label: string; defaultValue: string; options: { value: string; label: string }[] }) {
+function SmallSelect({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-medium">{label}</label>
-      <select id={name} name={name} defaultValue={defaultValue} className={`${inputClass} mt-1 text-[#15383F]`}>
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={`${inputClass} mt-1 text-brand-15383f`}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}

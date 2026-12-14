@@ -89,7 +89,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
         Every member can host sessions throughout Limicon. Before your first session
         {year ? ` of Limicon ${year}` : ""}, please read the host guidelines to the end and accept them.
       </p>
-      <div className="mt-6 max-h-[60vh] overflow-y-auto rounded-lg border border-[#C9DADC] bg-white p-6 dark:border-[#24363B] dark:bg-[#12201F]">
+      <div className="mt-6 max-h-[60vh] overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-6 dark:border-brand-24363b dark:bg-brand-12201f">
         <HostGuidelines year={year} />
         <div ref={end} aria-hidden="true" className="h-px" />
       </div>
@@ -97,7 +97,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
         <button
           type="submit"
           disabled={!reachedEnd}
-          className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] disabled:opacity-50 dark:bg-[#F3E6D7] dark:text-[#15383F]"
+          className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-50 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
         >
           I've read the guidelines and accept them
         </button>
@@ -108,7 +108,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
 }
 
 function YourSessions({ sessions, canHost }: { sessions: Route.ComponentProps["loaderData"]["sessions"]; canHost: boolean }) {
-  const newButton = "rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]";
+  const newButton = "rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -134,7 +134,7 @@ function YourSessions({ sessions, canHost }: { sessions: Route.ComponentProps["l
               <Link
                 // An ended session can't be edited, so its link opens its page.
                 to={session.ended ? `/members/schedule/${session.id}` : `/members/host/${session.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[#C9DADC] bg-white p-4 hover:border-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3]"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-brand-c9dadc bg-white p-4 hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{session.title}</span>

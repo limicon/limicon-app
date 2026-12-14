@@ -31,7 +31,7 @@ export function DeactivateAccount({ onlyAdmin, problem }: { onlyAdmin: boolean; 
           <dialog
             ref={dialog}
             aria-labelledby="deactivate-title"
-            className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+            className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
           >
             <Form method="post" onSubmit={() => dialog.current?.close()}>
               <input type="hidden" name="intent" value="deactivate" />

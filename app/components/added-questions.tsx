@@ -132,7 +132,7 @@ function Section({ section, shown, heading }: { section: AddedSection; shown: bo
   // head each section and box each question.
   if (heading === "legend") {
     return (
-      <fieldset disabled={!shown} hidden={!shown} className={shown ? "grid gap-5 rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]" : undefined}>
+      <fieldset disabled={!shown} hidden={!shown} className={shown ? "grid gap-5 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" : undefined}>
         <legend className="px-1 text-lg font-semibold">{section.heading}</legend>
         {body}
       </fieldset>

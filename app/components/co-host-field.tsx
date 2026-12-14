@@ -92,14 +92,14 @@ export function CoHostField({
         <input key={person.id} type="hidden" name="coHosts" value={JSON.stringify(person)} />
       ))}
       <div
-        className={`flex min-h-11 flex-wrap items-center gap-2 rounded border bg-white px-2 py-1.5 focus-within:outline-2 focus-within:outline-[#15383F] dark:bg-[#0F1C1E] dark:focus-within:outline-[#8CC7D3] ${
-          error ? "border-[#B3261E]" : "border-[#9DB5B9] dark:border-[#3A5359]"
+        className={`flex min-h-11 flex-wrap items-center gap-2 rounded border bg-white px-2 py-1.5 focus-within:outline-2 focus-within:outline-brand-15383f dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3 ${
+          error ? "border-[#B3261E]" : "border-brand-9db5b9 dark:border-brand-3a5359"
         }`}
         onClick={() => input.current?.focus()}
       >
         <ul className="contents" aria-label="Co-hosts added">
           {people.map((person) => (
-            <li key={person.id} className="flex items-center gap-1 rounded-full bg-[#E6F5F6] py-0.5 pr-1 pl-3 text-sm font-semibold text-[#15383F]">
+            <li key={person.id} className="flex items-center gap-1 rounded-full bg-brand-e6f5f6 py-0.5 pr-1 pl-3 text-sm font-semibold text-brand-15383f">
               {person.name}
               <button
                 type="button"
@@ -110,7 +110,7 @@ export function CoHostField({
                   setPeople((current) => current.filter((p) => p.id !== person.id));
                   input.current?.focus();
                 }}
-                className="flex size-6 items-center justify-center rounded-full hover:bg-[#15383F]/10"
+                className="flex size-6 items-center justify-center rounded-full hover:bg-brand-15383f/10"
               >
                 <span aria-hidden="true">×</span>
               </button>
@@ -172,7 +172,7 @@ export function CoHostField({
           id={listId}
           role="listbox"
           aria-label="Matching members"
-          className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded border border-[#9DB5B9] bg-white shadow-lg dark:border-[#3A5359] dark:bg-[#0F1C1E]"
+          className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded border border-brand-9db5b9 bg-white shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
         >
           {shown.length === 0 ? (
             <li className="px-3 py-2 text-sm">No registered member matches “{query}”.</li>
@@ -187,7 +187,7 @@ export function CoHostField({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => add(match)}
                 onMouseEnter={() => setActive(index)}
-                className={`cursor-pointer px-3 py-2 ${index === active ? "bg-[#E6F5F6] text-[#15383F]" : ""}`}
+                className={`cursor-pointer px-3 py-2 ${index === active ? "bg-brand-e6f5f6 text-brand-15383f" : ""}`}
               >
                 <span className="block font-medium">{match.name}</span>
                 {match.hint && <span className="block text-sm opacity-75">{match.hint}</span>}

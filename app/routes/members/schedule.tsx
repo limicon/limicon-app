@@ -47,7 +47,7 @@ function keptHref(params: URLSearchParams, change: (next: URLSearchParams) => vo
   return `/members/schedule${query ? `?${query}` : ""}`;
 }
 
-const primaryButton = "rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]";
+const primaryButton = "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
@@ -192,7 +192,7 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
         <div className="mt-8 grid gap-8">
           {days.map(([key, daySessions]) => (
             <section key={key} aria-labelledby={`day-${key}`}>
-              <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-[#F4F7F7] py-2 text-lg font-semibold dark:bg-[#0B1417]">
+              <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-brand-f4f7f7 py-2 text-lg font-semibold dark:bg-brand-0b1417">
                 {dayHeading(key)}
               </h2>
               <ul className="mt-2 grid gap-3">
@@ -224,7 +224,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
         {drafts.map((draft) => {
           const missing = problems?.sessionId === draft.id ? problems.problems : null;
           return (
-            <li key={draft.id} className="rounded-lg border border-dashed border-[#9DB5B9] bg-white p-4 dark:border-[#3A5359] dark:bg-[#12201F]">
+            <li key={draft.id} className="rounded-lg border border-dashed border-brand-9db5b9 bg-white p-4 dark:border-brand-3a5359 dark:bg-brand-12201f">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto min-w-0">
                   <h3 className="text-lg font-semibold">{draft.title}</h3>
@@ -234,7 +234,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
                 </div>
                 <Link
                   to={`/members/host/${draft.id}`}
-                  className="rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]"
+                  className="rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
                   aria-label={`Edit ${draft.title}`}
                 >
                   Edit
@@ -277,7 +277,7 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
     // RSVP and Edit controls sit above it and keep their own clicks.
     <article
       aria-labelledby={`session-${session.id}`}
-      className="group relative flex overflow-hidden rounded-lg border border-[#C9DADC] bg-white transition-colors hover:border-[#15383F] hover:bg-[#F7FAFA] has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3] dark:hover:bg-[#162826] dark:has-[a[data-card]:focus-visible]:outline-[#8CC7D3]"
+      className="group relative flex overflow-hidden rounded-lg border border-brand-c9dadc bg-white transition-colors hover:border-brand-15383f hover:bg-brand-f7fafa has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:has-[a[data-card]:focus-visible]:outline-brand-8cc7d3"
     >
       <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
       <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />
@@ -327,7 +327,7 @@ function EditSession({ session, now }: { session: ScheduledSession; now: Date })
   return (
     <Link
       to={`/members/host/${session.id}`}
-      className="rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]"
+      className="rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
       aria-label={`Edit ${session.title}`}
     >
       Edit
@@ -359,7 +359,7 @@ function About({ session }: { session: ScheduledSession }) {
     <div className="mt-1 text-sm">
       {open ? (
         // Sessions written before formatting was added have only plain text.
-        <div id={id} className="relative z-10 cursor-auto rounded-md bg-[#F4F7F7] p-3 dark:bg-[#0F1C1E]">
+        <div id={id} className="relative z-10 cursor-auto rounded-md bg-brand-f4f7f7 p-3 dark:bg-brand-0f1c1e">
           {session.descriptionDoc ? (
             <RichText doc={session.descriptionDoc} />
           ) : (
@@ -397,9 +397,9 @@ function ScheduleToggle({ view }: { view: ScheduleView }) {
       else next.set("view", target);
     });
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-md px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
-    <nav aria-label="Which schedule" className="grid w-full grid-cols-3 sm:w-auto gap-1 rounded-lg sm:inline-grid border border-[#C9DADC] bg-white p-1 dark:border-[#24363B] dark:bg-[#12201F]">
+    <nav aria-label="Which schedule" className="grid w-full grid-cols-3 sm:w-auto gap-1 rounded-lg sm:inline-grid border border-brand-c9dadc bg-white p-1 dark:border-brand-24363b dark:bg-brand-12201f">
       {VIEWS.map(({ value, label }) => (
         <Link key={value} to={href(value)} className={tab(view === value)} aria-current={view === value ? "page" : undefined}>
           {label}
@@ -421,9 +421,9 @@ function LayoutTabs({ layout }: { layout: ScheduleLayout }) {
       if (target === "list") next.delete("date");
     });
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-md px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
-    <nav aria-label="Layout" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-[#C9DADC] bg-white p-1 sm:inline-grid sm:w-auto dark:border-[#24363B] dark:bg-[#12201F]">
+    <nav aria-label="Layout" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
       {LAYOUTS.map(({ value, label }) => (
         <Link key={value} to={href(value)} className={tab(layout === value)} aria-current={layout === value ? "page" : undefined}>
           {label}
@@ -440,11 +440,11 @@ function LayoutTabs({ layout }: { layout: ScheduleLayout }) {
 function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
   const [params] = useSearchParams();
-  const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
+  const field = "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
   const label = "mb-1 block text-sm font-medium";
   const applied = [filters.keyword, filters.sessionType, filters.past].filter(Boolean).length;
   return (
-    <details open={applied > 0} className="group mt-4 rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+    <details open={applied > 0} className="group mt-4 rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
         Search and filters
@@ -453,7 +453,7 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
       <Form
         method="get"
         role="search"
-        className="grid gap-4 border-t border-[#C9DADC] p-4 dark:border-[#24363B]"
+        className="grid gap-4 border-t border-brand-c9dadc p-4 dark:border-brand-24363b"
         // Dropdowns apply as soon as they change; the search waits for Enter or the button.
         onChange={(event) => {
           const target = event.target as unknown as HTMLInputElement;

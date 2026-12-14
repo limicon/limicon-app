@@ -111,7 +111,7 @@ export default function AdminTeam({ loaderData, actionData }: Route.ComponentPro
           {removals.length === 0 ? (
             <p className="p-4 text-sm opacity-80">No one has been removed from a role yet.</p>
           ) : (
-            <ul className="divide-y divide-[#E2E8E9] dark:divide-[#24363B]">
+            <ul className="divide-y divide-brand-e2e8e9 dark:divide-brand-24363b">
               {removals.map((r) => (
                 <li key={r.id} className="p-4 text-sm">
                   <Link to={`/admin/users/${r.profileId}`} className="font-semibold underline">{r.person ?? "Unknown"}</Link> removed from {r.roleName}
@@ -202,7 +202,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
         {holders.length === 0 && waiting.length === 0 ? (
           <p className="p-4 text-sm opacity-80">No one holds this role yet.</p>
         ) : (
-          <ul className="divide-y divide-[#E2E8E9] dark:divide-[#24363B]">
+          <ul className="divide-y divide-brand-e2e8e9 dark:divide-brand-24363b">
             {holders.map((member) => (
               <li key={member.profileId} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
                 <span className="min-w-0 flex-1">

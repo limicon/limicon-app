@@ -62,7 +62,7 @@ const feedbackText: Record<FeedbackKind, string> = {
   content: "Share the files and recordings from the sessions you hosted.",
 };
 
-const areaBox = "block h-full rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]";
+const areaBox = "block h-full rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f";
 
 type Area = { to: string; title: string; text: string; pending?: number };
 
@@ -100,7 +100,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         <button type="button" onClick={() => setTour("again")} className="underline">Take the tour</button>
       </p>
       {loaderData.closedTitle && (
-        <p role="status" className="mt-4 rounded bg-[#E3EEF0] px-4 py-3 font-medium dark:bg-[#24363B]">
+        <p role="status" className="mt-4 rounded bg-brand-e3eef0 px-4 py-3 font-medium dark:bg-brand-24363b">
           The {loaderData.closedTitle} form isn't open right now.
         </p>
       )}
@@ -126,7 +126,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
             ) : (
               <Link
                 to={area.to}
-                className={`${areaBox} hover:border-[#15383F] dark:hover:border-[#8CC7D3]`}
+                className={`${areaBox} hover:border-brand-15383f dark:hover:border-brand-8cc7d3`}
               >
                 <span className="block text-lg font-semibold">
                   {area.title}

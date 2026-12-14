@@ -194,7 +194,7 @@ function TemplateDialog({ open, onClose, title, children }: { open: boolean; onC
       ref={dialog}
       aria-labelledby={id}
       onClose={onClose}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg p-6 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
     >
       <h2 id={id} className="text-lg font-semibold">{title}</h2>
       {open && children}

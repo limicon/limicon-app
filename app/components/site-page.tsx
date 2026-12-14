@@ -4,7 +4,7 @@ import { PageEditor } from "~/components/page-editor";
 import { SiteSections } from "~/components/site-sections";
 import type { EventDetails } from "~/lib/event.server";
 import { pagePath, type PageErrors } from "~/lib/site-pages";
-import type { SitePage as Page } from "~/lib/site-pages.server";
+import type { PageDraft, SitePage as Page } from "~/lib/site-pages.server";
 
 /**
  * A public page as visitors see it, or, for an admin with `?edit=1`, as the page editor. Admins
@@ -12,6 +12,7 @@ import type { SitePage as Page } from "~/lib/site-pages.server";
  */
 export function SitePage({
   page,
+  draft,
   event,
   isAdmin,
   editing,
@@ -21,6 +22,7 @@ export function SitePage({
   notice,
 }: {
   page: Page;
+  draft?: PageDraft | null;
   event: EventDetails | null;
   isAdmin: boolean;
   editing: boolean;
@@ -37,6 +39,7 @@ export function SitePage({
         key={page.updatedAt.toString()}
         meta={page}
         sections={page.sections}
+        draft={draft}
         isHome={page.slug === "home"}
         event={event}
         errors={errors}
@@ -64,7 +67,7 @@ export function SitePage({
       {isAdmin && (
         <Link
           to={`${path}?edit=1`}
-          className="fixed right-4 bottom-4 z-30 rounded-full bg-[#2A1E14] px-5 py-3 font-semibold text-[#F3E6D7] shadow-lg hover:bg-[#3D2C1E]"
+          className="fixed right-4 bottom-4 z-30 rounded-full bg-warm-2a1e14 px-5 py-3 font-semibold text-warm-f3e6d7 shadow-lg hover:bg-warm-3d2c1e"
         >
           ✎ Edit this page
         </Link>

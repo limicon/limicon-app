@@ -44,7 +44,7 @@ export default function FeedbackList({ loaderData }: Route.ComponentProps) {
       <h1 className="text-3xl font-semibold">{info.title}</h1>
       <p className="mt-2 max-w-[68ch]">{intro}</p>
       {saved && (
-        <p role="status" className="mt-4 rounded bg-[#E3EEF0] px-4 py-3 font-medium dark:bg-[#24363B]">
+        <p role="status" className="mt-4 rounded bg-brand-e3eef0 px-4 py-3 font-medium dark:bg-brand-24363b">
           {saved === "submitted"
             ? "Thank you. Your form is submitted. You can view or edit it under Submitted forms."
             : "Your draft is saved, but not submitted yet. Come back and submit it when you're ready."}

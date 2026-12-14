@@ -90,8 +90,8 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
             aria-current={show === filter.value ? "page" : undefined}
             className={`rounded-full border px-3 py-1 text-sm font-medium ${
               show === filter.value
-                ? "border-[#15383F] bg-[#15383F] text-[#F3E6D7] dark:border-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]"
-                : "border-[#9DB5B9] hover:border-[#15383F] dark:border-[#3A5359]"
+                ? "border-brand-15383f bg-brand-15383f text-warm-f3e6d7 dark:border-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+                : "border-brand-9db5b9 hover:border-brand-15383f dark:border-brand-3a5359"
             }`}
           >
             {filter.label} <span className="tabular-nums opacity-80">{counts[filter.value]}</span>

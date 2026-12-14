@@ -22,7 +22,7 @@ export function ShowFormField({
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const choice = (value: boolean, label: string, text: string) => (
-    <label className="flex items-start gap-3 rounded border border-[#C9DADC] p-3 has-[:checked]:border-[#15383F] has-[:checked]:bg-[#E3EEF0] dark:border-[#24363B] dark:has-[:checked]:border-[#8CC7D3] dark:has-[:checked]:bg-[#24363B]">
+    <label className="flex items-start gap-3 rounded border border-brand-c9dadc p-3 has-[:checked]:border-brand-15383f has-[:checked]:bg-brand-e3eef0 dark:border-brand-24363b dark:has-[:checked]:border-brand-8cc7d3 dark:has-[:checked]:bg-brand-24363b">
       <input
         type="radio"
         name={`${id}-shown`}
@@ -50,7 +50,7 @@ export function ShowFormField({
       <dialog
         ref={dialog}
         aria-labelledby={`${id}-dialog`}
-        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       >
         <h2 id={`${id}-dialog`} className="text-xl font-semibold">When members see {title}</h2>
         <p className="mt-3">{whenShown}</p>

@@ -160,7 +160,7 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
             </div>
           );
         })}
-        <div className="flex flex-wrap gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+        <div className="flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save form"}</button>
           <Link to="/admin/forms" className={`${secondaryButton} py-2`}>Cancel</Link>
         </div>
@@ -194,7 +194,7 @@ function WordingField({
         <label htmlFor={id} className="block text-sm font-medium">
           {item.label}
           {changed && <span className="ml-2 rounded-full bg-[#F9DCBD] px-2 py-0.5 text-xs font-semibold text-[#5A3612]">Changed</span>}
-          {hidden && <span className="ml-2 rounded-full bg-[#E2E8E9] px-2 py-0.5 text-xs font-semibold text-[#24363B]">Hidden</span>}
+          {hidden && <span className="ml-2 rounded-full bg-brand-e2e8e9 px-2 py-0.5 text-xs font-semibold text-brand-24363b">Hidden</span>}
         </label>
         {item.hideable && (
           <label className="flex items-center gap-2 text-sm">

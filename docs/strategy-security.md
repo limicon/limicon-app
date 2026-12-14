@@ -80,11 +80,11 @@ Most pressing first.
 
 ## When adding something
 
-- **A table** has row-level security on and no policies; the backstop test catches a miss. If admins manage its rows, add it to the `log_change` triggers (see [`feature-admin-console.md`](feature-admin-console.md#the-archive)) so its changes are archived. `feedback_drafts` stays out of them, since only its author may read a draft. `change_log` holds copies of deleted rows, private notes included, so only the admin-only Archive page reads it.
+- **A table** has row-level security on and no policies; the backstop test catches a miss. If admins manage its rows, add it to the `log_change` triggers (see [`feature-admin-console.md`](feature-admin-console.md#the-archive)) so its changes are archived. `feedback_drafts` stays out of them, since only its author may read a draft, and so does `site_page_drafts`, since each autosave would be an entry; the page is archived when it's published. `change_log` holds copies of deleted rows, private notes included, so only the admin-only Archive page reads it.
 - **A route** outside the Members and admin layouts declares its own middleware, as the admin CSV and upload routes do. A console page names its privilege with `requirePrivilege`. Its loader or action checks the specific object, not just the area.
 - **A secret** goes in Worker secrets or the platform that uses it, and gets a row in [Secrets](#secrets).
 - **A webhook** authenticates every call (Stripe's signature, Postmark's password), and handles the same event arriving twice.
-- **User-written content** goes through an allowlist cleaner such as `cleanRichText`, never raw HTML.
+- **User-written content** goes through an allowlist cleaner such as `cleanRichText`, never raw HTML. Anything that reaches a style attribute, such as the page editor's colors (`cleanColor`) or the theme (`cleanTheme`), is kept to numbers, hex colors and listed names.
 - **An upload kind** checks type by first bytes and is served with the app's own content type.
 - **Anything from another site**, such as a script, an embedded frame, a font, or a form post that leaves the app (Stripe Checkout's redirect is one), gets its address added to the CSP in `app/lib/security-headers.ts`, or the browser blocks it.
 - **A Google or other third-party grant** asks for the narrowest scope that works, and its config doc names the account that holds it.

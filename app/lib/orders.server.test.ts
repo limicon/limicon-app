@@ -213,7 +213,7 @@ test("pages save, refuse a taken address, and fill the menu in order when publis
     expect((await listMenuPages(tx)).map((p) => p.slug)).toEqual(["contact", "history"]);
 
     // Renaming keeps the page, under its new address.
-    expect(await savePage(tx, "history", { ...meta("our-history"), menuLabel: "History" }, [{ id: "e", type: "event", background: "plain" }], by)).toBe("saved");
+    expect(await savePage(tx, "history", { ...meta("our-history"), menuLabel: "History" }, [{ id: "e", type: "event", background: { kind: "plain" }, effect: "none" }], by)).toBe("saved");
     expect(await getPage(tx, "history")).toBeNull();
     expect(await getPage(tx, "our-history")).toMatchObject({ menuLabel: "History", sections: [{ type: "event" }], updatedBy: "Ada Lovelace" });
     expect((await listMenuPages(tx)).map((p) => p.label)).toEqual(["contact", "History"]);

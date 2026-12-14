@@ -30,7 +30,7 @@ export function EndSeries({ defaultDate, openEnded }: { defaultDate: string; ope
         ref={dialog}
         aria-labelledby="end-series-title"
         aria-describedby="end-series-body"
-        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
         onCancel={(event) => {
           event.preventDefault();
           setOpen(false);
@@ -53,7 +53,7 @@ export function EndSeries({ defaultDate, openEnded }: { defaultDate: string; ope
             >
               End the series
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="rounded border border-[#15383F] px-5 py-2.5 font-semibold dark:border-[#8CC7D3]">
+            <button type="button" onClick={() => setOpen(false)} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
               Keep it going
             </button>
           </div>

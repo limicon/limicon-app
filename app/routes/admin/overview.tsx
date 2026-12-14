@@ -111,7 +111,7 @@ function TotalsRow({ totals, pendingInvitations, showMoney }: { totals: Overview
 /** Checkouts people started and didn't finish, newest first, so an admin can follow up. */
 function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
   return (
-    <section aria-labelledby="incomplete-heading" className={`mt-6 rounded-lg border p-4 ${orders.length ? "border-[#E8B4B0] bg-[#FCEDEC] dark:bg-[#2A1513]" : "border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]"}`}>
+    <section aria-labelledby="incomplete-heading" className={`mt-6 rounded-lg border p-4 ${orders.length ? "border-[#E8B4B0] bg-[#FCEDEC] dark:bg-[#2A1513]" : "border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f"}`}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="incomplete-heading" className="text-xl font-semibold">
           {orders.length ? `⚠ ${orders.length} incomplete ${orders.length === 1 ? "purchase" : "purchases"}` : "Incomplete purchases"}
@@ -125,7 +125,7 @@ function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
       ) : (
         <>
           <p className="mt-1 text-sm">These people started buying a ticket and didn't finish paying. Email them to follow up.</p>
-          <div className="mt-3 overflow-x-auto rounded border border-[#E8B4B0] bg-white dark:bg-[#12201F]">
+          <div className="mt-3 overflow-x-auto rounded border border-[#E8B4B0] bg-white dark:bg-brand-12201f">
             <table className="w-full text-left text-sm">
               <thead className="bg-[#FCEDEC] dark:bg-[#2A1513]">
                 <tr>
@@ -161,9 +161,9 @@ function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
 function BuyerList({ buyers }: { buyers: RecentBuyer[] }) {
   if (buyers.length === 0) return <p className="mt-3 text-sm">Nobody has bought a ticket in the last 7 days.</p>;
   return (
-    <div className="mt-3 mb-4 overflow-x-auto rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+    <div className="mt-3 mb-4 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
       <table className="w-full text-left text-sm">
-        <thead className="bg-[#EEF3F3] dark:bg-[#16262A]">
+        <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
           <tr>
             <th scope="col" className="px-3 py-2 font-semibold">Name</th>
             <th scope="col" className="px-3 py-2 font-semibold">Email</th>
@@ -174,7 +174,7 @@ function BuyerList({ buyers }: { buyers: RecentBuyer[] }) {
         </thead>
         <tbody>
           {buyers.map((b) => (
-            <tr key={b.orderId} className="border-t border-[#E2E8E9] dark:border-[#24363B]">
+            <tr key={b.orderId} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
               <td className="px-3 py-2">
                 <Link to={`/admin/users/${b.profileId}`} className="font-semibold underline">{b.name ?? b.email ?? "Unknown"}</Link>
               </td>
@@ -236,14 +236,14 @@ function WeeklyChart({ weekly }: { weekly: Overview["weekly"] }) {
       <figcaption className="font-semibold">
         Registrations by week <span className="font-normal opacity-80">· last 12 weeks · {total} in all</span>
       </figcaption>
-      <div aria-hidden="true" className="mt-4 flex h-40 items-end gap-0.5 border-b border-[#C9DADC] dark:border-[#3A5359]">
+      <div aria-hidden="true" className="mt-4 flex h-40 items-end gap-0.5 border-b border-brand-c9dadc dark:border-brand-3a5359">
         {weekly.map((week) => (
           <div key={week.weekOf} className="group relative flex h-full flex-1 items-end justify-center">
             <div
-              className="w-full max-w-8 rounded-t bg-[#2E6B78] group-hover:bg-[#15383F] dark:bg-[#8CC7D3] dark:group-hover:bg-[#C4E4EA]"
+              className="w-full max-w-8 rounded-t bg-brand-2e6b78 group-hover:bg-brand-15383f dark:bg-brand-8cc7d3 dark:group-hover:bg-brand-c4e4ea"
               style={{ height: week.tickets ? `${(week.tickets / max) * 100}%` : "2px", opacity: week.tickets ? 1 : 0.35 }}
             />
-            <div className="pointer-events-none absolute bottom-full mb-1 hidden rounded bg-[#15383F] px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block dark:bg-[#E3EEF0] dark:text-[#15383F]">
+            <div className="pointer-events-none absolute bottom-full mb-1 hidden rounded bg-brand-15383f px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block dark:bg-brand-e3eef0 dark:text-brand-15383f">
               Week of {label(week.weekOf)}: {week.tickets}
             </div>
           </div>
@@ -264,7 +264,7 @@ function WeeklyChart({ weekly }: { weekly: Overview["weekly"] }) {
           </thead>
           <tbody>
             {weekly.map((week) => (
-              <tr key={week.weekOf} className="border-t border-[#E2E8E9] dark:border-[#24363B]">
+              <tr key={week.weekOf} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
                 <td className="py-1">{label(week.weekOf)}</td>
                 <td className="py-1 text-right tabular-nums">{week.tickets}</td>
               </tr>

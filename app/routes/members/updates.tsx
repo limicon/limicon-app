@@ -114,10 +114,10 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
   }
 }
 
-const card = "rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]";
-const primary = "rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] disabled:opacity-60 dark:bg-[#F3E6D7] dark:text-[#15383F]";
+const card = "rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f";
+const primary = "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
 const small = "rounded px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-60";
-const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
+const field = "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
 
 function when(value: Date | string, zone: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -198,7 +198,7 @@ function Post({ post, zone, userId, canEdit, isAdmin }: { post: UpdatePost; zone
 
       <RichText doc={post.body} className="mt-4" />
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#C9DADC] pt-3 dark:border-[#24363B]">
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-brand-c9dadc pt-3 dark:border-brand-24363b">
         <ReactionBar {...reactTo("/members/updates", "update-post", post.id)} about={post.title} reactions={post.reactions} />
         {count > 0 && (
           <button type="button" className={small} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
@@ -335,7 +335,7 @@ function Comment({ comment, zone, mine, isAdmin, onReply }: {
   if (remove.state !== "idle") return null;
   const problem = fetcher.data && !fetcher.data.ok ? fetcher.data.problem : null;
   return (
-    <div id={`comment-${comment.id}`} className="rounded bg-[#F4F7F7] px-3 py-2 dark:bg-[#0F1C1E]">
+    <div id={`comment-${comment.id}`} className="rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
       <p className="text-sm">
         <Link to={`/members/people/${comment.authorId}`} className="font-semibold hover:underline">{comment.authorName}</Link>
         {comment.authorIsAdmin && <AdminTag />}
@@ -385,7 +385,7 @@ function EditedComments({ edits, zone }: { edits: CommentEdit[]; zone: string })
   const fetcher = useFetcher<Outcome>();
   if (fetcher.state !== "idle") return null;
   return (
-    <section aria-labelledby="edited-heading" className="mt-6 rounded-lg border border-[#E8B95A] bg-[#FFF6E0] p-4 text-[#4A3410] dark:border-[#8A6A2A] dark:bg-[#2A2210] dark:text-[#F3E6D7]">
+    <section aria-labelledby="edited-heading" className="mt-6 rounded-lg border border-[#E8B95A] bg-[#FFF6E0] p-4 text-[#4A3410] dark:border-[#8A6A2A] dark:bg-[#2A2210] dark:text-warm-f3e6d7">
       <h2 id="edited-heading" className="font-semibold">
         {edits.length === 1 ? "1 comment was edited" : `${edits.length} comments were edited`}
       </h2>

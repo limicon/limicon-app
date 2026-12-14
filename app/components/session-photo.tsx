@@ -25,7 +25,7 @@ export function SessionPhoto({
       decoding="async"
       width={192}
       height={192}
-      className={`${className} shrink-0 rounded-md border border-[#C9DADC] bg-[#0B1417] object-cover dark:border-[#24363B]`}
+      className={`${className} shrink-0 rounded-md border border-brand-c9dadc bg-brand-0b1417 object-cover dark:border-brand-24363b`}
     />
   );
 }

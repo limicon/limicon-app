@@ -42,8 +42,8 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   // site edge to edge opts out with `handle = { fullWidth: true }`.
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
   return (
-    <div className="min-h-screen bg-[#F4F7F7] text-[#15383F] md:grid md:grid-cols-[15rem_1fr] dark:bg-[#0B1417] dark:text-[#E3EEF0]">
-      <aside className="bg-[#2A1E14] text-[#F3E6D7] md:min-h-screen">
+    <div className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0">
+      <aside className="bg-warm-2a1e14 text-warm-f3e6d7 md:min-h-screen">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
           <Link to="/admin" className="mr-auto md:mr-0">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
@@ -58,7 +58,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     end={section.end}
                     className={({ isActive }) =>
                       `block rounded px-2 py-1.5 font-medium md:px-3 ${
-                        isActive ? "bg-[#F3E6D7] text-[#2A1E14]" : "hover:bg-white/10"
+                        isActive ? "bg-warm-f3e6d7 text-warm-2a1e14" : "hover:bg-white/10"
                       }`
                     }
                   >
@@ -75,7 +75,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
               <li className="md:mt-4 md:border-t md:border-white/15 md:pt-4">
                 <a
                   href="/?edit=1"
-                  className="block rounded bg-[#F3E6D7] px-2 py-1.5 font-semibold text-[#2A1E14] hover:bg-white md:px-3"
+                  className="block rounded bg-warm-f3e6d7 px-2 py-1.5 font-semibold text-warm-2a1e14 hover:bg-white md:px-3"
                 >
                   ✎ Edit website
                 </a>

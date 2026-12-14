@@ -50,7 +50,7 @@ function groupByDay(sessions: ScheduledSession[], zone: string) {
 
 function PeriodNav({ previous, next, title }: { previous: { href: string; label: string }; next: { href: string; label: string }; title: string }) {
   const button =
-    "inline-flex items-center gap-1 rounded-md border border-[#C9DADC] bg-white px-3 py-2 text-sm font-semibold hover:border-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3]";
+    "inline-flex items-center gap-1 rounded-md border border-brand-c9dadc bg-white px-3 py-2 text-sm font-semibold hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3";
   return (
     <div className="flex items-center justify-between gap-2">
       <Link to={previous.href} className={button} aria-label={previous.label}>
@@ -115,13 +115,13 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
         title={title}
       />
       {sessions.length === 0 && <p>No sessions on these days.</p>}
-      <div className="grid grid-cols-[2.75rem_repeat(3,minmax(0,1fr))] rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
-        <div aria-hidden="true" className="border-b border-[#C9DADC] dark:border-[#24363B]" />
+      <div className="grid grid-cols-[2.75rem_repeat(3,minmax(0,1fr))] rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+        <div aria-hidden="true" className="border-b border-brand-c9dadc dark:border-brand-24363b" />
         {days.map((day, i) => (
           <h3
             key={day}
             id={`day-${day}`}
-            className={`border-b border-l border-[#C9DADC] px-1 py-2 text-center text-sm font-semibold sm:text-base dark:border-[#24363B] ${day === today ? "bg-[#E4EEEF] dark:bg-[#1B3034]" : ""} ${i === 2 ? "rounded-tr-lg" : ""}`}
+            className={`border-b border-l border-brand-c9dadc px-1 py-2 text-center text-sm font-semibold sm:text-base dark:border-brand-24363b ${day === today ? "bg-brand-e4eeef dark:bg-brand-1b3034" : ""} ${i === 2 ? "rounded-tr-lg" : ""}`}
           >
             <span className="sm:hidden">{formatDay(day, { weekday: "short", day: "numeric" })}</span>
             <span className="hidden sm:inline">{formatDay(day, { weekday: "long", month: "short", day: "numeric" })}</span>
@@ -130,7 +130,7 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
         ))}
         <div aria-hidden="true" className="relative" style={{ height: `${span * HOUR_REM}rem` }}>
           {Array.from({ length: span }, (_, i) => (
-            <span key={i} className="absolute right-1 -translate-y-1/2 text-[0.7rem] text-[#4A6166] dark:text-[#9FB6BA]" style={{ top: `${i * HOUR_REM}rem` }}>
+            <span key={i} className="absolute right-1 -translate-y-1/2 text-[0.7rem] text-brand-4a6166 dark:text-brand-9fb6ba" style={{ top: `${i * HOUR_REM}rem` }}>
               {i === 0 ? "" : hourLabel(hours.first + i)}
             </span>
           ))}
@@ -138,7 +138,7 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
         {days.map((day) => (
           <div
             key={day}
-            className="relative border-l border-[#C9DADC] [--hour-line:#E1EAEB] dark:border-[#24363B] dark:[--hour-line:#1F3237]"
+            className="relative border-l border-brand-c9dadc [--hour-line:#E1EAEB] dark:border-brand-24363b dark:[--hour-line:#1F3237]"
             style={{
               height: `${span * HOUR_REM}rem`,
               backgroundImage: "linear-gradient(to bottom, var(--hour-line) 1px, transparent 1px)",
@@ -155,7 +155,7 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
                       <Link
                         to={sessionHref(block.item)}
                         title={block.item.title}
-                        className="flex h-full flex-col overflow-hidden rounded border border-l-4 border-[#C9DADC] bg-[#F7FAFA] px-1.5 py-1 text-xs leading-tight hover:border-[#15383F] hover:bg-white focus-visible:outline-2 focus-visible:outline-[#15383F] sm:text-sm dark:border-[#2C4248] dark:bg-[#0F1C1E] dark:hover:border-[#8CC7D3] dark:hover:bg-[#162826] dark:focus-visible:outline-[#8CC7D3]"
+                        className="flex h-full flex-col overflow-hidden rounded border border-l-4 border-brand-c9dadc bg-brand-f7fafa px-1.5 py-1 text-xs leading-tight hover:border-brand-15383f hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-15383f sm:text-sm dark:border-brand-2c4248 dark:bg-brand-0f1c1e dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:focus-visible:outline-brand-8cc7d3"
                         style={{ borderLeftColor: sessionColor(block.item) }}
                       >
                         <span className="font-semibold break-words">{block.item.title}</span>
@@ -206,7 +206,7 @@ function MoreSessions({ day, overflow, zone, style }: { day: string; overflow: D
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-full w-full items-start justify-center rounded border border-dashed border-[#9DB5B9] bg-white px-1 py-1 text-xs font-semibold hover:border-[#15383F] sm:text-sm dark:border-[#3A5359] dark:bg-[#12201F] dark:hover:border-[#8CC7D3]"
+        className="flex h-full w-full items-start justify-center rounded border border-dashed border-brand-9db5b9 bg-white px-1 py-1 text-xs font-semibold hover:border-brand-15383f sm:text-sm dark:border-brand-3a5359 dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
       >
         +{overflow.items.length}
         <span className="sr-only"> more {overflow.items.length === 1 ? "session" : "sessions"}</span>
@@ -253,8 +253,8 @@ export function MonthView({ sessions, zone, date, today }: Props) {
         title={formatDay(first, { month: "long", year: "numeric" })}
       />
       {inMonth.length === 0 && <p>No sessions this month.</p>}
-      <div className="rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
-        <div aria-hidden="true" className="grid grid-cols-7 border-b border-[#C9DADC] dark:border-[#24363B]">
+      <div className="rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+        <div aria-hidden="true" className="grid grid-cols-7 border-b border-brand-c9dadc dark:border-brand-24363b">
           {WEEKDAYS.map((name) => (
             <div key={name} className="py-2 text-center text-xs font-semibold sm:text-sm">
               {name.slice(0, 3)}
@@ -262,7 +262,7 @@ export function MonthView({ sessions, zone, date, today }: Props) {
           ))}
         </div>
         {monthGrid(first).map((week) => (
-          <div key={week[0]!.date} className="grid grid-cols-7 border-b border-[#C9DADC] last:border-b-0 dark:border-[#24363B]">
+          <div key={week[0]!.date} className="grid grid-cols-7 border-b border-brand-c9dadc last:border-b-0 dark:border-brand-24363b">
             {week.map(({ date: day, inMonth }, column) => (
               <DateBox
                 key={day}
@@ -315,10 +315,10 @@ function DateBox({
   const button = useRef<HTMLButtonElement>(null);
   // Focus that returns to the date after closing shouldn't open the pop-up again.
   const refocusing = useRef(false);
-  const cell = `relative min-h-16 border-l border-[#C9DADC] p-1 first:border-l-0 sm:min-h-28 sm:p-1.5 dark:border-[#24363B] ${inMonth ? "" : "bg-[#F4F7F7] text-[#5B7176] dark:bg-[#0B1417] dark:text-[#8A9FA3]"}`;
+  const cell = `relative min-h-16 border-l border-brand-c9dadc p-1 first:border-l-0 sm:min-h-28 sm:p-1.5 dark:border-brand-24363b ${inMonth ? "" : "bg-brand-f4f7f7 text-brand-5b7176 dark:bg-brand-0b1417 dark:text-brand-8a9fa3"}`;
   const number = (
     <span
-      className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold sm:text-sm ${isToday ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : ""}`}
+      className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold sm:text-sm ${isToday ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : ""}`}
     >
       {Number(day.slice(8))}
     </span>
@@ -367,7 +367,7 @@ function DateBox({
         aria-label={`${heading}, ${count}`}
         onFocus={() => !refocusing.current && onOpen()}
         onClick={onOpen}
-        className="flex h-full w-full flex-col items-start gap-1 rounded text-left focus-visible:outline-2 focus-visible:outline-[#15383F] dark:focus-visible:outline-[#8CC7D3]"
+        className="flex h-full w-full flex-col items-start gap-1 rounded text-left focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3"
       >
         {number}
         {/* Phones show how many; wider screens show the first few titles. */}
@@ -381,7 +381,7 @@ function DateBox({
           {sessions.slice(0, MORE_AFTER).map((session) => (
             <span
               key={session.id}
-              className="truncate rounded border-l-4 bg-[#F4F7F7] px-1 text-xs dark:bg-[#0F1C1E]"
+              className="truncate rounded border-l-4 bg-brand-f4f7f7 px-1 text-xs dark:bg-brand-0f1c1e"
               style={{ borderLeftColor: sessionColor(session) }}
             >
               {session.title}
@@ -450,7 +450,7 @@ function SessionsPopup({
         id={id}
         role="dialog"
         aria-labelledby={`${id}-heading`}
-        className={`fixed inset-x-4 top-24 z-50 max-h-[70vh] overflow-auto rounded-lg border border-[#C9DADC] bg-white p-4 text-left shadow-xl sm:absolute sm:inset-x-auto sm:w-80 sm:max-h-96 dark:border-[#3A5359] dark:bg-[#12201F] ${fit.above ? "sm:top-auto sm:bottom-full" : "sm:top-full"} ${position}`}
+        className={`fixed inset-x-4 top-24 z-50 max-h-[70vh] overflow-auto rounded-lg border border-brand-c9dadc bg-white p-4 text-left shadow-xl sm:absolute sm:inset-x-auto sm:w-80 sm:max-h-96 dark:border-brand-3a5359 dark:bg-brand-12201f ${fit.above ? "sm:top-auto sm:bottom-full" : "sm:top-full"} ${position}`}
         style={fit.maxHeight ? { maxHeight: fit.maxHeight } : undefined}
       >
         <div className="flex items-start justify-between gap-2">

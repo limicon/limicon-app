@@ -70,7 +70,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
                   <span className="font-semibold">{report.reporterName}</span> reported a {report.kind} by{" "}
                   <Subject report={report} /> <span className="text-sm opacity-80">on {stamp(report.createdAt)}</span>
                 </p>
-                <blockquote className="mt-3 rounded bg-[#F4F7F7] px-3 py-2 dark:bg-[#0F1C1E]">
+                <blockquote className="mt-3 rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
                   <Details report={report} />
                 </blockquote>
                 <p className="mt-1 text-sm opacity-80">{report.kind === "post" ? "Post" : "Comment"} written {stamp(report.writtenAt)}</p>
@@ -104,13 +104,13 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
           <p className="mt-3">No reports yet.</p>
         ) : (
           <div
-            className="mt-3 overflow-x-auto rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]"
+            className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f"
             role="region"
             aria-labelledby="record-heading"
             tabIndex={0}
           >
             <table className="w-full min-w-[60rem] text-left text-sm">
-              <thead className="bg-[#EEF3F3] dark:bg-[#16262A]">
+              <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
                 <tr>
                   {["Who it's about", "Date of violation", "Reported by", "Addressed by", "How it was addressed", "Date addressed", "Details"].map((title) => (
                     <th key={title} scope="col" className="px-3 py-2 font-semibold">{title}</th>
@@ -123,7 +123,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
                     key={report.id}
                     // An open report's anchor is its card above.
                     id={report.addressedAt ? `report-${report.id}` : undefined}
-                    className="border-t border-[#E2E8E9] align-top target:bg-[#E6F5F6] dark:border-[#24363B] dark:target:bg-[#15303A]"
+                    className="border-t border-brand-e2e8e9 align-top target:bg-brand-e6f5f6 dark:border-brand-24363b dark:target:bg-brand-15303a"
                   >
                     <td className="px-3 py-2"><Subject report={report} /></td>
                     <td className="px-3 py-2">{stamp(report.writtenAt)}</td>
@@ -173,7 +173,7 @@ function Details({ report }: { report: Report }) {
           <summary className="cursor-pointer font-medium">Before it was edited ({report.earlierVersions.length})</summary>
           <ol className="mt-1 grid gap-2">
             {report.earlierVersions.map((version, index) => (
-              <li key={index} className="border-l-2 border-[#15383F]/30 pl-3 dark:border-white/30">
+              <li key={index} className="border-l-2 border-brand-15383f/30 pl-3 dark:border-white/30">
                 <span className="block text-xs opacity-75">Written {stamp(version.writtenAt)}</span>
                 <span className="break-words whitespace-pre-line">{version.body}</span>
                 {version.imageKey && (

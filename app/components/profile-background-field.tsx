@@ -24,7 +24,7 @@ const KINDS: { kind: BackgroundKind; label: string }[] = [
   { kind: "gradient", label: "Gradient" },
 ];
 
-const swatch = "block size-9 rounded-full border-2 border-white shadow ring-2 ring-transparent peer-checked:ring-[#15383F] peer-focus-visible:ring-[#15383F] dark:border-[#0F2226] dark:peer-checked:ring-white dark:peer-focus-visible:ring-white";
+const swatch = "block size-9 rounded-full border-2 border-white shadow ring-2 ring-transparent peer-checked:ring-brand-15383f peer-focus-visible:ring-brand-15383f dark:border-brand-0f2226 dark:peer-checked:ring-white dark:peer-focus-visible:ring-white";
 
 /**
  * The editor's choice of banner for the top of the profile: none, an uploaded photo, a solid color
@@ -72,7 +72,7 @@ export function ProfileBackgroundField({ initial, error }: { initial: ProfileBac
         <>
           <input type="hidden" name="backgroundColor1" value={colors[0]} />
           <input type="hidden" name="backgroundColor2" value={colors[1]} />
-          <div aria-hidden="true" className={`${BANNER_CLASS} border border-[#C9DADC] dark:border-[#24363B]`}
+          <div aria-hidden="true" className={`${BANNER_CLASS} border border-brand-c9dadc dark:border-brand-24363b`}
             style={backgroundStyle(kind === "gradient" ? { colors: gradient } : { colors: [solid] })} />
           <fieldset>
             <legend className="text-sm font-semibold">Suggestions</legend>
@@ -181,7 +181,7 @@ function DraggableBanner({ photoKey, initial }: { photoKey: string; initial: Pho
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
         onKeyDown={onKeyDown}
-        className={`${BANNER_CLASS} touch-none border border-[#C9DADC] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15383F] dark:border-[#24363B] dark:focus-visible:outline-white ${movable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        className={`${BANNER_CLASS} touch-none border border-brand-c9dadc select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-15383f dark:border-brand-24363b dark:focus-visible:outline-white ${movable ? "cursor-grab active:cursor-grabbing" : ""}`}
         style={backgroundStyle({ photoKey, position })}
       />
       {movable && <p className="text-sm opacity-80">Drag the photo to choose which part shows.</p>}

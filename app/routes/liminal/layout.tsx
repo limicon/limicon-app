@@ -64,7 +64,7 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
         </nav>
       </header>
       {limicon && (
-        <section aria-labelledby="limicon-note" className="border-b border-[#C9DADC] bg-[#E8F1F2] px-4 py-5 text-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0]">
+        <section aria-labelledby="limicon-note" className="border-b border-brand-c9dadc bg-brand-e8f1f2 px-4 py-5 text-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:text-brand-e3eef0">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
               <h2 id="limicon-note" className="text-lg font-semibold">Limicon {limicon.year} is happening now</h2>
@@ -72,7 +72,7 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
                 Limicon is a month of open-space sessions. Some of them are on this calendar too, and you'll need a Limicon ticket to join those dates.
               </p>
             </div>
-            <a href={limicon.registerUrl} className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] hover:bg-[#0F2A30] dark:bg-[#F3E6D7] dark:text-[#15383F]">
+            <a href={limicon.registerUrl} className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 hover:bg-brand-0f2a30 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
               Register for Limicon
             </a>
           </div>

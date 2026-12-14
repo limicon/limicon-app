@@ -34,7 +34,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
 
   const searching = query.trim() !== "";
   const shown = searching ? searchEmojis(query) : EMOJI_GROUPS[group]!.emojis;
-  const on = "bg-[#E1EEF0] dark:bg-[#1C3238]";
+  const on = "bg-brand-e1eef0 dark:bg-brand-1c3238";
   return (
     <div>
       <label htmlFor={`${id}-search`} className="sr-only">Search emojis</label>
@@ -86,7 +86,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
           );
         })}
       </div>
-      <div role="group" aria-label="Skin tone" className="mt-2 flex items-center gap-1 border-t border-[#C9DADC] pt-2 text-sm dark:border-[#24363B]">
+      <div role="group" aria-label="Skin tone" className="mt-2 flex items-center gap-1 border-t border-brand-c9dadc pt-2 text-sm dark:border-brand-24363b">
         <span aria-hidden="true" className="mr-auto">Skin tone</span>
         {SKIN_TONES.map((option) => (
           <button

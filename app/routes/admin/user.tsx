@@ -206,7 +206,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           </Form>
           <FieldError id="name-error" message={actionData?.form === "name" ? actionData.error : undefined} />
           {!isSelf && (
-            <Form method="post" className="mt-5 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+            <Form method="post" className="mt-5 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
               {user.deactivatedAt ? (
                 <button type="submit" name="intent" value="reactivate" disabled={busy} className={secondaryButton}>Reactivate account</button>
               ) : (
@@ -233,7 +233,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
               </li>
             )}
           </ul>
-          <div className="mt-4 border-t border-[#E2E8E9] pt-4 text-sm dark:border-[#24363B]">
+          <div className="mt-4 border-t border-brand-e2e8e9 pt-4 text-sm dark:border-brand-24363b">
             <p className="mb-2 font-medium">Roles <span className="font-normal opacity-80">· a person can hold several, and what each allows adds up</span></p>
             {canManageRoles ? (
               <RolePicker profileId={user.id} person={displayName} current={held} roles={roles} isSelf={isSelf} />
@@ -251,7 +251,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
             {canManageRoles && <Link to="/admin/team" className="mt-2 inline-block underline">What each role can do</Link>}
           </div>
           {roleHistory.length > 0 && (
-            <div className="mt-4 border-t border-[#E2E8E9] pt-4 text-sm dark:border-[#24363B]">
+            <div className="mt-4 border-t border-brand-e2e8e9 pt-4 text-sm dark:border-brand-24363b">
               <h3 className="font-medium">Role history</h3>
               <ul className="mt-2 grid gap-2">
                 {roleHistory.map((r) => (
@@ -350,7 +350,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
         {user.notes.length > 0 && (
           <ul className="mt-4 grid gap-3">
             {user.notes.map((note) => (
-              <li key={note.id} className="rounded border border-[#E2E8E9] p-3 text-sm dark:border-[#24363B]">
+              <li key={note.id} className="rounded border border-brand-e2e8e9 p-3 text-sm dark:border-brand-24363b">
                 <p className="whitespace-pre-line">{note.body}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3 opacity-80">
                   <span>{note.author ?? "A former admin"} · {formatWhen(note.createdAt, { dateStyle: "medium", timeStyle: "short" })} UTC</span>

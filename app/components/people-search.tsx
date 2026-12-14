@@ -64,7 +64,7 @@ export function PeopleSearch({ label, children }: { label: string; children: (pe
   );
 }
 
-export const personRow = "flex w-full items-center gap-3 rounded px-2 py-2 text-left hover:bg-[#E1EEF0] dark:hover:bg-[#1C3238]";
+export const personRow = "flex w-full items-center gap-3 rounded px-2 py-2 text-left hover:bg-brand-e1eef0 dark:hover:bg-brand-1c3238";
 
 /** Chooses several members, each posted as `person`. `except` are already in the group. */
 export function PeoplePicker({ label, except = [] }: { label: string; except?: string[] }) {
@@ -74,7 +74,7 @@ export function PeoplePicker({ label, except = [] }: { label: string; except?: s
       {chosen.length > 0 && (
         <ul aria-label="Chosen" className="mt-4 flex flex-wrap gap-2">
           {chosen.map((person) => (
-            <li key={person.id} className="flex items-center gap-1 rounded-full bg-[#E1EEF0] py-1 pr-1 pl-3 text-sm font-medium dark:bg-[#1C3238]">
+            <li key={person.id} className="flex items-center gap-1 rounded-full bg-brand-e1eef0 py-1 pr-1 pl-3 text-sm font-medium dark:bg-brand-1c3238">
               <input type="hidden" name="person" value={person.id} />
               {person.name}
               <button

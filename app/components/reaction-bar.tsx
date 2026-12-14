@@ -115,7 +115,7 @@ export function ReactionBar({ action, fields, who, about, reactions, compact = f
           aria-pressed={mine !== null}
           aria-label={mine ? `${label} ${mine}: take back your reaction to ${about}` : `Like ${about}`}
           onClick={() => react(mine ? null : LIKE)}
-          className={`${small} ${mine ? "text-[#1F6F86] dark:text-[#8CC7D3]" : ""}`}
+          className={`${small} ${mine ? "text-brand-1f6f86 dark:text-brand-8cc7d3" : ""}`}
         >
           <span aria-hidden="true">{mine ?? LIKE}</span> {label}
         </button>}
@@ -138,7 +138,7 @@ export function ReactionBar({ action, fields, who, about, reactions, compact = f
             aria-label="Reactions"
             style={(compact && place) || undefined}
             // Along the bottom of a phone's screen, where it always fits.
-            className={`absolute top-full left-0 z-30 rounded-lg border border-[#C9DADC] bg-white p-2 text-[#15383F] shadow-lg max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-3 dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0] ${all ? "sm:w-80" : "w-max max-sm:w-auto"}`}
+            className={`absolute top-full left-0 z-30 rounded-lg border border-brand-c9dadc bg-white p-2 text-brand-15383f shadow-lg max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-3 dark:border-brand-24363b dark:bg-brand-12201f dark:text-brand-e3eef0 ${all ? "sm:w-80" : "w-max max-sm:w-auto"}`}
           >
             <div className="flex items-center justify-around gap-1">
               {QUICK_REACTIONS.map((r) => (
@@ -149,7 +149,7 @@ export function ReactionBar({ action, fields, who, about, reactions, compact = f
                   aria-label={r.label}
                   aria-pressed={mine === r.emoji}
                   onClick={() => react(mine === r.emoji ? null : r.emoji)}
-                  className={`grid size-10 place-items-center rounded-full text-2xl hover:bg-black/5 dark:hover:bg-white/10 ${mine === r.emoji ? "bg-[#E1EEF0] dark:bg-[#1C3238]" : ""}`}
+                  className={`grid size-10 place-items-center rounded-full text-2xl hover:bg-black/5 dark:hover:bg-white/10 ${mine === r.emoji ? "bg-brand-e1eef0 dark:bg-brand-1c3238" : ""}`}
                 >
                   {r.emoji}
                 </button>
@@ -160,7 +160,7 @@ export function ReactionBar({ action, fields, who, about, reactions, compact = f
                 aria-label="All emojis"
                 aria-expanded={all}
                 onClick={() => setAll(!all)}
-                className="grid size-10 place-items-center rounded-full bg-[#F4F7F7] text-xl font-semibold hover:bg-[#E1EEF0] dark:bg-[#0F1C1E] dark:hover:bg-[#1C3238]"
+                className="grid size-10 place-items-center rounded-full bg-brand-f4f7f7 text-xl font-semibold hover:bg-brand-e1eef0 dark:bg-brand-0f1c1e dark:hover:bg-brand-1c3238"
               >
                 <span aria-hidden="true">{all ? "−" : "+"}</span>
               </button>
@@ -211,7 +211,7 @@ function Reactors({ who, about, counts }: { who: string; about: string; counts: 
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+        className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg p-6 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-lg font-semibold">Reactions</h2>

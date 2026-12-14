@@ -5,7 +5,11 @@
  */
 import { mediaKeyFromUrl } from "~/lib/media";
 
-export type RichMark = { type: "bold" | "italic" | "underline" | "strike" } | { type: "link"; attrs: { href: string } };
+export type RichMark =
+  | { type: "bold" | "italic" | "underline" | "strike" }
+  | { type: "link"; attrs: { href: string } }
+  /** A color or highlight picked for some words, as #rrggbb. */
+  | { type: "textStyle"; attrs: { color?: string; backgroundColor?: string } };
 
 export type RichNode =
   | { type: "doc"; content: RichNode[] }
@@ -27,6 +31,7 @@ const ALIGNS = new Set(["left", "center", "right"]);
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike"]);
 const CONTAINERS = new Set(["bulletList", "orderedList", "listItem", "blockquote"]);
 const MAX_NODES = 20_000;
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 /** An address a link may point to: the web, email, or a page or file of this site. */
 export function safeHref(value: unknown): string | null {
@@ -60,11 +65,17 @@ export function cleanRichText(input: unknown): RichDoc | null {
         if (typeof n.text !== "string" || !n.text) return null;
         const marks: RichMark[] = [];
         if (Array.isArray(n.marks)) {
-          for (const m of n.marks as { type?: unknown; attrs?: { href?: unknown } }[]) {
+          for (const m of n.marks as { type?: unknown; attrs?: { href?: unknown; color?: unknown; backgroundColor?: unknown } }[]) {
             if (SIMPLE_MARKS.has(m?.type as string)) marks.push({ type: m.type as "bold" });
             else if (m?.type === "link") {
               const href = safeHref(m.attrs?.href);
               if (href) marks.push({ type: "link", attrs: { href } });
+            } else if (m?.type === "textStyle") {
+              // Only plain colors, so nothing else can reach the style attribute they're drawn in.
+              const attrs: { color?: string; backgroundColor?: string } = {};
+              if (typeof m.attrs?.color === "string" && HEX_COLOR.test(m.attrs.color)) attrs.color = m.attrs.color.toLowerCase();
+              if (typeof m.attrs?.backgroundColor === "string" && HEX_COLOR.test(m.attrs.backgroundColor)) attrs.backgroundColor = m.attrs.backgroundColor.toLowerCase();
+              if (attrs.color || attrs.backgroundColor) marks.push({ type: "textStyle", attrs });
             }
           }
         }

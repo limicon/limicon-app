@@ -50,7 +50,7 @@ export function QuestionList({
   const [kind, setKind] = useState<AddedKind>("short");
   const pickerId = useId();
   return (
-    <div className="grid gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+    <div className="grid gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
       {questions.length > 0 && <h3 className="font-semibold">{title}</h3>}
       {questions.map((question, index) => (
         <QuestionEditor
@@ -111,7 +111,7 @@ function QuestionEditor({
     });
 
   return (
-    <div className="grid gap-3 rounded-lg border border-l-4 border-[#C9DADC] border-l-[#8CC7D3] p-4 dark:border-[#24363B] dark:border-l-[#8CC7D3]">
+    <div className="grid gap-3 rounded-lg border border-l-4 border-brand-c9dadc border-l-brand-8cc7d3 p-4 dark:border-brand-24363b dark:border-l-brand-8cc7d3">
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor={id("kind")} className="block text-sm font-medium">Kind</label>
@@ -251,7 +251,7 @@ export function SectionEditor({
   const name = section.heading || "Untitled section";
 
   return (
-    <section className={`${card} grid gap-5 border-2 border-dashed border-[#8CC7D3]`} aria-label={`Added section: ${name}`}>
+    <section className={`${card} grid gap-5 border-2 border-dashed border-brand-8cc7d3`} aria-label={`Added section: ${name}`}>
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm font-semibold tracking-wide uppercase opacity-80">Added section</p>
         <div className="ml-auto flex gap-1">
@@ -291,7 +291,7 @@ export function SectionEditor({
         />
         <FieldError id={`${id("intro")}-error`} message={err("intro")} />
       </div>
-      <fieldset className="grid gap-2 rounded-lg bg-[#F4F7F7] p-4 dark:bg-[#0F1C1E]" aria-describedby={err("showIf") ? `${id("showIf")}-error` : undefined}>
+      <fieldset className="grid gap-2 rounded-lg bg-brand-f4f7f7 p-4 dark:bg-brand-0f1c1e" aria-describedby={err("showIf") ? `${id("showIf")}-error` : undefined}>
         <legend className="sr-only">When to show this section</legend>
         <label htmlFor={id("showIf")} className="block text-sm font-medium">Show this section</label>
         <select

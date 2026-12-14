@@ -5,16 +5,35 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRouteLoaderData,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { useEffect } from "react";
 
 import type { Route } from "./+types/root";
+import { servicesContext } from "./context";
+import { DEFAULT_THEME, themeCss } from "./lib/site-theme";
+import { getTheme } from "./lib/site-theme.server";
 import { servicesMiddleware } from "./middleware/services.server";
+import "./fonts";
 import "./app.css";
 
 export const middleware: Route.MiddlewareFunction[] = [servicesMiddleware];
 
+/** The site's theme (app/lib/site-theme.ts), for every page. Liminal Calendar keeps its own look. */
+export async function loader({ context, request }: Route.LoaderArgs) {
+  if (new URL(request.url).pathname.startsWith("/liminal")) return { theme: DEFAULT_THEME };
+  return { theme: await getTheme(context.get(servicesContext).db()) };
+}
+
+/** The theme changes only when the page editor saves one, so nothing else fetches it again. */
+export function shouldRevalidate({ formData }: ShouldRevalidateFunctionArgs) {
+  return formData?.get("intent") === "save-theme";
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  // Error pages may have no loader data; they keep the starting theme.
+  const theme = useRouteLoaderData<typeof loader>("root")?.theme ?? DEFAULT_THEME;
   return (
     <html lang="en">
       <head>
@@ -22,6 +41,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
+        <style>{themeCss(theme)}</style>
       </head>
       <body>
         {children}

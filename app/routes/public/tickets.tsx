@@ -380,7 +380,7 @@ function AnswersForm({
           name="intent"
           value={step}
           disabled={saving}
-          className="rounded bg-[#1F5F68] px-4 py-2 font-medium text-white disabled:opacity-60"
+          className="rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white disabled:opacity-60"
         >
           {saving ? "Saving…" : "Save and continue"}
         </button>
@@ -412,7 +412,7 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
         <p>Next, set up your profile. We'll take you there in a few seconds.</p>
       </div>
       <p className="mt-6">
-        <Link to="/members" className="rounded bg-[#1F5F68] px-4 py-2 font-medium text-white">Continue now</Link>
+        <Link to="/members" className="rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white">Continue now</Link>
       </p>
     </main>
   );

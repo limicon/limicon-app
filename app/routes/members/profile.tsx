@@ -70,7 +70,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
         )}
         <Avatar name={profile.name} avatarKey={profile.avatarKey}
           className={profile.background
-            ? "-mt-12 size-24 text-3xl ring-4 ring-[#F4F7F7] sm:-mt-20 sm:size-32 sm:text-4xl dark:ring-[#0B1417]"
+            ? "-mt-12 size-24 text-3xl ring-4 ring-brand-f4f7f7 sm:-mt-20 sm:size-32 sm:text-4xl dark:ring-brand-0b1417"
             : "size-32 text-4xl"} />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-semibold">{profile.name}</h1>
@@ -123,7 +123,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     title={link.platform!.id === "website" ? new URL(link.url!).hostname : link.platform!.label}
-                    className="grid size-10 place-items-center rounded-full hover:bg-[#15383F]/10 dark:hover:bg-white/10"
+                    className="grid size-10 place-items-center rounded-full hover:bg-brand-15383f/10 dark:hover:bg-white/10"
                   >
                     <Icon name={link.platform!.icon} className="size-6" />
                     <span className="sr-only">
@@ -138,7 +138,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       </header>
 
       {profile.bio && (
-        <section aria-labelledby="bio-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="bio-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="bio-heading" className={sectionHeading}>Bio</h2>
           <div className="mt-3 grid max-w-[68ch] gap-4">
             {profile.bio.split(/\n{2,}/).map((paragraph, i) => <p key={i} className="whitespace-pre-line">{paragraph}</p>)}
@@ -147,7 +147,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       )}
 
       {(profile.skills.length > 0 || profile.interests.length > 0) && (
-        <section aria-labelledby="skills-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="skills-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="skills-heading" className={sectionHeading}>Skills and interests</h2>
           <p className="mt-1 text-sm opacity-75">Choose one to see who else shares it.</p>
           {profile.skills.length > 0 && (
@@ -170,7 +170,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       )}
 
       {profile.projects.length > 0 && (
-        <section aria-labelledby="projects-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="projects-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="projects-heading" className={sectionHeading}>Projects</h2>
           <ul className="mt-4 grid gap-6">
             {profile.projects.map((project, i) => (
@@ -186,7 +186,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       )}
 
       {profile.showRsvps && (
-        <section aria-labelledby="rsvps-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="rsvps-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="rsvps-heading" className={sectionHeading}>RSVPs</h2>
           {rsvps.length === 0 && (
             <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} RSVP'd to any sessions yet.</p>
@@ -207,7 +207,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       )}
 
       {profile.showActivity && (
-      <section aria-labelledby="activity-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+      <section aria-labelledby="activity-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
         <h2 id="activity-heading" className={sectionHeading}>Recent activity</h2>
         {activity.length === 0 ? (
           <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} posted or commented in Community yet.</p>
@@ -232,7 +232,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                   <span className="text-sm opacity-70"> · {formatWhen(item.at)}</span>
                 </p>
                 {item.excerpt && (
-                  <blockquote className="mt-1 line-clamp-3 border-l-2 border-[#9DB5B9] pl-3 opacity-90">{item.excerpt}</blockquote>
+                  <blockquote className="mt-1 line-clamp-3 border-l-2 border-brand-9db5b9 pl-3 opacity-90">{item.excerpt}</blockquote>
                 )}
               </li>
             ))}

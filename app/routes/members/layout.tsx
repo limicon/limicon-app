@@ -68,8 +68,8 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const { counts, clearNotifications } = useAlertCounts(loaderData.alerts);
   return (
-    <div className="min-h-screen bg-[#F4F7F7] text-[#15383F] md:grid md:grid-cols-[15rem_1fr] dark:bg-[#0B1417] dark:text-[#E3EEF0]">
-      <aside className="bg-[#15383F] text-[#F3E6D7] md:min-h-screen">
+    <div className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0">
+      <aside className="bg-brand-15383f text-warm-f3e6d7 md:min-h-screen">
         <div className="relative flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
           <Link to="/members" className="mr-auto md:mr-0">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">
@@ -95,7 +95,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
                       className={({ isActive }) =>
                         `block rounded px-2 py-1.5 font-medium md:px-3 ${
                           // All members and profiles open from Community, so it stays highlighted there.
-                          isActive || (section.to === "/members/community" && /^\/members\/people(\/|$)/.test(pathname)) ?"bg-[#F3E6D7] text-[#15383F]" : "hover:bg-white/10"
+                          isActive || (section.to === "/members/community" && /^\/members\/people(\/|$)/.test(pathname)) ?"bg-warm-f3e6d7 text-brand-15383f" : "hover:bg-white/10"
                         }`
                       }
                     >
@@ -109,7 +109,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
                 <li className="md:mt-3">
                   <Link
                     to="/admin"
-                    className="block rounded border border-[#F3E6D7]/60 px-2 py-1.5 font-semibold hover:bg-white/10 md:px-3"
+                    className="block rounded border border-warm-f3e6d7/60 px-2 py-1.5 font-semibold hover:bg-white/10 md:px-3"
                   >
                     Admin
                   </Link>
@@ -124,7 +124,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
                 {loaderData.roleNames.length > 0 && (
                   <span className="mt-1 flex flex-wrap gap-1">
                     {loaderData.roleNames.map((name) => (
-                      <span key={name} className="rounded-full bg-[#F3E6D7] px-2 py-0.5 text-xs font-semibold text-[#15383F]">{name}</span>
+                      <span key={name} className="rounded-full bg-warm-f3e6d7 px-2 py-0.5 text-xs font-semibold text-brand-15383f">{name}</span>
                     ))}
                   </span>
                 )}

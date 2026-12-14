@@ -60,7 +60,7 @@ function AdminButton() {
   return (
     <Link
       to="/admin"
-      className="rounded bg-[#2A1E14] px-3 py-1.5 text-sm font-semibold text-[#F3E6D7] hover:bg-[#3D2C1E] dark:bg-[#F3E6D7] dark:text-[#2A1E14]"
+      className="rounded bg-warm-2a1e14 px-3 py-1.5 text-sm font-semibold text-warm-f3e6d7 hover:bg-warm-3d2c1e dark:bg-warm-f3e6d7 dark:text-warm-2a1e14"
     >
       Admin
     </Link>

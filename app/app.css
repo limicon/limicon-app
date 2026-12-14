@@ -1,11 +1,76 @@
 @import "tailwindcss" source(".");
 
-/* Placeholder styling until the design guide from the collective design session arrives. */
-@theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-    "Segoe UI Symbol", "Noto Color Emoji";
+/*
+ * The site's colors and fonts follow the theme admins pick on the Theme page (app/lib/site-theme.ts).
+ * Every teal and cream in the app is a token here, kept at its own lightness: a theme moves only
+ * the hue and strength of the colors (--brand-* and --warm-*), so text stays as readable as it is
+ * now. The values below are the Limicon theme; app/root.tsx writes the chosen theme's values over
+ * them, and the page editor writes them on its preview to try a theme before saving it. `inline`
+ * puts each token's formula into the classes that use it, so a theme set on any element recolors
+ * what's inside it.
+ */
+:root {
+  --brand-hue: 213.8;
+  --brand-chroma: 0.0656;
+  --warm-hue: 71.46;
+  --warm-chroma: 0.0245;
+  --font-body: ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-body);
+  --site-radius: 0.25rem;
 }
 
+@theme inline {
+  --font-sans: var(--font-body), "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --color-brand-f7fafa: oklch(0.9828 calc(var(--brand-chroma) * 0.0485) calc(var(--brand-hue) + -16.70));
+  --color-brand-f4f7f7: oklch(0.9739 calc(var(--brand-chroma) * 0.0487) calc(var(--brand-hue) + -16.70));
+  --color-brand-eef3f3: oklch(0.9604 calc(var(--brand-chroma) * 0.0812) calc(var(--brand-hue) + -16.73));
+  --color-brand-e6f5f6: oklch(0.9593 calc(var(--brand-chroma) * 0.2424) calc(var(--brand-hue) + -12.10));
+  --color-brand-e8f1f2: oklch(0.9517 calc(var(--brand-chroma) * 0.1476) calc(var(--brand-hue) + -8.89));
+  --color-brand-e4eeef: oklch(0.9419 calc(var(--brand-chroma) * 0.1639) calc(var(--brand-hue) + -9.68));
+  --color-brand-e3eef0: oklch(0.9414 calc(var(--brand-chroma) * 0.1835) calc(var(--brand-hue) + -4.00));
+  --color-brand-e1eef0: oklch(0.9400 calc(var(--brand-chroma) * 0.2149) calc(var(--brand-hue) + -5.92));
+  --color-brand-e4ecec: oklch(0.9370 calc(var(--brand-chroma) * 0.1303) calc(var(--brand-hue) + -16.79));
+  --color-brand-e2e8e9: oklch(0.9267 calc(var(--brand-chroma) * 0.1006) calc(var(--brand-hue) + -5.02));
+  --color-brand-cdebef: oklch(0.9196 calc(var(--brand-chroma) * 0.4865) calc(var(--brand-hue) + -7.43));
+  --color-brand-dce6e7: oklch(0.9177 calc(var(--brand-chroma) * 0.1649) calc(var(--brand-hue) + -9.68));
+  --color-brand-c4e4ea: oklch(0.8976 calc(var(--brand-chroma) * 0.5277) calc(var(--brand-hue) + -3.58));
+  --color-brand-c9dfe3: oklch(0.8885 calc(var(--brand-chroma) * 0.3674) calc(var(--brand-hue) + -4.00));
+  --color-brand-c9dadc: oklch(0.8762 calc(var(--brand-chroma) * 0.2820) calc(var(--brand-hue) + -8.49));
+  --color-brand-8cc7d3: oklch(0.7934 calc(var(--brand-chroma) * 0.9577) calc(var(--brand-hue) + -2.14));
+  --color-brand-9fb6ba: oklch(0.7600 calc(var(--brand-chroma) * 0.3956) calc(var(--brand-hue) + -4.55));
+  --color-brand-9db5b9: oklch(0.7562 calc(var(--brand-chroma) * 0.4118) calc(var(--brand-hue) + -5.05));
+  --color-brand-8a9fa3: oklch(0.6875 calc(var(--brand-chroma) * 0.3718) calc(var(--brand-hue) + -3.38));
+  --color-brand-7f9599: oklch(0.6540 calc(var(--brand-chroma) * 0.3917) calc(var(--brand-hue) + -3.98));
+  --color-brand-5e7377: oklch(0.5400 calc(var(--brand-chroma) * 0.3898) calc(var(--brand-hue) + -3.34));
+  --color-brand-5b7176: oklch(0.5327 calc(var(--brand-chroma) * 0.4135) calc(var(--brand-hue) + -0.75));
+  --color-brand-1f6f86: oklch(0.5052 calc(var(--brand-chroma) * 1.2533) calc(var(--brand-hue) + 7.71));
+  --color-brand-2e6b78: oklch(0.4933 calc(var(--brand-chroma) * 1.0000) calc(var(--brand-hue) + 0.00));
+  --color-brand-4a6166: oklch(0.4758 calc(var(--brand-chroma) * 0.4379) calc(var(--brand-hue) + -1.35));
+  --color-brand-2a5f6c: oklch(0.4551 calc(var(--brand-chroma) * 0.9100) calc(var(--brand-hue) + 2.38));
+  --color-brand-1f5f68: oklch(0.4494 calc(var(--brand-chroma) * 0.9883) calc(var(--brand-hue) + -5.52));
+  --color-brand-3a5359: oklch(0.4244 calc(var(--brand-chroma) * 0.4850) calc(var(--brand-hue) + 0.42));
+  --color-brand-2f4447: oklch(0.3703 calc(var(--brand-chroma) * 0.4082) calc(var(--brand-hue) + -6.70));
+  --color-brand-2c4248: oklch(0.3633 calc(var(--brand-chroma) * 0.4472) calc(var(--brand-hue) + 2.79));
+  --color-brand-24414a: oklch(0.3564 calc(var(--brand-chroma) * 0.5813) calc(var(--brand-hue) + 6.03));
+  --color-brand-1c3a40: oklch(0.3279 calc(var(--brand-chroma) * 0.5684) calc(var(--brand-hue) + -1.72));
+  --color-brand-24363b: oklch(0.3195 calc(var(--brand-chroma) * 0.3802) calc(var(--brand-hue) + 3.09));
+  --color-brand-15383f: oklch(0.3183 calc(var(--brand-chroma) * 0.6379) calc(var(--brand-hue) + -1.11));
+  --color-brand-1c3238: oklch(0.3015 calc(var(--brand-chroma) * 0.4555) calc(var(--brand-hue) + 3.22));
+  --color-brand-1b3034: oklch(0.2933 calc(var(--brand-chroma) * 0.4236) calc(var(--brand-hue) + -2.87));
+  --color-brand-15303a: oklch(0.2927 calc(var(--brand-chroma) * 0.5721) calc(var(--brand-hue) + 10.75));
+  --color-brand-0f2a30: oklch(0.2670 calc(var(--brand-chroma) * 0.5249) calc(var(--brand-hue) + 0.53));
+  --color-brand-162826: oklch(0.2604 calc(var(--brand-chroma) * 0.3681) calc(var(--brand-hue) + -26.87));
+  --color-brand-16262a: oklch(0.2562 calc(var(--brand-chroma) * 0.3466) calc(var(--brand-hue) + 1.37));
+  --color-brand-0f2226: oklch(0.2377 calc(var(--brand-chroma) * 0.3960) calc(var(--brand-hue) + -1.03));
+  --color-brand-12201f: oklch(0.2304 calc(var(--brand-chroma) * 0.2966) calc(var(--brand-hue) + -23.56));
+  --color-brand-0f1c1e: oklch(0.2154 calc(var(--brand-chroma) * 0.2837) calc(var(--brand-hue) + -5.77));
+  --color-brand-0b1417: oklch(0.1838 calc(var(--brand-chroma) * 0.2245) calc(var(--brand-hue) + 6.79));
+  --color-warm-f3e6d7: oklch(0.9312 calc(var(--warm-chroma) * 1.0000) calc(var(--warm-hue) + 0.00));
+  --color-warm-3d2c1e: oklch(0.3089 calc(var(--warm-chroma) * 1.4032) calc(var(--warm-hue) + -10.96));
+  --color-warm-2a1e14: oklch(0.2466 calc(var(--warm-chroma) * 1.0553) calc(var(--warm-hue) + -10.47));
+}
+
+h1, h2, h3, h4 { font-family: var(--font-heading), var(--font-body); }
 html,
 body {
   @apply bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100;
@@ -26,7 +91,7 @@ body {
   & blockquote { @apply border-l-4 border-current/30 pl-4 italic; }
   & a { @apply underline; }
   & img { @apply max-w-full rounded; }
-  & img.ProseMirror-selectednode { outline: 3px solid #2e6b78; }
+  & img.ProseMirror-selectednode { outline: 3px solid var(--color-brand-2e6b78); }
   & hr { @apply border-current/20; }
 }
 
@@ -40,3 +105,95 @@ body {
 /* Lists keep their markers beside their words in a post's centered text. */
 .on-background :is(ul, ol) { @apply list-inside pl-0; }
 .on-background .rich-text-editor { min-height: 0; }
+
+/*
+ * Free-layout sections (components/site-sections.tsx → CanvasStage). Each element carries its
+ * place on every device as unitless numbers (--xd, --yt, --wm …, in pixels of that layout's
+ * width), and the section's width picks the layout: desktop from 1024 pixels, drawn 1000 wide
+ * and scaled down below that; tablet from 640, drawn 768 wide; phone below, drawn 375 wide, or
+ * stacked one under another when phones have no layout of their own (data-flow).
+ */
+.cv { container-type: inline-size; }
+.cv-stage {
+  --u: calc(min(100cqw, 1000px) / 1000);
+  position: relative;
+  margin-inline: auto;
+  width: min(100cqw, 1000px);
+  height: calc(var(--hd) * var(--u));
+}
+.cv-el {
+  position: absolute;
+  left: calc(var(--xd) * var(--u));
+  top: calc(var(--yd) * var(--u));
+  width: calc(var(--wd) * var(--u));
+  height: calc(var(--hd) * var(--u));
+  font-size: calc(var(--fsd, 16) * var(--u));
+}
+.cv-el[data-hide~="d"] { display: none; }
+.cv-text { height: auto; min-height: calc(var(--hd) * var(--u)); }
+.cv-fill { display: block; width: 100%; height: 100%; }
+.cv-text .cv-fill { height: auto; min-height: inherit; }
+.cv-button-face { display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; padding-inline: 0.8em; text-decoration: none; }
+.cv-rich {
+  & > * + * { margin-top: 0.5em; }
+  /* The text box's size is its text's size, headings included; the toolbar's H1 and H2 make text bold and mark it as a heading. */
+  & :is(h2, h3, h4) { font-size: 1em; line-height: inherit; font-weight: 600; margin-top: 0; }
+  & a { color: inherit; }
+}
+
+@container (max-width: 1023.98px) {
+  .cv-stage { --u: calc(100cqw / 768); width: 100cqw; height: calc(var(--ht) * var(--u)); }
+  .cv-el {
+    left: calc(var(--xt) * var(--u));
+    top: calc(var(--yt) * var(--u));
+    width: calc(var(--wt) * var(--u));
+    height: calc(var(--ht) * var(--u));
+    font-size: calc(var(--fst, 16) * var(--u));
+  }
+  .cv-text { height: auto; min-height: calc(var(--ht) * var(--u)); }
+  .cv-el[data-hide~="d"] { display: block; }
+  .cv-el[data-hide~="t"] { display: none; }
+}
+
+@container (max-width: 639.98px) {
+  .cv-stage { --u: calc(100cqw / 375); height: calc(var(--hm) * var(--u)); }
+  .cv-el {
+    left: calc(var(--xm) * var(--u));
+    top: calc(var(--ym) * var(--u));
+    width: calc(var(--wm) * var(--u));
+    height: calc(var(--hm) * var(--u));
+    font-size: calc(var(--fsm, 16) * var(--u));
+  }
+  .cv-text { height: auto; min-height: calc(var(--hm) * var(--u)); }
+  .cv-el[data-hide~="t"] { display: block; }
+  .cv-el[data-hide~="m"] { display: none; }
+
+  .cv-stage[data-flow] {
+    --u: 1px;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 28px 16px;
+    & .cv-el { position: relative; left: auto; top: auto; width: 100%; height: auto; min-height: 0; font-size: calc(var(--fsm, 16) * 1px); }
+    & .cv-image, & .cv-shape-rect, & .cv-shape-ellipse { aspect-ratio: var(--ar); max-height: 70vh; }
+    & .cv-button { width: min(100%, var(--wdpx)); height: var(--hdpx); }
+    & .cv-shape-line { height: 12px; }
+    /* Shapes behind text are only decoration once phones stack everything. */
+    & .cv-shape-rect:not(:has(a)), & .cv-shape-ellipse:not(:has(a)) { display: none; }
+  }
+}
+
+/* In the editor, something hidden on the device being edited stays faintly in view. */
+.cv-el[data-ghost] { opacity: 0.35; outline: 2px dashed #9aa5a8; }
+
+/* Entrance effects (RevealEffects): what's waiting below the fold starts hidden. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-fx] { transition: opacity 0.8s ease, translate 0.8s ease, scale 0.8s ease; }
+  [data-fx].fx-wait { opacity: 0; }
+  [data-fx="rise"].fx-wait { translate: 0 48px; }
+  [data-fx="zoom"].fx-wait { scale: 0.85; }
+  [data-fx="slide-left"].fx-wait { translate: -80px 0; }
+  [data-fx="slide-right"].fx-wait { translate: 80px 0; }
+}

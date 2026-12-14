@@ -22,6 +22,7 @@ export function ImageUploadField({
   describedBy,
   crop,
   renderPreview,
+  onUploaded,
 }: {
   name: string;
   initialKey: string | null;
@@ -38,6 +39,8 @@ export function ImageUploadField({
   crop?: "square" | "circle";
   /** Draws the stored image in place of the plain preview, such as the profile banner to drag. */
   renderPreview?: (key: string) => ReactNode;
+  /** Hears the new image's key once it's uploaded, or null once it's deleted. */
+  onUploaded?: (key: string | null) => void;
 }) {
   const [key, setKey] = useState(initialKey ?? "");
   const [busy, setBusy] = useState(false);
@@ -74,6 +77,7 @@ export function ImageUploadField({
       const uploaded = result?.url ? mediaKeyFromUrl(result.url) : null;
       if (!response.ok || !uploaded) throw new Error(result?.error ?? "The upload didn't work. Try again.");
       setKey(uploaded);
+      onUploaded?.(uploaded);
       setProblem(null);
     } catch (error) {
       setProblem((error as Error).message);
@@ -88,13 +92,17 @@ export function ImageUploadField({
       {key ? (
         <div className="grid gap-3">
           {renderPreview ? renderPreview(key) : (
-            <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded border border-[#C9DADC] object-cover dark:border-[#24363B]`} />
+            <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded border border-brand-c9dadc object-cover dark:border-brand-24363b`} />
           )}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => input.current?.click()} className={secondaryButton} aria-describedby={helpId}>
               Change
             </button>
-            <button type="button" disabled={busy} onClick={() => confirm("Delete this picture? Save afterwards to make it final.") && setKey("")} className={`${dangerButton} border border-current`}>
+            <button type="button" disabled={busy} onClick={() => {
+              if (!confirm("Delete this picture? Save afterwards to make it final.")) return;
+              setKey("");
+              onUploaded?.(null);
+            }} className={`${dangerButton} border border-current`}>
               Delete
             </button>
           </div>

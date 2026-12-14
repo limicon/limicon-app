@@ -116,7 +116,7 @@ export function VoiceNoteField({
 
   const shown = problem ?? error;
   return (
-    <fieldset className="rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]">
+    <fieldset className="rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
       <legend className="float-left w-full font-medium">{label}</legend>
       <div className="clear-left grid gap-3 pt-2">
         <span className="block text-sm opacity-80">{help}</span>

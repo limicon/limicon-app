@@ -185,7 +185,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
   }
 }
 
-const card = "rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]";
+const card = "rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f";
 const small = "rounded px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-60";
 const problemText = "text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]";
 
@@ -212,7 +212,7 @@ export default function Community({ loaderData }: Route.ComponentProps) {
   return (
     <div>
       <header className={`${card} flex flex-wrap items-center gap-4`}>
-        <img src={LOGO_SRC} alt="" width={80} height={80} className="size-20 rounded-lg bg-[#0B1417] object-contain" />
+        <img src={LOGO_SRC} alt="" width={80} height={80} className="size-20 rounded-lg bg-brand-0b1417 object-contain" />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-semibold">Limicon</h1>
           <p className="mt-1">The Limicon community. Share news, ask questions and meet each other.</p>
@@ -314,7 +314,7 @@ function PostFields({ viewer, label, placeholder, post, canAddPhoto = false, aut
   const [text, setText] = useState(post?.body ?? "");
   const [chosen, setChosen] = useState(findBackground(post?.background)?.key ?? "");
   const fits = fitsBackground(text);
-  const swatch = "block size-9 rounded-full border border-[#9DB5B9] ring-offset-2 peer-checked:ring-3 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-4 ring-[#1F6F86] outline-[#1F6F86] dark:ring-[#8CC7D3] dark:outline-[#8CC7D3] dark:ring-offset-[#12201F]";
+  const swatch = "block size-9 rounded-full border border-brand-9db5b9 ring-offset-2 peer-checked:ring-3 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-4 ring-brand-1f6f86 outline-brand-1f6f86 dark:ring-brand-8cc7d3 dark:outline-brand-8cc7d3 dark:ring-offset-brand-12201f";
   return (
     <>
       <SocialEditor
@@ -418,10 +418,10 @@ function Post({ post, viewer, startOpen }: { post: CommunityPost; viewer: Viewer
         <PostText body={post.body} doc={post.doc} mentions={post.mentions} background={post.background} />
       )}
       {post.imageKey && (
-        <img src={mediaUrl(post.imageKey)} alt="" loading="lazy" className="mt-3 max-h-[28rem] w-full rounded border border-[#C9DADC] object-contain dark:border-[#24363B]" />
+        <img src={mediaUrl(post.imageKey)} alt="" loading="lazy" className="mt-3 max-h-[28rem] w-full rounded border border-brand-c9dadc object-contain dark:border-brand-24363b" />
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#C9DADC] pt-3 dark:border-[#24363B]">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-brand-c9dadc pt-3 dark:border-brand-24363b">
         <ReactionBar {...reactTo("/members/community", "post", post.id)} about={`${post.authorName}'s post`} reactions={post.reactions} />
         <button type="button" className={small} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
           {count === 0 ? "Comment" : open ? `Hide comments (${count})` : `View comments (${count})`}
@@ -531,7 +531,7 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
     <div id={`comment-${comment.id}`} className="flex gap-2">
       <Avatar name={comment.authorName} avatarKey={comment.authorAvatarKey} className="size-8 text-xs" />
       <div className="min-w-0 flex-1">
-        <div className="rounded bg-[#F4F7F7] px-3 py-2 dark:bg-[#0F1C1E]">
+        <div className="rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
           <p className="text-sm">
             <Link to={`/members/people/${comment.authorId}`} className="font-semibold hover:underline">{comment.authorName}</Link>
             {comment.authorIsAdmin && <AdminTag />}
@@ -576,13 +576,13 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
             </>
           )}
           {showVersions && comment.versions.length > 0 && (
-            <section id={`versions-${comment.id}`} aria-label="Earlier versions" className="mt-2 border-t border-[#15383F]/20 pt-2 dark:border-white/20">
+            <section id={`versions-${comment.id}`} aria-label="Earlier versions" className="mt-2 border-t border-brand-15383f/20 pt-2 dark:border-white/20">
               <p className="text-sm font-semibold">
                 {comment.versions.length === 1 ? "Earlier version" : `Earlier versions (${comment.versions.length}), newest first`}
               </p>
               <ol className="mt-1 grid gap-2">
                 {comment.versions.map((version, index) => (
-                  <li key={index} className="border-l-2 border-[#15383F]/30 pl-3 dark:border-white/30">
+                  <li key={index} className="border-l-2 border-brand-15383f/30 pl-3 dark:border-white/30">
                     <p className="text-xs opacity-75">Written {when(version.writtenAt, viewer.zone)}</p>
                     {version.body && <SocialText body={version.body} doc={version.doc} mentions={version.mentions} className="text-sm" />}
                     {version.imageKey && <MessagePicture src={mediaUrl(version.imageKey)} from={comment.authorName} className="mt-1" />}
@@ -639,10 +639,10 @@ function Report({ kind, item }: {
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       >
         <h2 id={titleId} className="text-lg font-semibold">Does this {kind} violate the Code of Conduct?</h2>
-        <blockquote className="mt-3 max-h-48 overflow-y-auto rounded bg-[#F4F7F7] px-3 py-2 dark:bg-[#0F1C1E]">
+        <blockquote className="mt-3 max-h-48 overflow-y-auto rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
           <p className="text-sm font-semibold">{item.authorName}</p>
           <p className="break-words whitespace-pre-line">{item.body}</p>
           {item.imageKey && <img src={mediaUrl(item.imageKey)} alt={`The ${kind}'s picture`} loading="lazy" className="mt-2 max-h-28 rounded" />}

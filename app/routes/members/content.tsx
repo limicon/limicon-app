@@ -127,7 +127,7 @@ export default function Content({ loaderData }: Route.ComponentProps) {
         <aside
           ref={player}
           aria-labelledby="playlist"
-          className="flex max-h-[80vh] flex-col overflow-hidden rounded-lg border border-[#C9DADC] bg-white lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-2rem)] dark:border-[#24363B] dark:bg-[#12201F]"
+          className="flex max-h-[80vh] flex-col overflow-hidden rounded-lg border border-brand-c9dadc bg-white lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-2rem)] dark:border-brand-24363b dark:bg-brand-12201f"
         >
           <Playlist
             playlist={playlist}
@@ -156,7 +156,7 @@ export default function Content({ loaderData }: Route.ComponentProps) {
             <div className="grid gap-8">
               {days.map(({ key, sessions: daySessions }) => (
                 <section key={key} aria-labelledby={`day-${key}`}>
-                  <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-[#F4F7F7] py-2 text-lg font-semibold dark:bg-[#0B1417]">
+                  <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-brand-f4f7f7 py-2 text-lg font-semibold dark:bg-brand-0b1417">
                     {dayHeading(key)}
                   </h2>
                   <ul className="mt-2 grid gap-3">
@@ -183,14 +183,14 @@ export default function Content({ loaderData }: Route.ComponentProps) {
  */
 function SearchBar({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
-  const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
+  const field = "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
   const label = "mb-1 block text-sm font-medium";
   const filtered = Boolean(filters.keyword || filters.sessionType);
   return (
     <Form
       method="get"
       role="search"
-      className="mt-4 grid gap-4 rounded-lg border border-[#C9DADC] bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:items-end dark:border-[#24363B] dark:bg-[#12201F]"
+      className="mt-4 grid gap-4 rounded-lg border border-brand-c9dadc bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:items-end dark:border-brand-24363b dark:bg-brand-12201f"
       onChange={(event) => {
         if ((event.target as HTMLElement).tagName === "SELECT") void submit(event.currentTarget);
       }}
@@ -237,7 +237,7 @@ function ParticipantsOnly({ open, onClose }: { open: boolean; onClose: () => voi
       onClick={(event) => {
         if (event.target === dialog.current) onClose();
       }}
-      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg p-6 text-[#15383F] backdrop:bg-black/50 dark:bg-[#12201F] dark:text-[#E3EEF0]"
+      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg p-6 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
     >
       <h2 id="participants-only-title" className="flex items-center gap-2 text-lg font-semibold">
         <Icon name="lock" className="size-5" />
@@ -247,7 +247,7 @@ function ParticipantsOnly({ open, onClose }: { open: boolean; onClose: () => voi
         This session's privacy setting is “Session participants only,” so its recording is only for the hosts and the people who
         RSVP'd.
       </p>
-      <button type="button" onClick={onClose} autoFocus className="mt-5 rounded bg-[#15383F] px-4 py-2 font-semibold text-white dark:bg-[#8CC7D3] dark:text-[#0B1417]">
+      <button type="button" onClick={onClose} autoFocus className="mt-5 rounded bg-brand-15383f px-4 py-2 font-semibold text-white dark:bg-brand-8cc7d3 dark:text-brand-0b1417">
         OK
       </button>
     </dialog>
@@ -395,13 +395,13 @@ function Playlist({
       {playlist.length === 0 ? (
         <p className="px-4 pt-2 pb-4 text-sm">Recordings appear here as hosts share them.</p>
       ) : (
-        <ol className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-[#C9DADC] py-1 dark:border-[#24363B]">
+        <ol className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-brand-c9dadc py-1 dark:border-brand-24363b">
           {playlist.map((item) => {
             const current = playing?.key === item.source;
             const session = byId.get(item.sessionId);
             const place = item.source && item.kind !== "link" ? progress.get(item.source) : undefined;
             const state: Watch = item.source === null ? "locked" : item.kind === "link" ? "link" : place?.finished ? "watched" : place && place.position > STARTED ? "resume" : "new";
-            const row = "flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-[#F4F7F7] dark:hover:bg-[#162826]";
+            const row = "flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-brand-f4f7f7 dark:hover:bg-brand-162826";
             const body = (
               <>
                 <Thumbnail
@@ -421,7 +421,7 @@ function Playlist({
               </>
             );
             return (
-              <li key={item.id} className={current ? "bg-[#E3EEF0] dark:bg-[#24363B]" : undefined}>
+              <li key={item.id} className={current ? "bg-brand-e3eef0 dark:bg-brand-24363b" : undefined}>
                 {item.source === null ? (
                   <button type="button" onClick={onLocked} className={row}>
                     {body}
@@ -463,7 +463,7 @@ const WATCH_LABELS: Record<Watch, string> = {
 function Thumbnail({ photo, state, fraction }: { photo: Photo | null; state: Watch; fraction: number }) {
   const badge = "flex items-center justify-center rounded-full bg-black/65 text-white";
   return (
-    <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-[#0B1417]">
+    <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-brand-0b1417">
       {photo && (
         <img
           src={photo.src}
@@ -510,7 +510,7 @@ function ContentCard({
 }) {
   const numbered = (label: string, i: number, all: unknown[]) => (all.length > 1 ? `${label} ${i + 1}` : label);
   const button =
-    "inline-flex items-center gap-1.5 rounded border border-[#15383F] px-3 py-1.5 text-sm font-semibold hover:bg-[#E3EEF0] dark:border-[#8CC7D3] dark:hover:bg-[#24363B]";
+    "inline-flex items-center gap-1.5 rounded border border-brand-15383f px-3 py-1.5 text-sm font-semibold hover:bg-brand-e3eef0 dark:border-brand-8cc7d3 dark:hover:bg-brand-24363b";
   /** A recording kept for participants: the same button, which opens the pop-up. */
   const lockedButton = (item: Shared, icon: IconName, label: string) => (
     <button key={item.id} type="button" onClick={onLocked} className={button}>
@@ -523,7 +523,7 @@ function ContentCard({
   return (
     <article
       aria-labelledby={`content-${session.id}`}
-      className="flex overflow-hidden rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]"
+      className="flex overflow-hidden rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f"
     >
       <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
       <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />

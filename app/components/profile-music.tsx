@@ -50,7 +50,7 @@ export function ProfileMusicButton({ musicKey, className = "" }: { musicKey: str
         aria-label={label}
         title={label}
         onClick={() => (playing ? audio.current?.pause() : play())}
-        className="grid size-11 cursor-pointer place-items-center rounded-full border border-[#9DB5B9] bg-white text-[#15383F] hover:bg-[#E1EEF0] dark:border-[#3A5359] dark:bg-[#12201F] dark:text-[#E3EEF0] dark:hover:bg-[#1C3238]"
+        className="grid size-11 cursor-pointer place-items-center rounded-full border border-brand-9db5b9 bg-white text-brand-15383f hover:bg-brand-e1eef0 dark:border-brand-3a5359 dark:bg-brand-12201f dark:text-brand-e3eef0 dark:hover:bg-brand-1c3238"
       >
         <SpeakerIcon on={playing} />
       </button>

@@ -12,18 +12,21 @@ const Editor = lazy(() => import("./rich-text-editor-impl"));
  * `initial` is a saved document, or HTML to start from.
  */
 export function RichTextEditor(props: {
-  name: string;
+  name?: string;
   initial: RichDoc | string | null;
   label: string;
   describedBy?: string;
   basic?: boolean;
+  onChange?: (doc: RichDoc) => void;
+  inline?: boolean;
+  autoFocus?: boolean;
 }) {
   const [inBrowser, setInBrowser] = useState(false);
   useEffect(() => setInBrowser(true), []);
   const placeholder = (
-    <div className="rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]">
+    <div className="rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
       {/* Keeps what's saved if the form is posted before the editor arrives. */}
-      <input type="hidden" name={props.name} value={props.initial && typeof props.initial !== "string" ? JSON.stringify(props.initial) : ""} />
+      {props.name && <input type="hidden" name={props.name} value={props.initial && typeof props.initial !== "string" ? JSON.stringify(props.initial) : ""} />}
       <p className="text-sm opacity-70">Loading the editor…</p>
     </div>
   );

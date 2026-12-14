@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { bccMailto, type Attendee } from "~/lib/rsvps";
 
-const button = "rounded border border-[#15383F] px-4 py-2 font-semibold disabled:opacity-60 dark:border-[#8CC7D3]";
+const button = "rounded border border-brand-15383f px-4 py-2 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3";
 
 /**
  * A host's Email RSVPs and View RSVPs buttons for one of their sessions. Email RSVPs starts an
@@ -84,7 +84,7 @@ export function HostRsvps({ sessionId, title }: { sessionId: string; title: stri
         ref={dialog}
         aria-labelledby={headingId}
         onClick={(event) => { if (event.target === dialog.current) dialog.current.close(); }}
-        className="m-auto max-h-[80vh] w-[min(28rem,calc(100%-2rem))] rounded-lg bg-white p-0 text-left text-[#15383F] backdrop:bg-black/50 dark:bg-[#0F1C1E] dark:text-[#E4ECEC]"
+        className="m-auto max-h-[80vh] w-[min(28rem,calc(100%-2rem))] rounded-lg bg-white p-0 text-left text-brand-15383f backdrop:bg-black/50 dark:bg-brand-0f1c1e dark:text-brand-e4ecec"
       >
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">

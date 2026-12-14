@@ -66,7 +66,7 @@ function AlertButton({ icon, label, count, tone, buttonRef, open, controls, onCl
       aria-expanded={open}
       aria-controls={controls}
       onClick={onClick}
-      className={`relative grid size-10 place-items-center rounded-full ${tone === "dark" ? "hover:bg-white/10" : "hover:bg-[#15383F]/10 dark:hover:bg-white/10"}`}
+      className={`relative grid size-10 place-items-center rounded-full ${tone === "dark" ? "hover:bg-white/10" : "hover:bg-brand-15383f/10 dark:hover:bg-white/10"}`}
     >
       <Icon name={icon} className="size-6" />
       {count > 0 && (
@@ -80,7 +80,7 @@ function AlertButton({ icon, label, count, tone, buttonRef, open, controls, onCl
 
 // On a phone the pop-up spans the screen under the header; from tablet up it hangs from its icon.
 const popover =
-  "z-40 mt-2 rounded-lg border border-[#C9DADC] bg-white text-[#15383F] shadow-lg dark:border-[#24363B] dark:bg-[#12201F] dark:text-[#E3EEF0]";
+  "z-40 mt-2 rounded-lg border border-brand-c9dadc bg-white text-brand-15383f shadow-lg dark:border-brand-24363b dark:bg-brand-12201f dark:text-brand-e3eef0";
 
 /** The chat icon. Its pop-up starts a new chat or group, or opens the member's chats. */
 export function ChatMenu({ count, tone = "light" }: { count: number; tone?: Tone }) {
@@ -92,7 +92,7 @@ export function ChatMenu({ count, tone = "light" }: { count: number; tone?: Tone
   };
   const close = () => setStarting(null);
   const id = useId();
-  const item = "block w-full px-4 py-2 text-left font-medium hover:bg-[#15383F]/10 focus-visible:bg-[#15383F]/10 dark:hover:bg-white/10";
+  const item = "block w-full px-4 py-2 text-left font-medium hover:bg-brand-15383f/10 focus-visible:bg-brand-15383f/10 dark:hover:bg-white/10";
   return (
     <div ref={box} className="relative">
       <AlertButton icon="message" label="Chats" count={count} tone={tone} buttonRef={button} open={open} controls={id} onClick={() => setOpen(!open)} />
@@ -185,7 +185,7 @@ export function NotificationBell({ count, onSeen, tone = "light" }: { count: num
         onClick={() => (open ? setOpen(false) : void show())} />
       {open && (
         <section id={id} aria-labelledby={`${id}-title`} className={`${popover} absolute right-0 w-96 max-sm:inset-x-3 max-sm:w-auto`}>
-          <header className="flex items-center justify-between gap-3 border-b border-[#C9DADC] px-4 py-3 dark:border-[#24363B]">
+          <header className="flex items-center justify-between gap-3 border-b border-brand-c9dadc px-4 py-3 dark:border-brand-24363b">
             <h2 id={`${id}-title`} className="text-lg font-semibold">Notifications</h2>
             {list.some((n) => !n.read) && (
               <button type="button" className="text-sm font-semibold underline" onClick={async () => {
@@ -212,7 +212,7 @@ export function NotificationBell({ count, onSeen, tone = "light" }: { count: num
                       markRead((other) => other.id === n.id);
                       void save("read", n.id);
                     }}
-                    className="flex items-start gap-3 px-4 py-3 hover:bg-[#15383F]/10 focus-visible:bg-[#15383F]/10 dark:hover:bg-white/10"
+                    className="flex items-start gap-3 px-4 py-3 hover:bg-brand-15383f/10 focus-visible:bg-brand-15383f/10 dark:hover:bg-white/10"
                   >
                     <Avatar name={n.actorName} avatarKey={n.actorAvatarKey} className="size-10 text-sm" />
                     <span className="min-w-0 flex-1 text-sm">

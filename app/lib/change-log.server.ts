@@ -22,6 +22,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   member_forms: { one: "members' form", many: "members' forms", label: (r) => (isFormId(r.id) ? FORMS[r.id].title : null) },
   site_documents: { one: "policy", many: "policies", label: (r) => text(r.title) },
   site_pages: { one: "website page", many: "website pages", label: (r) => text(r.title) },
+  site_theme: { one: "site theme", many: "site theme changes", label: () => "Site theme" },
   faq_entries: { one: "FAQ entry", many: "FAQ entries", label: (r) => text(r.question) },
   edition_links: { one: "member link", many: "member links", label: (r) => text(r.label) },
   admin_roles: { one: "role", many: "roles", label: (r) => text(r.name) },
