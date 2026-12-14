@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-14 | Lauren (with Opus 5.5) | The admin console is burnt orange with blue highlights
+
+The console no longer follows the site theme's colors: it's always burnt orange with blue highlights, the Members area's teal and orange turned around, so admins can tell at a glance which side they're on (`app/lib/admin-theme.ts`). It still uses the theme's fonts.
+
 ## 2026-12-14 | Lauren (with Opus 5.5) | Wix-style website editing and a site-wide theme
 
 Pages can have free-layout sections: text boxes, images, buttons and shapes dragged anywhere, with snapping, per-device layouts for tablets and phones, effects and photo or gradient backgrounds. The editor undoes, autosaves drafts and publishes. A Theme panel recolors and refonts the whole site through color tokens. Details: `docs/feature-admin-console.md`.

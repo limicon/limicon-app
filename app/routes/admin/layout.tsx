@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react";
 import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
 
 import { servicesContext } from "~/context";
+import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
 import { countOpenIncidents } from "~/lib/incidents.server";
 import { countOpenReports } from "~/lib/reports.server";
@@ -42,8 +44,11 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   // site edge to edge opts out with `handle = { fullWidth: true }`.
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
   return (
-    <div className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0">
-      <aside className="bg-warm-2a1e14 text-warm-f3e6d7 md:min-h-screen">
+    <div
+      style={adminColorVars() as CSSProperties}
+      className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0"
+    >
+      <aside className="bg-brand-1f5f68 text-white md:min-h-screen">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
           <Link to="/admin" className="mr-auto md:mr-0">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
