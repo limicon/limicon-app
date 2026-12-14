@@ -6,7 +6,7 @@ import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
 import { getEventDetails } from "~/lib/event.server";
-import { cleanMeta, cleanStoredSections, pagePath, parsePagePost, readPageForm } from "~/lib/site-pages";
+import { cleanMeta, cleanStoredSections, pageLook, pagePath, parsePagePost, readPageForm } from "~/lib/site-pages";
 import { discardDraft, getDraft, getPage, saveDraft, savePage } from "~/lib/site-pages.server";
 import { cleanTheme } from "~/lib/site-theme";
 import { saveTheme } from "~/lib/site-theme.server";
@@ -35,6 +35,10 @@ export async function loadSitePage(services: RequestServices, request: Request, 
     editing,
     saved: query.has("saved"),
     signedIn: services.viewer !== null,
+    // The public layout reads it to turn its menu white over the night, and to drop its footer
+    // from a page that is only the full-screen dock. The editor keeps the usual menu.
+    look: editing ? null : pageLook(page.sections),
+    dockOnly: !editing && page.sections.length > 0 && page.sections.every((s) => s.type === "dock"),
   };
 }
 

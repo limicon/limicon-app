@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { PageEditor } from "~/components/page-editor";
 import { SiteSections } from "~/components/site-sections";
 import type { EventDetails } from "~/lib/event.server";
-import { pagePath, type PageErrors } from "~/lib/site-pages";
+import { pageLook, pagePath, type PageErrors } from "~/lib/site-pages";
 import type { PageDraft, SitePage as Page } from "~/lib/site-pages.server";
 
 /**
@@ -58,6 +58,12 @@ export function SitePage({
       )}
       <main>
         {notice}
+        {/* A page opening on the night shows its title on the photo, under the white menu. */}
+        {pageLook(page.sections) === "night" && (
+          <div className="lc-night px-4 pt-24 pb-2 sm:pt-28" data-starlight>
+            <h1 className="lc-pub-title">{page.title}</h1>
+          </div>
+        )}
         {page.sections.length ? (
           <SiteSections sections={page.sections} event={event} signedIn={signedIn} />
         ) : (

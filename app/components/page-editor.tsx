@@ -6,14 +6,22 @@ import { CanvasEditor, ElementInspector, type Selection } from "~/components/can
 import { BackgroundFields, EffectField } from "~/components/editor-controls";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RichTextEditor } from "~/components/rich-text-editor";
-import { SectionBody, SectionShell } from "~/components/site-sections";
+import { DockScene } from "~/components/dock-scene";
+import { ON_PAPER, SectionBody, SectionShell } from "~/components/site-sections";
 import { ThemePanel } from "~/components/theme-panel";
 import { usePopover } from "~/components/use-popover";
 import { addElement, duplicate as duplicateElement } from "~/lib/canvas";
 import type { EventDetails } from "~/lib/event.server";
+import { DOCK_PHOTO, SIGN_BOARD } from "~/lib/dock";
 import { canRedo, canUndo, preview, record, redo, settle, startHistory, undo, type History } from "~/lib/history";
 import {
+  BOTTLE_MESSAGE_MAX,
+  BOTTLE_TITLE_MAX,
   BUTTONS_MAX,
+  SIGN_MAX,
+  STEP_TEXT_MAX,
+  STEP_TITLE_MAX,
+  STEPS_MAX,
   DESIGN_WIDTH,
   DEVICES,
   MENU_LABEL_MAX,
@@ -517,11 +525,41 @@ function EditableSection({ section, event, device, previewing, selection, onSele
   onGestureEnd: () => void;
 }) {
   const shell = (children: React.ReactNode) => (
-    <SectionShell background={section.background} canvas={section.type === "canvas"}>{children}</SectionShell>
+    <SectionShell background={section.background} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)}>{children}</SectionShell>
   );
+  if (section.type === "dock") return previewing ? <DockScene section={section} /> : <DockEditor section={section} onTyped={onTyped} />;
   if (previewing) return shell(<SectionBody section={section} event={event} signedIn />);
   const id = section.id;
   switch (section.type) {
+    case "steps": {
+      const setStep = (i: number, patch: Partial<{ title: string; text: string }>) =>
+        onTyped((s) => (s.type === "steps" ? { ...s, steps: s.steps.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
+      return shell(
+        <div className="grid gap-3">
+          <label className="block">
+            <span className="sr-only">Heading</span>
+            <input value={section.heading} maxLength={TITLE_MAX} placeholder="Heading" onChange={(e) => onTyped((s) => (s.type === "steps" ? { ...s, heading: e.target.value } : s))} className={`${onPaperInput} text-center font-[family-name:var(--lc-display)] text-2xl`} />
+          </label>
+          <div className={section.layout === "columns" ? "grid gap-3 md:grid-cols-2 xl:grid-cols-4" : "grid gap-3"}>
+            {section.steps.map((step, i) => (
+              <div key={i} className="grid content-start gap-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-[family-name:var(--lc-display)] text-2xl text-[#8a5a22]" aria-hidden>{i + 1}</span>
+                  <input aria-label={`Step ${i + 1} title`} value={step.title} maxLength={STEP_TITLE_MAX} placeholder="Title" onChange={(e) => setStep(i, { title: e.target.value })} className={`${onPaperInput} font-semibold`} />
+                  <button type="button" onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: s.steps.filter((_, j) => j !== i) } : s))} aria-label={`Remove step ${i + 1}`} className="rounded px-2 text-[#8a2a1a] hover:bg-black/10">×</button>
+                </div>
+                <textarea aria-label={`Step ${i + 1} words`} value={step.text} maxLength={STEP_TEXT_MAX} rows={5} onChange={(e) => setStep(i, { text: e.target.value })} className={onPaperInput} />
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-3 text-sm">
+            <button type="button" disabled={section.steps.length >= STEPS_MAX} onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: [...s.steps, { title: "", text: "" }] } : s))} className={`${secondaryButton} bg-white/70`}>+ Add step</button>
+            <SmallSelect id={`layout-${id}`} label="Steps" value={section.layout} options={[{ value: "columns", label: "Side by side" }, { value: "list", label: "One under another" }]} onChange={(layout) => onChange((s) => (s.type === "steps" ? { ...s, layout: layout as "columns" } : s))} />
+            <p className="text-[#5b4220]">{plainTextHelp}</p>
+          </div>
+        </div>,
+      );
+    }
     case "canvas":
       return shell(
         <CanvasEditor
@@ -631,6 +669,61 @@ function EditableSection({ section, event, device, previewing, selection, onSele
         </div>,
       );
   }
+}
+
+const onPaperInput = "w-full rounded border border-dashed border-[#8a5a22]/50 bg-white/40 px-2 py-1 text-[#3b2a14] placeholder:text-[#7a5a2c]/70 focus:bg-white/70 focus:outline-2 focus:outline-[#8a5a22]";
+const plainTextHelp = "A blank line starts a new paragraph. Start a line with “- ” for a bullet.";
+const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+
+/**
+ * The dock, edited where its words appear: the sign's words in a text box on the photo's sign,
+ * and each bottle's title and message on paper below. Preview shows the dock as visitors see it.
+ */
+function DockEditor({ section, onTyped }: {
+  section: Extract<Section, { type: "dock" }>;
+  onTyped: (next: (s: Section) => Section) => void;
+}) {
+  const set = (next: (s: Extract<Section, { type: "dock" }>) => Extract<Section, { type: "dock" }>) =>
+    onTyped((s) => (s.type === "dock" ? next(s) : s));
+  return (
+    <div className="bg-[#050817] px-4 pt-4 pb-6 font-[family-name:var(--lc-body)] text-white">
+      <div
+        className="relative mx-auto max-w-5xl overflow-hidden rounded"
+        style={{ aspectRatio: `${DOCK_PHOTO.w} / ${DOCK_PHOTO.h}`, background: `linear-gradient(rgb(1 3 8 / 0.35), rgb(1 3 8 / 0.35)), url(${DOCK_PHOTO.src}) center / cover` }}
+      >
+        <label
+          className="absolute flex flex-col"
+          style={{ left: pct(SIGN_BOARD[0] + 40, DOCK_PHOTO.w), top: pct(SIGN_BOARD[1] + 40, DOCK_PHOTO.h), width: pct(SIGN_BOARD[2] - 80, DOCK_PHOTO.w), height: pct(SIGN_BOARD[3] - 80, DOCK_PHOTO.h) }}
+        >
+          <span className="sr-only">The sign's words</span>
+          <textarea
+            value={section.sign}
+            maxLength={SIGN_MAX}
+            onChange={(e) => set((s) => ({ ...s, sign: e.target.value }))}
+            className="h-full w-full resize-none rounded border border-dashed border-[#5b3a12]/60 bg-[#fff8e8]/45 p-2 text-center text-[15px] leading-snug text-[#33230f] focus:bg-[#fff8e8]/80 focus:outline-2 focus:outline-[#ffd27a]"
+          />
+        </label>
+      </div>
+      <p className="mx-auto mt-2 max-w-5xl text-sm opacity-85">
+        The sign's words. {plainTextHelp} The last paragraph is set a little larger, like a signature. On small screens the words shrink to fit and then scroll, so the layout never breaks.
+      </p>
+      <h3 className="mx-auto mt-5 max-w-5xl font-[family-name:var(--lc-display)] text-xl">The messages in the bottles</h3>
+      <div className="mx-auto mt-2 grid max-w-5xl gap-4 md:grid-cols-3">
+        {section.bottles.map((bottle, i) => (
+          <div key={i} className="grid content-start gap-2 rounded bg-[#f3e4c4] p-3 text-[#3b2a14] shadow-lg">
+            <label className="text-sm font-semibold">
+              Bottle {i + 1}, {["the left", "the middle", "the right"][i]} one: its question
+              <input value={bottle.title} maxLength={BOTTLE_TITLE_MAX} onChange={(e) => set((s) => ({ ...s, bottles: s.bottles.map((b, j) => (j === i ? { ...b, title: e.target.value } : b)) }))} className={`${onPaperInput} mt-1 font-[family-name:var(--lc-display)] text-lg font-normal`} />
+            </label>
+            <label className="text-sm font-semibold">
+              Its message
+              <textarea value={bottle.message} maxLength={BOTTLE_MESSAGE_MAX} rows={9} onChange={(e) => set((s) => ({ ...s, bottles: s.bottles.map((b, j) => (j === i ? { ...b, message: e.target.value } : b)) }))} className={`${onPaperInput} mt-1 font-normal`} />
+            </label>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function SmallInput({ id, label, value, onChange, placeholder }: { id: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {

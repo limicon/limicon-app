@@ -197,3 +197,205 @@ body {
   [data-fx="slide-left"].fx-wait { translate: -80px 0; }
   [data-fx="slide-right"].fx-wait { translate: 80px 0; }
 }
+
+/*
+ * The dock at night (components/dock-scene.tsx, star-light.tsx): the home page's full-screen
+ * welcome, and the "Dock at night" background other sections can use, where words sit on a paper
+ * scroll. Its own fonts and colors, whatever the site theme: the photo sets them.
+ */
+:root {
+  --lc-display: "Marcellus", "Trajan Pro", Georgia, serif;
+  --lc-body: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --lc-gold: #ffd27a;
+  --lc-gold-hi: #fff3cf;
+}
+
+/* The star replaces the pointer where it shines; the usual pointer is back on the sign, the paper and the menu. */
+@media (pointer: fine) {
+  .lc-has-starlight [data-starlight],
+  .lc-has-starlight [data-starlight] * { cursor: none; }
+  .lc-has-starlight [data-starlight] [data-no-light],
+  .lc-has-starlight [data-starlight] [data-no-light] * { cursor: auto; }
+  .lc-has-starlight [data-starlight] [data-no-light] :is(a, button, summary) { cursor: pointer; }
+}
+@media (pointer: coarse) { .lc-fine-only { display: none; } }
+@media (pointer: fine) { .lc-touch-only { display: none; } }
+
+.lc-dock {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 420px;
+  overflow: hidden;
+  background: #050817;
+  font-family: var(--lc-body);
+  color: #fff;
+}
+.lc-on { position: absolute; transform: translate(-50%, -50%); }
+.lc-q {
+  position: absolute; left: 50%; white-space: nowrap; font-family: var(--lc-display);
+  padding: 0.3em 0.9em; border-radius: 18px 24px 20px 26px; background: rgba(30, 18, 50, 0.78);
+  opacity: 0; transition: opacity 0.35s, transform 0.35s; pointer-events: none;
+}
+.lc-limi { border-radius: 50%; }
+.lc-limi .lc-q { top: calc(100% - 6px); transform: translate(-50%, -4px); font-size: 1.05rem; border: 1px solid rgba(255, 215, 170, 0.55); color: var(--lc-gold-hi); }
+.lc-limi:is(:hover, :focus-visible) .lc-q { opacity: 1; transform: translate(-50%, 0); }
+.lc-bottle { background: none; padding: 0; border: 0; border-radius: 40%; }
+.lc-bottle .lc-q { bottom: calc(100% + 4px); transform: translate(-50%, 4px); font-size: 0.98rem; border: 1px solid rgba(255, 210, 190, 0.4); color: #fff2ea; }
+.lc-bottle:is(:hover, :focus-visible) .lc-q { opacity: 1; transform: translate(-50%, 0); }
+.lc-bottle.lc-read .lc-q::before { content: "✓ "; color: var(--lc-gold); }
+.lc-on:focus-visible { outline: 2px solid rgba(255, 243, 207, 0.9); outline-offset: 2px; }
+/* Until a message is read, a quiet tip says the bottles can be opened. */
+.lc-tip {
+  position: absolute; left: -6px; bottom: calc(100% + 14px); white-space: nowrap; font-family: var(--lc-display);
+  font-size: 0.92rem; padding: 0.3em 0.9em; border-radius: 18px 24px 20px 26px; background: rgba(14, 10, 34, 0.5);
+  color: #fff4e2; border: 1px solid rgba(255, 235, 200, 0.3); backdrop-filter: blur(4px); pointer-events: none; transition: opacity 0.35s;
+}
+.lc-tip::after { content: ""; position: absolute; top: 100%; left: 22px; border: 7px solid transparent; border-top-color: rgba(14, 10, 34, 0.5); }
+.lc-bottle:is(:hover, :focus-visible) .lc-tip { opacity: 0; }
+.lc-hint {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 0.88rem; opacity: 0.85;
+  transition: opacity 1s; pointer-events: none; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 10, 40, 0.9);
+}
+.lc-hint.lc-gone { opacity: 0; }
+@media (pointer: coarse) { .lc-hint { display: none; } }
+
+/* The sign: on wide screens the words sit on the photo's own sign; where that's too small to read, a wooden panel of its own. */
+.lc-sign { position: absolute; z-index: 3; display: flex; flex-direction: column; color: #33230f; line-height: 1.42; }
+.lc-sign-body { flex: 1; min-height: 0; overflow: auto; padding: 0 0.3em; scrollbar-width: thin; text-align: center; display: flex; flex-direction: column; }
+.lc-sign-body > :first-child { margin-top: auto; }
+.lc-sign-body > :last-child { margin-bottom: auto; }
+.lc-sign-body p { margin: 0 0 0.62em; }
+.lc-sign-body p:last-child { margin-top: 0; font-family: var(--lc-display); font-size: 1.12em; color: #4a2c0c; }
+.lc-sign-body ul { margin: 0 0 0.62em; padding-left: 1.2em; text-align: left; align-self: center; list-style: disc; }
+.lc-sign.lc-panel {
+  border-style: solid; border-width: 22px 20px 25px; border-image: url(/images/dock/sign.jpg) 44 40 50 40 fill stretch;
+  padding: 24px 16px 12px; box-shadow: 0 18px 50px rgba(0, 0, 20, 0.6);
+}
+.lc-sign.lc-scrolls:not(.lc-at-end) .lc-sign-body {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); padding-bottom: 16px;
+}
+
+/* A bottle's message: the paper held out over a black veil. */
+@keyframes lc-veil { from { background: rgba(0, 0, 0, 0); } }
+@keyframes lc-pullout { 0% { transform: translateY(35%) scale(0.25) rotate(-8deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes lc-ink { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+.lc-paper { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.78); animation: lc-veil 0.5s ease; font-family: var(--lc-body); }
+.lc-sheet {
+  position: relative; width: min(100vw, 150vh); aspect-ratio: 1536 / 1024; container-type: inline-size;
+  background: url(/images/dock/paper.png) center / contain no-repeat; animation: lc-pullout 1.1s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+/* On a phone held upright the paper runs past the screen's edges, cropping the hands, so the paper fills the width. */
+@media (max-aspect-ratio: 3/4) {
+  .lc-paper { overflow: hidden; justify-items: start; }
+  .lc-sheet { width: min(165vw, 150vh); margin-left: calc(50vw - min(165vw, 150vh) / 2); }
+  .lc-toss { font-size: 4cqw !important; right: 26% !important; }
+}
+.lc-words {
+  position: absolute; left: 25.5%; top: 23.5%; width: 49%; height: 53%; overflow: auto; color: #3b2a14;
+  font-size: clamp(13px, 1.45cqw, 21px); line-height: 1.45; padding-right: 0.4em; animation: lc-ink 1.4s ease 0.6s both;
+}
+.lc-words h2 { font-family: var(--lc-display); font-size: 2em; line-height: 1.1; color: #3a2408; margin: 0 0 0.35em; }
+.lc-words .lc-eyebrow { color: #7a5a2c; font-size: 0.75em; margin: 0 0 4px; }
+.lc-words p { margin: 0 0 0.6em; }
+.lc-words ul { margin: 0 0 0.6em; padding-left: 1.2em; list-style: disc; }
+.lc-words .lc-btn { font-size: 0.95em; padding: 0.55em 1.1em; min-height: 0; }
+.lc-words .lc-btn-ghost { background: rgba(255, 255, 255, 0.3); border: 1px solid rgba(110, 80, 30, 0.4); color: #3b2a14; }
+.lc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 0.8em; }
+.lc-toss { position: absolute; top: 18%; right: 24%; background: none; border: 0; font-size: 2.2cqw; opacity: 0.6; color: #3b2a14; }
+
+.lc-btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0.7em 1.3em; font-weight: 600; min-height: 44px; text-decoration: none; transition: transform 0.2s, box-shadow 0.3s; }
+.lc-btn:hover { transform: translateY(-1px); }
+.lc-btn-gold { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
+.lc-btn-ghost { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; }
+.lc-btn-ghost:hover { background: rgba(40, 28, 70, 0.75); }
+
+/*
+ * The "Dock at night" background. Each such section shows the same fixed photo, clipped to the
+ * section, so sections one after another read as one night; the darkness lifts around the
+ * visitor's light (--lx, --ly from star-light.tsx).
+ */
+.lc-night { position: relative; isolation: isolate; clip-path: inset(0); color: #fff; background: #02040c; font-family: var(--lc-body); line-height: 1.5; }
+.lc-night::before, .lc-night::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.lc-night::before { background: url(/images/dock/dock-night.jpg) center / cover no-repeat; }
+.lc-night::after {
+  background: radial-gradient(circle 40vmin at var(--lx, 50vw) var(--ly, 60vh), rgba(1, 3, 8, 0) 0, rgba(1, 3, 8, 0.27) 40%, rgba(1, 3, 8, 0.9) 100%);
+}
+.lc-night .lc-wide { max-width: 82rem; }
+.lc-pub-title {
+  font-family: var(--lc-display); font-weight: 400; font-size: clamp(1.9rem, 4.4vw, 3rem); line-height: 1.15;
+  color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8); text-align: center;
+}
+.lc-night .lc-site-btn-primary { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border: 0; border-radius: 999px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
+.lc-night .lc-site-btn-secondary { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; border-radius: 999px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; }
+.lc-night .lc-site-btn-secondary:hover { background: rgba(40, 28, 70, 0.75); }
+
+/*
+ * A paper scroll: the words written straight onto the bottle's paper, which stretches to fit
+ * them. border-image keeps the rolls and hands their shape; --s is the hands' scale.
+ */
+.lc-scroll {
+  --s: 0.6;
+  position: relative; min-height: calc(803px * var(--s)); color: #3b2a14; font-size: clamp(14px, 1.25vw, 18px);
+  border-image: url(/images/dock/paper.png) 250 330 553 330 fill / calc(250px * var(--s)) calc(330px * var(--s)) calc(553px * var(--s)) calc(330px * var(--s)) stretch;
+  padding: calc(195px * var(--s)) calc(350px * var(--s)) calc(215px * var(--s));
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.55));
+}
+@media (max-width: 1100px) { .lc-scroll { --s: 0.46; } }
+@media (max-width: 640px) { .lc-scroll { --s: 0.34; margin-inline: calc(-34px - 4vw); } }
+.lc-scroll :is(h2, h3, h4) { font-family: var(--lc-display); font-weight: 400; color: #3a2408; line-height: 1.2; }
+.lc-scroll h2 { font-size: clamp(1.5rem, 2.6vw, 2.2rem); margin: 0 0 0.5em; text-align: center; }
+.lc-scroll h3 { font-size: 1.15em; margin: 0 0 0.25em; }
+.lc-scroll a { color: #6b3f10; }
+.lc-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2em 1.6em; }
+.lc-steps[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lc-steps[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1300px) { .lc-steps { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 640px) { .lc-steps { grid-template-columns: minmax(0, 1fr) !important; } }
+.lc-steps .lc-num, .lc-list > li::before { display: block; font-family: var(--lc-display); font-size: 1.9em; line-height: 1; color: #8a5a22; margin-bottom: 0.15em; }
+.lc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1em; counter-reset: lc-step; }
+.lc-list > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1em 0.8em; }
+.lc-list > li::before { counter-increment: lc-step; content: counter(lc-step); grid-row: span 2; margin: 0; min-width: 0.8em; }
+.lc-list > li > * { grid-column: 2; }
+.lc-list h3 { margin-top: 0.15em; }
+.lc-scroll p { margin: 0 0 0.7em; }
+.lc-scroll p:last-child { margin-bottom: 0; }
+.lc-scroll ul { margin: 0 0 0.7em; padding-left: 1.2em; list-style: disc; }
+.lc-faq details { border-top: 1px solid rgba(90, 60, 20, 0.3); }
+.lc-faq details:first-of-type { border-top: 0; }
+.lc-faq summary { list-style: none; display: flex; justify-content: space-between; gap: 16px; padding: 0.8em 0; font-family: var(--lc-display); font-size: 1.15em; color: #3a2408; cursor: pointer; }
+.lc-faq summary::-webkit-details-marker { display: none; }
+.lc-faq summary::after { content: "+"; color: #8a5a22; font-size: 1.4em; line-height: 0.8; transition: transform 0.3s; }
+.lc-faq details[open] summary::after { transform: rotate(45deg); }
+.lc-faq details > div { padding: 0 0 0.9em; }
+
+/* The site's menu and footer over the night: white, on no background of their own. */
+.lc-head { position: absolute; inset: 0 0 auto; z-index: 40; color: #fff; font-family: var(--lc-body); }
+.lc-head a, .lc-head button { text-shadow: 0 1px 10px rgba(0, 10, 40, 0.85); }
+.lc-brand { font-family: var(--lc-display); letter-spacing: 0.3em; text-transform: uppercase; }
+.lc-navlink { border: 1px solid transparent; border-radius: 999px; padding: 0.45em 0.9em; }
+.lc-navlink:hover { border-color: rgba(255, 255, 255, 0.55); }
+.lc-navlink[aria-current="page"] { border-color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-paper, .lc-sheet, .lc-words { animation: none; }
+}
+.lc-scroll .rich-text { max-width: none; }
+.lc-night .lc-scroll img { border-radius: 4px; }
+/* A page that is only the full-screen dock: no footer, so it never scrolls. */
+.lc-dock-only > footer { display: none; }
+/* On a night page the footer follows straight on from the night, with no white gap. */
+.lc-night-page { background: #02040c; }
+.lc-night-page > footer { margin-top: 0; }
+/* More room between the words and the paper's edges; a darker, bolder plus and lines on the FAQ. */
+.lc-scroll { padding: calc(215px * var(--s)) calc(380px * var(--s)) calc(235px * var(--s)); }
+.lc-faq details { border-top-color: rgba(70, 42, 12, 0.45); }
+.lc-faq summary::after { color: #5a3510; font-weight: 700; }
+.lc-faq-title { margin: 0 0 0.5em; text-align: center; font-family: var(--lc-display); font-weight: 400; font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: 1.2; color: #3a2408; }
+/* On phones the white menu tightens up, as in the mockup. */
+@media (max-width: 620px) {
+  .lc-head nav { padding: 10px 8px; column-gap: 2px; }
+  .lc-head .lc-brand { letter-spacing: 0.2em; font-size: 0.9rem; }
+  .lc-head .lc-navlink { padding: 0.4em 0.55em; font-size: 0.86rem; }
+  .lc-head .lc-btn { padding: 0.4em 0.8em; font-size: 0.84rem; min-height: 0; }
+}

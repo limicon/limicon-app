@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
-import { cleanBackground, cleanStoredSections, newSection, readPageForm, slugFromTitle } from "./site-pages";
+import { cleanBackground, cleanStoredSections, newSection, pageLook, plainBlocks, readPageForm, slugFromTitle } from "./site-pages";
 
 const key = "3f2a9c1e-1111-4222-8333-444455556666.png";
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -134,4 +134,59 @@ test("cleanBackground reads the starting styles by name and designed backgrounds
 test("slugFromTitle makes an address from a title", () => {
   expect(slugFromTitle("Our History & Roots!")).toBe("our-history-roots");
   expect(slugFromTitle("???")).toBe("page");
+});
+
+describe("the dock and steps sections", () => {
+  it("keep three bottles, with their words' line breaks", () => {
+    const [dock] = cleanStoredSections([
+      { id: "d1", type: "dock", sign: "  One\r\n\r\nTwo  ", bottles: [{ title: " Hi ", message: "a\n\n- b" }, { title: 5 }] },
+    ]);
+    expect(dock).toMatchObject({
+      type: "dock",
+      sign: "One\n\nTwo",
+      bottles: [{ title: "Hi", message: "a\n\n- b" }, { title: "", message: "" }, { title: "", message: "" }],
+    });
+  });
+
+  it("keep steps' titles and words, and a known layout", () => {
+    const [steps] = cleanStoredSections([
+      { id: "s1", type: "steps", heading: "How", layout: "sideways", steps: [{ title: "One", text: "Words" }, "junk"] },
+    ]);
+    expect(steps).toMatchObject({ type: "steps", heading: "How", layout: "columns", steps: [{ title: "One", text: "Words" }, { title: "", text: "" }] });
+  });
+
+  it("read the night background back", () => {
+    const [section] = cleanStoredSections([{ id: "t1", type: "text", doc: null, background: { kind: "night" } }]);
+    expect(section?.background).toEqual({ kind: "night" });
+  });
+});
+
+describe("pageLook", () => {
+  it("is dock for a page opening on the dock, night for one opening on the night background", () => {
+    expect(pageLook(cleanStoredSections([{ id: "d1", type: "dock" }, { id: "t1", type: "text" }]))).toBe("dock");
+    expect(pageLook(cleanStoredSections([{ id: "t1", type: "text", background: { kind: "night" } }]))).toBe("night");
+    expect(pageLook(cleanStoredSections([{ id: "t1", type: "text" }]))).toBeNull();
+    expect(pageLook([])).toBeNull();
+  });
+});
+
+describe("plainBlocks", () => {
+  it("splits paragraphs on blank lines and gathers bullets", () => {
+    expect(plainBlocks("First line\nsame paragraph\n\n- one\n- two\n\nLast")).toEqual([
+      { kind: "p", text: "First line\nsame paragraph" },
+      { kind: "ul", items: ["one", "two"] },
+      { kind: "p", text: "Last" },
+    ]);
+  });
+
+  it("lets a bullet list follow a line in the same paragraph", () => {
+    expect(plainBlocks("Principles:\n- Whoever comes\n• Whatever happens")).toEqual([
+      { kind: "p", text: "Principles:" },
+      { kind: "ul", items: ["Whoever comes", "Whatever happens"] },
+    ]);
+  });
+
+  it("is empty for empty text", () => {
+    expect(plainBlocks("  \n\n ")).toEqual([]);
+  });
 });

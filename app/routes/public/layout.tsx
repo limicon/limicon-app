@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Form, Link, NavLink, Outlet } from "react-router";
+import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
 
 import { MembersMessage } from "~/components/members-message";
 import { servicesContext } from "~/context";
@@ -20,29 +20,47 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
   const { signedIn, membership, menuPages, policies } = loaderData;
+  // Pages on the dock at night (lib/site-pages.ts → pageLook, and the FAQ) have a white menu
+  // over the photo; a page that is only the full-screen dock has no footer, so it never scrolls.
+  const look = useMatches()
+    .map((m) => m.loaderData as { look?: "dock" | "night" | null; dockOnly?: boolean } | undefined)
+    .find((d) => d?.look);
+  const night = !!look;
+  const nav = night ? "lc-navlink" : "font-medium";
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-gray-200 dark:border-gray-800">
+    <div className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly ? "lc-dock-only" : ""}`}>
+      <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
           aria-label="Main"
-          className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4"
+          className={`mx-auto flex flex-wrap items-center gap-y-2 ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-6 px-4 py-4"}`}
         >
-          <Link to="/" className="mr-auto text-xl font-semibold">
-            Limicon
+          <Link to="/" className={night ? "lc-brand mr-auto text-base" : "mr-auto text-xl font-semibold"}>
+            {night ? (
+              <>
+                Limicon{membership.edition && <small className="ml-2 tracking-[0.2em] opacity-80 max-sm:hidden">{membership.edition.year}</small>}
+              </>
+            ) : (
+              "Limicon"
+            )}
           </Link>
           {menuPages.map((p) => (
-            <NavLink key={p.slug} to={`/${p.slug}`} className="font-medium">
+            <NavLink key={p.slug} to={`/${p.slug}`} className={nav}>
               {p.label}
             </NavLink>
           ))}
-          <NavLink to="/faq" className="font-medium">
+          <NavLink to="/faq" className={nav}>
             FAQ
           </NavLink>
-          <MembersLink membership={membership} />
+          <MembersLink membership={membership} className={nav} />
           {!signedIn && (
-            <NavLink to="/sign-in" className="font-medium">
+            <NavLink to="/sign-in" className={nav}>
               Sign in
             </NavLink>
+          )}
+          {night && membership.status !== "member" && (
+            <Link to="/tickets" className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm">
+              Register
+            </Link>
           )}
           {membership.isAdmin && <AdminButton />}
         </nav>
@@ -121,12 +139,12 @@ function SiteFooter({
  * explaining that a ticket is needed. Without JavaScript the link still works: the Members area
  * sends them to the same message on its own page.
  */
-function MembersLink({ membership }: { membership: Route.ComponentProps["loaderData"]["membership"] }) {
+function MembersLink({ membership, className }: { membership: Route.ComponentProps["loaderData"]["membership"]; className: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   if (membership.status === "member") {
     return (
-      <Link to="/members" className="font-medium">
+      <Link to="/members" className={className}>
         Members
       </Link>
     );
@@ -136,7 +154,7 @@ function MembersLink({ membership }: { membership: Route.ComponentProps["loaderD
     <>
       <a
         href="/members"
-        className="font-medium"
+        className={className}
         aria-haspopup="dialog"
         onClick={(event) => {
           event.preventDefault();
@@ -148,7 +166,7 @@ function MembersLink({ membership }: { membership: Route.ComponentProps["loaderD
       <dialog
         ref={dialog}
         aria-labelledby="members-dialog-title"
-        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-gray-900 dark:text-gray-100"
+        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 text-gray-900 [text-shadow:none] backdrop:bg-black/50 dark:bg-gray-900 dark:text-gray-100"
         onClick={(event) => {
           // A click on the backdrop lands on the dialog itself: close it.
           if (event.target === event.currentTarget) event.currentTarget.close();

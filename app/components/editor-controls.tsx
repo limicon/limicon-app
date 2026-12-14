@@ -190,6 +190,7 @@ function backgroundOfKind(kind: BackgroundKind, from: Background): Background {
     case "plain":
     case "tint":
     case "dark":
+    case "night":
       return { kind };
     case "color":
       return { kind, color: "theme:soft", ink };

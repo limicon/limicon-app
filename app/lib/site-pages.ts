@@ -18,6 +18,8 @@ export const SECTION_KINDS = [
   { type: "columns", label: "Columns", help: "Two or three blocks of text side by side." },
   { type: "buttons", label: "Buttons", help: "One or more buttons linking to pages, such as Register." },
   { type: "event", label: "Event", help: "The event's image, name, teaser, dates and About, from the Settings page." },
+  { type: "dock", label: "Dock at night", help: "The full-screen welcome: the dock at night, words on its sign and three messages in bottles." },
+  { type: "steps", label: "Steps", help: "A heading over numbered steps, each with a title and words, side by side or one under another." },
 ] as const;
 export type SectionType = (typeof SECTION_KINDS)[number]["type"];
 
@@ -27,6 +29,8 @@ export type Ink = "dark" | "light";
 /** A section's background. The first three are the starting styles; the rest admins design. */
 export type Background =
   | { kind: "plain" | "tint" | "dark" }
+  /** The dock at night behind the section, lit by the visitor's light; its words sit on a paper scroll. */
+  | { kind: "night" }
   | { kind: "color"; color: ColorRef; ink: Ink }
   | { kind: "gradient"; from: ColorRef; to: ColorRef; angle: number; ink: Ink }
   | { kind: "image"; imageKey: string | null; overlay: ColorRef; overlayOpacity: number; fixed: boolean; ink: Ink };
@@ -39,6 +43,7 @@ export const BACKGROUND_KINDS: { value: BackgroundKind; label: string }[] = [
   { value: "color", label: "Color" },
   { value: "gradient", label: "Gradient" },
   { value: "image", label: "Photo" },
+  { value: "night", label: "Dock at night" },
 ];
 
 /** How a section or element comes into view as visitors scroll to it. */
@@ -53,6 +58,20 @@ export const EFFECTS = [
 export type Effect = (typeof EFFECTS)[number]["value"];
 
 export type SiteButton = { label: string; href: string; style: "primary" | "secondary" };
+
+/** A message in a bottle on the dock. Plain text: a blank line starts a paragraph, "- " a bullet. */
+export type DockBottle = { title: string; message: string };
+/** One of a steps section's steps. */
+export type Step = { title: string; text: string };
+
+/** The dock has three bottles, drawn in its photo. */
+export const DOCK_BOTTLES = 3;
+export const SIGN_MAX = 2000;
+export const BOTTLE_TITLE_MAX = 80;
+export const BOTTLE_MESSAGE_MAX = 2000;
+export const STEPS_MAX = 8;
+export const STEP_TITLE_MAX = 120;
+export const STEP_TEXT_MAX = 1500;
 
 /** The screens a free-layout section is laid out for, and the width each layout is drawn at. */
 export const DEVICES = [
@@ -154,6 +173,8 @@ export type Section = { id: string; background: Background; effect: Effect } & (
   | { type: "imageText"; imageKey: string | null; alt: string; doc: RichDoc | null; imageSide: "left" | "right" }
   | { type: "columns"; columns: (RichDoc | null)[] }
   | { type: "buttons"; buttons: SiteButton[]; align: "left" | "center" }
+  | { type: "dock"; sign: string; bottles: DockBottle[] }
+  | { type: "steps"; heading: string; steps: Step[]; layout: "columns" | "list" }
   | CanvasFields
 );
 export type CanvasSection = Extract<Section, { type: "canvas" }>;
@@ -220,6 +241,23 @@ export function newSection(type: SectionType, id: string): Section {
       return { ...base, type, columns: [null, null] };
     case "buttons":
       return { ...base, type, buttons: [{ label: "", href: "", style: "primary" }], align: "left" };
+    case "dock":
+      return {
+        ...base,
+        type,
+        background: { kind: "night" },
+        sign: "Welcome to Limicon.",
+        bottles: Array.from({ length: DOCK_BOTTLES }, () => ({ title: "A message in a bottle", message: "" })),
+      };
+    case "steps":
+      return {
+        ...base,
+        type,
+        background: { kind: "night" },
+        heading: "How it works",
+        steps: [{ title: "First step", text: "" }, { title: "Second step", text: "" }, { title: "Third step", text: "" }],
+        layout: "columns",
+      };
     case "canvas":
       return {
         ...base,
@@ -292,10 +330,15 @@ export function cleanBackground(value: unknown): Background {
         fixed: bool(v.fixed),
         ink,
       };
+    case "night":
+      return { kind: "night" };
     default:
       return { kind: pick(v.kind, ["plain", "tint", "dark"] as const, "plain") };
   }
 }
+
+/** Plain text kept with its line breaks, which mark paragraphs and bullets. */
+const lines = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim().slice(0, max) : "");
 
 function cleanBox(value: unknown, device: Device): Box | null {
   const v = obj(value);
@@ -427,6 +470,21 @@ function cleanSection(value: unknown): Section | null {
         .filter((b) => b.label && b.href);
       return { ...base, type: "buttons", buttons, align: pick(s.align, ["left", "center"] as const, "left") };
     }
+    case "dock": {
+      const raw = (Array.isArray(s.bottles) ? s.bottles : []).slice(0, DOCK_BOTTLES).map(obj);
+      const bottles = Array.from({ length: DOCK_BOTTLES }, (_, i) => ({
+        title: str(raw[i]?.title, BOTTLE_TITLE_MAX),
+        message: lines(raw[i]?.message, BOTTLE_MESSAGE_MAX),
+      }));
+      return { ...base, type: "dock", sign: lines(s.sign, SIGN_MAX), bottles };
+    }
+    case "steps": {
+      const steps = (Array.isArray(s.steps) ? s.steps : [])
+        .slice(0, STEPS_MAX)
+        .map(obj)
+        .map((step) => ({ title: str(step.title, STEP_TITLE_MAX), text: lines(step.text, STEP_TEXT_MAX) }));
+      return { ...base, type: "steps", heading: str(s.heading, TITLE_MAX), steps, layout: pick(s.layout, ["columns", "list"] as const, "columns") };
+    }
     case "canvas": {
       const height = obj(s.height);
       const custom = obj(s.custom);
@@ -534,4 +592,54 @@ export function readPageForm(
 /** The page's address on the site. */
 export function pagePath(slug: string) {
   return slug === "home" ? "/" : `/${slug}`;
+}
+
+/**
+ * How a page looks around its sections: "dock" when it opens on the full-screen dock, "night"
+ * when it opens on the dock-at-night background, otherwise ordinary. The site's menu turns white
+ * over the dark ones, and a page that is only the dock has no footer, so it fills the screen.
+ */
+export function pageLook(sections: Section[]): "dock" | "night" | null {
+  const first = sections[0];
+  if (!first) return null;
+  if (first.type === "dock") return "dock";
+  return first.background.kind === "night" ? "night" : null;
+}
+
+/** A block of plain text an admin wrote: a paragraph, or bullets from lines starting with "- ". */
+export type PlainBlock = { kind: "p"; text: string } | { kind: "ul"; items: string[] };
+
+/**
+ * Plain text as paragraphs and bullet lists: a blank line starts a new paragraph, a line starting
+ * with "- " (or "• ") is a bullet, and other single line breaks stay as line breaks in the text.
+ */
+export function plainBlocks(text: string): PlainBlock[] {
+  const blocks: PlainBlock[] = [];
+  for (const chunk of text.replace(/\r\n?/g, "\n").split(/\n\s*\n/)) {
+    let words: string[] = [];
+    let items: string[] = [];
+    const flushWords = () => {
+      if (words.length) blocks.push({ kind: "p", text: words.join("\n") });
+      words = [];
+    };
+    const flushItems = () => {
+      if (items.length) blocks.push({ kind: "ul", items });
+      items = [];
+    };
+    for (const raw of chunk.split("\n")) {
+      const line = raw.trim();
+      if (!line) continue;
+      const bullet = /^[-•]\s+(.*)$/.exec(line);
+      if (bullet) {
+        flushWords();
+        items.push(bullet[1]!);
+      } else {
+        flushItems();
+        words.push(line);
+      }
+    }
+    flushWords();
+    flushItems();
+  }
+  return blocks;
 }

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-14 | Lauren (with Opus 5.5) | The public site opens on the dock at night
+
+The front page is now the mockup's night dock (sign, bottles, star light) and About and the FAQ sit on paper scrolls over the same night, with a white menu; admins edit them in the website builder with two new section kinds, Dock at night and Steps. The old front page is in the Archive.
+
 ## 2026-12-14 | Lauren (with Opus 5.5) | The admin console is burnt orange with blue highlights
 
 The console no longer follows the site theme's colors: it's always burnt orange with blue highlights, the Members area's teal and orange turned around, so admins can tell at a glance which side they're on (`app/lib/admin-theme.ts`). It still uses the theme's fonts.

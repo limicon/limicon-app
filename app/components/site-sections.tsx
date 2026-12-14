@@ -1,8 +1,11 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 
+import { DockScene } from "~/components/dock-scene";
 import { EventWhen } from "~/components/event-when";
+import { PlainText } from "~/components/plain-text";
 import { RichText } from "~/components/rich-text";
+import { StarLight } from "~/components/star-light";
 import { boxFor, flowOrder, fontSizeFor, heightFor, isFlow } from "~/lib/canvas";
 import type { EventDetails } from "~/lib/event.server";
 import { mediaUrl } from "~/lib/media";
@@ -22,6 +25,8 @@ export function backgroundLook(background: Background, canvas = false): { classN
   switch (background.kind) {
     case "plain":
       return { className: canvas ? "bg-white" : "", style: {} };
+    case "night":
+      return { className: "lc-night", style: {} };
     case "tint":
     case "dark":
       return { className: presetClass[background.kind], style: {} };
@@ -45,29 +50,53 @@ export function backgroundLook(background: Background, canvas = false): { classN
   }
 }
 
+/** Whether a page carries the visitor's light: it has the dock, or a section on the night background. */
+export function hasStarLight(sections: Section[]) {
+  return sections.some((s) => s.type === "dock" || s.background.kind === "night");
+}
+
+/** Kinds whose words go on a paper scroll when they're on the night background. */
+export const ON_PAPER = new Set<Section["type"]>(["text", "image", "imageText", "columns", "steps"]);
+
 /** A page's sections, each across the full width with its background and centered content. */
 export function SiteSections({ sections, event, signedIn }: { sections: Section[]; event: EventDetails | null; signedIn: boolean }) {
   return (
     <>
-      {sections.map((section) => (
-        <SectionShell key={section.id} background={section.background} effect={section.effect} canvas={section.type === "canvas"}>
-          <SectionBody section={section} event={event} signedIn={signedIn} />
-        </SectionShell>
-      ))}
+      {sections.map((section) =>
+        section.type === "dock" ? (
+          <DockScene key={section.id} section={section} />
+        ) : (
+          <SectionShell key={section.id} background={section.background} effect={section.effect} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)}>
+            <SectionBody section={section} event={event} signedIn={signedIn} />
+          </SectionShell>
+        ),
+      )}
       <RevealEffects />
+      {hasStarLight(sections) && <StarLight />}
     </>
   );
 }
 
-export function SectionShell({ background, effect = "none", canvas = false, children }: {
+export function SectionShell({ background, effect = "none", canvas = false, paper = false, children }: {
   background: Background;
   effect?: Effect;
   /** Free layouts reach the section's edges; other kinds sit in the page's column. */
   canvas?: boolean;
+  /** On the night background, the content goes on a paper scroll. */
+  paper?: boolean;
   children: ReactNode;
 }) {
   const look = backgroundLook(background, canvas);
   const overlay = background.kind === "image" && background.imageKey && background.overlayOpacity > 0;
+  if (background.kind === "night") {
+    return (
+      <section className={`${look.className} ${canvas ? "" : "px-4 py-5"}`} data-starlight>
+        <div className={canvas ? "" : "lc-wide mx-auto"} data-fx={effect !== "none" ? effect : undefined}>
+          {paper && !canvas ? <div className="lc-scroll" data-no-light>{children}</div> : children}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={`relative ${canvas ? "" : "px-4 py-10"} ${look.className}`} style={look.style}>
       {overlay && <div aria-hidden className="absolute inset-0" style={{ background: colorCss(background.overlay), opacity: background.overlayOpacity / 100 }} />}
@@ -116,14 +145,50 @@ export function SectionBody({ section, event, signedIn }: { section: Section; ev
       );
     case "canvas":
       return <CanvasStage section={section} />;
+    case "dock":
+      return <DockScene section={section} />;
+    case "steps":
+      return <StepsBody section={section} />;
   }
 }
 
+/** A heading over numbered steps: side by side, or one under another with their numbers beside them. */
+function StepsBody({ section }: { section: Extract<Section, { type: "steps" }> }) {
+  return (
+    <>
+      {section.heading && <h2>{section.heading}</h2>}
+      {section.layout === "columns" ? (
+        <ol className="lc-steps" data-count={Math.min(section.steps.length, 4)}>
+          {section.steps.map((step, i) => (
+            <li key={i}>
+              <span className="lc-num" aria-hidden>{i + 1}</span>
+              {step.title && <h3>{step.title}</h3>}
+              <PlainText text={step.text} />
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <ol className="lc-list">
+          {section.steps.map((step, i) => (
+            <li key={i}>
+              {step.title && <h3>{step.title}</h3>}
+              <div>
+                <PlainText text={step.text} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
 function SiteButtonLink({ label, href, style }: { label: string; href: string; style: "primary" | "secondary" }) {
+  // The marker classes turn them gold and glass on the night background (app/app.css).
   const className =
     style === "primary"
-      ? "rounded-[var(--site-radius)] bg-brand-1f5f68 px-5 py-2.5 font-semibold text-white no-underline hover:bg-brand-15383f"
-      : "rounded-[var(--site-radius)] border-2 border-current px-5 py-2 font-semibold no-underline";
+      ? "lc-site-btn-primary rounded-[var(--site-radius)] bg-brand-1f5f68 px-5 py-2.5 font-semibold text-white no-underline hover:bg-brand-15383f"
+      : "lc-site-btn-secondary rounded-[var(--site-radius)] border-2 border-current px-5 py-2 font-semibold no-underline";
   return <SmartLink href={href} className={className}>{label}</SmartLink>;
 }
 
