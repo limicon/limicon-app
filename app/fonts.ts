@@ -3,7 +3,9 @@
  * itself so visitors' browsers don't call a font service. Browsers download only the fonts a page
  * uses, and only the character sets it needs.
  */
+import "@fontsource/marcellus";
 import "@fontsource-variable/caveat";
+import "@fontsource-variable/figtree";
 import "@fontsource-variable/cormorant-garamond";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces";
@@ -12,6 +14,7 @@ import "@fontsource-variable/josefin-sans";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/nunito";
 import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/sora";
 import "@fontsource-variable/source-serif-4";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/work-sans";

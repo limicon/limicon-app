@@ -6,9 +6,9 @@ describe("cleanTheme", () => {
   test("keeps a good theme and fills in what's missing or wrong", () => {
     expect(cleanTheme(PRESETS[1]!.theme)).toEqual(PRESETS[1]!.theme);
     expect(cleanTheme(null)).toEqual({ ...DEFAULT_THEME, preset: "custom" });
-    expect(cleanTheme({ preset: "dusk", brandHue: 999, brandChroma: 5, headingFont: "wingdings", radius: "blob" })).toEqual({
+    expect(cleanTheme({ preset: "members-dreamy", brandHue: 999, brandChroma: 5, headingFont: "wingdings", radius: "blob" })).toEqual({
       ...DEFAULT_THEME,
-      preset: "dusk",
+      preset: "members-dreamy",
       brandHue: 360,
       brandChroma: 0.2,
     });

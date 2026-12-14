@@ -10,12 +10,15 @@
 export const FONTS = [
   { key: "system", label: "Plain (your device's font)", stack: "ui-sans-serif, system-ui, sans-serif" },
   { key: "inter", label: "Inter", stack: '"Inter Variable", ui-sans-serif, sans-serif' },
+  { key: "sora", label: "Sora", stack: '"Sora Variable", ui-sans-serif, sans-serif' },
+  { key: "figtree", label: "Figtree", stack: '"Figtree Variable", ui-sans-serif, sans-serif' },
   { key: "dm-sans", label: "DM Sans", stack: '"DM Sans Variable", ui-sans-serif, sans-serif' },
   { key: "nunito", label: "Nunito", stack: '"Nunito Variable", ui-sans-serif, sans-serif' },
   { key: "work-sans", label: "Work Sans", stack: '"Work Sans Variable", ui-sans-serif, sans-serif' },
   { key: "space-grotesk", label: "Space Grotesk", stack: '"Space Grotesk Variable", ui-sans-serif, sans-serif' },
   { key: "josefin-sans", label: "Josefin Sans", stack: '"Josefin Sans Variable", ui-sans-serif, sans-serif' },
   { key: "serif", label: "Plain serif", stack: "ui-serif, Georgia, serif" },
+  { key: "marcellus", label: "Marcellus", stack: '"Marcellus", ui-serif, Georgia, serif' },
   { key: "fraunces", label: "Fraunces", stack: '"Fraunces Variable", ui-serif, Georgia, serif' },
   { key: "playfair", label: "Playfair Display", stack: '"Playfair Display Variable", ui-serif, Georgia, serif' },
   { key: "lora", label: "Lora", stack: '"Lora Variable", ui-serif, Georgia, serif' },
@@ -46,7 +49,7 @@ export type SiteTheme = {
 };
 
 export const DEFAULT_THEME: SiteTheme = {
-  preset: "limicon",
+  preset: "public",
   brandHue: 213.8,
   brandChroma: 0.0656,
   warmHue: 71.46,
@@ -56,44 +59,30 @@ export const DEFAULT_THEME: SiteTheme = {
   radius: "square",
 };
 
-/** Ready-made themes. Their colors keep away from pink and lilac (the team's call). */
+/**
+ * Ready-made themes: the site as it is, and the three members-area looks from the Customization
+ * Mockup, matched to its colors and fonts (Basic is the mockup's Simple). A theme sets colors,
+ * fonts and corners only, so the mockup's backgrounds, photos and doorways aren't part of them.
+ */
 export const PRESETS: { key: string; label: string; description: string; theme: SiteTheme }[] = [
-  { key: "limicon", label: "Limicon", description: "Deep teal and cream, as the site started.", theme: DEFAULT_THEME },
+  { key: "public", label: "Public Site", description: "Deep teal and cream, as the site is now.", theme: DEFAULT_THEME },
   {
-    key: "dusk",
-    label: "Dusk",
-    description: "Evening indigo with an orange glow.",
-    theme: { preset: "dusk", brandHue: 278, brandChroma: 0.085, warmHue: 55, warmChroma: 0.06, headingFont: "fraunces", bodyFont: "inter", radius: "rounded" },
+    key: "members-basic",
+    label: "Members Basic",
+    description: "The mockup's clear teal, with amber and Sora.",
+    theme: { preset: "members-basic", brandHue: 207, brandChroma: 0.1, warmHue: 70, warmChroma: 0.06, headingFont: "sora", bodyFont: "sora", radius: "rounded" },
   },
   {
-    key: "dawn",
-    label: "Dawn",
-    description: "Sunrise amber and soft gold.",
-    theme: { preset: "dawn", brandHue: 64, brandChroma: 0.085, warmHue: 85, warmChroma: 0.05, headingFont: "cormorant", bodyFont: "source-serif", radius: "rounded" },
+    key: "members-dreamy",
+    label: "Members Dreamy",
+    description: "Glowing aqua and gold, softly rounded.",
+    theme: { preset: "members-dreamy", brandHue: 190, brandChroma: 0.11, warmHue: 83, warmChroma: 0.07, headingFont: "sora", bodyFont: "sora", radius: "pill" },
   },
   {
-    key: "forest",
-    label: "Forest",
-    description: "Moss green and parchment.",
-    theme: { preset: "forest", brandHue: 150, brandChroma: 0.07, warmHue: 85, warmChroma: 0.035, headingFont: "lora", bodyFont: "work-sans", radius: "rounded" },
-  },
-  {
-    key: "ocean",
-    label: "Ocean",
-    description: "Clear blue and sand.",
-    theme: { preset: "ocean", brandHue: 245, brandChroma: 0.1, warmHue: 80, warmChroma: 0.03, headingFont: "dm-sans", bodyFont: "dm-sans", radius: "pill" },
-  },
-  {
-    key: "ember",
-    label: "Ember",
-    description: "Rust red and warm ash.",
-    theme: { preset: "ember", brandHue: 32, brandChroma: 0.1, warmHue: 70, warmChroma: 0.04, headingFont: "playfair", bodyFont: "nunito", radius: "square" },
-  },
-  {
-    key: "stone",
-    label: "Stone",
-    description: "Quiet greys, nearly no color.",
-    theme: { preset: "stone", brandHue: 230, brandChroma: 0.01, warmHue: 70, warmChroma: 0.01, headingFont: "space-grotesk", bodyFont: "inter", radius: "square" },
+    key: "members-immersive",
+    label: "Members Immersive",
+    description: "Deep night ink and gold, in Marcellus and Figtree.",
+    theme: { preset: "members-immersive", brandHue: 294, brandChroma: 0.075, warmHue: 83, warmChroma: 0.07, headingFont: "marcellus", bodyFont: "figtree", radius: "rounded" },
   },
 ];
 

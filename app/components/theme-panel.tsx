@@ -18,7 +18,7 @@ import {
 /**
  * The page editor's Theme panel: pick a ready-made theme or set the colors, fonts and button
  * corners by hand. The page behind it shows the theme straight away; "Use on the whole site"
- * saves it for every page, the Members area and the console included.
+ * saves it for every page and the Members area; the console takes only its fonts.
  */
 export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: {
   theme: SiteTheme;
@@ -38,7 +38,7 @@ export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: 
       </div>
       <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4">
         <p className="text-sm">
-          The theme sets the colors and fonts of the whole site: these pages, the Members area and the console. Try one here; nothing
+          The theme sets the colors and fonts of these pages and the Members area, and the console's fonts. Try one here; nothing
           changes for anyone else until you choose <b>Use on the whole site</b>.
         </p>
         <div className="grid gap-2">
@@ -102,7 +102,7 @@ export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: 
           type="button"
           disabled={!changed || saving}
           onClick={() => {
-            if (confirm("Use this theme on the whole site? Every page, the Members area and the console change straight away.")) onSave();
+            if (confirm("Use this theme on the whole site? Every page and the Members area change straight away.")) onSave();
           }}
           className="rounded bg-brand-15383f px-4 py-2 font-semibold text-white disabled:opacity-50"
         >
