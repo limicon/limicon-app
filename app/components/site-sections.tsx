@@ -50,23 +50,35 @@ export function backgroundLook(background: Background, canvas = false): { classN
   }
 }
 
-/** Whether a page carries the visitor's light: it has the dock, or a section on the night background. */
+/** Whether a page carries the visitor's light: only the dock does; night pages are lit evenly. */
 export function hasStarLight(sections: Section[]) {
-  return sections.some((s) => s.type === "dock" || s.background.kind === "night");
+  return sections.some((s) => s.type === "dock");
+}
+
+/** Whether the page's title can open its first section's paper scroll (see SiteSections). */
+export function titleOnPaper(sections: Section[]) {
+  const first = sections[0];
+  return !!first && first.background.kind === "night" && ON_PAPER.has(first.type);
 }
 
 /** Kinds whose words go on a paper scroll when they're on the night background. */
 export const ON_PAPER = new Set<Section["type"]>(["text", "image", "imageText", "columns", "steps"]);
 
 /** A page's sections, each across the full width with its background and centered content. */
-export function SiteSections({ sections, event, signedIn }: { sections: Section[]; event: EventDetails | null; signedIn: boolean }) {
+export function SiteSections({ sections, event, signedIn, title }: {
+  sections: Section[];
+  event: EventDetails | null;
+  signedIn: boolean;
+  /** The page's title, written at the top of the first paper scroll when titleOnPaper says it can be. */
+  title?: string;
+}) {
   return (
     <>
-      {sections.map((section) =>
+      {sections.map((section, i) =>
         section.type === "dock" ? (
           <DockScene key={section.id} section={section} />
         ) : (
-          <SectionShell key={section.id} background={section.background} effect={section.effect} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)}>
+          <SectionShell key={section.id} background={section.background} effect={section.effect} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)} title={i === 0 && title && titleOnPaper(sections) ? title : undefined}>
             <SectionBody section={section} event={event} signedIn={signedIn} />
           </SectionShell>
         ),
@@ -77,22 +89,31 @@ export function SiteSections({ sections, event, signedIn }: { sections: Section[
   );
 }
 
-export function SectionShell({ background, effect = "none", canvas = false, paper = false, children }: {
+export function SectionShell({ background, effect = "none", canvas = false, paper = false, title, children }: {
   background: Background;
   effect?: Effect;
   /** Free layouts reach the section's edges; other kinds sit in the page's column. */
   canvas?: boolean;
   /** On the night background, the content goes on a paper scroll. */
   paper?: boolean;
+  /** The page's title, at the top of the paper. */
+  title?: string;
   children: ReactNode;
 }) {
   const look = backgroundLook(background, canvas);
   const overlay = background.kind === "image" && background.imageKey && background.overlayOpacity > 0;
   if (background.kind === "night") {
     return (
-      <section className={`${look.className} ${canvas ? "" : "px-4 py-5"}`} data-starlight>
+      <section className={`${look.className} ${canvas ? "" : "lc-night-pad"}`}>
         <div className={canvas ? "" : "lc-wide mx-auto"} data-fx={effect !== "none" ? effect : undefined}>
-          {paper && !canvas ? <div className="lc-scroll" data-no-light>{children}</div> : children}
+          {paper && !canvas ? (
+            <PaperScroll>
+              {title && <h1>{title}</h1>}
+              {children}
+            </PaperScroll>
+          ) : (
+            children
+          )}
         </div>
       </section>
     );
@@ -436,4 +457,15 @@ export function RevealEffects() {
     return () => observer.disconnect();
   }, []);
   return null;
+}
+
+/** Words on paper that unrolls top to bottom, over the dock at night: the About page's and the FAQ's look. */
+export function PaperScroll({ className = "", children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={`lc-scroll ${className}`}>
+      <i className="lc-roll lc-roll-up" aria-hidden="true" />
+      {children}
+      <i className="lc-roll lc-roll-down" aria-hidden="true" />
+    </div>
+  );
 }

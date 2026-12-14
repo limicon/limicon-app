@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { PageEditor } from "~/components/page-editor";
-import { SiteSections } from "~/components/site-sections";
+import { SiteSections, titleOnPaper } from "~/components/site-sections";
 import type { EventDetails } from "~/lib/event.server";
 import { pageLook, pagePath, type PageErrors } from "~/lib/site-pages";
 import type { PageDraft, SitePage as Page } from "~/lib/site-pages.server";
@@ -47,6 +47,7 @@ export function SitePage({
       />
     );
   }
+  const night = pageLook(page.sections) === "night";
   return (
     <>
       {isAdmin && (saved || !page.published) && (
@@ -58,14 +59,14 @@ export function SitePage({
       )}
       <main>
         {notice}
-        {/* A page opening on the night shows its title on the photo, under the white menu. */}
-        {pageLook(page.sections) === "night" && (
-          <div className="lc-night px-4 pt-24 pb-2 sm:pt-28" data-starlight>
+        {/* A page on the night writes its title on its first paper scroll, or else over the photo. */}
+        {night && !titleOnPaper(page.sections) && (
+          <div className="lc-night lc-night-pad">
             <h1 className="lc-pub-title">{page.title}</h1>
           </div>
         )}
         {page.sections.length ? (
-          <SiteSections sections={page.sections} event={event} signedIn={signedIn} />
+          <SiteSections sections={page.sections} event={event} signedIn={signedIn} title={night ? page.title : undefined} />
         ) : (
           <p className="mx-auto max-w-5xl px-4 py-16 opacity-80">{isAdmin ? "This page has no sections yet." : ""}</p>
         )}

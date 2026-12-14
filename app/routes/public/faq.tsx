@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { FaqAnswer } from "~/components/faq-answer";
-import { StarLight } from "~/components/star-light";
+import { PaperScroll } from "~/components/site-sections";
 import { servicesContext } from "~/context";
 import { listPublishedFaq } from "~/lib/faq.server";
 import type { Route } from "./+types/faq";
@@ -22,12 +22,10 @@ export async function loader({ context }: Route.LoaderArgs) {
 export default function Faq({ loaderData }: Route.ComponentProps) {
   const { entries } = loaderData;
   return (
-    <main className="lc-night px-4 pt-24 pb-16 sm:pt-28" data-starlight>
-      <div className="mx-auto max-w-[62rem]">
-        <div className="lc-scroll lc-faq" data-no-light>
-          <h1 className="lc-faq-title">
-            Frequently asked questions
-          </h1>
+    <main className="lc-night lc-night-pad lc-night-top">
+      <div className="lc-wide mx-auto">
+        <PaperScroll className="lc-faq">
+          <h1>Frequently asked questions</h1>
           {entries.length === 0 ? (
             <p className="text-center">Questions and answers are on their way.</p>
           ) : (
@@ -43,12 +41,11 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
           <p className="mt-6 text-center text-[0.9em] text-[#5b4220]">
             Still have a question? Email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
           </p>
-        </div>
+        </PaperScroll>
         <p className="mt-8 flex justify-center">
           <Link to="/tickets" className="lc-btn lc-btn-gold min-w-44">Register</Link>
         </p>
       </div>
-      <StarLight />
     </main>
   );
 }
