@@ -19,7 +19,6 @@ export function SitePage({
   saved,
   signedIn,
   errors,
-  notice,
 }: {
   page: Page;
   draft?: PageDraft | null;
@@ -29,8 +28,6 @@ export function SitePage({
   saved: boolean;
   signedIn: boolean;
   errors?: PageErrors;
-  /** Shown above the page's sections to visitors, such as the front page's Liminal Calendar note. */
-  notice?: React.ReactNode;
 }) {
   const path = pagePath(page.slug);
   if (editing) {
@@ -58,7 +55,6 @@ export function SitePage({
         </div>
       )}
       <main>
-        {notice}
         {/* A page on the night writes its title on its first paper scroll, or else over the photo. */}
         {night && !titleOnPaper(page.sections) && (
           <div className="lc-night lc-night-pad">

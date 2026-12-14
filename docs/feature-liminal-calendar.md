@@ -56,7 +56,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 
 ### Between Limicons and during them
 
-- **LIM-19** While Limicon isn't in session (outside the current edition's first and last days, or when they aren't set), Limicon's home page shows a short note that some events run year round, with a button to liminalcalendar.com. Nothing redirects, and the Members area stays open to the latest edition's ticket holders, for Community and chats, as it is now.
+- **LIM-19** While Limicon isn't in session (outside the current edition's first and last days, or when they aren't set), Limicon's home page shows a short note that some events run year round, with a button to liminalcalendar.com. Nothing redirects, and the Members area stays open to the latest edition's ticket holders, for Community and chats, as it is now. On hold: the team keeps using Erik's current calendar until Limicon starts, so the home page shows no note until then.
 - **LIM-20** While Limicon is in session, Liminal Calendar shows a note that Limicon is happening, with a button to register on Limicon's tickets page.
 - Both follow the edition's dates in the admin console's Settings, so no one has to switch them.
 
@@ -96,7 +96,7 @@ Each step goes live on its own.
 1. LIM-1 to LIM-4: the checkbox, `year_round`, the label, and host status. Limicon's site only. Built.
 2. LIM-2 and LIM-2a: repeats past Limicon's last day, No end date, and End this series. Built.
 3. LIM-17 and LIM-18: the third Google calendar. Built; it starts once `npm run calendar:connect` has run again and its id is deployed.
-4. LIM-19: the home page note between Limicons. Built: `LiminalNote` in `app/routes/public/home.tsx`.
+4. LIM-19: the home page note between Limicons. On hold until Limicon starts; nothing on the home page yet. To add it, `app/routes/public/home.tsx` shows the note when `limiconInSession` (`app/lib/liminal.ts`) is false, linking to `settings.liminalUrl`.
 5. LIM-5 to LIM-11 and LIM-20: Liminal's site, with sign-in, guest browsing, the calendar, event pages, RSVPs and the note during Limicon. Built, at `/liminal`; on liminalcalendar.com once the domain points here.
 6. LIM-12 to LIM-16: adding and editing events on Liminal, the Manager role and View members. Built.
 
