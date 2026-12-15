@@ -14,6 +14,14 @@ Members now join online sessions through the app's Join link, on the session pag
 
 The front page is now the mockup's night dock (sign, bottles, star light) and About and the FAQ sit on paper scrolls over the same night, with a white menu; admins edit them in the website builder with two new section kinds, Dock at night and Steps. The old front page is in the Archive.
 
+## 2026-12-14 | Lauren (with Opus 5.5) | The mailing list lives in the app
+
+Between Limicons the home page has a Join the Mailing List box (PUB-3) for visitors without a ticket, and the console a Mailing list page to search, add, remove and download addresses. Postmark keeps no lists, so `contacts` holds them. Newsletters go to ticket holders only, never to this list.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | A footer with a site map and a contact form
+
+Every public page ends with a footer: limicon.org's contact lines, a site map in columns, and a Contact the Organizing Team pop-up that emails team@ through Postmark as "Contact Form: <subject>", pointing tensions to the Incident Report form. It's the app's first own email, and needs the `POSTMARK_SERVER_TOKEN` Worker secret.
+
 ## 2026-12-14 | Lauren (with Opus 5.5) | The admin console is burnt orange with blue highlights
 
 The console no longer follows the site theme's colors: it's always burnt orange with blue highlights, the Members area's teal and orange turned around, so admins can tell at a glance which side they're on (`app/lib/admin-theme.ts`). It still uses the theme's fonts.

@@ -26,3 +26,7 @@ STRIPE_WEBHOOK_SECRET=
 # To try it, also set APP_URL=http://localhost:5173 and LIMINAL_URL=http://127.0.0.1:5173/liminal,
 # so the two sites have separate addresses, and start on http://127.0.0.1:5173/liminal/sign-in.
 SUPABASE_SECRET_KEY=
+
+# Sends the footer's contact form to team@limicon.org through Postmark (docs/config-postmark.md).
+# Leave it empty locally: with a real token, every test message reaches the team's inbox.
+POSTMARK_SERVER_TOKEN=

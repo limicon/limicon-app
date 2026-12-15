@@ -27,6 +27,8 @@ export type RequestServices = {
     anthropicApiKey: string | null;
     /** Stripe's secret key for Checkout (app/lib/stripe.server.ts), once set; ticket sales wait for it. */
     stripeSecretKey: string | null;
+    /** Postmark's server token for the app's own email (app/lib/postmark.server.ts), once set. */
+    postmarkServerToken: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
     stripeWebhookSecret: string | null;
     /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */

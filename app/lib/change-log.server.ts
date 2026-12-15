@@ -24,6 +24,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   site_pages: { one: "website page", many: "website pages", label: (r) => text(r.title) },
   site_theme: { one: "site theme", many: "site theme changes", label: () => "Site theme" },
   faq_entries: { one: "FAQ entry", many: "FAQ entries", label: (r) => text(r.question) },
+  contacts: { one: "mailing list address", many: "mailing list addresses", label: (r) => text(r.email) },
   edition_links: { one: "member link", many: "member links", label: (r) => text(r.label) },
   admin_roles: { one: "role", many: "roles", label: (r) => text(r.name) },
   admin_permissions: { one: "role holder", many: "role holders", label: (r, p) => joined(text(r.permission), person(r.profile_id, p)) },

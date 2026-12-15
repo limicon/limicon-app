@@ -2,7 +2,7 @@
 
 Postmark sends all of limicon-app's email: sign-in links through Supabase, the app's notifications, and newsletters. [`selection-email.md`](selection-email.md) compares it with the alternatives, and [`config-supabase.md`](config-supabase.md) covers the rest of sign-in.
 
-Status: limicon.org is verified, the account is approved, so it sends to any address, and all five streams exist. Supabase sends sign-in email through the Sign-in stream (tested on 2026-12-08). The bulk API isn't enabled yet: it was requested from Postmark support on 2026-12-08. The app's own sending code isn't built. Facts checked against Postmark's docs on 2026-11-25.
+Status: limicon.org is verified, the account is approved, so it sends to any address, and all five streams exist. Supabase sends sign-in email through the Sign-in stream (tested on 2026-12-08). The bulk API isn't enabled yet: it was requested from Postmark support on 2026-12-08. The app sends one kind of email so far, the footer's contact form ([`feature-admin-console.md`](feature-admin-console.md#the-footer)), through `app/lib/postmark.server.ts`, once the `POSTMARK_SERVER_TOKEN` Worker secret is set. Facts checked against Postmark's docs on 2026-11-25.
 
 ## Where things live
 
@@ -21,10 +21,10 @@ Each stream keeps its own suppression list: addresses Postmark won't send to aft
 | Stream (ID) | Type | Sends | Members can turn off |
 |---|---|---|---|
 | Sign-in (`outbound`) | Transactional, the server's default | Supabase's email only: sign-in links and email changes | No |
-| Account and sessions (`account-and-sessions`) | Transactional | Ticket confirmations, session changes and cancellations, host confirmations and follow-ups (REG-7, NOT-1 to NOT-4), and Updates posts emailed to all members | No (NOT-6) |
+| Account and sessions (`account-and-sessions`) | Transactional | Ticket confirmations, session changes and cancellations, host confirmations and follow-ups (REG-7, NOT-1 to NOT-4), Updates posts emailed to all members, and contact form messages to team@ | No (NOT-6) |
 | Notifications (`notifications`) | Transactional | Mentions, replies and comments on a member's post | Yes, each in Settings |
 | Updates (`updates`) | Broadcast | A new post on Updates that its poster chose to email, to members who chose it | Yes: the Settings choice, or Postmark's unsubscribe link |
-| Newsletters (`newsletters`) | Broadcast | Newsletters and announcements (CON-1, NOT-5) | Yes: Postmark's unsubscribe link |
+| Newsletters (`newsletters`) | Broadcast | Newsletters, Limicon's updates as the event goes on, to ticket holders only, and announcements (CON-1, NOT-5) | Yes: Postmark's unsubscribe link |
 
 The app names a stream by its ID in `MessageStream`. Transactional streams share Postmark's transactional IP addresses, and broadcast streams its broadcast addresses, so the split separates suppressions and statistics, not sending reputation. Postmark's complaint and bounce limits count the whole account ([Limits to watch](#limits-to-watch)).
 
@@ -39,7 +39,7 @@ A poster chooses whether each Updates post is emailed ([`feature-updates.md`](fe
 3. Request account approval. Until it's granted, Postmark sends only to addresses at limicon.org. Approval usually takes under 24 hours on weekdays.
 4. Turn on SMTP in the server's Settings, and set up Supabase's sign-in email ([below](#supabase-sign-in-email)).
 5. Rename the default transactional stream (`outbound`) to Sign-in and create the other four [streams](#streams). The server also comes with a default broadcast stream: leave it unused, since sign-in mail sent through a broadcast stream gets an unsubscribe link. Broadcast streams need no approval of their own, but the bulk API does: ask Postmark support ([postmarkapp.com/contact](https://postmarkapp.com/contact)) to enable it. It refuses every call until then, and the dashboard has no button for it.
-6. Add the Worker secrets and the unsubscribe webhook ([below](#newsletters)) once the app's sending code exists.
+6. Add the server API token as a Worker secret: in Postmark, the server's **API Tokens** tab, then `npx wrangler secret put POSTMARK_SERVER_TOKEN`. Add the unsubscribe webhook and its password ([below](#newsletters)) once newsletters are built.
 
 ## Supabase sign-in email
 
@@ -58,7 +58,7 @@ Supabase limits sign-in emails per hour on its own, under **Authentication → R
 
 ## Newsletters
 
-Newsletters go by email to the people on the list, from team@limicon.org. Postmark sends broadcast email; it holds no lists, has no visual editor and keeps no campaign reports. The app keeps the list (PRD MIG-1, MIG-3) and the admin console composes.
+Newsletters are Limicon's updates as the event goes on, so they go only to the current edition's ticket holders, from team@limicon.org. The mailing list's addresses (`contacts`) don't get them. Postmark sends broadcast email; it holds no lists, has no visual editor and keeps no campaign reports. The app works out who gets each one and the admin console composes.
 
 - **Sending.** The bulk API (`/email/bulk`) takes one body, or a template, with per-recipient fields, and Postmark paces delivery. Name the stream in `MessageStream` on every call, transactional ones included: Postmark's docs disagree on the default. One malformed address rejects the whole request, so check addresses first. The API's header is `X-Postmark-Server-Token`.
 - **Templates.** Mustachio: `{{ name }}` fields, `{{#each}}` loops, sections that show only when a value exists, and layouts that wrap a template's content.

@@ -1,9 +1,9 @@
 import { useRef } from "react";
-import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
+import { Link, NavLink, Outlet, useMatches } from "react-router";
 
 import { MembersMessage } from "~/components/members-message";
+import { SiteFooter } from "~/components/site-footer";
 import { servicesContext } from "~/context";
-import { policyPath } from "~/lib/site-documents";
 import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
 import type { Route } from "./+types/layout";
@@ -68,7 +68,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
       <div className="flex-1">
         <Outlet />
       </div>
-      <SiteFooter signedIn={signedIn} menuPages={menuPages} policies={policies} />
+      <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
     </div>
   );
 }
@@ -82,55 +82,6 @@ function AdminButton() {
     >
       Admin
     </Link>
-  );
-}
-
-/**
- * The site map at the foot of every public page: the one place every policy is linked, including
- * any that admins add.
- */
-function SiteFooter({
-  signedIn,
-  menuPages,
-  policies,
-}: {
-  signedIn: boolean;
-  menuPages: { slug: string; label: string }[];
-  policies: { slug: string; title: string }[];
-}) {
-  const links = [
-    { to: "/", label: "Home" },
-    ...menuPages.map((p) => ({ to: `/${p.slug}`, label: p.label })),
-    { to: "/faq", label: "FAQ" },
-    { to: "/members", label: "Members" },
-    ...(signedIn ? [] : [{ to: "/sign-in", label: "Sign in" }]),
-    ...policies.map((p) => ({ to: policyPath(p.slug), label: p.title })),
-  ];
-  return (
-    <footer className="mt-12 border-t border-gray-200 text-sm dark:border-gray-800">
-      <nav aria-label="Site map" className="mx-auto max-w-5xl px-4 py-6">
-        <ul className="flex flex-wrap gap-x-6 gap-y-2">
-          {links.map((l) => (
-            <li key={l.to}>
-              <Link to={l.to} className="hover:underline">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-          {/* Members also sign out from their picture menu; this serves people without a ticket. */}
-          {signedIn && (
-            <li>
-              <Form method="post" action="/sign-out">
-                <button type="submit" className="hover:underline">Sign out</button>
-              </Form>
-            </li>
-          )}
-        </ul>
-        <p className="mt-4 opacity-70">
-          Questions? <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>
-        </p>
-      </nav>
-    </footer>
   );
 }
 

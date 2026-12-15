@@ -11,6 +11,10 @@ export default [
     route("faq", "routes/public/faq.tsx"),
     route("privacy", "routes/public/privacy.tsx"),
     route("conduct", "routes/public/conduct.tsx"),
+    // The footer's Contact us form posts here.
+    route("contact", "routes/public/contact.ts"),
+    // The home page's Join the Mailing List box posts here.
+    route("mailing-list", "routes/public/mailing-list.ts"),
     // Policies admins add in the console.
     route("policies/:slug", "routes/public/policy.tsx"),
     // Pages admins add in the website builder. Every fixed address above wins over this one.
@@ -112,8 +116,10 @@ export default [
       route("reports", "routes/admin/reports.tsx"),
       route("incidents", "routes/admin/incidents.tsx"),
       route("archive", "routes/admin/archive.tsx"),
+      route("mailing-list", "routes/admin/mailing-list.tsx"),
     ]),
     route("users.csv", "routes/admin/users-csv.ts"),
+    route("mailing-list.csv", "routes/admin/mailing-list-csv.ts"),
     route("upload", "routes/admin/upload.ts"),
   ]),
 

@@ -64,6 +64,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       calendarInvites: googleCalendarConfig(env as unknown as Record<string, unknown>) !== null,
       anthropicApiKey: (env as unknown as Record<string, string | undefined>).ANTHROPIC_API_KEY?.trim() || null,
       stripeSecretKey: (env as unknown as Record<string, string | undefined>).STRIPE_SECRET_KEY?.trim() || null,
+      postmarkServerToken: (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim() || null,
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
       liminalUrl: liminalHome((env as unknown as Record<string, string | undefined>).LIMINAL_URL, env.APP_URL),
       appUrl: env.APP_URL,
