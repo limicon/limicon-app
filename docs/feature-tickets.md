@@ -2,7 +2,7 @@
 
 How people register, from their email to the welcome tour, and buy a ticket (REG-1 to REG-7). Comp tickets and the console's view of orders are in [`feature-admin-console.md`](feature-admin-console.md).
 
-Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Email links reach any address through Postmark since 2026-12-08. A test-mode payment went through end to end on a local copy on 2026-12-14; the hosted app has no Stripe keys yet, and coupons, the webhook and restarting checkout haven't run against Stripe. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
+Status: checkout has been live since 2026-11-28. Live-mode Stripe keys went on the hosted app on 2026-12-15, so anyone who reaches the payment step can pay: while registration is closed, that's admins. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Email links reach any address through Postmark since 2026-12-08. A test-mode payment went through end to end on a local copy on 2026-12-14; coupons, the webhook and restarting checkout haven't run against Stripe yet. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
 
 ## Registration flow
 
@@ -52,7 +52,7 @@ Use test mode first: test keys start `sk_test_`, and test cards such as 4242 424
 1. In Transdisciplinary Leadership Review's Stripe dashboard, turn on **Test mode** (or open its **Sandbox**) and copy the **Secret key** from **API keys**. Newer dashboards hide **Developers**: type "API keys" in the dashboard's search bar, or open `dashboard.stripe.com/test/apikeys`.
 2. For local development, put it in `.dev.vars` as `STRIPE_SECRET_KEY`. To get webhooks locally, run `stripe listen --forward-to localhost:5173/stripe/webhook` and put the `whsec_` secret it prints in `.dev.vars` as `STRIPE_WEBHOOK_SECRET`.
 3. For the hosted app: `npx wrangler secret put STRIPE_SECRET_KEY`. Then in **Developers → Webhooks**, add an endpoint at `https://<app address>/stripe/webhook` for the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, reveal its signing secret, and `npx wrangler secret put STRIPE_WEBHOOK_SECRET`.
-4. Going live repeats step 3 with live-mode keys and a live-mode endpoint.
+4. Going live repeats step 3 with a live-mode key and a live-mode endpoint (Snapshot payloads, the account's default API version). The hosted app uses a restricted key (`rk_live_`) named "Limicon tickets" with only **Checkout Sessions: Write**, since the account belongs to another business and the app only creates, reads and expires Checkout Sessions.
 
 ## Code
 

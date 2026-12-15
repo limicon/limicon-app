@@ -34,7 +34,7 @@ The team decides the foundation (database, hosting, data architecture) together.
 **Goals**
 
 1. One account per person, with Google sign-in or email, that stays signed in and carries over year to year.
-2. Ticketing with fixed tiers and discount codes, paid through Limicon's existing Stripe account.
+2. Ticketing with fixed tiers and discount codes, paid through Transdisciplinary Leadership Review's Stripe account.
 3. A sessions calendar where hosts submit and edit sessions and attendees browse, RSVP and keep a personal schedule.
 4. Calendar changes reach attendees within seconds, with an email when a session they joined changes time.
 5. Every Limicon tool lives inside the app except Miro and Castalia, which stay as external links.

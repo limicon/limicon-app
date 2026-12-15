@@ -12,6 +12,11 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 - [ ] **Have the team's Privacy Policy say that emails track opens and link clicks.** Details: [`config-postmark.md`](config-postmark.md#tracking).
 - [ ] **Confirm Postmark support has enabled the Bulk API,** which Updates emails and newsletters need. Requested 2026-12-08. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
 
+## Stripe
+
+- [ ] **Check the ticket tiers and prices** under **Admin → Settings → Ticket tiers** before the first admin registers.
+- [ ] **After the first admin pays, check it went through:** Stripe's page had no "Sandbox" badge, the site said "Thank You!", Stripe emailed a receipt, and the webhook's page in Stripe shows the event delivered. Details: [`feature-tickets.md`](feature-tickets.md#setting-up-stripe).
+
 ## Liminal Calendar
 
 - [ ] **Ask Erik to connect liminalcalendar.com,** and to agree to adding `https://liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
