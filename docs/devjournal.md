@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-15 | Lauren (with Opus 5.5) | Hosting and the Schedule close by themselves when Limicon ends
+
+Once the event's end time in Settings passes, members can't start sessions even with the Host a Session switch on, and Schedule and Host a session are grayed out; the Members home page points to Liminal Calendar for year-round events. Community, Content and chats stay open. Admins keep both. Check `membership().ended`.
+
 ## 2026-12-14 | Lauren (with Opus 5.5) | Tickets are paid through Transdisciplinary Leadership Review's Stripe account
 
 By the team's choice Limicon has no Stripe account of its own, so the payment step and thank-you page tell buyers that name will show on Stripe's page and receipt. Ticket holders who open the tickets page are told they already have one; a payment made anyway asks them to email for a refund.

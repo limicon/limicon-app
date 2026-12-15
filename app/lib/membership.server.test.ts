@@ -31,6 +31,7 @@ describe("getMembership", () => {
         status: "signed-out",
         isAdmin: false,
         canHost: false,
+        ended: false,
         mustRegister: false,
         selfDeactivated: false,
         edition: { id: expect.any(Number), year: 2098, firstDay: "2098-03-08", lastDay: "2098-04-04" },
@@ -92,6 +93,24 @@ describe("getMembership", () => {
 
       await tx`update public.editions set host_form_open = true where id = ${editionId}`;
       expect((await getMembership(tx, member)).canHost).toBe(true);
+    });
+  });
+
+  test("once Limicon has ended, members can't host even with the form on; admins still can", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await currentEditionId(tx);
+      const member = await newAccount(tx);
+      await tx`insert into public.tickets (profile_id, edition_id, status) values (${member}, ${editionId}, 'paid')`;
+      const admin = await newAccount(tx);
+      await tx`insert into public.admin_permissions (profile_id, permission) values (${admin}, 'full')`;
+      await tx`update public.editions set host_form_open = true where id = ${editionId}`;
+
+      await tx`update public.editions set starts_at = now() + interval '1 day', ends_at = now() + interval '2 days' where id = ${editionId}`;
+      expect(await getMembership(tx, member)).toMatchObject({ ended: false, canHost: true });
+
+      await tx`update public.editions set starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' where id = ${editionId}`;
+      expect(await getMembership(tx, member)).toMatchObject({ ended: true, canHost: false, status: "member" });
+      expect(await getMembership(tx, admin)).toMatchObject({ ended: true, canHost: true });
     });
   });
 });

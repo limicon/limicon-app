@@ -351,7 +351,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <Switch
           name="hostFormOpen"
           label="Turn Host a Session form on"
-          help="When it's off, members still see the schedule, but Host a session is grayed out and they can't start a new session. Admins can always host (CAL-9)."
+          help="When it's off, members still see the schedule, but Host a session is grayed out and they can't start a new session. It turns off by itself once Limicon's end time above passes, and members' Schedule closes then too. Admins can always host (CAL-9)."
           defaultChecked={settings.hostFormOpen}
         />
         <div>

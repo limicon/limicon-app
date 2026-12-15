@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useRouteLoaderData } from "react-router";
 
-import { HOST_FORM_CLOSED, HostClosed } from "~/components/host-closed";
+import { HOST_FORM_CLOSED, HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { UnseenCount } from "~/components/unseen-count";
 import { WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
@@ -21,7 +21,7 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition, canHost } = await services.membership();
+  const { edition, canHost, ended, isAdmin } = await services.membership();
   // The Host Feedback and session content boxes show once a session the member hosted has ended, and the Harvest box once
   // any session they could harvest has. Each badge counts the forms still to submit, drafts included.
   // A form admins hid in Admin → Forms has no box at all.
@@ -37,6 +37,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   return {
     editionYear: edition?.year ?? null,
     canHost,
+    // Once Limicon has ended, members' Schedule closes and the page points them to Liminal Calendar.
+    ended,
+    scheduleClosed: ended && !isAdmin,
+    liminalUrl: services.settings.liminalUrl,
     feedback,
     hidden,
     customForms: custom.filter((form) => form.shown).map(({ slug, title, intro }) => ({ slug, title, intro })),
@@ -99,6 +103,15 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         Everything for members is here.{" "}
         <button type="button" onClick={() => setTour("again")} className="underline">Take the tour</button>
       </p>
+      {loaderData.ended && (
+        <section className="mt-6 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
+          <h2 className="text-xl font-semibold">For year-round events, visit Liminal Calendar</h2>
+          <p className="mt-2 max-w-[68ch]">
+            {name} has ended. Community, Content and your chats stay open here, and sessions carry on all year at{" "}
+            <a href={loaderData.liminalUrl} className="underline">Liminal Calendar</a>.
+          </p>
+        </section>
+      )}
       {loaderData.closedTitle && (
         <p role="status" className="mt-4 rounded bg-brand-e3eef0 px-4 py-3 font-medium dark:bg-brand-24363b">
           The {loaderData.closedTitle} form isn't open right now.
@@ -117,11 +130,11 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {[...areas, ...feedbackAreas, ...customAreas, ...(hidden.includes("incident") ? [] : [incidentArea])].map((area) => (
           <li key={area.to}>
-            {area.to === "/members/host" && !loaderData.canHost ? (
-              <HostClosed className={`${areaBox} border-dashed`}>
+            {(area.to === "/members/host" && !loaderData.canHost) || (area.to === "/members/schedule" && loaderData.scheduleClosed) ? (
+              <HostClosed className={`${areaBox} border-dashed`} reason={loaderData.ended ? LIMICON_ENDED : HOST_FORM_CLOSED}>
                 <span className="block text-lg font-semibold">{area.title}</span>
                 <span className="mt-1 block">{area.text}</span>
-                <span className="mt-2 block text-sm font-semibold" aria-hidden="true">{HOST_FORM_CLOSED}</span>
+                <span className="mt-2 block text-sm font-semibold" aria-hidden="true">{loaderData.ended ? LIMICON_ENDED : HOST_FORM_CLOSED}</span>
               </HostClosed>
             ) : (
               <Link

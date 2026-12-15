@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect } from "react-router";
 
-import { HOST_FORM_CLOSED, HostClosed } from "~/components/host-closed";
+import { HOST_FORM_CLOSED, HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { HostGuidelines } from "~/content/host-guidelines";
 import { servicesContext } from "~/context";
 import { plainGmt } from "~/lib/format-time";
@@ -14,13 +14,16 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition, canHost } = await services.membership();
+  const { edition, canHost, ended } = await services.membership();
   const userId = services.viewer!.userId;
-  if (!edition) return { year: null, canHost, accepted: false, sessions: [] };
+  // Once Limicon has ended, the closed form says so and points to Liminal Calendar instead.
+  const closed = { ended, liminalUrl: services.settings.liminalUrl };
+  if (!edition) return { year: null, canHost, closed, accepted: false, sessions: [] };
   const accepted = await hasAcceptedGuidelines(services.db(), userId, edition.id);
   return {
     year: edition.year,
     canHost,
+    closed,
     accepted,
     sessions: accepted
       ? (await listHostedSessions(services.db(), userId, edition.id)).map((session) => ({
@@ -40,20 +43,27 @@ export async function action({ context }: Route.ActionArgs) {
 }
 
 export default function Host({ loaderData }: Route.ComponentProps) {
-  if (!loaderData.accepted) return loaderData.canHost ? <AcceptGuidelines year={loaderData.year} /> : <FormClosed />;
-  return <YourSessions sessions={loaderData.sessions} canHost={loaderData.canHost} />;
+  if (!loaderData.accepted) return loaderData.canHost ? <AcceptGuidelines year={loaderData.year} /> : <FormClosed {...loaderData.closed} />;
+  return <YourSessions sessions={loaderData.sessions} canHost={loaderData.canHost} ended={loaderData.closed.ended} />;
 }
 
-/** In place of the guidelines while the Host a Session form is off (CAL-9). */
-function FormClosed() {
+/** In place of the guidelines while the Host a Session form is off (CAL-9), or once Limicon has ended. */
+function FormClosed({ ended, liminalUrl }: { ended: boolean; liminalUrl: string }) {
   return (
     <>
       <h1 className="text-3xl font-semibold">Host a session</h1>
+      {ended ? (
+        <p className="mt-3 max-w-[68ch]">
+          {LIMICON_ENDED} To offer a session year-round, visit{" "}
+          <a href={liminalUrl} className="underline">Liminal Calendar</a>.
+        </p>
+      ) : (
       <p className="mt-3 max-w-[68ch]">
         {HOST_FORM_CLOSED} Once the Organizing Team opens it, you can offer a session of your own here. Meanwhile, every
         session is on the{" "}
         <Link to="/members/schedule" className="underline">schedule</Link>.
       </p>
+      )}
       <p className="mt-3">
         <Link to="/members/host/guidelines" target="_blank" className="underline">
           View Host Guidelines<span className="sr-only"> (opens in a new tab)</span>
@@ -107,7 +117,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
   );
 }
 
-function YourSessions({ sessions, canHost }: { sessions: Route.ComponentProps["loaderData"]["sessions"]; canHost: boolean }) {
+function YourSessions({ sessions, canHost, ended }: { sessions: Route.ComponentProps["loaderData"]["sessions"]; canHost: boolean; ended: boolean }) {
   const newButton = "rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
   return (
     <>
@@ -120,7 +130,7 @@ function YourSessions({ sessions, canHost }: { sessions: Route.ComponentProps["l
           {canHost ? (
             <Link to="/members/host/new" className={newButton}>Host a new session</Link>
           ) : (
-            <HostClosed className={newButton}>Host a new session</HostClosed>
+            <HostClosed className={newButton} reason={ended ? LIMICON_ENDED : undefined}>Host a new session</HostClosed>
           )}
         </div>
       </div>

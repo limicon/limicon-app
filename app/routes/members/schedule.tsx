@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect, useNavigation, useSearchParams, useSubmit } from "react-router";
 
 import { NewToLimicon } from "~/components/calendar-subscribe";
-import { HostClosed } from "~/components/host-closed";
+import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { HostRsvps } from "~/components/host-rsvps";
 import { RichText } from "~/components/rich-text";
 import { RsvpButton } from "~/components/rsvp-button";
@@ -51,7 +51,7 @@ const primaryButton = "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition, canHost } = await services.membership();
+  const { edition, canHost, ended } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
   const [viewerZone, savedLayout] = await Promise.all([
@@ -97,7 +97,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const drafts = hosted.filter((session) => !session.published);
   const published = hosted.find((session) => session.published && session.id === params.get("published"))?.title ?? null;
   const calendar = { calendarId: services.settings.scheduleCalendarId, invites: services.settings.calendarInvites };
-  return { sessions, drafts, published, version, viewerZone, filters, now: filters.now, calendar, canHost };
+  return { sessions, drafts, published, version, viewerZone, filters, now: filters.now, calendar, canHost, ended };
 }
 
 /** Publishes one of the member's drafts. */
@@ -116,7 +116,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function Schedule({ loaderData, actionData }: Route.ComponentProps) {
-  const { sessions, drafts, published, version, viewerZone, filters, now, calendar, canHost } = loaderData;
+  const { sessions, drafts, published, version, viewerZone, filters, now, calendar, canHost, ended } = loaderData;
   const zone = viewerZone.zone;
   useScheduleRefresh(version);
   useBrowserZone(viewerZone.source, zone);
@@ -138,7 +138,7 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
                 <span aria-hidden="true">+ </span>Host a Session
               </Link>
             ) : (
-              <HostClosed className={`${primaryButton} px-5 py-2.5`}>
+              <HostClosed className={`${primaryButton} px-5 py-2.5`} reason={ended ? LIMICON_ENDED : undefined}>
                 <span aria-hidden="true">+ </span>Host a Session
               </HostClosed>
             )}

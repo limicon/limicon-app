@@ -1,7 +1,7 @@
 import { Form, Link, NavLink, Outlet, redirect, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
-import { HostClosed } from "~/components/host-closed";
+import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { ProfileMenu } from "~/components/profile-menu";
 import { UnseenCount } from "~/components/unseen-count";
 import { servicesContext } from "~/context";
@@ -22,7 +22,7 @@ const onUpdates = (url: string | URL) => /^\/members\/updates(\.data)?\/?$/.test
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition, isAdmin, canHost } = await services.membership();
+  const { edition, isAdmin, canHost, ended } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
   // Someone who's just registered sets up their profile before anything else here, even if they
@@ -43,7 +43,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     countUnreadMessages(db, userId, openChatWith(request.url)),
   ]);
   const me = { id: userId, name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "You", avatarKey: profile?.avatarKey ?? null };
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, roleNames, unseenUpdates, alerts: { notifications, messages }, me };
+  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me };
 }
 
 /** Recounts unseen updates, notifications and messages on every move between pages, besides the usual reloads. */
@@ -86,8 +86,13 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
             <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
               {sections.map((section) => (
                 <li key={section.to}>
-                  {section.to === "/members/host" && !loaderData.canHost ? (
-                    <HostClosed className="block rounded px-2 py-1.5 font-medium md:px-3">{section.label}</HostClosed>
+                  {(section.to === "/members/host" && !loaderData.canHost) || (section.to === "/members/schedule" && loaderData.scheduleClosed) ? (
+                    <HostClosed
+                      className="block rounded px-2 py-1.5 font-medium md:px-3"
+                      reason={loaderData.scheduleClosed ? LIMICON_ENDED : undefined}
+                    >
+                      {section.label}
+                    </HostClosed>
                     ) : (
                     <NavLink
                       to={section.to}
