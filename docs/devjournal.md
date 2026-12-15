@@ -22,9 +22,9 @@ Between Limicons the home page has a Join the Mailing List box (PUB-3) for visit
 
 Every public page ends with a footer: limicon.org's contact lines, a site map in columns, and a Contact the Organizing Team pop-up that emails team@ through Postmark as "Contact Form: <subject>", pointing tensions to the Incident Report form. It's the app's first own email, and needs the `POSTMARK_SERVER_TOKEN` Worker secret.
 
-## 2026-12-14 | Lauren (with Opus 5.5) | The admin console is burnt orange with blue highlights
+## 2026-12-14 | Lauren (with Opus 5.5) | The admin console is amber gold with teal blue highlights
 
-The console no longer follows the site theme's colors: it's always burnt orange with blue highlights, the Members area's teal and orange turned around, so admins can tell at a glance which side they're on (`app/lib/admin-theme.ts`). It still uses the theme's fonts.
+The console no longer follows the site theme's colors: it's always the Members area's Simple design (sky, drifting lights, glass menu) with its colors turned around: amber gold where members see teal and blue, teal blue where they see gold, so admins can tell at a glance which side they're on (`app/lib/admin-theme.ts`). It still uses the theme's fonts.
 
 ## 2026-12-14 | Lauren (with Opus 5.5) | Wix-style website editing and a site-wide theme
 

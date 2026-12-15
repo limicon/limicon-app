@@ -6,14 +6,14 @@ import { CHROMA_MAX, DEFAULT_THEME, hexToOklch, themeColorHex } from "./site-the
 const adminTheme = { ...DEFAULT_THEME, ...ADMIN_COLORS };
 
 describe("the admin console's colors", () => {
-  it("make the main color a burnt orange and the accent a blue", () => {
+  it("make the main color the knot's amber gold and the accent its teal blue", () => {
     const main = hexToOklch(themeColorHex("main", adminTheme));
-    expect(main.h).toBeGreaterThan(40);
-    expect(main.h).toBeLessThan(70);
+    expect(main.h).toBeGreaterThan(55);
+    expect(main.h).toBeLessThan(80);
     expect(main.c).toBeGreaterThan(0.1);
     const accent = hexToOklch(themeColorHex("cream", adminTheme));
-    expect(accent.h).toBeGreaterThan(220);
-    expect(accent.h).toBeLessThan(270);
+    expect(accent.h).toBeGreaterThan(200);
+    expect(accent.h).toBeLessThan(240);
   });
 
   it("stay strong enough to show yet within what screens can show", () => {

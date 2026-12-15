@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
 
+import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
@@ -47,9 +48,16 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   return (
     <div
       style={adminColorVars() as CSSProperties}
-      className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0"
+      className="adm-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0"
     >
-      <aside className="bg-brand-1f5f68 text-white md:min-h-screen">
+      <div className="adm-sky-lights" aria-hidden="true">
+        <i className="a" />
+        <i className="b" />
+        <i className="c" />
+        <i className="d" />
+        <b />
+      </div>
+      <aside className="adm-side text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
           <Link to="/admin" className="mr-auto md:mr-0">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
@@ -64,7 +72,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     end={section.end}
                     className={({ isActive }) =>
                       `block rounded px-2 py-1.5 font-medium md:px-3 ${
-                        isActive ? "bg-warm-f3e6d7 text-warm-2a1e14" : "hover:bg-white/10"
+                        isActive ? "adm-current" : "hover:bg-white/15"
                       }`
                     }
                   >
@@ -105,8 +113,8 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </aside>
-      <main className="min-w-0 px-4 py-8 md:px-10 md:py-10">
-        <div className={fullWidth ? undefined : "max-w-5xl"}>
+      <main className="min-w-0 px-3 py-4 md:px-8 md:py-8">
+        <div className={`adm-sheet px-4 py-6 md:px-8 md:py-8 ${fullWidth ? "" : "max-w-5xl"}`}>
           <Outlet />
         </div>
       </main>
