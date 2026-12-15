@@ -59,9 +59,18 @@ export function signMode(w: number, h: number): SignMode {
   return w / h < 1.15 ? "tall" : "side";
 }
 
-/** The camera for the dock: centered, or toward the bottles on a phone held upright. */
-export function homeCamera(mode: SignMode): Camera {
-  return mode === "tall" ? { ix: 1040, iy: 470, z: 1, sx: 0.5, sy: 0.5 } : { ix: 836, iy: 470, z: 1, sx: 0.5, sy: 0.5 };
+/** From the first bottle's left edge to the end of LIMICON's letters: what an upright screen wants in view. */
+const BOTTLES_TO_LIMICON = [880, 1535] as const;
+
+/**
+ * The camera for the dock: centered, or on a screen held upright, the bottles and LIMICON
+ * together where they fit (a tablet), else the bottles alone (a phone, whose menu keeps Register).
+ */
+export function homeCamera(mode: SignMode, w?: number, h?: number): Camera {
+  if (mode !== "tall") return { ix: 836, iy: 470, z: 1, sx: 0.5, sy: 0.5 };
+  const [left, right] = BOTTLES_TO_LIMICON;
+  const seen = w && h ? w / Math.max(w / DOCK_PHOTO.w, h / DOCK_PHOTO.h) : 0;
+  return { ix: seen >= right - left ? (left + right) / 2 : 1040, iy: 470, z: 1, sx: 0.5, sy: 0.5 };
 }
 
 /** Where the sign sits on screen. A panel is as tall as its words need, up to `maxHeight`. */

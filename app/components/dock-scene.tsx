@@ -154,7 +154,7 @@ export function DockScene({ section }: { section: DockSection }) {
       last = now;
       const t = (clock.current += dt);
       const mode = signMode(w, h);
-      const fr = frameOf(w, h, homeCamera(mode));
+      const fr = frameOf(w, h, homeCamera(mode, w, h));
       frameRef.current = fr;
       const box = el.getBoundingClientRect();
       // Until the visitor moves, the light wanders the dock on its own.

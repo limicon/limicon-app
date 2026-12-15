@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { Link, NavLink, Outlet, useMatches } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
 
 import { MembersMessage } from "~/components/members-message";
 import { SiteFooter } from "~/components/site-footer";
@@ -27,12 +27,24 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
     .find((d) => d?.look);
   const night = !!look;
   const nav = night ? "lc-navlink" : "font-medium";
+  // Below lg the pages fold into a Menu button, so the menu fits on one line however many pages
+  // admins add; Register stays beside it. It folds again on each new page and on Escape.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [menuOpen]);
   return (
     <div className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly ? "lc-dock-only" : ""}`}>
       <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
           aria-label="Main"
-          className={`mx-auto flex flex-wrap items-center gap-y-2 ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-6 px-4 py-4"}`}
+          className={`relative mx-auto flex items-center gap-y-2 ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-3 px-4 py-4 lg:gap-x-6"}`}
         >
           <Link to="/" className={night ? "lc-brand mr-auto text-base" : "mr-auto text-xl font-semibold"}>
             {night ? (
@@ -43,26 +55,42 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
               "Limicon"
             )}
           </Link>
-          {menuPages.map((p) => (
-            <NavLink key={p.slug} to={`/${p.slug}`} className={nav}>
-              {p.label}
-            </NavLink>
-          ))}
-          <NavLink to="/faq" className={nav}>
-            FAQ
-          </NavLink>
-          <MembersLink membership={membership} className={nav} />
-          {!signedIn && (
-            <NavLink to="/sign-in" className={nav}>
-              Sign in
-            </NavLink>
-          )}
           {night && membership.status !== "member" && (
-            <Link to="/tickets" className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm">
+            <Link to="/tickets" className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm lg:order-1">
               Register
             </Link>
           )}
-          {membership.isAdmin && <AdminButton />}
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((o) => !o)}
+            className={`ml-1 inline-flex min-h-9 items-center gap-2 lg:hidden ${night ? "lc-navlink border-white/55" : "rounded border border-gray-400 px-3 py-1.5 font-medium dark:border-gray-600"}`}
+          >
+            <span aria-hidden="true" className="text-lg leading-none">{menuOpen ? "✕" : "☰"}</span>
+            Menu
+          </button>
+          {/* On lg screens the wrapper drops away and its links sit in the menu's row. */}
+          <div
+            id={menuId}
+            className={`${menuOpen ? "flex" : "hidden"} lg:contents max-lg:absolute max-lg:right-2 max-lg:top-full max-lg:z-50 max-lg:min-w-[14rem] max-lg:flex-col max-lg:items-stretch max-lg:gap-1 max-lg:p-2 max-lg:shadow-xl ${night ? "max-lg:rounded-2xl max-lg:border max-lg:border-white/25 max-lg:bg-[rgba(2,4,12,0.92)] max-lg:backdrop-blur" : "max-lg:rounded-lg max-lg:border max-lg:border-gray-200 max-lg:bg-white max-lg:[&>*]:px-3 max-lg:[&>*]:py-2 dark:max-lg:border-gray-800 dark:max-lg:bg-gray-950"}`}
+          >
+            {menuPages.map((p) => (
+              <NavLink key={p.slug} to={`/${p.slug}`} className={nav}>
+                {p.label}
+              </NavLink>
+            ))}
+            <NavLink to="/faq" className={nav}>
+              FAQ
+            </NavLink>
+            <MembersLink membership={membership} className={nav} />
+            {!signedIn && (
+              <NavLink to="/sign-in" className={nav}>
+                Sign in
+              </NavLink>
+            )}
+            {membership.isAdmin && <AdminButton />}
+          </div>
         </nav>
       </header>
       <div className="flex-1">
@@ -78,7 +106,7 @@ function AdminButton() {
   return (
     <Link
       to="/admin"
-      className="rounded bg-warm-2a1e14 px-3 py-1.5 text-sm font-semibold text-warm-f3e6d7 hover:bg-warm-3d2c1e dark:bg-warm-f3e6d7 dark:text-warm-2a1e14"
+      className="rounded bg-warm-2a1e14 px-3 py-1.5 text-center text-sm lg:order-2 font-semibold text-warm-f3e6d7 hover:bg-warm-3d2c1e dark:bg-warm-f3e6d7 dark:text-warm-2a1e14"
     >
       Admin
     </Link>

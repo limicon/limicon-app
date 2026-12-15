@@ -46,6 +46,19 @@ describe("signPlace", () => {
     expect(place.top).toBeGreaterThanOrEqual(64);
   });
 
+  it("shows the bottles and LIMICON together on an upright tablet, and the bottles on a phone", () => {
+    const seen = (w: number, h: number) => {
+      const f = frameOf(w, h, homeCamera("tall", w, h));
+      return [-f.x / f.scale, (w - f.x) / f.scale];
+    };
+    const [tabletLeft, tabletRight] = seen(768, 1024);
+    expect(tabletLeft).toBeLessThanOrEqual(880);
+    expect(tabletRight).toBeGreaterThanOrEqual(1535);
+    const [phoneLeft, phoneRight] = seen(375, 812);
+    expect(phoneLeft).toBeLessThanOrEqual(895);
+    expect(phoneRight).toBeGreaterThanOrEqual(1177);
+  });
+
   it("leaves room above a phone's panel for the bottles", () => {
     const [w, h] = [375, 812];
     const place = signPlace(frameOf(w, h, homeCamera("tall")), "tall", w, h);
