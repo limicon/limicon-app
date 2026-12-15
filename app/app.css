@@ -393,6 +393,8 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
   .lc-paper, .lc-sheet, .lc-words { animation: none; }
 }
 .lc-scroll .rich-text { max-width: none; }
+/* A section that continues the paper above it starts a little way below the last one's words. */
+.lc-paper-next { margin-top: clamp(2.5rem, 5vw, 4rem); }
 .lc-night .lc-scroll img { border-radius: 4px; }
 /* A page that is only the full-screen dock: no footer, so it never scrolls. */
 .lc-dock-only > footer { display: none; }

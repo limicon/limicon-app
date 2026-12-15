@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 
-import { cleanBackground, cleanStoredSections, newSection, pageLook, plainBlocks, readPageForm, slugFromTitle } from "./site-pages";
+import { cleanBackground, cleanStoredSections, newSection, pageLook, paperRuns, plainBlocks, readPageForm, slugFromTitle } from "./site-pages";
 
 const key = "3f2a9c1e-1111-4222-8333-444455556666.png";
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -158,6 +158,40 @@ describe("the dock and steps sections", () => {
   it("read the night background back", () => {
     const [section] = cleanStoredSections([{ id: "t1", type: "text", doc: null, background: { kind: "night" } }]);
     expect(section?.background).toEqual({ kind: "night" });
+  });
+});
+
+describe("paperRuns", () => {
+  const night = { kind: "night" } as const;
+  const ids = (input: unknown[]) => paperRuns(cleanStoredSections(input)).map((run) => run.map((s) => s.id));
+
+  it("puts a section that joins above on the paper before it", () => {
+    expect(
+      ids([
+        { id: "a", type: "steps", background: night, heading: "", steps: [] },
+        { id: "b", type: "text", background: night, doc: null, joinAbove: true },
+        { id: "c", type: "text", background: night, doc: null },
+      ]),
+    ).toEqual([["a", "b"], ["c"]]);
+  });
+
+  it("keeps a section on its own paper when either side isn't on paper", () => {
+    expect(
+      ids([
+        { id: "a", type: "buttons", background: night, buttons: [], joinAbove: true },
+        { id: "b", type: "text", background: night, doc: null, joinAbove: true },
+        { id: "c", type: "text", background: "plain", doc: null, joinAbove: true },
+      ]),
+    ).toEqual([["a"], ["b"], ["c"]]);
+  });
+
+  it("keeps joinAbove only when it's true", () => {
+    const [a, b] = cleanStoredSections([
+      { id: "a", type: "text", doc: null, joinAbove: "yes" },
+      { id: "b", type: "text", doc: null, joinAbove: true },
+    ]);
+    expect(a).not.toHaveProperty("joinAbove");
+    expect(b?.joinAbove).toBe(true);
   });
 });
 

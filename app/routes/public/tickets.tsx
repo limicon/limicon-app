@@ -251,7 +251,7 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
     const sentTo = actionData && "sentTo" in actionData ? actionData.sentTo : null;
     return (
       <main className="mx-auto max-w-md p-4 pt-16">
-        <h1 className="text-2xl font-semibold">{sentTo ? "Check your email" : `Register for ${name}`}</h1>
+        <h1 className="text-2xl font-semibold">{sentTo ? "Check Your Email" : `Register for ${name}`}</h1>
         {state.stage === "registered" ? (
           <p className="mt-4">
             You're registered. <Link to="/members" className="underline">Go to the Members area</Link>.
@@ -403,7 +403,7 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
   }, [navigate]);
   return (
     <main className="mx-auto max-w-md p-4 pt-16">
-      <h1 className="text-3xl font-semibold">Thank you!</h1>
+      <h1 className="text-3xl font-semibold">Thank You!</h1>
       <RegistrationProgressBar current="profile" reached="profile" />
       <div role="status" className="mt-6 grid gap-3">
         <p>

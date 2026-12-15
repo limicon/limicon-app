@@ -10,8 +10,8 @@ test("a visitor lands on the dock at night, reads a bottle and finds the way in"
   await expect(page.getByRole("link", { name: "Dive in to register" })).toHaveAttribute("href", "/tickets");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Message in a bottle: What is Open Space?" }).click();
-  const message = page.getByRole("dialog", { name: "What is Open Space?" });
+  await page.getByRole("button", { name: "Message in a bottle: What Is Open Space?" }).click();
+  const message = page.getByRole("dialog", { name: "What Is Open Space?" });
   await expect(message.getByText("Whoever comes are the right people.")).toBeVisible();
   await message.getByRole("button", { name: "Put the message away" }).click();
   await expect(message).toBeHidden();
@@ -23,7 +23,7 @@ test("About and the FAQ are in the menu, on the same night", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1, name: "About Limicon 2027" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How Limicon Works" })).toBeVisible();
   await page.getByRole("link", { name: "View FAQ" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Frequently asked questions" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Frequently Asked Questions" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Register" }).last()).toHaveAttribute("href", "/tickets");
 });
 

@@ -3,7 +3,7 @@ import { Link, useFetcher, useNavigation, useRouteLoaderData, useSubmit } from "
 
 import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { CanvasEditor, ElementInspector, type Selection } from "~/components/canvas-editor";
-import { BackgroundFields, EffectField } from "~/components/editor-controls";
+import { BackgroundFields, EffectField, Toggle } from "~/components/editor-controls";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import { DockScene } from "~/components/dock-scene";
@@ -18,6 +18,7 @@ import {
   BOTTLE_MESSAGE_MAX,
   BOTTLE_TITLE_MAX,
   BUTTONS_MAX,
+  canJoinAbove,
   SIGN_MAX,
   STEP_TEXT_MAX,
   STEP_TITLE_MAX,
@@ -319,6 +320,7 @@ export function PageEditor({
                     section={section}
                     index={index}
                     count={doc.sections.length}
+                    canJoin={canJoinAbove(doc.sections, index)}
                     onSelect={() => setSelection({ sectionId: section.id })}
                     onMove={(by) => move(index, by)}
                     onCopy={() => copySection(index)}
@@ -478,10 +480,12 @@ function Adder({ index, adding, setAdding, add, full }: {
   );
 }
 
-function SectionToolbar({ section, index, count, onSelect, onMove, onCopy, onRemove, onChange }: {
+function SectionToolbar({ section, index, count, canJoin, onSelect, onMove, onCopy, onRemove, onChange }: {
   section: Section;
   index: number;
   count: number;
+  /** Whether this section and the one above are both on paper, so they can share it. */
+  canJoin: boolean;
   onSelect: () => void;
   onMove: (by: -1 | 1) => void;
   onCopy: () => void;
@@ -501,6 +505,13 @@ function SectionToolbar({ section, index, count, onSelect, onMove, onCopy, onRem
           <div className="absolute top-full right-0 z-50 mt-1 grid w-72 gap-3 rounded border border-brand-9db5b9 bg-white p-3 text-brand-15383f shadow-xl">
             <BackgroundFields idPrefix={section.id} value={section.background} onChange={(background) => onChange((s) => ({ ...s, background }))} />
             <EffectField label="As it scrolls into view" value={section.effect} onChange={(effect) => onChange((s) => ({ ...s, effect }))} />
+            {canJoin && (
+              <Toggle
+                label="On the same paper as the section above"
+                checked={!!section.joinAbove}
+                onChange={(join) => onChange(({ joinAbove: _, ...s }) => (join ? { ...s, joinAbove: true } : s) as Section)}
+              />
+            )}
           </div>
         )}
       </div>

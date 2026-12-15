@@ -68,7 +68,7 @@ test("someone new registers from email to the welcome tour, and returns to where
   await expect(currentStep(page)).toContainText("Email");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
   await page.goto(await signInLink(request, email));
 
   // Contact details and the ticket, on one page. A missing ticket keeps what was typed.
@@ -103,7 +103,7 @@ test("someone new registers from email to the welcome tour, and returns to where
   // Thank you, then the profile by itself. The Members area waits for the profile.
   await pay(email);
   await page.goto("/tickets?paid=1");
-  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thank You!" })).toBeVisible();
   await expect(page).toHaveURL("/members/profile", { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
@@ -146,7 +146,7 @@ test("someone returning finds their details filled in, and can skip the profile"
   await page.goto("/tickets");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
   await page.goto(await signInLink(request, email));
   await expect(page).toHaveURL("/tickets");
 
@@ -228,7 +228,7 @@ test("someone with a comp ticket answers and agrees before the Members area open
   for (const box of await page.getByRole("checkbox").all()) await box.check();
   await page.getByRole("button", { name: "Save and continue" }).click();
 
-  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thank You!" })).toBeVisible();
   await page.getByRole("link", { name: "Continue now" }).click();
   await expect(page).toHaveURL("/members/profile");
   await page.getByRole("button", { name: "Save and continue" }).click();

@@ -25,7 +25,7 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
     <main className="lc-night lc-night-pad lc-night-top">
       <div className="lc-wide mx-auto">
         <PaperScroll className="lc-faq">
-          <h1>Frequently asked questions</h1>
+          <h1>Frequently Asked Questions</h1>
           {entries.length === 0 ? (
             <p className="text-center">Questions and answers are on their way.</p>
           ) : (

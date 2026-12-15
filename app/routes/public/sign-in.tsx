@@ -41,7 +41,7 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
   if (actionData?.sentTo) {
     return (
       <main className="mx-auto max-w-md p-4 pt-16">
-        <h1 className="text-2xl font-semibold">Check your email</h1>
+        <h1 className="text-2xl font-semibold">Check Your Email</h1>
         <p className="mt-4">
           We sent a sign-in link to <strong>{actionData.sentTo}</strong>. Open it in this browser,
           on this device, to finish signing in.
@@ -52,7 +52,7 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
 
   return (
     <main className="mx-auto max-w-md p-4 pt-16">
-      <h1 className="text-2xl font-semibold">Sign in or create an account</h1>
+      <h1 className="text-2xl font-semibold">Sign In or Create an Account</h1>
       {loaderData.joining && <p className="mt-4">Sign in to join your session. We'll take you straight there.</p>}
       {loaderData.deactivated && (
         <p role="status" className="mt-4">

@@ -166,7 +166,13 @@ type CanvasFields = {
   elements: CanvasElement[];
 };
 
-export type Section = { id: string; background: Background; effect: Effect } & (
+export type Section = {
+  id: string;
+  background: Background;
+  effect: Effect;
+  /** On the night background, the section's words continue on the paper of the section above (see paperRuns). */
+  joinAbove?: boolean;
+} & (
   | { type: "event" }
   | { type: "text"; doc: RichDoc | null }
   | { type: "image"; imageKey: string | null; alt: string; caption: string; size: "medium" | "full" }
@@ -178,6 +184,32 @@ export type Section = { id: string; background: Background; effect: Effect } & (
   | CanvasFields
 );
 export type CanvasSection = Extract<Section, { type: "canvas" }>;
+
+/** Kinds whose words go on a paper scroll when they're on the night background. */
+export const ON_PAPER = new Set<Section["type"]>(["text", "image", "imageText", "columns", "steps"]);
+
+/** Whether a section's words go on a paper scroll. */
+export function onPaper(section: Section) {
+  return section.background.kind === "night" && ON_PAPER.has(section.type);
+}
+
+/** Whether a section can continue the paper of the one before it. */
+export function canJoinAbove(sections: Section[], index: number) {
+  return index > 0 && onPaper(sections[index]) && onPaper(sections[index - 1]);
+}
+
+/**
+ * The page's sections in runs that share one paper scroll: a section joins the run before it
+ * when it asks to and both are on paper. Every other section is a run of its own.
+ */
+export function paperRuns(sections: Section[]): Section[][] {
+  const runs: Section[][] = [];
+  sections.forEach((section, i) => {
+    if (section.joinAbove && canJoinAbove(sections, i)) runs[runs.length - 1].push(section);
+    else runs.push([section]);
+  });
+  return runs;
+}
 
 export type PageMeta = { title: string; slug: string; menuLabel: string; inMenu: boolean; published: boolean };
 
@@ -434,7 +466,12 @@ function cleanElement(value: unknown): CanvasElement | null {
 function cleanSection(value: unknown): Section | null {
   const s = obj(value);
   if (typeof s.id !== "string" || !ID.test(s.id)) return null;
-  const base = { id: s.id, background: cleanBackground(s.background), effect: pick(s.effect, EFFECT_VALUES, "none") };
+  const base = {
+    id: s.id,
+    background: cleanBackground(s.background),
+    effect: pick(s.effect, EFFECT_VALUES, "none"),
+    ...(s.joinAbove === true ? { joinAbove: true } : {}),
+  };
   switch (s.type) {
     case "event":
       return { ...base, type: "event" };

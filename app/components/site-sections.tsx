@@ -9,7 +9,7 @@ import { StarLight } from "~/components/star-light";
 import { boxFor, flowOrder, fontSizeFor, heightFor, isFlow } from "~/lib/canvas";
 import type { EventDetails } from "~/lib/event.server";
 import { mediaUrl } from "~/lib/media";
-import type { Background, CanvasElement, CanvasSection, Device, Effect, FontChoice, Section } from "~/lib/site-pages";
+import { ON_PAPER, paperRuns, type Background, type CanvasElement, type CanvasSection, type Device, type Effect, type FontChoice, type Section } from "~/lib/site-pages";
 import { colorCss, fontStack } from "~/lib/site-theme";
 
 const presetClass = {
@@ -61,8 +61,7 @@ export function titleOnPaper(sections: Section[]) {
   return !!first && first.background.kind === "night" && ON_PAPER.has(first.type);
 }
 
-/** Kinds whose words go on a paper scroll when they're on the night background. */
-export const ON_PAPER = new Set<Section["type"]>(["text", "image", "imageText", "columns", "steps"]);
+export { ON_PAPER };
 
 /** A page's sections, each across the full width with its background and centered content. */
 export function SiteSections({ sections, event, signedIn, title }: {
@@ -74,12 +73,17 @@ export function SiteSections({ sections, event, signedIn, title }: {
 }) {
   return (
     <>
-      {sections.map((section, i) =>
+      {paperRuns(sections).map(([section, ...joined], i) =>
         section.type === "dock" ? (
           <DockScene key={section.id} section={section} />
         ) : (
           <SectionShell key={section.id} background={section.background} effect={section.effect} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)} title={i === 0 && title && titleOnPaper(sections) ? title : undefined}>
             <SectionBody section={section} event={event} signedIn={signedIn} />
+            {joined.map((next) => (
+              <div key={next.id} className="lc-paper-next">
+                <SectionBody section={next} event={event} signedIn={signedIn} />
+              </div>
+            ))}
           </SectionShell>
         ),
       )}

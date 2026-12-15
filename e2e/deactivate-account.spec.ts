@@ -98,7 +98,7 @@ test("a member deactivates their own account, and it stays closed on every devic
   await request.delete(`${process.env.MAILPIT_URL}/api/v1/search`, { params: { query: `to:"${email}"` } });
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
   await page.goto(await signInLink(request, email));
   await expect(page).toHaveURL("/members-only");
   await expect(page.getByRole("main")).toContainText("You deactivated this account");
