@@ -290,7 +290,7 @@ body {
 @media (max-aspect-ratio: 3/4) {
   .lc-paper { overflow: hidden; justify-items: start; }
   .lc-sheet { width: min(165vw, 150vh); margin-left: calc(50vw - min(165vw, 150vh) / 2); }
-  .lc-x-paper { right: 28% !important; top: 14% !important; }
+  .lc-x-paper { right: 27% !important; top: 15% !important; }
 }
 .lc-words {
   position: absolute; left: 25.5%; top: 23.5%; width: 49%; height: 53%; overflow: auto; color: #3b2a14;
@@ -497,5 +497,6 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-x:hover { background: rgba(30, 40, 60, 0.85); transform: scale(1.06); }
 .lc-x:focus-visible { outline: 2px solid rgba(255, 215, 140, 0.9); outline-offset: 2px; }
 .lc-reg > h1 { padding-right: 52px; }
-/* On the paper, the X sits on its top corner, inside the torn edge. */
-.lc-x-paper { position: absolute; top: 16%; right: 22%; }
+/* On the paper, the X is ink like the words, at the flat paper's top right, above the words' right edge. */
+.lc-x-paper { position: absolute; top: 16.5%; right: 25%; background: none; border: 0; box-shadow: none; color: #3b2a14; font-size: 34px; }
+.lc-x-paper:hover { background: rgba(59, 42, 20, 0.1); }
