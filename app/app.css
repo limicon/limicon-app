@@ -399,6 +399,10 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-night .lc-scroll img { border-radius: 4px; }
 /* A page that is only the full-screen dock: no footer, so it never scrolls. */
 .lc-dock-only > footer { display: none; }
+/* The footer (components/site-footer.tsx): white words on see-through black, in the dock's fonts. */
+.lc-foot { font-family: var(--lc-body); background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.lc-foot-title { font-family: var(--lc-display); font-weight: 400; letter-spacing: 0.3em; text-transform: uppercase; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.1; }
+.lc-foot h3 { font-family: var(--lc-display); font-weight: 400; font-size: 1.1rem; letter-spacing: 0.08em; margin-bottom: 0.6rem; }
 /* On a night page the footer follows straight on from the night, with no white gap. */
 .lc-night-page { background: #02040c; }
 .lc-night-page > footer { margin-top: 0; }

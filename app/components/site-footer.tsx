@@ -9,7 +9,7 @@ type FooterItem = { to: string; label: string };
 /**
  * The foot of every public page: the contact lines from limicon.org's own footer, the Contact the
  * Organizing Team pop-up, and the site map, the one place every policy is linked, including any
- * that admins add. Colors and fonts come from the site theme.
+ * that admins add. White on see-through black, in the dock's fonts and gold button (app.css → .lc-foot).
  */
 export function SiteFooter({
   signedIn,
@@ -38,12 +38,11 @@ export function SiteFooter({
   return (
     // Its own layer, above the night pages' background and darkness (app.css → .lc-night), and
     // below an opened bottle message (z-50) and the star's sparks (z-60). The usual pointer, not the star.
-    <footer data-no-light className="relative z-[45] mt-12 bg-brand-1c3a40 text-sm text-white">
-      <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <section aria-labelledby="footer-contact" className="grid content-start gap-3">
-          <h2 id="footer-contact" className="text-lg font-semibold tracking-wide">
-            Limicon
-          </h2>
+    <footer data-no-light className="lc-foot relative z-[45] mt-12 text-sm text-white">
+      <div className="mx-auto max-w-5xl px-4 py-10">
+        <h2 className="lc-foot-title mb-8">Limicon</h2>
+        <div className="grid gap-10 md:grid-cols-2">
+        <section aria-label="Contact" className="grid content-start gap-3">
           <p>
             Have a question not in the{" "}
             <FooterLink to="/faq">FAQ</FooterLink>
@@ -56,6 +55,7 @@ export function SiteFooter({
           <ContactButton isMember={isMember} />
         </section>
 
+        <div aria-label="Site map" role="group" className="grid content-start gap-8 sm:grid-cols-3">
         <FooterColumn title="Site" links={site} />
         <FooterColumn title="Members" links={members}>
           {/* Members also sign out from their picture menu; this serves people without a ticket. */}
@@ -68,8 +68,10 @@ export function SiteFooter({
           )}
         </FooterColumn>
         <FooterColumn title="Policies" links={policies.map((p) => ({ to: policyPath(p.slug), label: p.title }))} />
+        </div>
+        </div>
       </div>
-      <div className="border-t border-white/25">
+      <div className="border-t border-white/20">
         <p className="mx-auto max-w-5xl px-4 py-4">
           © {new Date().getFullYear()} Limicon ·{" "}
           <a href={`mailto:${TEAM_EMAIL}`} className="underline">{TEAM_EMAIL}</a>
@@ -88,9 +90,7 @@ function FooterColumn({ title, links, children }: { title: string; links: Footer
   if (!links.length && !children) return null;
   return (
     <nav aria-labelledby={headingId}>
-      <h2 id={headingId} className="mb-3 text-xs font-semibold uppercase tracking-widest">
-        {title}
-      </h2>
+      <h3 id={headingId}>{title}</h3>
       <ul className="grid gap-2">
         {links.map((l) => (
           <li key={l.to}>
@@ -159,7 +159,7 @@ function ContactButton({ isMember }: { isMember: boolean }) {
           type="button"
           aria-haspopup="dialog"
           onClick={open}
-          className="mt-2 rounded-[var(--site-radius)] bg-white px-4 py-2 font-semibold text-brand-1c3a40 hover:bg-white/85"
+          className="lc-btn lc-btn-gold mt-2"
         >
           Contact the Organizing Team
         </button>
