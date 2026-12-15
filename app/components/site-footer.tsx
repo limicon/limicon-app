@@ -117,6 +117,9 @@ function ContactButton({ isMember }: { isMember: boolean }) {
   const location = useLocation();
   const [subject, setSubject] = useState("");
   const [sentShown, setSentShown] = useState(false);
+  // The form is on the page only while the pop-up is open, so its fields never stand beside the
+  // page's own, such as sign-in's Email box.
+  const [isOpen, setIsOpen] = useState(false);
   const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId(), note: useId() };
 
   const result = fetcher.data;
@@ -125,7 +128,10 @@ function ContactButton({ isMember }: { isMember: boolean }) {
   const sending = fetcher.state !== "idle";
 
   useEffect(() => {
-    if (location.hash === "#contact") dialog.current?.showModal();
+    if (location.hash === "#contact") {
+      setIsOpen(true);
+      dialog.current?.showModal();
+    }
   }, [location.hash]);
 
   useEffect(() => {
@@ -138,6 +144,7 @@ function ContactButton({ isMember }: { isMember: boolean }) {
 
   function open() {
     setSentShown(false);
+    setIsOpen(true);
     dialog.current?.showModal();
   }
 
@@ -161,11 +168,13 @@ function ContactButton({ isMember }: { isMember: boolean }) {
         ref={dialog}
         aria-labelledby={ids.title}
         className="m-auto max-h-[calc(100%-2rem)] w-[min(34rem,calc(100%-2rem))] rounded-lg p-6 text-left text-base text-gray-900 backdrop:bg-black/50 dark:bg-gray-900 dark:text-gray-100"
+        onClose={() => setIsOpen(false)}
         onClick={(event) => {
           // A click on the backdrop lands on the dialog itself: close it.
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
       >
+        {isOpen && <>
         <h2 id={ids.title} className="text-2xl font-semibold">Contact the Organizing Team</h2>
 
         {sentShown ? (
@@ -227,6 +236,7 @@ function ContactButton({ isMember }: { isMember: boolean }) {
             </div>
           </fetcher.Form>
         )}
+        </>}
       </dialog>
     </>
   );
