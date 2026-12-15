@@ -5,6 +5,7 @@ import { servicesContext, type RequestServices } from "~/context";
 import { RegistrationFields } from "~/components/registration-fields";
 import { Payment, RegistrationProgressBar, TicketChoices, type Tier } from "~/components/registration-steps";
 import { SignInForm } from "~/components/sign-in-form";
+import { TunnelPage } from "~/components/tunnel-scene";
 import {
   checkRegistrationForm,
   nextStep,
@@ -80,7 +81,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const state = await registrationState(context);
   const paid = query.get("paid");
   if (state.stage !== "form") {
-    return { state, paid, googleEnabled: services.settings.googleSignInEnabled, form: null };
+    return { state, paid, googleEnabled: services.settings.googleSignInEnabled, form: null, look: "tunnel" as const };
   }
   const { fields, saved, progress, tiers, next } = await savedRegistration(services.db(), state);
   if (state.comp && next === "payment") {
@@ -107,6 +108,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       selling: services.settings.stripeSecretKey !== null,
       cancelled: query.has("cancelled"),
     },
+    look: "tunnel" as const,
   };
 }
 
@@ -256,13 +258,15 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
   if (state.stage !== "form" || !form) {
     const sentTo = actionData && "sentTo" in actionData ? actionData.sentTo : null;
     return (
-      <main className="mx-auto max-w-md p-4 pt-16">
-        <h1 className="text-2xl font-semibold">{sentTo ? "Check Your Email" : state.stage === "registered" ? "You're Registered" : `Register for ${name}`}</h1>
+      <TunnelPage
+        step={state.stage === "registered" ? "profile" : "email"}
+        progress={state.stage === "signed-out" && <RegistrationProgressBar current="email" reached="email" />}
+      >
+        <h1>{sentTo ? "Check Your Email" : state.stage === "registered" ? "You're Registered" : `Register for ${name}`}</h1>
         {state.stage === "registered" ? (
           <AlreadyRegistered name={name} paidAgain={paid === "again"} />
         ) : state.stage === "signed-out" ? (
           <>
-            <RegistrationProgressBar current="email" reached="email" />
             {sentTo ? (
               <p role="status" className="mt-6">
                 We sent a link to <strong>{sentTo}</strong>. Open it in this browser, on this device, to confirm your
@@ -288,15 +292,14 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
             Registration isn't open yet. Once it is, this is where you'll register and choose a ticket.
           </p>
         )}
-      </main>
+      </TunnelPage>
     );
   }
 
   const answered = actionData && "input" in actionData ? actionData : null;
   return (
-    <main className="mx-auto max-w-3xl p-4 pt-16 pb-16">
-      <h1 className="text-3xl font-semibold">Register for {name}</h1>
-      <RegistrationProgressBar current={form.step} reached={form.next} comp={state.comp} />
+    <TunnelPage step={form.step} progress={<RegistrationProgressBar current={form.step} reached={form.next} comp={state.comp} />}>
+      <h1>Register for {name}</h1>
       {!state.open && !state.comp && (
         <p className="mt-4 rounded border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]">
           Registration is closed to the public. You can see this form because you're an admin.
@@ -329,7 +332,7 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
           )}
         </AnswersForm>
       )}
-    </main>
+    </TunnelPage>
   );
 }
 
@@ -430,9 +433,8 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
     return () => window.clearTimeout(timer);
   }, [navigate]);
   return (
-    <main className="mx-auto max-w-md p-4 pt-16">
-      <h1 className="text-3xl font-semibold">Thank You!</h1>
-      <RegistrationProgressBar current="profile" reached="profile" />
+    <TunnelPage step="profile" progress={<RegistrationProgressBar current="profile" reached="profile" />}>
+      <h1>Thank You!</h1>
       <div role="status" className="mt-6 grid gap-3">
         <p>
           You're registered for {name}. {free ? "There was nothing to pay." : `Your ticket is paid, and Stripe will email your receipt from ${PAYMENT_ACCOUNT_NAME}.`}
@@ -442,6 +444,6 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
       <p className="mt-6">
         <Link to="/members" className="rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white">Continue now</Link>
       </p>
-    </main>
+    </TunnelPage>
   );
 }

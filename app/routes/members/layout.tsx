@@ -11,7 +11,9 @@ import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
 import { getOwnProfile } from "~/lib/profiles.server";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
-import { getWelcome } from "~/lib/welcome.server";
+import { RegistrationProgressBar } from "~/components/registration-steps";
+import { TunnelPage } from "~/components/tunnel-scene";
+import { getWelcome, holdsComp } from "~/lib/welcome.server";
 import { requireMembership } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
@@ -26,11 +28,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = services.db();
   const userId = services.viewer!.userId;
   // Someone who's just registered sets up their profile before anything else here, even if they
-  // left and came back. Checked first, so a page they don't reach isn't counted as seen.
-  if (edition && !onProfileEditor(request.url)) {
-    const welcome = await getWelcome(db, userId, edition.id);
-    if (welcome?.step === "profile") throw redirect("/members/profile");
-  }
+  // left and came back. Checked first, so a page they don't reach isn't counted as seen. It's the
+  // last step of registering, so it's in the tunnel with the others.
+  const settingUp = edition !== null && (await getWelcome(db, userId, edition.id))?.step === "profile";
+  if (settingUp && !onProfileEditor(request.url)) throw redirect("/members/profile");
+  const comp = settingUp && edition ? await holdsComp(db, userId, edition.id) : false;
   // Opening Updates counts as seeing every post on it; elsewhere the menu counts posts since then.
   const unseen = onUpdates(request.url) ? markUpdatesSeen(db, userId).then(() => 0) : countUnseenPosts(db, userId);
   // Members see their own roles beside their name, so everyone knows who holds which.
@@ -43,7 +45,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     countUnreadMessages(db, userId, openChatWith(request.url)),
   ]);
   const me = { id: userId, name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "You", avatarKey: profile?.avatarKey ?? null };
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me };
+  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, settingUp, comp };
 }
 
 /** Recounts unseen updates, notifications and messages on every move between pages, besides the usual reloads. */
@@ -67,6 +69,13 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   const { pathname } = useLocation();
   const { counts, clearNotifications } = useAlertCounts(loaderData.alerts);
+  if (loaderData.settingUp) {
+    return (
+      <TunnelPage step="profile" wide progress={<RegistrationProgressBar current="profile" reached="profile" comp={loaderData.comp} />}>
+        <Outlet />
+      </TunnelPage>
+    );
+  }
   return (
     <div className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0">
       <aside className="bg-brand-15383f text-warm-f3e6d7 md:min-h-screen">

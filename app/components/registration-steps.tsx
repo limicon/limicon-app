@@ -24,6 +24,7 @@ const note = "rounded border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]
 /**
  * Where the registrant is. `reached` is the first step left to do: the ticket steps up to it
  * link back, so they can change what they entered. `comp` leaves out the ticket and payment.
+ * In the tunnel the steps are pearls along the bottom, lit as they're done.
  */
 export function RegistrationProgressBar({ current, reached, comp = false }: { current: StepId; reached: StepId; comp?: boolean }) {
   const steps = comp
@@ -31,22 +32,22 @@ export function RegistrationProgressBar({ current, reached, comp = false }: { cu
     : STEPS;
   const index = (id: StepId) => steps.findIndex((step) => step.id === id);
   return (
-    <nav aria-label="Registration steps" className="mt-6">
-      <ol className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+    <nav aria-label="Registration steps" className="lc-pearls">
+      <ol>
         {steps.map((step, i) => {
           const here = step.id === current;
           const done = i < index(reached);
           const opens = !here && (step.id === "contact" || step.id === "questions" || step.id === "payment") && i <= index(reached) && reached !== "profile";
           const text = (
             <>
-              <span aria-hidden="true">{done ? "✓" : `${i + 1}.`} </span>
-              {step.label}
+              <i aria-hidden="true" />
+              <span>{step.label}</span>
               {done && <span className="sr-only"> (done)</span>}
             </>
           );
           return (
-            <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "border-b-2 border-brand-1f5f68 pb-1 font-semibold dark:border-brand-8cc7d3" : "pb-1"}>
-              {opens ? <Link to={`/tickets?step=${step.id}`} className="underline">{text}</Link> : text}
+            <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "lc-now" : done ? "lc-done" : undefined}>
+              {opens ? <Link to={`/tickets?step=${step.id}`} preventScrollReset>{text}</Link> : text}
             </li>
           );
         })}

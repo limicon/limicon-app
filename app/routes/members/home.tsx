@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Link, useRouteLoaderData } from "react-router";
+import { Link, useNavigate, useRouteLoaderData, useSearchParams } from "react-router";
 
 import { HOST_FORM_CLOSED, HostClosed, LIMICON_ENDED } from "~/components/host-closed";
+import { Arrival } from "~/components/tunnel-scene";
 import { UnseenCount } from "~/components/unseen-count";
 import { WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
@@ -89,6 +90,10 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   // The tour opens by itself until it's finished or skipped. Taking it again saves nothing.
   const [tour, setTour] = useState<"welcome" | "again" | null>(loaderData.tourStop === null ? null : "welcome");
+  // Just finished registering: up through the light first, then the tour.
+  const [searchParams] = useSearchParams();
+  const [arriving, setArriving] = useState(() => searchParams.has("arrived"));
+  const navigate = useNavigate();
   // The Members layout counts the posts this member hasn't seen.
   const unseenUpdates = useRouteLoaderData<typeof layoutLoader>("routes/members/layout")?.unseenUpdates ?? 0;
   const { hidden } = loaderData;
@@ -117,7 +122,15 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
           The {loaderData.closedTitle} form isn't open right now.
         </p>
       )}
-      {tour && (
+      {arriving && (
+        <Arrival
+          onDone={() => {
+            setArriving(false);
+            void navigate("/members", { replace: true, preventScrollReset: true });
+          }}
+        />
+      )}
+      {tour && !arriving && (
         <WelcomeTour
           start={tour === "welcome" ? (loaderData.tourStop ?? 0) : 0}
           onStop={tour === "welcome" ? (stop) => void saveTour("tour-stop", stop) : undefined}

@@ -30,6 +30,15 @@ export async function finishCompQuestions(sql: Db, userId: string, editionId: nu
   `;
 }
 
+/** Whether the member's ticket for the edition is a comp, which they didn't choose or pay for. */
+export async function holdsComp(sql: Db, userId: string, editionId: number): Promise<boolean> {
+  const [row] = await sql<{ comp: boolean }[]>`
+    select exists (select 1 from public.tickets
+                   where profile_id = ${userId} and edition_id = ${editionId} and status = 'comp') as comp
+  `;
+  return row?.comp ?? false;
+}
+
 /** Moves on from setting up the profile to the tour. */
 export async function finishProfileStep(sql: Db, userId: string, editionId: number) {
   await sql`

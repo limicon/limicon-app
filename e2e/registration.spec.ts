@@ -56,6 +56,13 @@ async function setOpen(open: boolean) {
 // The comp ticket test closes it.
 test.beforeEach(() => setOpen(true));
 
+/** Finishing registration comes up through the light to "Welcome to Limicon", then the Members home. */
+async function comeUp(page: Page) {
+  await expect(page).toHaveURL("/members?arrived");
+  await expect(page.getByRole("status").filter({ hasText: "Welcome to Limicon" })).toBeVisible({ timeout: 10_000 });
+  await expect(page).toHaveURL("/members", { timeout: 10_000 });
+}
+
 /** The step the progress list marks as the current one. */
 const currentStep = (page: Page) => page.getByRole("navigation", { name: "Registration steps" }).locator("[aria-current=step]");
 
@@ -113,7 +120,7 @@ test("someone new registers from email to the welcome tour, and returns to where
   await page.getByRole("button", { name: "Save and continue" }).click();
 
   // The tour opens on Home, and picks up where it was left.
-  await expect(page).toHaveURL("/members");
+  await comeUp(page);
   const tour = page.getByRole("dialog");
   await expect(tour.getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
   const saved = page.waitForResponse((response) => response.url().endsWith("/members/tour"));
@@ -187,7 +194,7 @@ test("someone returning finds their details filled in, and can skip the profile"
     await expect(page).toHaveURL("/members/profile");
     await expect(page.getByRole("heading", { name: "Welcome back! Is your profile up to date?" })).toBeVisible();
     await page.getByRole("button", { name: "Skip" }).first().click();
-    await expect(page).toHaveURL("/members");
+    await comeUp(page);
     await expect(page.getByRole("dialog")).toBeVisible();
   } finally {
     await withDb((sql) => sql`delete from public.editions where year = ${year}`);
@@ -232,5 +239,6 @@ test("someone with a comp ticket answers and agrees before the Members area open
   await page.getByRole("link", { name: "Continue now" }).click();
   await expect(page).toHaveURL("/members/profile");
   await page.getByRole("button", { name: "Save and continue" }).click();
+  await comeUp(page);
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
 });

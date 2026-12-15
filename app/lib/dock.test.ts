@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DOCK_PHOTO, dockView, frameOf, homeCamera, onScreen, signMode, signPlace, TALL_VIEW, WIDE_VIEW } from "./dock";
+import { between, DOCK_PHOTO, dockView, frameOf, homeCamera, onScreen, signMode, signPlace, TALL_VIEW, WIDE_VIEW } from "./dock";
 
 describe("frameOf", () => {
   it("covers the screen with the photo, leaving no gap at an edge", () => {
@@ -94,5 +94,15 @@ describe("dockView", () => {
       if (place.mode !== "tall") throw new Error("expected a tall panel");
       if (h >= 700) expect(h - place.bottom - place.maxHeight).toBeGreaterThanOrEqual(foot);
     }
+  });
+});
+
+describe("between", () => {
+  it("runs from the first camera to the second", () => {
+    const a = { ix: 0, iy: 0, z: 1, sx: 0.5, sy: 0.5 };
+    const b = { ix: 100, iy: 50, z: 3, sx: 0.5, sy: 0.7 };
+    expect(between(a, b, 0)).toEqual(a);
+    expect(between(a, b, 1)).toEqual(b);
+    expect(between(a, b, 0.5)).toEqual({ ix: 50, iy: 25, z: 2, sx: 0.5, sy: 0.6 });
   });
 });

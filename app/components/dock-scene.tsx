@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { PlainText } from "~/components/plain-text";
 import { glow, light, sparkle, star4 } from "~/components/star-light";
 import {
+  between,
   dockView,
   frameOf,
   homeCamera,
@@ -20,15 +21,26 @@ import type { Section } from "~/lib/site-pages";
 
 type DockSection = Extract<Section, { type: "dock" }>;
 
-/** Where registering starts. The dive into the cave will begin here. */
+/** Where registering starts, in the tunnel under the cave mouth. */
 const REGISTER = "/tickets";
+
+/** Asks the dock on this page, if there is one, to dive in to register: the menu's Register sends it. */
+export const DIVE_EVENT = "lc-dive";
+
+/** The dive's two parts: rushing toward LIMICON, then plunging into the cave mouth below it. */
+const DIVE_MS = [2000, 500] as const;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** Whether a click on a link should open it as usual: in a new tab or window, say. */
+const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 /**
  * The home page's welcome: the dock at night, filling the screen. Visitors carry a light that
  * shows the photo around it, while the moon, LIMICON, the bottles and the sign glow on their own.
  * The sign's words shrink to fit it, down to a size that's still easy to read, and then scroll,
  * so whatever admins write never breaks the layout. A bottle opens its message on a sheet of paper
- * held out over a dark veil. LIMICON is the way in to register.
+ * held out over a dark veil. LIMICON is the way in to register: the dive rushes toward it and
+ * plunges through the cave mouth into the water, then registration opens in the tunnel.
  */
 export function DockScene({ section }: { section: DockSection }) {
   const wrap = useRef<HTMLElement>(null);
@@ -48,6 +60,10 @@ export function DockScene({ section }: { section: DockSection }) {
   const viewRef = useRef<DockView>(WIDE_VIEW);
   const limiHover = useRef(0);
   const fitKey = useRef("");
+  const flash = useRef<HTMLDivElement>(null);
+  const diveStart = useRef<number | null>(null);
+  const [diving, setDiving] = useState(false);
+  const navigate = useNavigate();
 
   // The sign's words take the largest size that fits, never smaller than is comfortable to read;
   // past that the sign scrolls.
@@ -167,7 +183,20 @@ export function DockScene({ section }: { section: DockSection }) {
       const ready = photo.complete && photo.naturalWidth > 0;
       // The tall photo has no sign of its own, so its sign is always the panel along the bottom.
       const mode = view.home ? "tall" : signMode(w, h);
-      const fr = frameOf(w, h, view.home ?? homeCamera(mode, w, h), view.photo);
+      // Diving: toward LIMICON while the night lifts, then through the cave mouth.
+      let cam = view.home ?? homeCamera(mode, w, h);
+      let dark = 0.9;
+      let reach = 0.4;
+      if (diveStart.current !== null) {
+        const ms = now - diveStart.current;
+        const p1 = smooth(Math.min(1, ms / DIVE_MS[0]));
+        const p2 = Math.max(0, Math.min(1, (ms - DIVE_MS[0]) / DIVE_MS[1]));
+        cam = p2 > 0 ? between(view.dive[0], view.dive[1], p2 * p2 * p2) : between(cam, view.dive[0], p1);
+        dark = 0.9 - 0.35 * p1 - 0.55 * p2;
+        reach = 0.4 + 0.3 * p1;
+        if (flash.current) flash.current.style.opacity = String(p2);
+      }
+      const fr = frameOf(w, h, cam, view.photo);
       frameRef.current = fr;
       const box = el.getBoundingClientRect();
       // Until the visitor moves, the light wanders the dock on its own.
@@ -188,11 +217,11 @@ export function DockScene({ section }: { section: DockSection }) {
         // The night: darker away from the visitor's light, which is twice Mockup 2's size.
         const px = light.x - box.left;
         const py = light.y - box.top;
-        const radius = Math.min(w, h) * 0.4;
+        const radius = Math.min(w, h) * reach;
         const g = c.createRadialGradient(px, py, 0, px, py, radius);
         g.addColorStop(0, "rgba(1,3,8,0)");
-        g.addColorStop(0.4, "rgba(1,3,8,0.27)");
-        g.addColorStop(1, "rgba(1,3,8,0.9)");
+        g.addColorStop(0.4, `rgba(1,3,8,${dark * 0.3})`);
+        g.addColorStop(1, `rgba(1,3,8,${dark})`);
         c.fillStyle = g;
         c.fillRect(0, 0, w, h);
         const pulse = 0.85 + 0.15 * Math.sin(t * 1.3);
@@ -321,6 +350,28 @@ export function DockScene({ section }: { section: DockSection }) {
     return () => removeEventListener("pointermove", onMove);
   }, []);
 
+  // Dives in, then opens registration in the tunnel, which carries on from the water's flash.
+  const dive = useCallback(() => {
+    if (diveStart.current !== null) return;
+    setOpen(null);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void navigate(REGISTER, { state: { dived: true } });
+      return;
+    }
+    diveStart.current = performance.now();
+    setDiving(true);
+    document.documentElement.classList.add("lc-diving");
+    setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS[0] + DIVE_MS[1]);
+  }, [navigate]);
+
+  useEffect(() => {
+    addEventListener(DIVE_EVENT, dive);
+    return () => {
+      removeEventListener(DIVE_EVENT, dive);
+      document.documentElement.classList.remove("lc-diving");
+    };
+  }, [dive]);
+
   const openBottle = async (i: number) => {
     const fr = frameRef.current;
     const box = wrap.current?.getBoundingClientRect();
@@ -337,9 +388,19 @@ export function DockScene({ section }: { section: DockSection }) {
   };
 
   return (
-    <section ref={wrap} aria-label="Welcome to Limicon" data-starlight className="lc-dock">
+    <section ref={wrap} aria-label="Welcome to Limicon" data-starlight className={`lc-dock ${diving ? "lc-dock-diving" : ""}`}>
       <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
-      <Link ref={limi} to={REGISTER} className="lc-on lc-limi" aria-label="Dive in to register">
+      <Link
+        ref={limi}
+        to={REGISTER}
+        className="lc-on lc-limi"
+        aria-label="Dive in to register"
+        onClick={(e) => {
+          if (!plainClick(e)) return;
+          e.preventDefault();
+          dive();
+        }}
+      >
         <span className="lc-q" aria-hidden>Dive in to register</span>
       </Link>
       {section.bottles.map((bottle, i) => (
@@ -378,8 +439,10 @@ export function DockScene({ section }: { section: DockSection }) {
             setOpen(null);
             void openBottle(i);
           }}
+          onDive={dive}
         />
       )}
+      <div ref={flash} aria-hidden className="lc-tunnel-flash lc-dive-flash" />
     </section>
   );
 }
@@ -403,12 +466,13 @@ function paperReady(): Promise<void> {
 }
 
 /** A bottle's message on a sheet of paper, held out over a dark veil. */
-function BottleMessage({ index, bottles, read, onClose, onNext }: {
+function BottleMessage({ index, bottles, read, onClose, onNext, onDive }: {
   index: number;
   bottles: { title: string; message: string }[];
   read: number[];
   onClose: () => void;
   onNext: (index: number) => void;
+  onDive: () => void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
   const bottle = bottles[index]!;
@@ -438,7 +502,17 @@ function BottleMessage({ index, bottles, read, onClose, onNext }: {
             {next >= 0 && (
               <button type="button" className="lc-btn lc-btn-ghost" onClick={() => onNext(next)}>Next bottle</button>
             )}
-            <Link to={REGISTER} className="lc-btn lc-btn-gold">Dive in</Link>
+            <Link
+              to={REGISTER}
+              className="lc-btn lc-btn-gold"
+              onClick={(e) => {
+                if (!plainClick(e)) return;
+                e.preventDefault();
+                onDive();
+              }}
+            >
+              Dive in
+            </Link>
           </div>
         </div>
       </div>

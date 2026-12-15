@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
 
+import { DIVE_EVENT } from "~/components/dock-scene";
 import { MembersMessage } from "~/components/members-message";
 import { SiteFooter } from "~/components/site-footer";
 import { servicesContext } from "~/context";
@@ -22,8 +23,9 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
   const { signedIn, membership, menuPages, policies } = loaderData;
   // Pages on the dock at night (lib/site-pages.ts → pageLook, and the FAQ) have a white menu
   // over the photo; a page that is only the full-screen dock has no footer, so it never scrolls.
+  // Registration, in the tunnel under the dock, has the same menu and no footer.
   const look = useMatches()
-    .map((m) => m.loaderData as { look?: "dock" | "night" | null; dockOnly?: boolean } | undefined)
+    .map((m) => m.loaderData as { look?: "dock" | "night" | "tunnel" | null; dockOnly?: boolean } | undefined)
     .find((d) => d?.look);
   const night = !!look;
   const nav = night ? "lc-navlink" : "font-medium";
@@ -40,7 +42,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
     return () => removeEventListener("keydown", close);
   }, [menuOpen]);
   return (
-    <div className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly ? "lc-dock-only" : ""}`}>
+    <div className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}>
       <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
           aria-label="Main"
@@ -55,8 +57,17 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
               "Limicon"
             )}
           </Link>
-          {night && membership.status !== "member" && (
-            <Link to="/tickets" className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm lg:order-1">
+          {night && look?.look !== "tunnel" && membership.status !== "member" && (
+            <Link
+              to="/tickets"
+              className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm lg:order-1"
+              // On the dock, Register dives in from there.
+              onClick={(e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !document.querySelector(".lc-dock")) return;
+                e.preventDefault();
+                dispatchEvent(new Event(DIVE_EVENT));
+              }}
+            >
               Register
             </Link>
           )}

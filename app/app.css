@@ -425,3 +425,71 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
   .lc-head nav { white-space: nowrap; }
   .lc-head nav > * { flex-shrink: 0; }
 }
+
+/*
+ * The dive and the tunnel (components/dock-scene.tsx, components/tunnel-scene.tsx). Diving hides
+ * the dock's sign, bottles and menu; the water's sea-green flash carries over into the tunnel.
+ */
+.lc-dock-diving .lc-on, .lc-dock-diving .lc-sign, .lc-dock-diving .lc-hint { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+.lc-diving .lc-head { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+.lc-tunnel-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0; }
+.lc-dive-flash { background: rgb(200, 245, 245); }
+.lc-tunnel-canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; }
+.lc-tunnel { position: relative; min-height: 100vh; min-height: 100dvh; color: #eceaf6; font-family: var(--lc-body); padding: calc(72px + 2vh) max(16px, 3vw) 110px; }
+@media (max-width: 620px) { .lc-tunnel { padding-top: 66px; } }
+
+/* The step's form, on dark glass at the left; the light at the tunnel's end shows to its right. */
+.lc-reg { position: relative; z-index: 1; width: min(46vw, 600px); padding: 28px 30px; border-radius: 26px 30px 24px 32px; background: linear-gradient(160deg, rgba(10, 26, 44, 0.78), rgba(6, 16, 30, 0.7)); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); border: 1px solid rgba(190, 230, 255, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 60px rgba(0, 6, 16, 0.45); transition: opacity 0.8s, transform 0.8s; line-height: 1.55; }
+.lc-reg-wide { width: min(60vw, 860px); }
+@media (max-width: 900px) { .lc-reg, .lc-reg-wide { width: 100%; padding: 22px 18px; } }
+.lc-reg-out { opacity: 0; transform: translateY(10px); pointer-events: none; }
+.lc-reg h1 { font-family: var(--lc-display); font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.2; color: #ffe2a6; font-weight: 400; }
+.lc-reg h2 { color: #ffe2a6; }
+.lc-reg a { color: #ffe2a6; }
+/* The app's forms, made for light pages, turned for the glass: clear boxes, light words, gold buttons. */
+.lc-reg :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) { background-color: rgba(255, 255, 255, 0.08); color: #fff; border-color: rgba(190, 225, 255, 0.4); }
+.lc-reg :is(input, textarea)::placeholder { color: rgba(220, 235, 245, 0.55); }
+.lc-reg select option { color: #10202a; }
+.lc-reg :is(input, select, textarea):focus { outline: 2px solid rgba(255, 215, 140, 0.8); outline-offset: 1px; }
+.lc-reg :is(input[type="checkbox"], input[type="radio"]) { accent-color: #ffc35c; }
+.lc-reg [class*="bg-white"], .lc-reg [class*="bg-gray-"], .lc-reg [class*="bg-brand-f"], .lc-reg [class*="bg-brand-e"], .lc-reg [class*="bg-[#"] { background-color: rgba(255, 255, 255, 0.06); }
+.lc-reg [class*="border-brand-"], .lc-reg [class*="border-gray-"] { border-color: rgba(190, 225, 255, 0.3); }
+.lc-reg [class*="text-brand-"], .lc-reg [class*="text-gray-"], .lc-reg [class*="text-warm-"] { color: inherit; }
+.lc-reg [class*="text-[#B3261E]"] { color: #ffb4ab; }
+.lc-reg [class*="border-[#B3261E]"] { border-color: #ff8a7e; }
+.lc-reg [class*="border-[#C9A227]"] { border-color: rgba(255, 210, 122, 0.7); }
+.lc-reg [class*="border-[#4C8C5A]"] { border-color: rgba(150, 220, 170, 0.7); }
+.lc-reg label:has(input:checked) { border-color: rgba(255, 215, 140, 0.85); background-color: rgba(255, 215, 140, 0.12); --tw-ring-color: rgba(255, 215, 140, 0.6); }
+.lc-reg .bg-brand-1f5f68 { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 999px; padding-inline: 1.3em; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.35); }
+.lc-reg a.bg-brand-1f5f68 { display: inline-block; }
+
+/* The steps: pearls along the bottom, gold once done, bright where you are. */
+.lc-reg-path { position: fixed; left: 50%; bottom: max(14px, 2.5vh); transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px); transition: opacity 0.8s; }
+.lc-pearls ol { display: flex; gap: clamp(8px, 2.4vw, 26px); align-items: flex-end; padding: 8px 18px; border-radius: 30px; background: rgba(2, 8, 16, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.lc-pearls li, .lc-pearls a { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.78rem; color: #c9d8e8; text-decoration: none; }
+.lc-pearls a:hover span { text-decoration: underline; }
+.lc-pearls i { display: block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5b6f84, #1e2a38); box-shadow: 0 0 0 1px rgba(160, 200, 240, 0.25); transition: all 0.8s; }
+.lc-pearls .lc-done i { background: radial-gradient(circle at 35% 30%, #fffbe8, #ffd27a 55%, #c98a35); box-shadow: 0 0 14px rgba(255, 210, 120, 0.9); }
+.lc-pearls .lc-now { color: #fff; font-weight: 600; }
+.lc-pearls .lc-now i { background: radial-gradient(circle at 35% 30%, #fff, #bfe6ff 60%, #5aa6d6); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7), 0 0 18px rgba(170, 220, 255, 0.9); }
+@media (max-width: 560px) { .lc-pearls span:not(.sr-only) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .lc-now span:not(.sr-only) { position: static; width: auto; height: auto; clip: auto; } }
+
+/*
+ * Coming up through the light: the white fades into "Welcome to Limicon" over the knot, on dusk
+ * blue, then the Members area. Lettering glows and shimmers like the mockup's.
+ */
+.lc-hello { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: clamp(28px, 7vh, 72px) 24px clamp(20px, 4vh, 40px); text-align: center; overflow: hidden; background: radial-gradient(ellipse 80% 70% at 50% 60%, #1f3d63 0%, #172a4f 45%, #111a3a 100%); transition: opacity 0.7s; }
+.lc-hello.lc-out { opacity: 0; }
+.lc-hello::after { content: ""; position: absolute; inset: 0; background: rgb(255, 246, 236); animation: lc-white-out 1.1s ease-out forwards; pointer-events: none; }
+@keyframes lc-white-out { to { opacity: 0; } }
+.lc-hello h2 { position: relative; margin: 0; font-family: var(--lc-display); font-weight: 400; font-size: clamp(32px, 6vw, 84px); letter-spacing: 0.14em; line-height: 1.2; background: linear-gradient(100deg, #fff 0%, #c7fff8 22%, #fff 40%, #ffe2bf 58%, #fff 74%, #c7fff8 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(160, 250, 255, 0.7)) drop-shadow(0 0 24px rgba(255, 200, 150, 0.45)); animation: lc-hello 1.2s 0.3s ease-out both, lc-shimmer 5s linear infinite; }
+.lc-hello .lc-knot { flex: 1; min-height: 0; width: 100%; margin-top: clamp(8px, 2vh, 24px); background: url(/images/dock/knot.png) center / contain no-repeat; animation: lc-hello 1.2s 0.3s ease-out both; }
+@keyframes lc-hello { from { opacity: 0; filter: blur(8px); } }
+@keyframes lc-shimmer { to { background-position: -250% 0; } }
+@media (prefers-reduced-motion: reduce) { .lc-hello h2, .lc-hello .lc-knot { animation: none; } }
+.lc-arrival { position: fixed; inset: 0; z-index: 80; }
+/* Anything else pinned over the dock, such as the mailing list box, steps aside for the dive too. */
+.lc-diving .fixed:not(canvas) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+/* The sign-in form's dark button and red errors, turned for the glass like the rest. */
+.lc-reg [class*="bg-gray-900"] { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 999px; font-weight: 600; }
+.lc-reg [class*="text-red-"] { color: #ffb4ab; }

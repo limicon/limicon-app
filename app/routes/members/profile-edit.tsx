@@ -11,6 +11,7 @@ import { servicesContext } from "~/context";
 import { countWords, LIMITS, parseProfileForm, type ProfileErrors } from "~/lib/profile-form";
 import { MAX_LINKS, PLATFORMS, platformById } from "~/lib/profile-links";
 import { getProfileForEdit, saveProfile } from "~/lib/profiles.server";
+import { ARRIVED } from "~/lib/tunnel";
 import { finishProfileStep, getWelcome, isReturning } from "~/lib/welcome.server";
 import type { Route } from "./+types/profile-edit";
 
@@ -45,6 +46,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (form.get("intent") === "skip") {
     if (settingUp && current && (await isReturning(db, userId, settingUp.id, current))) {
       await finishProfileStep(db, userId, settingUp.id);
+      throw redirect(ARRIVED);
     }
     throw redirect("/members");
   }
@@ -64,7 +66,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (before && before !== edit.musicKey) await services.media.delete(before);
   if (settingUp) {
     await finishProfileStep(db, userId, settingUp.id);
-    throw redirect("/members");
+    throw redirect(ARRIVED);
   }
   throw redirect(`/members/people/${userId}`);
 }

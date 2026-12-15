@@ -40,6 +40,18 @@ export function frameOf(w: number, h: number, cam: Camera, photo: { w: number; h
   };
 }
 
+/** Where the camera dives: from the dock toward LIMICON, then down through the cave mouth below it. */
+export const DIVE_CAMERAS = [
+  { ix: 1403, iy: 430, z: 2.6, sx: 0.5, sy: 0.5 },
+  { ix: 1403, iy: 470, z: 5.5, sx: 0.5, sy: 0.5 },
+] as const;
+
+/** A camera part of the way (0 to 1) from one to another. */
+export function between(a: Camera, b: Camera, p: number): Camera {
+  const mix = (x: number, y: number) => x + (y - x) * p;
+  return { ix: mix(a.ix, b.ix), iy: mix(a.iy, b.iy), z: mix(a.z, b.z), sx: mix(a.sx, b.sx), sy: mix(a.sy, b.sy) };
+}
+
 /** A photo point on screen. */
 export function onScreen(frame: Frame, x: number, y: number): [number, number] {
   return [frame.x + x * frame.scale, frame.y + y * frame.scale];
@@ -122,13 +134,14 @@ export type DockView = {
   limicon: { x: number; y: number; w: number; h: number };
   /** LIMICON's letters: painted on the photo, or drawn over it at this size where they aren't. */
   word: { x: number; y: number; size: number; drawn: boolean };
-  /** The cave mouth's glow, below LIMICON. */
+  /** The cave mouth's glow, where the dive plunges in. */
   cave: readonly [number, number];
   moon: readonly [number, number, number];
   /** The moon's path on the water. */
   moonPath: readonly [number, number, number, number];
   /** What else the night lets through: the sign and the dock. */
   lit: readonly LitSpot[];
+  dive: readonly [Camera, Camera];
   /** Where the camera rests, where homeCamera's choice is for the wide photo. */
   home?: Camera;
 };
@@ -150,6 +163,7 @@ export const WIDE_VIEW: DockView = {
     [420, 35, 90, 78, 0.43, "rect"], [420, 619, 90, 136, 0.43, "rect"], // its post
     [0, 755, 1540, 28, 0.65, "rect"], [0, 783, 1670, 159, 0.65, "rect"], // the dock
   ],
+  dive: DIVE_CAMERAS,
 };
 
 /** The tall photo has no sign (the panel is the sign) and no painted LIMICON: it's drawn above the glow. */
@@ -167,6 +181,10 @@ export const TALL_VIEW: DockView = {
   moon: [512, 130, 78],
   moonPath: [532, 860, 40, 280],
   lit: [[0, 1175, 1024, 361, 0.65, "rect"]], // the dock
+  dive: [
+    { ix: 535, iy: 500, z: 2.6, sx: 0.5, sy: 0.5 },
+    { ix: 535, iy: 590, z: 5.5, sx: 0.5, sy: 0.5 },
+  ],
   home: { ix: 512, iy: 768, z: 1, sx: 0.5, sy: 0.5 },
 };
 
