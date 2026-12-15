@@ -12,7 +12,6 @@ import type { Route } from "./+types/content-progress";
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") return data({ error: "Post it." }, { status: 405 });
   const services = context.get(servicesContext);
-  const { isAdmin } = await services.membership();
   const userId = services.viewer!.userId;
   const form = await request.formData();
   const key = String(form.get("key") ?? "");
@@ -22,7 +21,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data({ error: "That isn't a place in a recording." }, { status: 400 });
   }
   const db = services.db();
-  if (!(await contentFileShared(db, key, userId, isAdmin))) return data({ error: "Not found" }, { status: 404 });
+  if (!(await contentFileShared(db, key, userId))) return data({ error: "Not found" }, { status: 404 });
   await saveProgress(db, userId, key, {
     position: duration ? Math.min(position, duration) : position,
     duration,

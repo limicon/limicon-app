@@ -12,7 +12,7 @@ export const CONTENT_QUESTIONS = {
   filesHelp: "Add up to 10 files, one at a time.",
   recording: "If you recorded your session, do you have a link or a file to share?",
   recordingHelp:
-    "If your session's privacy is set to “Session participants only,” only you, your co-hosts and the people who RSVP'd will be able to open the recording.",
+    "If your session's privacy is set to “Session participants only,” only you, your co-hosts and the people who came will be able to open the recording.",
   link: "Link",
   linkLabel: "Link to the recording",
   file: "File",

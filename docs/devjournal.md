@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-14 | Lauren (with Opus 5.5) | Participants-only recordings go to the people who came
+
+Members now join online sessions through the app's Join link, on the session page and in invites, which records them before opening the meeting; hosts tick off anyone it missed. Participants-only recordings open for them, not every RSVP, and not for admins who didn't come. In person, an RSVP still counts. Upcoming invites get the Join link once.
+
 ## 2026-12-14 | Lauren (with Opus 5.5) | The public site opens on the dock at night
 
 The front page is now the mockup's night dock (sign, bottles, star light) and About and the FAQ sit on paper scrolls over the same night, with a white menu; admins edit them in the website builder with two new section kinds, Dock at night and Steps. The old front page is in the Archive.

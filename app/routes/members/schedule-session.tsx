@@ -10,6 +10,7 @@ import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
 import { SeriesBadge, YearRoundBadge } from "~/components/series-badge";
 import { useNow } from "~/components/use-now";
+import { joinPath } from "~/lib/attendance";
 import { canJoinNow } from "~/lib/rsvps";
 import { cancelRsvp, getRsvpSummary, rsvp, type RsvpSummary } from "~/lib/rsvps.server";
 import { getSessionDetails, scheduleVersion, type SessionDetails } from "~/lib/schedule.server";
@@ -40,11 +41,16 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   if (!session) throw data("Session not found", { status: 404 });
   // A finished session links to the form its viewer fills in, unless admins hid that form.
   const feedbackForm = session.viewerHosts ? (hidden.includes("host-feedback") ? null : "host") : hidden.includes("harvest") ? null : "harvest";
-  return { session, version, viewerZone, rsvps, otherDates, feedbackForm, canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date() };
+  // Shown in full, for members who want to copy it into their own calendar or notes.
+  const joinUrl = session.canJoin ? new URL(joinPath(session.id), request.url).toString() : null;
+  return {
+    session, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl,
+    canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date(),
+  };
 }
 
 /**
- * RSVPs or cancels, for the signed-in member (CAL-5). `join` RSVPs and returns the meeting link,
+ * RSVPs or cancels, for the signed-in member (CAL-5). `join` RSVPs and returns the Join link,
  * which only members with a place get.
  */
 export async function action({ request, context, params }: Route.ActionArgs) {
@@ -62,14 +68,14 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   if (form.get("intent") !== "join") return { outcome, invite };
   const { edition } = await services.membership();
   const session = edition && (await getSessionDetails(services.db(), sessionId, edition.id, userId));
-  return { outcome, invite, meetingLink: session?.meetingLink ?? null };
+  return { outcome, invite, joinLink: session?.canJoin ? joinPath(sessionId) : null };
 }
 
 const label = <T extends { value: string; label: string }>(options: readonly T[], value: string) =>
   options.find((option) => option.value === value)?.label ?? value;
 
 export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
-  const { session, version, viewerZone, rsvps, otherDates, feedbackForm, canEdit, year } = loaderData;
+  const { session, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl, canEdit, year } = loaderData;
   const now = useNow(loaderData.now);
   const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
   const finished = new Date(session.endsAt).getTime() <= now;
@@ -152,7 +158,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         {inPerson ? (
           <p className="mt-1">{[session.city, session.venueNote].filter(Boolean).join(" · ") || "Location coming soon."}</p>
         ) : (
-          <HowToJoin key={session.id} session={session} rsvps={rsvps} full={full} now={now} />
+          <HowToJoin key={session.id} session={session} joinUrl={joinUrl} rsvps={rsvps} full={full} now={now} />
         )}
       </section>
 
@@ -211,20 +217,36 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
 }
 
 /**
- * An online session's link, for members going to it and its hosts. Anyone else gets the RSVP
- * button, and the link takes its place once they have a place. From 15 minutes before the start,
- * the button also opens the meeting.
+ * An online session's Join link, for members going to it and its hosts. Anyone else gets the
+ * RSVP button, and the link takes its place once they have a place. From 15 minutes before the
+ * start, the button also opens the meeting.
  */
-function HowToJoin({ session, rsvps, full, now }: { session: SessionDetails; rsvps: RsvpSummary; full: boolean; now: number }) {
+function HowToJoin({ session, joinUrl, rsvps, full, now }: {
+  session: SessionDetails;
+  joinUrl: string | null;
+  rsvps: RsvpSummary;
+  full: boolean;
+  now: number;
+}) {
   const rsvpAndJoin = useRsvpAndJoin(session.id);
 
-  if (session.meetingLink) {
+  if (joinUrl) {
     return (
-      <p className="mt-1 break-all">
-        <a href={session.meetingLink} className="font-semibold underline" target="_blank" rel="noreferrer">
-          {session.meetingLink}
+      <div className="mt-2 grid justify-items-start gap-2">
+        <a
+          href={joinUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+          aria-label={`Join ${session.title}`}
+        >
+          Join the session
         </a>
-      </p>
+        <p className="text-sm break-all">Link: {joinUrl}</p>
+        {session.privacy === "participants" && rsvps.mine !== "hosting" && (
+          <p className="text-sm">The recording is only for people who come. Join through this link, and it will open for you afterward.</p>
+        )}
+      </div>
     );
   }
   if (rsvps.mine === "registered" || rsvps.mine === "hosting") return <p className="mt-1">Link coming soon.</p>;

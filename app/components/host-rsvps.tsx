@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { attendanceOpen } from "~/lib/attendance";
 import { bccMailto, type Attendee } from "~/lib/rsvps";
 
 const button = "rounded border border-brand-15383f px-4 py-2 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3";
@@ -8,12 +9,15 @@ const button = "rounded border border-brand-15383f px-4 py-2 font-semibold disab
 /**
  * A host's Email RSVPs and View RSVPs buttons for one of their sessions. Email RSVPs starts an
  * email in their own email app with everyone going in BCC. Some devices have no email app set up
- * and nothing opens, so it then also offers the addresses to copy.
+ * and nothing opens, so it then also offers the addresses to copy. Once the session is about to
+ * start, View RSVPs also lets them tick off who came (docs/feature-sessions.md → Attendance).
  */
-export function HostRsvps({ sessionId, title }: { sessionId: string; title: string }) {
+export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; title: string; startsAt: Date | string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [attendees, setAttendees] = useState<Attendee[] | null>(null);
   const [viewFailed, setViewFailed] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const [markFailed, setMarkFailed] = useState(false);
   const [emailing, setEmailing] = useState(false);
   const [email, setEmail] = useState<{ message: string; emails: string[] } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -28,6 +32,8 @@ export function HostRsvps({ sessionId, title }: { sessionId: string; title: stri
   async function view() {
     setAttendees(null);
     setViewFailed(false);
+    setMarkFailed(false);
+    setMarking(attendanceOpen({ startsAt }, Date.now()));
     dialog.current?.showModal();
     try {
       setAttendees((await load<{ attendees: Attendee[] }>()).attendees);
@@ -55,8 +61,35 @@ export function HostRsvps({ sessionId, title }: { sessionId: string; title: stri
     }
   }
 
+  /** Ticks someone off as having come, or unticks them, showing the change before it's saved. */
+  async function mark(person: { id: string; name: string }, attended: boolean) {
+    setMarkFailed(false);
+    const before = attendees;
+    setAttendees((list) => {
+      const rest = list ?? [];
+      return rest.some((p) => p.id === person.id)
+        ? rest.map((p) => (p.id === person.id ? { ...p, attended } : p))
+        : [...rest, { id: person.id, name: person.name, status: null, attended, hasProfile: true }];
+    });
+    try {
+      const body = new FormData();
+      body.set("profileId", person.id);
+      body.set("attended", attended ? "1" : "0");
+      const response = await fetch(`/members/schedule/${sessionId}/rsvps`, { method: "POST", body });
+      if (!response.ok) throw new Error(`Attendance: ${response.status}`);
+    } catch {
+      setAttendees(before);
+      setMarkFailed(true);
+    }
+  }
+
   const going = attendees?.filter((person) => person.status === "registered") ?? [];
   const waitlisted = attendees?.filter((person) => person.status === "waitlisted") ?? [];
+  const walkIns = attendees?.filter((person) => person.status === null) ?? [];
+  const came = attendees?.filter((person) => person.attended).length ?? 0;
+  const list = (heading: string, people: Attendee[]) => (
+    <People heading={heading} people={people} onMark={marking ? mark : undefined} title={title} />
+  );
 
   return (
     <>
@@ -97,12 +130,20 @@ export function HostRsvps({ sessionId, title }: { sessionId: string; title: stri
             <p role="alert" className="mt-4">We couldn't get the RSVPs. Please close this and try again.</p>
           ) : attendees === null ? (
             <p role="status" className="mt-4">Loading…</p>
-          ) : attendees.length === 0 ? (
-            <p className="mt-4">No one has RSVPed yet.</p>
           ) : (
             <>
-              <People heading={`Going (${going.length})`} people={going} />
-              {waitlisted.length > 0 && <People heading={`Waitlist (${waitlisted.length})`} people={waitlisted} />}
+              {marking && (
+                <p className="mt-4 text-sm">
+                  Tick who came ({came} so far). People who joined through the app's Join link are ticked already. A recording
+                  for participants only opens for the people ticked.
+                </p>
+              )}
+              {markFailed && <p role="alert" className="mt-2 text-sm font-medium">That didn't save. Please try again.</p>}
+              {attendees.length === 0 && <p className="mt-4">No one has RSVPed yet.</p>}
+              {going.length > 0 && list(`Going (${going.length})`, going)}
+              {waitlisted.length > 0 && list(`Waitlist (${waitlisted.length})`, waitlisted)}
+              {walkIns.length > 0 && list(`Came without an RSVP (${walkIns.length})`, walkIns)}
+              {marking && <AddSomeone sessionId={sessionId} known={attendees} onAdd={(person) => mark(person, true)} />}
             </>
           )}
         </div>
@@ -111,13 +152,28 @@ export function HostRsvps({ sessionId, title }: { sessionId: string; title: stri
   );
 }
 
-function People({ heading, people }: { heading: string; people: Attendee[] }) {
+function People({ heading, people, onMark, title }: {
+  heading: string;
+  people: Attendee[];
+  /** Set once the session is about to start, when hosts can tick off who came. */
+  onMark?: (person: Attendee, attended: boolean) => void;
+  title: string;
+}) {
   return (
     <section className="mt-4">
       <h3 className="font-semibold">{heading}</h3>
       <ul className="mt-2 grid gap-2">
         {people.map((person) => (
-          <li key={person.id}>
+          <li key={person.id} className="flex items-center gap-2">
+            {onMark && (
+              <input
+                type="checkbox"
+                checked={person.attended}
+                onChange={(event) => onMark(person, event.target.checked)}
+                aria-label={`${person.name} came to ${title}`}
+                className="size-4"
+              />
+            )}
             {person.hasProfile ? (
               <Link to={`/members/people/${person.id}`} className="underline">{person.name}</Link>
             ) : (
@@ -126,6 +182,66 @@ function People({ heading, people }: { heading: string; people: Attendee[] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Finds a member who came without an RSVP, such as someone a friend brought or who had the
+ * meeting's address from elsewhere, to tick them off too. Uses the co-host search, which lists
+ * the edition's members.
+ */
+function AddSomeone({ sessionId, known, onAdd }: { sessionId: string; known: Attendee[]; onAdd: (person: { id: string; name: string }) => void }) {
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<{ id: string; name: string; hint: string }[]>([]);
+  const latest = useRef("");
+  const inputId = `add-attendee-${sessionId}`;
+
+  async function search(value: string) {
+    setQuery(value);
+    latest.current = value;
+    if (!value.trim()) return setFound([]);
+    try {
+      const response = await fetch(`/members/host/people?q=${encodeURIComponent(value)}`, { headers: { Accept: "application/json" } });
+      if (!response.ok) return;
+      const { people } = (await response.json()) as { people: { id: string; name: string; hint: string }[] };
+      if (latest.current === value) setFound(people);
+    } catch {
+      // Searching again is the way to retry.
+    }
+  }
+
+  const ticked = new Set(known.filter((person) => person.attended).map((person) => person.id));
+  return (
+    <section className="mt-6">
+      <label htmlFor={inputId} className="font-semibold">Add someone who came</label>
+      <input
+        id={inputId}
+        type="search"
+        value={query}
+        onChange={(event) => void search(event.target.value)}
+        placeholder="Search by name or email"
+        autoComplete="off"
+        className="mt-2 w-full rounded border border-brand-c9dadc px-3 py-2 dark:border-brand-24363b dark:bg-brand-12201f"
+      />
+      {found.length > 0 && (
+        <ul className="mt-2 grid gap-1">
+          {found.map((person) => (
+            <li key={person.id} className="flex items-center justify-between gap-2">
+              <span>
+                {person.name} <span className="text-sm opacity-80">{person.hint}</span>
+              </span>
+              {ticked.has(person.id) ? (
+                <span className="text-sm">✓ Came</span>
+              ) : (
+                <button type="button" className="rounded border border-brand-15383f px-2 py-1 text-sm font-semibold dark:border-brand-8cc7d3" onClick={() => onAdd(person)}>
+                  Add
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

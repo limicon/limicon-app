@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import { saveSessionContent } from "./feedback.server";
-import { contentFileShared, hostsEndedSession, listProgress, listSharedContent, saveProgress } from "./session-content.server";
+import { contentFileShared, hostsEndedSession, listProgress, listSharedContent, recordingWithheld, saveProgress } from "./session-content.server";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -47,7 +47,7 @@ describe("session content", () => {
     });
   });
 
-  test("a participants-only recording reaches only its hosts, registered participants and admins", async () => {
+  test("a participants-only recording reaches only its hosts and the people who came, admins included", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, sessionId, host, guest, member } = await setUp(tx, "participants");
       await saveSessionContent(tx, host, editionId, sessionId, {
@@ -55,17 +55,37 @@ describe("session content", () => {
         recordingLink: null,
         recordingFiles: [{ key: video, name: "Video.mp4", size: 1, role: "video" }],
       });
+      // An RSVP alone isn't coming to an online session.
+      expect(await contentFileShared(tx, video, guest)).toBe(false);
+      await tx`insert into public.session_attendance (session_id, profile_id) values (${sessionId}, ${guest})`;
 
       for (const viewer of [host, guest]) {
-        expect(await listSharedContent(tx, editionId, viewer, false)).toMatchObject([{ sessionId, recordingVisible: true }]);
-        expect(await contentFileShared(tx, video, viewer, false)).toBe(true);
+        expect(await listSharedContent(tx, editionId, viewer)).toMatchObject([{ sessionId, recordingVisible: true }]);
+        expect(await contentFileShared(tx, video, viewer)).toBe(true);
       }
-      expect(await listSharedContent(tx, editionId, member, false)).toMatchObject([{ sessionId, recordingVisible: false }]);
-      expect(await contentFileShared(tx, video, member, false)).toBe(false);
-      expect(await contentFileShared(tx, video, member, true)).toBe(true);
+      expect(await listSharedContent(tx, editionId, member)).toMatchObject([{ sessionId, recordingVisible: false }]);
+      expect(await contentFileShared(tx, video, member)).toBe(false);
+      // Admins aren't an exception: the file route lets them open other files, not this one.
+      expect(await recordingWithheld(tx, video, member)).toBe(true);
+      expect(await recordingWithheld(tx, video, guest)).toBe(false);
+      expect(await recordingWithheld(tx, slides, member)).toBe(false);
       // The session's other files are for every member.
-      expect(await contentFileShared(tx, slides, member, false)).toBe(true);
-      expect(await contentFileShared(tx, "content/3f2a0000-0000-4000-8000-000000000009.pdf", member, false)).toBe(false);
+      expect(await contentFileShared(tx, slides, member)).toBe(true);
+      expect(await contentFileShared(tx, "content/3f2a0000-0000-4000-8000-000000000009.pdf", member)).toBe(false);
+    });
+  });
+
+  test("at an in-person session, where there's no Join link, a registered RSVP counts as coming", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { editionId, sessionId, host, guest, member } = await setUp(tx, "participants");
+      await tx`update public.sessions set session_types = '{in_person}' where id = ${sessionId}`;
+      await saveSessionContent(tx, host, editionId, sessionId, {
+        files: [],
+        recordingLink: null,
+        recordingFiles: [{ key: video, name: "Video.mp4", size: 1, role: "video" }],
+      });
+      expect(await contentFileShared(tx, video, guest)).toBe(true);
+      expect(await contentFileShared(tx, video, member)).toBe(false);
     });
   });
 
@@ -74,11 +94,11 @@ describe("session content", () => {
       const { editionId, sessionId, host } = await setUp(tx, "members");
       const recording = { key: video, name: "Video.mp4", size: 1, role: "video" as const };
       await saveSessionContent(tx, host, editionId, sessionId, { files: [], recordingLink: "https://zoom.us/rec/x", recordingFiles: [recording] });
-      const [first] = await listSharedContent(tx, editionId, host, false);
+      const [first] = await listSharedContent(tx, editionId, host);
       await tx`update public.session_content set recording_files = jsonb_set(recording_files, '{0,addedAt}', '"2001-01-02T00:00:00.000Z"'),
         recording_link_added_at = '2001-01-02T00:00:00Z'`;
       await saveSessionContent(tx, host, editionId, sessionId, { files: [], recordingLink: "https://zoom.us/rec/x", recordingFiles: [recording] });
-      const [again] = await listSharedContent(tx, editionId, host, false);
+      const [again] = await listSharedContent(tx, editionId, host);
       expect(first!.recordingFiles[0]!.addedAt).toEqual(expect.any(String));
       expect(again!.recordingFiles[0]!.addedAt).toBe("2001-01-02T00:00:00.000Z");
       expect(again!.recordingLinkAddedAt).toEqual(new Date("2001-01-02T00:00:00Z"));

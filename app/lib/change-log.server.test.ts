@@ -301,6 +301,22 @@ describe("what members write", () => {
     });
   });
 
+  test("a changed session content form doesn't show its recordings, which may be for participants only", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await person(tx, "Ada");
+      await tx`select set_config('app.actor', ${ada}, true)`;
+      const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2091) returning id`;
+      const [session] = await tx<{ id: string }[]>`
+        insert into public.sessions (edition_id, title, time_zone, privacy) values (${edition!.id}, 'Soil', 'America/Toronto', 'participants') returning id
+      `;
+      await tx`insert into public.session_content (session_id, profile_id, recording_link) values (${session!.id}, ${ada}, 'https://zoom.us/rec/old')`;
+      await tx`update public.session_content set recording_link = 'https://zoom.us/rec/new' where session_id = ${session!.id}`;
+      const line = (await archive(tx, { actor: ada, kind: "session_content" })).find((l) => l.action === "update")!;
+      expect(line.changes).toContainEqual({ field: "recording link", from: "(not shown)", to: "(not shown)" });
+      expect(JSON.stringify(line)).not.toContain("zoom.us");
+    });
+  });
+
   test("changed and removed reactions and canceled RSVPs show when chosen, and not otherwise", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await person(tx, "Ada");

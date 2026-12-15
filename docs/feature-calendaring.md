@@ -12,7 +12,7 @@ What's built. Sessions reach members' calendars through calendars owned by team@
 |---|---|---|
 | **Limicon Schedule** (public) | One event per published session: title, time, hosts, "Online" or the city, and a link to the session page | Anyone with its address. The schedule's "New To Limicon This Year" note links to how to subscribe. |
 | **Liminal Calendar** (public) | One event per published year-round session ([`feature-liminal-calendar.md`](feature-liminal-calendar.md)): dates during Limicon say they're for ticket holders and link to registration; later ones link to the event's page on Liminal Calendar. No meeting link. | Anyone with its address. Only Liminal Calendar's site offers its subscribe link. |
-| **Limicon** (private) | One event per member per session they're going to, with that member as the only guest: the meeting link or venue, and the session page | team@ only. Each member sees just their own invite. team@ can hide this calendar. |
+| **Limicon** (private) | One event per member per session they're going to, with that member as the only guest: the session's Join link or venue, and the session page | team@ only. Each member sees just their own invite. team@ can hide this calendar. |
 
 - **Subscribing.** The schedule's "New To Limicon This Year" note says that each RSVP brings a personal calendar invitation, once invites are set up. Its "click here to subscribe" link, shown once the calendar is, opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. It says "subscribe", never "add": in past years some members added the calendar instead of subscribing, which caused serious problems. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
 - **The public calendar leaves out the meeting link and description.** The app shows descriptions only to members, and the link only to members with a place and the hosts. Its events link to the session page.
@@ -92,14 +92,14 @@ Every way onto a calendar describes a session the same way, so the copies match 
 | `UID` | `session-<session uuid>@limicon.org`. It never changes, and it's the same in feeds, invites and downloads. |
 | `DTSTART`, `DTEND` | In UTC (`20270310T170000Z`). Calendar apps show them in the viewer's zone. Sessions have no recurrence rules, so no event needs `RRULE` or `VTIMEZONE`. |
 | `SUMMARY` | The title. |
-| `LOCATION` | The meeting link for online sessions, which most calendar apps make clickable. City and venue note in person. |
+| `LOCATION` | The session's Join link for online sessions, which most calendar apps make clickable. City and venue note in person. |
 | `URL` | The session page. |
-| `DESCRIPTION` | The meeting link, or "Link coming soon" with the session page; the session page link with "RSVP or cancel here"; then the description. |
+| `DESCRIPTION` | The Join link, or "Link coming soon" with the session page; the session page link with "RSVP or cancel here"; then the description. |
 | `STATUS` | `CONFIRMED`, or `CANCELLED` in a cancellation. |
 | `SEQUENCE` | `sessions.calendar_sequence`. It goes up by one when the time, title, meeting link, location or status changes. Invites need it, and feeds carry it too. |
 | `DTSTAMP`, `LAST-MODIFIED` | `sessions.calendar_updated_at`. |
 
-- Feeds and invites both carry the meeting link. The trade-off is that a leaked feed URL exposes links until the member resets it.
+- Feeds and invites both carry the session's Join link, never the meeting's own address, so the app can record who came ([`feature-sessions.md`](feature-sessions.md#attendance)). A leaked feed URL shows Join links, which open only for members with a place.
 - Neither carries alarms (`VALARM`). The app's own reminder (NOT-2) and each member's calendar defaults cover reminders.
 - **Serializing.** RFC 5545 needs `\`, `;`, `,` and newlines escaped in text, lines folded at 75 octets without splitting a UTF-8 character, and CRLF line endings. Hand-written serializers usually break on one of these. Use a small pure function or a library that runs in Workers, and unit-test it with emoji titles, commas and semicolons, and long descriptions.
 
@@ -193,7 +193,7 @@ Each session page offers members (CAL-8):
 - **Outlook:** `https://outlook.live.com/calendar/0/deeplink/compose?path=/calendar/action/compose&rru=addevent&subject=…&startdt=…&enddt=…&body=…&location=…`, and the same path on `outlook.office.com` for work accounts.
 - **Download** (Apple and others): `/sessions/<id>.ics`, one event with the session's usual `UID`.
 
-These are copies, so changes never reach them. The page says so and points to the feeds and invites. The meeting link is in them for members only, as on the page.
+These are copies, so changes never reach them. The page says so and points to the feeds and invites. The Join link is in them for members only, as on the page.
 
 ## Data
 

@@ -27,7 +27,7 @@ export function meta({}: Route.MetaArgs) {
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition, isAdmin } = await services.membership();
+  const { edition } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
   const { zone } = await getViewerZone(db, userId, request.headers.get("Cookie"));
@@ -47,7 +47,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           sessionType: filters.sessionType,
           keyword: null,
         }),
-        listSharedContent(db, edition.id, userId, isAdmin),
+        listSharedContent(db, edition.id, userId),
       ])
     : [[], []];
   const sessions = ended.filter((session) => matchesSearch(session, filters.keyword));

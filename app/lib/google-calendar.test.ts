@@ -61,11 +61,13 @@ describe("publicEvent", () => {
 });
 
 describe("inviteEvent", () => {
-  test("invites one member, with the meeting link, hiding guests", () => {
+  test("invites one member, with the app's Join link in place of the meeting's address, hiding guests", () => {
     const event = inviteEvent(session(), APP, guest);
+    const join = `${APP}/members/schedule/${SESSION_ID}/join`;
     expect(event.attendees).toEqual([{ email: "m@example.org", responseStatus: "accepted" }]);
-    expect(event.location).toBe("https://zoom.example/j/1");
-    expect(event.description).toContain("Join: https://zoom.example/j/1");
+    expect(event.location).toBe(join);
+    expect(event.description).toContain(`Join: ${join}`);
+    expect(JSON.stringify(event)).not.toContain("zoom.example");
     expect(event.description).toContain("cancel your RSVP");
     expect(event.guestsCanSeeOtherGuests).toBe(false);
   });

@@ -11,7 +11,7 @@ Hosts and co-hosts get this form the same way they get Session Host Feedback (`d
 The questions:
 
 1. **Files.** Articles, notes, slideshow presentations or other files: up to 10, added one at a time. Each uploads as soon as it's chosen.
-2. **Recording.** "If you recorded your session, do you have a link or a file to share?" Its hint says that on a session set to "Session participants only", only the hosts and the people who RSVP'd can open the recording, and on such a session it adds that this one is. Hosts share as usual; the app keeps the recording to those people (below). Ticking **Link** opens a box for the address (https:// is added if it's left off). Ticking **File** opens up to 5 uploads. Each recording file has a picker for what it is (Video, Audio, Transcript or Something else), guessed from its name: `.mp4` is Video, `.m4a` Audio, `.vtt` Transcript.
+2. **Recording.** "If you recorded your session, do you have a link or a file to share?" Its hint says that on a session set to "Session participants only", only the hosts and the people who came can open the recording, and on such a session it adds that this one is. Hosts share as usual; the app keeps the recording to those people (below). Ticking **Link** opens a box for the address (https:// is added if it's left off). Ticking **File** opens up to 5 uploads. Each recording file has a picker for what it is (Video, Audio, Transcript or Something else), guessed from its name: `.mp4` is Video, `.m4a` Audio, `.vtt` Transcript.
 
 Every question is optional. Admins reword the questions, hide either one, and add questions and sections in **Admin → Forms → Submit your session content**, with View, Edit and Share like the other forms (`docs/feature-admin-console.md`).
 
@@ -55,9 +55,9 @@ Code: `app/routes/members/content.tsx`, `gatherContent` in `app/lib/session-cont
 ## Who sees what
 
 - Every member sees every session's files.
-- A recording from a session set to **Session participants only** opens only for the session's hosts and co-hosts, the members registered for it, and admins. Everyone else still sees its buttons, and its place in the playlist, each with a lock; choosing one opens a pop-up saying the session's privacy setting is "Session participants only". The page is never sent the recording's file key or link, and the file route checks the same rule, so neither the page's code nor a guessed address opens it.
+- A recording from a session set to **Session participants only** opens only for the session's hosts and co-hosts and the people who came. Admins aren't an exception: the privacy setting holds for them too. Online, coming means joining through the app's Join link or being ticked off by a host; in person, where there's no link, a registered RSVP counts too ([`feature-sessions.md`](feature-sessions.md#attendance)). Sessions that started before the Join link existed count their registered RSVPs. Everyone else still sees its buttons, and its place in the playlist, each with a lock; choosing one opens a pop-up saying the session's privacy setting is "Session participants only". The page is never sent the recording's file key or link, and the file route checks the same rule, so neither the page's code nor a guessed address opens it.
 - A place can't be gained after the fact: RSVPs close when a session ends (`rsvp` in `app/lib/rsvps.server.ts`), and a cancellation after it ends moves nobody up from the waitlist (`cancelRsvp`). Someone who RSVPs while the session is still on counts as a participant.
-- Files in a draft, or taken off a form, open only for their uploader and admins.
+- Files in a draft, or taken off a form, open only for their uploader and admins, except a participants-only recording an admin didn't come to (`recordingWithheld`). The Archive shows that a content form's recording link or files changed, never what they were.
 
 ## Not built yet
 

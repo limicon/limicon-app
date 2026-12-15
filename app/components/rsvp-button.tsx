@@ -5,7 +5,7 @@ import { ConfirmButton } from "~/components/confirm-button";
 
 type Status = "registered" | "waitlisted" | "hosting" | null;
 
-type RsvpResult = { outcome?: string; invite?: boolean; meetingLink?: string | null };
+type RsvpResult = { outcome?: string; invite?: boolean; joinLink?: string | null };
 
 /** One fetcher per session, so every RSVP control on a page shows the same progress and result. */
 const useRsvpFetcher = (sessionId: string) => useFetcher<RsvpResult>({ key: `rsvp-${sessionId}` });
@@ -89,8 +89,8 @@ export function RsvpButton({
 /**
  * RSVPs and opens the meeting in a new tab, in one click, for a session about to start. Browsers
  * only allow a new tab during the click itself, so it opens at once and goes to the meeting when
- * the RSVP is saved; where new tabs are blocked, this page goes there instead. The meeting link
- * comes back only with a saved RSVP. Keep the component using this on the page after the RSVP:
+ * the RSVP is saved; where new tabs are blocked, this page goes there instead. The Join link
+ * comes back only with a saved RSVP, and records the member as they go through it. Keep the component using this on the page after the RSVP:
  * leaving closes a tab that's still waiting.
  */
 export function useRsvpAndJoin(sessionId: string) {
@@ -101,7 +101,8 @@ export function useRsvpAndJoin(sessionId: string) {
     const current = waiting.current;
     if (!current || !fetcher.data || fetcher.data === current.before) return;
     waiting.current = null;
-    const link = fetcher.data.meetingLink;
+    // In full: the waiting tab's blank page has no address of its own to resolve a path against.
+    const link = fetcher.data.joinLink && new URL(fetcher.data.joinLink, window.location.href).href;
     if (!link) current.tab?.close();
     else if (current.tab) current.tab.location.replace(link);
     else window.location.assign(link);

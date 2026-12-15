@@ -1,8 +1,11 @@
-/** Someone who RSVPed to a session, as its hosts see them. */
+/** Someone who RSVPed to a session or came to it, as its hosts see them. */
 export type Attendee = {
   id: string;
   name: string;
-  status: "registered" | "waitlisted";
+  /** Their RSVP; null when they came without one. */
+  status: "registered" | "waitlisted" | null;
+  /** Whether they joined through the Join link or a host ticked them off. */
+  attended: boolean;
   /** Whether their profile page opens: not for deactivated accounts or people without a ticket now. */
   hasProfile: boolean;
 };

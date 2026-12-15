@@ -69,8 +69,8 @@ export async function rsvp(sql: Db, args: { sessionId: string; userId: string })
 /**
  * Cancels a member's RSVP. When that frees a place before the session ends, the earliest
  * waitlisted RSVP becomes registered, in the same locked transaction. Nobody is moved up once it
- * has ended: a registered RSVP is what opens a "Session participants only" recording
- * (docs/feature-content.md), so it can't be gained after the fact.
+ * has ended: at an in-person session, a registered RSVP is what opens a "Session participants
+ * only" recording (docs/feature-content.md), so it can't be gained after the fact.
  */
 export async function cancelRsvp(sql: Db, args: { sessionId: string; userId: string }) {
   const { sessionId, userId } = args;
@@ -135,19 +135,19 @@ async function isHost(sql: Db, sessionId: string, userId: string): Promise<boole
 }
 
 /**
- * Everyone who RSVPed to a session, earliest first, for its hosts and co-hosts; null for anyone
- * else. Never includes emails.
+ * Everyone who RSVPed to a session, earliest first, then anyone who came without an RSVP, for
+ * its hosts and co-hosts; null for anyone else. Never includes emails.
  */
 export async function listAttendees(sql: Db, args: { sessionId: string; userId: string }): Promise<Attendee[] | null> {
   const { sessionId, userId } = args;
   if (!(await isHost(sql, sessionId, userId))) return null;
   return sql<Attendee[]>`
     select p.id, coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'A Limicon member') as name,
-           r.status, (${sql.unsafe(isCurrentMember("p"))}) as "hasProfile"
-    from public.session_rsvps r
-    join public.profiles p on p.id = r.profile_id
-    where r.session_id = ${sessionId}
-    order by r.created_at, name
+           r.status, a.profile_id is not null as attended, (${sql.unsafe(isCurrentMember("p"))}) as "hasProfile"
+    from (select * from public.session_rsvps where session_id = ${sessionId}) r
+    full join (select * from public.session_attendance where session_id = ${sessionId}) a on a.profile_id = r.profile_id
+    join public.profiles p on p.id = coalesce(r.profile_id, a.profile_id)
+    order by r.created_at nulls last, a.joined_at, name
   `;
 }
 

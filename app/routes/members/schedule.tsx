@@ -304,7 +304,7 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
         </div>
         {hosting ? (
           <div className="relative z-10 mt-2 flex flex-wrap gap-2 sm:mt-0 sm:flex-col sm:text-center">
-            <HostRsvps sessionId={session.id} title={session.title} />
+            <HostRsvps sessionId={session.id} title={session.title} startsAt={session.startsAt} />
             <EditSession session={session} now={now} />
           </div>
         ) : canRsvp && (

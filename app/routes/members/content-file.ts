@@ -1,12 +1,13 @@
 import { servicesContext } from "~/context";
 import { contentType } from "~/lib/session-content";
-import { contentFileShared } from "~/lib/session-content.server";
+import { contentFileShared, recordingWithheld } from "~/lib/session-content.server";
 import type { Route } from "./+types/content-file";
 
 /**
  * Serves a file from Submit your session content to members (the Members layout lets only them
  * in): one a submitted form shares with them, or one they uploaded themselves, and any to an
- * admin. Anyone else gets "Not found", so a key alone reveals nothing. Answers byte ranges, so
+ * admin except a "Session participants only" recording they didn't come to. Anyone else gets
+ * "Not found", so a key alone reveals nothing. Answers byte ranges, so
  * long recordings can be skipped through.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
@@ -19,7 +20,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const head = await services.media.head(key);
   if (!head) return new Response("Not found", { status: 404 });
-  const allowed = isAdmin || head.customMetadata?.uploadedBy === userId || (await contentFileShared(services.db(), key, userId, isAdmin));
+  const db = services.db();
+  const allowed =
+    head.customMetadata?.uploadedBy === userId ||
+    (await contentFileShared(db, key, userId)) ||
+    (isAdmin && !(await recordingWithheld(db, key, userId)));
   if (!allowed) return new Response("Not found", { status: 404 });
 
   const wantsRange = request.headers.has("Range");

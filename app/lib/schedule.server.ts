@@ -52,8 +52,11 @@ export type ScheduledSession = {
 export type SessionDetails = ScheduledSession & {
   intention: string | null;
   experience: string[];
-  /** Only for members going to it or hosting it; null for anyone else. */
-  meetingLink: string | null;
+  /**
+   * Whether the viewer gets its Join link: it has a meeting link, and they're going to it or host
+   * it. The meeting's own address never reaches the page; the Join link records who came.
+   */
+  canJoin: boolean;
   /** Whether the host has added a meeting link, for members who can't see it yet. */
   hasMeetingLink: boolean;
   venueNote: string | null;
@@ -136,8 +139,9 @@ export async function listScheduledSessions(
 }
 
 /**
- * A published session in the edition, for its page; null if there's no such session. Its meeting
- * link is left out unless the viewer is going to it or hosts it.
+ * A published session in the edition, for its page; null if there's no such session. The
+ * meeting link stays on the server: the page gets the Join link instead, for members going to it
+ * and its hosts.
  */
 export async function getSessionDetails(
   sql: Db,
@@ -158,7 +162,7 @@ export async function getSessionDetails(
              where h.session_id = s.id
            ), '{}') as hosts,
            s.description, s.description_doc as "descriptionDoc", s.intention, s.experience,
-           case when hosting.profile_id is not null or mine.status = 'registered' then s.meeting_link end as "meetingLink",
+           s.meeting_link is not null and (hosting.profile_id is not null or mine.status is not distinct from 'registered') as "canJoin",
            s.meeting_link is not null as "hasMeetingLink",
            s.venue_note as "venueNote", s.max_participants as "maxParticipants", s.privacy,
            exists (

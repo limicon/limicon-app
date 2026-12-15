@@ -3,6 +3,7 @@
  * calendar (docs/feature-calendaring.md → Google Calendar). Pure functions, shared by the sync
  * and the schedule page.
  */
+import { joinUrl } from "~/lib/attendance";
 
 /** A session as the calendar sync reads it. */
 export type CalendarSession = {
@@ -116,18 +117,18 @@ export function liminalEvent(session: CalendarSession, appUrl: string, liminalUr
 }
 
 /**
- * A member's own invite to a session, with the meeting link. One event per member, so no member
- * sees another's address and adding one member emails no one else.
+ * A member's own invite to a session, with its Join link. One event per member, so no member
+ * sees another's address and adding one member emails no one else. The Join link goes through
+ * the app, which records who came, so the meeting's own address isn't in it.
  */
 export function inviteEvent(session: CalendarSession, appUrl: string, guest: CalendarGuest): GoogleEvent {
   const url = sessionPageUrl(appUrl, session.id);
-  const where = inPerson(session)
-    ? [session.venueNote, session.city].filter(Boolean).join(", ") || null
-    : session.meetingLink;
+  const join = session.meetingLink ? joinUrl(appUrl, session.id) : null;
+  const where = inPerson(session) ? [session.venueNote, session.city].filter(Boolean).join(", ") || null : join;
   const lines = [
     inPerson(session)
       ? where ? `Where: ${where}` : "The venue isn't up yet. It will be on the session page."
-      : session.meetingLink ? `Join: ${session.meetingLink}` : "The meeting link isn't up yet. It will be on the session page.",
+      : join ? `Join: ${join}` : "The meeting link isn't up yet. It will be on the session page.",
     guest.hosting ? `Session page: ${url}` : `Session page, to see details or cancel your RSVP: ${url}`,
     guest.hosting
       ? "You're hosting this session. This invite updates when the session changes."

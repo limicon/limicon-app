@@ -19,14 +19,20 @@ export async function hostsEndedSession(sql: Db, userId: string, editionId: numb
 
 /**
  * Whether a recording can be seen by the viewer. A session submitted as "Session participants
- * only" shares it only with its hosts and the members registered for it, and admins. `s` is the
- * session row.
+ * only" shares it only with its hosts and the people who came. Admins aren't an exception: the
+ * privacy setting holds for them too. Online, coming means joining through the app's Join link
+ * or being ticked off by a host. In person there's no link, so a registered RSVP counts too. `s`
+ * is the session row.
  */
-function recordingVisible(sql: Db, viewerId: string, isAdmin: boolean) {
+function recordingVisible(sql: Db, viewerId: string) {
   return sql`(
-    s.privacy <> 'participants' or ${isAdmin}
+    s.privacy <> 'participants'
     or exists (select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewerId})
-    or exists (select 1 from public.session_rsvps r where r.session_id = s.id and r.profile_id = ${viewerId} and r.status = 'registered')
+    or exists (select 1 from public.session_attendance a where a.session_id = s.id and a.profile_id = ${viewerId})
+    or (
+      'in_person' = any (s.session_types)
+      and exists (select 1 from public.session_rsvps r where r.session_id = s.id and r.profile_id = ${viewerId} and r.status = 'registered')
+    )
   )`;
 }
 
@@ -43,10 +49,10 @@ export type SharedContent = {
 };
 
 /** Every host's submitted content for the edition's published sessions that have ended, earliest submitted first. */
-export async function listSharedContent(sql: Db, editionId: number, viewerId: string, isAdmin: boolean): Promise<SharedContent[]> {
+export async function listSharedContent(sql: Db, editionId: number, viewerId: string): Promise<SharedContent[]> {
   return await sql<SharedContent[]>`
     select c.session_id as "sessionId", c.files, c.recording_link as "recordingLink", c.recording_files as "recordingFiles",
-      ${recordingVisible(sql, viewerId, isAdmin)} as "recordingVisible", c.submitted_at as "submittedAt",
+      ${recordingVisible(sql, viewerId)} as "recordingVisible", c.submitted_at as "submittedAt",
       c.recording_link_added_at as "recordingLinkAddedAt"
     from public.session_content c join public.sessions s on s.id = c.session_id
     where s.edition_id = ${editionId} and s.published and s.ends_at <= now()
@@ -58,7 +64,7 @@ export async function listSharedContent(sql: Db, editionId: number, viewerId: st
  * Whether a submitted form shares this file with the viewer. Files in drafts, or removed from a
  * form, are for their uploader and admins only, which the serving route checks itself.
  */
-export async function contentFileShared(sql: Db, key: string, viewerId: string, isAdmin: boolean) {
+export async function contentFileShared(sql: Db, key: string, viewerId: string) {
   const [row] = await sql<{ ok: boolean }[]>`
     select exists (
       select 1 from public.session_content c join public.sessions s on s.id = c.session_id
@@ -66,12 +72,36 @@ export async function contentFileShared(sql: Db, key: string, viewerId: string, 
         exists (select 1 from jsonb_array_elements(c.files) f where f->>'key' = ${key})
         or (
           exists (select 1 from jsonb_array_elements(c.recording_files) f where f->>'key' = ${key})
-          and ${recordingVisible(sql, viewerId, isAdmin)}
+          and ${recordingVisible(sql, viewerId)}
         )
       )
     ) as ok
   `;
   return row?.ok ?? false;
+}
+
+/**
+ * Whether the file is a recording, submitted or in a draft, of a "Session participants only"
+ * session the viewer didn't come to or host. Admins may open other content files, such as drafts'
+ * and removed ones, but not these.
+ */
+export async function recordingWithheld(sql: Db, key: string, viewerId: string) {
+  const [row] = await sql<{ withheld: boolean }[]>`
+    select exists (
+      select 1 from public.sessions s
+      where s.privacy = 'participants' and not ${recordingVisible(sql, viewerId)} and (
+        exists (
+          select 1 from public.session_content c, jsonb_array_elements(c.recording_files) f
+          where c.session_id = s.id and f->>'key' = ${key}
+        )
+        or exists (
+          select 1 from public.feedback_drafts d, jsonb_array_elements(coalesce(d.answers->'recordingFiles', '[]')) f
+          where d.kind = 'content' and d.session_id = s.id and f->>'key' = ${key}
+        )
+      )
+    ) as withheld
+  `;
+  return row?.withheld ?? false;
 }
 
 /** How far a member got in a recording. */

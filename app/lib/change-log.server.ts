@@ -37,6 +37,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   incident_reports: { one: "incident report", many: "incident reports", label: (r) => text(r.reporter_name) && `from ${text(r.reporter_name)}` },
   profiles: { one: "account", many: "accounts", label: (r, p) => person(r.id, p) },
   session_rsvps: { one: "RSVP", many: "RSVPs", label: (r, p) => person(r.profile_id, p) },
+  session_attendance: { one: "attendance mark", many: "attendance marks", label: (r, p) => person(r.profile_id, p) },
   community_posts: { one: "Community post", many: "Community posts", label: (r, p) => person(r.author_id, p) },
   community_comments: { one: "Community comment", many: "Community comments", label: (r, p) => person(r.author_id, p) },
   community_post_likes: {
@@ -79,11 +80,11 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
  */
 const DEPENDENT = new Set([
   "session_rsvps", "host_feedback", "session_harvests", "session_content", "registration_answers", "update_post_likes", "update_comment_likes", "community_post_likes",
-  "community_comment_likes", "session_hosts",
+  "community_comment_likes", "session_hosts", "session_attendance",
 ]);
 
 /** Frequent, small changes, shown only when the page is filtered to them. */
-const QUIET = new Set(["session_rsvps", "update_post_likes", "update_comment_likes", "community_post_likes", "community_comment_likes"]);
+const QUIET = new Set(["session_rsvps", "session_attendance", "update_post_likes", "update_comment_likes", "community_post_likes", "community_comment_likes"]);
 
 /** Tables a save replaces wholesale, so their deletes aren't items to restore one by one. */
 const REPLACED = new Set(["registration_fields", "edition_links"]);
@@ -112,6 +113,7 @@ const PARENTS: Record<string, { table: string; key: string; column: string }> = 
   update_comment_likes: { table: "update_comments", key: "comment_id", column: "body" },
   session_hosts: { table: "sessions", key: "session_id", column: "title" },
   session_rsvps: { table: "sessions", key: "session_id", column: "title" },
+  session_attendance: { table: "sessions", key: "session_id", column: "title" },
   host_feedback: { table: "sessions", key: "session_id", column: "title" },
   session_harvests: { table: "sessions", key: "session_id", column: "title" },
 };
@@ -119,6 +121,12 @@ const PARENTS: Record<string, { table: string; key: string; column: string }> = 
 /** Filter choices for the kind of item, in menu order. */
 export const ARCHIVE_KINDS = Object.entries(KINDS)
   .map(([table, kind]) => ({ value: table, label: kind.many[0]!.toUpperCase() + kind.many.slice(1) }));
+
+/**
+ * Fields whose values the Archive leaves out of an update. A recording may be for its session's
+ * participants only, which admins aren't an exception to.
+ */
+const WITHHELD = new Set(["session_content.recording_link", "session_content.recording_files"]);
 
 const NOISY = new Set(["updated_at", "updated_by", "edited_at", "mentions", "body_doc", "schedule_layout", "time_zone"]);
 
@@ -402,6 +410,7 @@ export async function listArchive(sql: Db, f: ArchiveFilters, viewer: string): P
               .filter((k) => !NOISY.has(k) && JSON.stringify(first.oldRow?.[k]) !== JSON.stringify(first.newRow?.[k]))
               .map((k) => {
                 const full = WRITING.has(table) || table === "profiles";
+                if (WITHHELD.has(`${table}.${k}`)) return { field: fieldName(k), from: "(not shown)", to: "(not shown)" };
                 return { field: fieldName(k), from: show(first.oldRow?.[k], full), to: show(first.newRow?.[k], full) };
               })
           : [];

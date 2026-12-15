@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createAccount, giveTicket, newEmail, publishSession, rsvpTo, setName, signIn } from "./support";
+import { createAccount, giveTicket, newEmail, publishSession, rsvpTo, setName, signIn, withDb } from "./support";
 
 // A member in London, looking at sessions a Toronto host entered.
 test.use({ timezoneId: "Europe/London" });
@@ -55,12 +55,12 @@ test("members browse, search and open sessions in their own time zone, and see n
   // Filters stay open while applied, and say how many.
   await expect(filters).toContainText("(2 applied)");
 
-  // A session's page shows the link, and the host's own time beside the viewer's.
+  // A session's page shows its Join link, and the host's own time beside the viewer's.
   await page.goto(`/members/schedule/${id}`);
   await expect(page.getByRole("heading", { level: 1, name: `Thresholds ${run}` })).toBeVisible();
   await expect(page.getByText(/Wednesday, March 17.*4:00.*5:30\sPM GMT/)).toBeVisible();
   await expect(page.getByText(/Host's time: .*12:00.*1:30\sPM EDT/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "https://zoom.us/j/123" })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Join Thresholds ${run}` })).toHaveAttribute("href", new RegExp(`/members/schedule/${id}/join$`));
   // Sessions default to recordings shared with this edition's members.
   await expect(page.getByText(/^Recorded, shared with Limicon \d{4} members$/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Edit this session" })).toBeVisible();
@@ -240,43 +240,51 @@ test("members switch between the list, 3 Day and Monthly views, and move through
   await expect(page.getByText("No sessions this month.")).toBeVisible();
 });
 
-test("the meeting link appears only after RSVPing, and RSVP and Join opens it near the start", async ({ page, context, request }) => {
+test("the Join link appears only after RSVPing, records who joins, and RSVP and Join opens it near the start", async ({ page, context, request }) => {
   const run = crypto.randomUUID().slice(0, 8);
   const email = newEmail();
   const host = newEmail();
   await createAccount(host);
   await signIn(page, request, email);
   await giveTicket(email);
-  await context.route("https://meet.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>In the meeting</h1>" }));
   const link = (name: string) => `https://meet.example/${name}-${run}`;
   const session = (title: string, startsAt: string, name: string) =>
     publishSession({ hostEmail: host, title, startsAt, minutes: 60, timeZone: "UTC", meetingLink: link(name) });
 
-  // Well before the start: RSVP, and the link takes the button's place.
+  // Well before the start: RSVP, and the Join link takes the button's place. The meeting's own
+  // address never reaches the page.
   const later = await session(`Later ${run}`, "2027-03-17T16:00:00Z", "later");
   const response = await page.goto(`/members/schedule/${later}`);
   expect(await response!.text()).not.toContain("meet.example");
   const howToJoin = page.getByRole("region", { name: "How to join" });
   await expect(page.getByRole("button", { name: /RSVP/ })).toHaveCount(1);
   await howToJoin.getByRole("button", { name: `RSVP for Later ${run}` }).click();
-  await expect(howToJoin.getByRole("link", { name: link("later") })).toBeVisible();
+  await expect(howToJoin.getByRole("link", { name: `Join Later ${run}` })).toBeVisible();
   await expect(howToJoin.getByRole("button")).toHaveCount(0);
+  expect(await page.content()).not.toContain("meet.example");
 
-  // Cancelling takes the link away again.
+  // Cancelling takes the link away again, and the Join link then goes to the session's page.
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: `Cancel your RSVP to Later ${run}` }).click();
   await expect(howToJoin.getByRole("button", { name: `RSVP for Later ${run}` })).toBeVisible();
-  await expect(page.getByText(link("later"))).toHaveCount(0);
+  await expect(howToJoin.getByRole("link", { name: `Join Later ${run}` })).toHaveCount(0);
+  await page.goto(`/members/schedule/${later}/join`);
+  await expect(page).toHaveURL(new RegExp(`/members/schedule/${later}$`));
 
-  // Within 15 minutes of the start: one click RSVPs and opens the meeting.
+  // Within 15 minutes of the start: one click RSVPs and opens the meeting, through the Join link.
+  // Playwright can't stand in for a page reached by a redirect, so this waits for the request.
   const soon = await session(`Soon ${run}`, new Date(Date.now() + 10 * 60_000).toISOString(), "soon");
   await page.goto(`/members/schedule/${soon}`);
-  const opened = page.waitForEvent("popup");
+  const toMeeting = context.waitForEvent("request", (sent) => sent.url() === link("soon"));
   await howToJoin.getByRole("button", { name: `RSVP and Join Soon ${run}` }).click();
-  const meeting = await opened;
-  await expect(meeting).toHaveURL(link("soon"));
-  await expect(meeting.getByRole("heading", { name: "In the meeting" })).toBeVisible();
-  await expect(howToJoin.getByRole("link", { name: link("soon") })).toBeVisible();
+  expect((await toMeeting).redirectedFrom()?.url()).toMatch(new RegExp(`/members/schedule/${soon}/join$`));
+  await expect(howToJoin.getByRole("link", { name: `Join Soon ${run}` })).toBeVisible();
+  // Joining while it's on counts as coming.
+  const came = await withDb((sql) => sql`
+    select 1 from public.session_attendance a join auth.users u on u.id = a.profile_id
+    where a.session_id = ${soon} and u.email = ${email}
+  `);
+  expect(came).toHaveLength(1);
   await expect(page.getByText("Going", { exact: true }).last()).toBeVisible();
 });
 

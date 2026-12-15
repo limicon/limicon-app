@@ -138,22 +138,24 @@ describe("getSessionDetails", () => {
     });
   });
 
-  test("gives the meeting link only to members going to the session and its hosts", async () => {
+  test("offers the Join link only to members going to the session and its hosts, never the meeting's address", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, host, coHost, ids } = await setUp(tx);
+      expect(await getSessionDetails(tx, ids.later, editionId, host)).toMatchObject({ canJoin: false, hasMeetingLink: false });
       await tx`update public.sessions set meeting_link = 'https://zoom.us/j/1' where id = ${ids.later}`;
-      const link = async (viewer: string) => {
+      const canJoin = async (viewer: string) => {
         const session = await getSessionDetails(tx, ids.later, editionId, viewer);
         expect(session?.hasMeetingLink).toBe(true);
-        return session?.meetingLink;
+        expect(JSON.stringify(session)).not.toContain("zoom.us");
+        return session?.canJoin;
       };
 
-      expect(await link(host)).toBe("https://zoom.us/j/1");
-      expect(await link(coHost)).toBeNull();
+      expect(await canJoin(host)).toBe(true);
+      expect(await canJoin(coHost)).toBe(false);
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${ids.later}, ${coHost}, 'waitlisted')`;
-      expect(await link(coHost)).toBeNull();
+      expect(await canJoin(coHost)).toBe(false);
       await tx`update public.session_rsvps set status = 'registered' where session_id = ${ids.later}`;
-      expect(await link(coHost)).toBe("https://zoom.us/j/1");
+      expect(await canJoin(coHost)).toBe(true);
     });
   });
 

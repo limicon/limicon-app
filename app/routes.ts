@@ -19,6 +19,8 @@ export default [
 
   // The Members area: a site of its own, open only to ticket holders and admins.
   ...prefix("members", [
+    // A session's Join link, outside the layout so signing in comes back to it.
+    route("schedule/:sessionId/join", "routes/members/schedule-join.ts"),
     layout("routes/members/layout.tsx", [
       index("routes/members/home.tsx"),
       route("updates", "routes/members/updates.tsx"),
