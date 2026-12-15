@@ -2,6 +2,7 @@ import { data } from "react-router";
 
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
+import { BUILD_ID } from "~/lib/build-id";
 import { chatVersion, countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications, listNotifications, markNotificationsRead, markNotificationsSeen } from "~/lib/community.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
@@ -32,7 +33,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     return json({ version: await chatVersion(db, userId, chat) });
   }
   const [notifications, messages] = await Promise.all([countUnseenNotifications(db, userId), countUnreadMessages(db, userId)]);
-  return json({ notifications, messages });
+  // The live build too, so open Members pages learn of a deploy without asking /version.
+  return json({ notifications, messages, build: BUILD_ID });
 }
 
 /** Marks the member's notifications seen (`seen`, up to an id) or read (`read` for one, `read-all` up to an id). */
