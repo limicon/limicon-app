@@ -42,7 +42,8 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
             Still have a question? Email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
           </p>
         </PaperScroll>
-        <p className="mt-8 flex justify-center">
+        {/* As far below the paper as the About page's Register: its section's padding plus the paper's. */}
+        <p className="mt-[calc(var(--rh,56px)+40px)] flex justify-center">
           <Link to="/tickets" className="lc-btn lc-btn-gold min-w-44">Register</Link>
         </p>
       </div>
