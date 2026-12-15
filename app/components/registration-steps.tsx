@@ -3,6 +3,7 @@ import { Form, Link, useNavigation } from "react-router";
 
 import { formatDollars } from "~/lib/admin-forms";
 import { describeDiscount, discountedPrice, normalizeCode, type Discount } from "~/lib/discount-codes";
+import { PAYMENT_ACCOUNT_NAME, ticketLabel } from "~/lib/tickets";
 
 export type Tier = { id: number; name: string; priceCents: number };
 
@@ -146,7 +147,7 @@ export function Payment({
         <>
           <div className="mt-4 flex max-w-md items-center justify-between gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b">
             <span>
-              <span className="block font-medium">{tier.name} ticket</span>
+              <span className="block font-medium">{ticketLabel(tier.name)}</span>
               <Link to="/tickets?step=contact#ticket" className="text-sm underline">Change your ticket</Link>
             </span>
             <span className="text-right text-lg font-semibold tabular-nums">
@@ -198,7 +199,12 @@ export function Payment({
                 <button type="submit" name="intent" value="checkout" disabled={busy} className={primary}>
                   {total === 0 ? (going ? "Finishing…" : "Complete registration") : going ? "Opening checkout…" : "Continue to payment"}
                 </button>
-                {total > 0 && <p className="mt-2 text-sm opacity-80">You'll pay on Stripe's secure page, then come back here.</p>}
+                {total > 0 && (
+                  <p className="mt-2 max-w-md text-sm opacity-80">
+                    You'll pay on Stripe's secure page, then come back here. Limicon takes payments through{" "}
+                    {PAYMENT_ACCOUNT_NAME}'s Stripe account, so you'll see that name on Stripe's page and your receipt.
+                  </p>
+                )}
               </div>
             </Form>
           )}

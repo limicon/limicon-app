@@ -106,7 +106,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 | Database, sign-in, file storage, realtime | Supabase, in the `us-east-1` (North Virginia) region |
 | Database access | Server code connects through Cloudflare Hyperdrive, which reaches Supabase through its session pooler, with an ordinary Postgres driver, and checks permissions itself on every read and write. The browser never queries the database. Row-level security is enabled on every table with no policies, so nothing else can read the tables. |
 | Hosting | Cloudflare Workers, with the placement hint `aws:us-east-1` so the app runs next to the database |
-| Payments | Limicon's existing Stripe account, Stripe Checkout in USD. The statement descriptor stays "Transdisciplinary Lead East York". |
+| Payments | Stripe Checkout in USD, through the Stripe account of Transdisciplinary Leadership Review, a business that takes payments for Limicon rather than Limicon having its own. Buyers see that name on Stripe's page and receipt. The statement descriptor stays "Transdisciplinary Lead East York". |
 | Email | Postmark, for both transactional and marketing email, in separate message streams. Sent from team@limicon.org on the limicon.org domain, which Limicon controls |
 | AI | The Claude API (Anthropic), called from server code, for matching members to a search on All members |
 | App install | PWA |

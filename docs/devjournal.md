@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-14 | Lauren (with Opus 5.5) | Tickets are paid through Transdisciplinary Leadership Review's Stripe account
+
+By the team's choice Limicon has no Stripe account of its own, so the payment step and thank-you page tell buyers that name will show on Stripe's page and receipt. Ticket holders who open the tickets page are told they already have one; a payment made anyway asks them to email for a refund.
+
 ## 2026-12-14 | Lauren (with Opus 5.5) | Participants-only recordings go to the people who came
 
 Members now join online sessions through the app's Join link, on the session page and in invites, which records them before opening the meeting; hosts tick off anyone it missed. Participants-only recordings open for them, not every RSVP, and not for admins who didn't come. In person, an RSVP still counts. Upcoming invites get the Join link once.

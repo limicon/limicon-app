@@ -2,7 +2,7 @@
 
 How people register, from their email to the welcome tour, and buy a ticket (REG-1 to REG-7). Comp tickets and the console's view of orders are in [`feature-admin-console.md`](feature-admin-console.md).
 
-Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Email links reach any address through Postmark since 2026-12-08. No payment has run against Stripe yet, in test mode or live: the tests stand in for it. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
+Status: checkout has been live since 2026-11-28 with sales closed, waiting for Stripe keys. The registration flow has been live since 2026-12-01, comp ticket holders included, and hasn't been tried signed in on the hosted app. Email links reach any address through Postmark since 2026-12-08. A test-mode payment went through end to end on a local copy on 2026-12-14; the hosted app has no Stripe keys yet, and coupons, the webhook and restarting checkout haven't run against Stripe. Fix the [known gaps](#known-gaps) before using live keys. Expiry dates, tier restrictions and single-person coupon codes (REG-5), refunds (REG-8) and editing the text above the tiers in the console (REG-4) aren't built.
 
 ## Registration flow
 
@@ -34,20 +34,22 @@ How it keeps people's place:
 - **Limited codes.** A use is a paid order; a refund frees it. An unfinished checkout holds a use for 35 minutes, and its Stripe page closes after 31 (`discount-codes.server.ts`). A payment method that takes days to clear, or a payment the app hears about after the hold ends, can still take a code past its limit.
 - Starting checkout again first closes the earlier Stripe page, so it can't be paid at an old price or with a dropped code (`closeEarlierCheckout`). If that page was already paid, its order completes instead. If it can't be closed, no new checkout starts.
 - With nothing to pay, from a free tier or a coupon, the order completes as paid without Stripe.
+- Someone who already holds a ticket never sees the payment step: the tickets page says they already have one, with nothing more to buy, and links to the Members area.
+- **Whose Stripe account.** Limicon takes payments through Transdisciplinary Leadership Review's Stripe account, by the team's choice, so that name shows on Stripe's page and receipt. The payment step and the thank-you page say so (`PAYMENT_ACCOUNT_NAME` in `app/lib/tickets.ts`); the ticket picker and the FAQ name the card statement's "Transdisciplinary Lead East York".
 - Stripe emails the receipt. Our own confirmation email (REG-7) waits on Postmark.
 - Until `STRIPE_SECRET_KEY` is set, the page says ticket sales aren't open yet. Until `STRIPE_WEBHOOK_SECRET` is set, the webhook answers 503 and payments complete only when members return to the site.
 
 ## Known gaps
 
 - **A second payment isn't recorded.** Closing the earlier page prevents the usual way to pay twice. If a second payment still arrives for an order, it's ignored (`already`), with no record of the extra charge to refund.
-- **A payment by someone who already holds a ticket is easy to miss.** Their order stays pending, so the Overview lists it as an incomplete purchase although Stripe took the money, and the Users page shows only the ticket they hold. A webhook also logs a warning; the return page doesn't.
+- **A payment by someone who already holds a ticket is easy for admins to miss.** It can happen only when they get a ticket another way, such as a comp, while paying at Stripe. Their order stays pending, so the Overview lists it as an incomplete purchase although Stripe took the money, and the Users page shows only the ticket they hold. The webhook and the return page log a warning, and the return page asks the buyer to email the team for a refund.
 - **Closing registration doesn't stop a session already open** at Stripe from being paid.
 
 ## Setting up Stripe
 
 Use test mode first: test keys start `sk_test_`, and test cards such as 4242 4242 4242 4242 pay without charging anyone.
 
-1. In Limicon's Stripe dashboard, turn on **Test mode**, open **Developers → API keys**, and copy the **Secret key**.
+1. In Transdisciplinary Leadership Review's Stripe dashboard, turn on **Test mode** (or open its **Sandbox**) and copy the **Secret key** from **API keys**. Newer dashboards hide **Developers**: type "API keys" in the dashboard's search bar, or open `dashboard.stripe.com/test/apikeys`.
 2. For local development, put it in `.dev.vars` as `STRIPE_SECRET_KEY`. To get webhooks locally, run `stripe listen --forward-to localhost:5173/stripe/webhook` and put the `whsec_` secret it prints in `.dev.vars` as `STRIPE_WEBHOOK_SECRET`.
 3. For the hosted app: `npx wrangler secret put STRIPE_SECRET_KEY`. Then in **Developers → Webhooks**, add an endpoint at `https://<app address>/stripe/webhook` for the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, reveal its signing secret, and `npx wrangler secret put STRIPE_WEBHOOK_SECRET`.
 4. Going live repeats step 3 with live-mode keys and a live-mode endpoint.

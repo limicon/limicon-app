@@ -33,6 +33,7 @@ import {
 import { startSignIn } from "~/lib/sign-in.server";
 import { finishCompQuestions } from "~/lib/welcome.server";
 import { createCheckoutSession, retrieveCheckoutSession } from "~/lib/stripe.server";
+import { PAYMENT_ACCOUNT_NAME } from "~/lib/tickets";
 import type { Route } from "./+types/tickets";
 
 export function meta({}: Route.MetaArgs) {
@@ -68,7 +69,12 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const sessionId = query.get("session");
   if (sessionId && services.settings.stripeSecretKey && services.viewer) {
     const session = await retrieveCheckoutSession(services.settings.stripeSecretKey, sessionId).catch(() => null);
-    if (session) await completeCheckout(services.db(), session);
+    const result = session ? await completeCheckout(services.db(), session) : null;
+    if (result === "has-ticket") {
+      // They got a ticket another way while paying: say so, rather than thank them for buying.
+      console.warn("Paid order for someone who already holds a ticket", sessionId);
+      throw redirect("/tickets?paid=again");
+    }
     throw redirect(session?.status === "complete" ? "/tickets?paid=1" : "/tickets");
   }
   const state = await registrationState(context);
@@ -245,17 +251,15 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
   const { state, form, paid } = loaderData;
   const name = "year" in state && state.year ? `Limicon ${state.year}` : "Limicon";
 
-  if (state.stage === "registered" && paid) return <ThankYou name={name} free={paid === "free"} />;
+  if (state.stage === "registered" && paid && paid !== "again") return <ThankYou name={name} free={paid === "free"} />;
 
   if (state.stage !== "form" || !form) {
     const sentTo = actionData && "sentTo" in actionData ? actionData.sentTo : null;
     return (
       <main className="mx-auto max-w-md p-4 pt-16">
-        <h1 className="text-2xl font-semibold">{sentTo ? "Check Your Email" : `Register for ${name}`}</h1>
+        <h1 className="text-2xl font-semibold">{sentTo ? "Check Your Email" : state.stage === "registered" ? "You're Registered" : `Register for ${name}`}</h1>
         {state.stage === "registered" ? (
-          <p className="mt-4">
-            You're registered. <Link to="/members" className="underline">Go to the Members area</Link>.
-          </p>
+          <AlreadyRegistered name={name} paidAgain={paid === "again"} />
         ) : state.stage === "signed-out" ? (
           <>
             <RegistrationProgressBar current="email" reached="email" />
@@ -389,6 +393,30 @@ function AnswersForm({
   );
 }
 
+/**
+ * For someone who already holds a ticket: there's nothing more to buy, so the page never offers
+ * to pay. `paidAgain` is for the rare payment made anyway, such as a comp ticket given while they
+ * were paying at Stripe; that order stays pending, and they ask the team for a refund.
+ */
+function AlreadyRegistered({ name, paidAgain }: { name: string; paidAgain: boolean }) {
+  return (
+    <div role="status" className="mt-6 grid gap-3 rounded border border-[#4C8C5A] bg-[#EAF5EC] p-4 dark:bg-[#17301C]">
+      <p className="font-semibold">You already have a ticket for {name}.</p>
+      {paidAgain ? (
+        <p>
+          You were just charged for a second one, which you don't need. Email{" "}
+          <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a> and we'll refund it.
+        </p>
+      ) : (
+        <p>There's nothing more to buy. Everything is in the Members area.</p>
+      )}
+      <p>
+        <Link to="/members" className="inline-block rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white">Go to the Members area</Link>
+      </p>
+    </div>
+  );
+}
+
 const THANK_YOU_MS = 5_000;
 
 /**
@@ -407,7 +435,7 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
       <RegistrationProgressBar current="profile" reached="profile" />
       <div role="status" className="mt-6 grid gap-3">
         <p>
-          You're registered for {name}. {free ? "There was nothing to pay." : "Your ticket is paid, and Stripe will email your receipt."}
+          You're registered for {name}. {free ? "There was nothing to pay." : `Your ticket is paid, and Stripe will email your receipt from ${PAYMENT_ACCOUNT_NAME}.`}
         </p>
         <p>Next, set up your profile. We'll take you there in a few seconds.</p>
       </div>
