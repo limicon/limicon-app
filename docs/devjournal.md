@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-15 | Lauren (with Opus 5.5) | Phones get their own dock photo and a Menu button
+
+Phones held upright get a tall dock photo (`TALL_VIEW` in `app/lib/dock.ts`, chosen by `dockView`); a photo's bottles, LIMICON and glow live in its view, so a new photo needs its own. Below 1024 pixels the public menu folds into a Menu button. The footer is white on see-through black in the dock's fonts.
+
 ## 2026-12-15 | Lauren (with Opus 5.5) | Hosting and the Schedule close by themselves when Limicon ends
 
 Once the event's end time in Settings passes, members can't start sessions even with the Host a Session switch on, and Schedule and Host a session are grayed out; the Members home page points to Liminal Calendar for year-round events. Community, Content and chats stay open. Admins keep both. Check `membership().ended`.
