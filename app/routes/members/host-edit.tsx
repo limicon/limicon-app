@@ -5,7 +5,7 @@ import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { saveSessionForm } from "~/lib/session-actions.server";
-import { sessionToFormInput } from "~/lib/session-form";
+import { sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
 import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
@@ -24,7 +24,7 @@ async function editableSession(context: Route.LoaderArgs["context"], sessionId: 
   const { isAdmin, edition } = await services.membership();
   const session = await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin });
   if (!session) throw data("Session not found", { status: 404 });
-  const ended = session.published && session.endsAt !== null && new Date(session.endsAt).getTime() <= Date.now();
+  const ended = sessionHasEnded(session);
   return { services, session, edition, ended };
 }
 

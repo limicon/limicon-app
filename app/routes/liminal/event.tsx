@@ -41,7 +41,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     finished: event.endsAt <= now,
     signedIn: access.signedIn,
     mayRsvp: canRsvpTo(access, event),
-    canEdit,
+    // Once it's over, only Limicon admins can change it.
+    canEdit: canEdit && (event.endsAt > now || access.canEditAny),
     registerUrl: `${services.settings.appUrl}/tickets`,
   };
 }

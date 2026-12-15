@@ -23,7 +23,7 @@ export async function createLiminalEvent(request: Request, services: RequestServ
   const form = await request.formData();
   const db = services.db();
   const input = newLiminalEvent(readSessionForm(form), form.get("inPerson") === "yes");
-  const result = checkSessionForm(input, { publish: true, liminal: true, today: new Date().toISOString().slice(0, 10) });
+  const result = checkSessionForm(input, { publish: true, liminal: true, today: new Date().toISOString().slice(0, 10), now: new Date() });
   if (!result.ok) return data({ input, errors: result.errors }, { status: 400 });
 
   const inactive = await inactiveLiminalPeople(db, result.values.coHostIds);
@@ -66,6 +66,8 @@ export async function saveLiminalEvent(request: Request, services: RequestServic
     liminal: !isLimiconSession(base.sessionTypes),
     eventWindow: { first: null, last: window.lastDay },
     today: new Date().toISOString().slice(0, 10),
+    now: new Date(),
+    savedStart: saved.published ? saved.startsAt : null,
   });
   if (!result.ok) return data({ input, errors: result.errors }, { status: 400 });
 

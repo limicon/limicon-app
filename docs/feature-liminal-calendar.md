@@ -47,7 +47,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 ### Hosting on Liminal Calendar
 
 - **LIM-15** Liminal's edit form covers what hosts change during the year: title, description, date, time, length, time zone, online or in person, meeting link or place, and co-hosts (any active account). Limicon's own fields (session types other than In-Person, recording, the assistant, intention, photo, added questions) aren't on it and stay as saved.
-- **LIM-16** Hosts edit their year-round events on Liminal Calendar, and Limicon's Host a Session still works during Limicon. It's the same session, so either edit shows on both. An edit applies to one date, or with "Also change the later dates" to every later date of the series: each gets the same details, start time, length and time zone, and moves by as many days as the edited date did. A series with no end date copies its latest date forward, so the change carries into later dates, including the next Limicon's.
+- **LIM-16** Hosts edit their year-round events on Liminal Calendar, and Limicon's Host a Session still works during Limicon. It's the same session, so either edit shows on both. Once a date on the calendar has ended, its hosts can't edit it: the event page drops Edit this event, the edit page sends them to the event page, and saving is refused. Limicon admins still can. An edit applies to one date, or with "Also change the later dates" to every later date of the series: each gets the same details, start time, length and time zone, and moves by as many days as the edited date did. A series with no end date copies its latest date forward, so the change carries into later dates, including the next Limicon's.
 
 ### Google Calendar
 

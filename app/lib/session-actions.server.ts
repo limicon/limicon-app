@@ -32,6 +32,7 @@ export async function publishDraft(
   const result = checkSessionForm(input, {
     publish: true,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
+    now: new Date(),
   });
   if (!result.ok) return { ok: false, problems: [...new Set(Object.values(result.errors).filter((e): e is string => Boolean(e)))] };
   const { additions } = await getMemberForm(db, "host-session");
@@ -84,10 +85,16 @@ export async function saveSessionForm(
 
   const publish = intent === "publish";
   const input = readSessionForm(form);
+  // A published session may keep its saved start, which admins may edit after it happens; any
+  // other start must be in the future.
+  const { isAdmin } = await services.membership();
+  const saved = sessionId ? await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin }) : null;
   const result = checkSessionForm(input, {
     publish,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
     today: new Date().toISOString().slice(0, 10),
+    now: new Date(),
+    savedStart: saved?.published ? saved.startsAt : null,
   });
   // Added questions need answers only to publish, like the built-in ones.
   const { additions } = await getMemberForm(services.db(), "host-session");

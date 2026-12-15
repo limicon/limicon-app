@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkSessionForm, nextSeriesDate, readSessionForm, repeatRows, sessionToFormInput, type SessionFormInput } from "./session-form";
+import { checkSessionForm, nextSeriesDate, readSessionForm, repeatRows, sessionHasEnded, sessionToFormInput, type SessionFormInput } from "./session-form";
 
 const complete: SessionFormInput = {
   title: "Thresholds and transitions",
@@ -143,6 +143,35 @@ describe("checkSessionForm", () => {
     expect(checkSessionForm({ ...complete, sessionTypes: ["in_person", "fun"], city: "Toronto" }, { publish: true }).ok).toBe(true);
     expect(checkSessionForm({ ...complete, sessionTypes: ["in_person"], city: "Toronto", recorded: "no" }, { publish: true, liminal: true }).ok).toBe(true);
     expect(checkSessionForm({ ...complete, timeZone: "Nowhere/Else" }, { publish: true }).ok).toBe(false);
+  });
+
+  test("won't publish a session dated in the past, but saves it as a draft", () => {
+    // `complete` starts at noon in Toronto on 2027-03-17, which is 16:00 UTC.
+    const errorsAt = (now: string, publish = true) => {
+      const result = checkSessionForm(complete, { publish, now: new Date(now) });
+      return result.ok ? null : result.errors;
+    };
+    expect(errorsAt("2027-03-17T15:59:00Z")).toBeNull();
+    expect(errorsAt("2027-03-18T12:00:00Z")).toMatchObject({ date: "The date needs to be in the future." });
+    expect(errorsAt("2027-03-17T16:00:00Z")).toMatchObject({ start: "The start time needs to be in the future." });
+    expect(errorsAt("2027-03-18T12:00:00Z", false)).toBeNull();
+    expect(checkSessionForm(complete, { publish: true }).ok).toBe(true);
+  });
+
+  test("a session on the calendar keeps its past date when edited, but can't move to another past date", () => {
+    const now = new Date("2027-03-20T12:00:00Z");
+    const savedStart = new Date("2027-03-17T16:00:00Z");
+    expect(checkSessionForm(complete, { publish: true, now, savedStart }).ok).toBe(true);
+    expect(checkSessionForm({ ...complete, date: "2027-03-16" }, { publish: true, now, savedStart }).ok).toBe(false);
+    expect(checkSessionForm({ ...complete, date: "2027-03-21" }, { publish: true, now, savedStart }).ok).toBe(true);
+  });
+
+  test("a session has ended once it's on the calendar and its end has passed", () => {
+    const now = new Date("2027-03-17T17:00:00Z").getTime();
+    expect(sessionHasEnded({ published: true, endsAt: new Date("2027-03-17T17:00:00Z") }, now)).toBe(true);
+    expect(sessionHasEnded({ published: true, endsAt: "2027-03-17T17:01:00Z" }, now)).toBe(false);
+    expect(sessionHasEnded({ published: false, endsAt: new Date("2027-03-01T00:00:00Z") }, now)).toBe(false);
+    expect(sessionHasEnded({ published: true, endsAt: null }, now)).toBe(false);
   });
 });
 

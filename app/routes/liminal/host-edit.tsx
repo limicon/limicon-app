@@ -1,12 +1,12 @@
-import { data, Link } from "react-router";
+import { data, Link, redirect } from "react-router";
 
 import { EndSeries } from "~/components/end-series";
 import { LiminalEventForm } from "~/components/liminal-event-form";
-import { servicesContext } from "~/context";
+import { servicesContext, type RequestServices } from "~/context";
 import { fullTimeRange } from "~/lib/format-time";
 import { saveLiminalEvent } from "~/lib/liminal-actions.server";
 import { canEditLiminalEvent, requireLiminalAccount } from "~/lib/liminal.server";
-import { isLimiconSession, sessionToFormInput } from "~/lib/session-form";
+import { isLimiconSession, sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
 import { getEditableSession, isOpenSeries, laterSeriesDates, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
@@ -15,16 +15,25 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `Edit ${loaderData?.title ?? "event"} · Liminal Calendar` }];
 }
 
-/** Its hosts and co-hosts edit an event, and Limicon admins any of them (LIM-16). */
+/**
+ * Its hosts and co-hosts edit an event, and Limicon admins any of them (LIM-16). Once an event on
+ * the calendar has ended, only Limicon admins can change it, as on Limicon.
+ */
 async function requireEditor(context: Route.LoaderArgs["context"], request: Request, sessionId: string) {
   const services = context.get(servicesContext);
   const access = await requireLiminalAccount(services, request);
   if (!(await canEditLiminalEvent(services.db(), sessionId, access))) throw data("Event not found", { status: 404 });
-  return services;
+  return { services, ended: !access.canEditAny && (await hasEnded(services, sessionId)) };
+}
+
+async function hasEnded(services: RequestServices, sessionId: string) {
+  const session = await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin: true });
+  return session !== null && sessionHasEnded(session);
 }
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
-  const services = await requireEditor(context, request, params.sessionId);
+  const { services, ended } = await requireEditor(context, request, params.sessionId);
+  if (ended) throw redirect(`/liminal/events/${params.sessionId}`);
   const db = services.db();
   const [session, otherDates, openEnded, later] = await Promise.all([
     getEditableSession(db, params.sessionId, { userId: services.viewer!.userId, isAdmin: true }),
@@ -54,7 +63,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context, params }: Route.ActionArgs) {
-  const services = await requireEditor(context, request, params.sessionId);
+  const { services, ended } = await requireEditor(context, request, params.sessionId);
+  if (ended) throw data("This event has ended, so it can't be changed.", { status: 403 });
   return saveLiminalEvent(request, services, params.sessionId);
 }
 

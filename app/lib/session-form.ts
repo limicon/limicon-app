@@ -217,10 +217,25 @@ const oneOf = <T extends { value: string }>(options: readonly T[], value: string
   options.some((option) => option.value === value);
 
 /**
+ * Whether a session on the calendar is over. Its hosts can't change it then; Limicon's admins can,
+ * from the admin console or on Liminal Calendar.
+ */
+export function sessionHasEnded(session: { published: boolean; endsAt: Date | string | null }, now = Date.now()): boolean {
+  return session.published && session.endsAt !== null && new Date(session.endsAt).getTime() <= now;
+}
+
+/** Why a session can't be published: it would go on the calendar already started. */
+export const PAST_DATE = "The date needs to be in the future.";
+export const PAST_START = "The start time needs to be in the future.";
+
+/**
  * Checks a submitted form. `publish` applies the rules for putting a session on the calendar;
  * a draft needs only a title. `eventWindow` holds the edition's first and last dates
  * ("YYYY-MM-DD"), when they're set. A year-round session's dates may fall after the last day.
  * `today` ("YYYY-MM-DD") is where a series with no end date starts counting its weeks ahead.
+ * `now` makes publishing a session that has already started an error: nobody puts a session
+ * dated in the past on the calendar. `savedStart` is a published session's start as saved, which
+ * may stay, so a session already on the calendar can still be edited without moving its date.
  */
 export function checkSessionForm(
   input: SessionFormInput,
@@ -228,6 +243,8 @@ export function checkSessionForm(
     publish: boolean;
     eventWindow?: { first: string | null; last: string | null };
     today?: string;
+    now?: Date;
+    savedStart?: Date | null;
     /** Liminal Calendar's form (LIM-15): no session types or recording question. */
     liminal?: boolean;
   },
@@ -272,6 +289,10 @@ export function checkSessionForm(
       } else {
         startsAt = instant;
         endsAt = new Date(instant.getTime() + length * 60_000);
+        if (publish && options.now && instant <= options.now && instant.getTime() !== options.savedStart?.getTime()) {
+          if (input.date < instantToZoned(options.now, input.timeZone).date) errors.date = PAST_DATE;
+          else errors.start = PAST_START;
+        }
       }
     }
   }
