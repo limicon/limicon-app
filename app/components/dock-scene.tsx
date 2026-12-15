@@ -188,7 +188,12 @@ export function DockScene({ section }: { section: DockSection }) {
           [1403, 378, 230, 62, 0.95 * pulse], [1405, 468, 190, 120, (0.55 + 0.3 * hv) * pulse], // LIMICON and the cave mouth
           [911, 88, 78, 78, 0.95], [905, 500, 46, 230, 0.35], // the moon and its path on the water
           ...BOTTLE_SPOTS.map((b, i): [number, number, number, number, number] => [b.x, b.y - 6, 62, 70, isRead.includes(i) ? 0.5 : 0.75]),
-          [...SIGN_BOARD, 0.94, "rect"], [420, 35, 90, 78, 0.9, "rect"], [420, 619, 90, 192, 0.9, "rect"], [386, 810, 164, 58, 0.85, "rect"], // the sign and its post
+          // The sign's paper glows most, its wooden frame and post less, a little under the dock.
+          // Overlapping spots add up (the board and paper make 0.8). The dock narrows past x 1540,
+          // and it lights the foot of the post.
+          [...SIGN_BOARD, 0.43, "rect"], [120, 155, 650, 415, 0.37, "rect"], // the sign's wood, then its paper
+          [420, 35, 90, 78, 0.43, "rect"], [420, 619, 90, 136, 0.43, "rect"], // its post
+          [0, 755, 1540, 28, 0.65, "rect"], [0, 783, 1670, 159, 0.65, "rect"], // the dock
         ]);
         c.save();
         c.globalCompositeOperation = "lighter";
