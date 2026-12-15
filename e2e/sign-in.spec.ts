@@ -17,6 +17,11 @@ test("a visitor signs in with an emailed link and lands on registration", async 
   await page.goto("/sign-in");
   await expect(page).toHaveURL("/tickets");
 
+  // The X leaves registration for the home page; the footer elsewhere has Sign out.
+  await page.locator("html[data-hydrated]").waitFor();
+  await page.getByRole("link", { name: "Leave registration and go to the home page" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/about");
   await page.getByRole("contentinfo").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 });

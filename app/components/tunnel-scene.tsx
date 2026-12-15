@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { glow } from "~/components/star-light";
 import { frameOf, onScreen } from "~/lib/dock";
@@ -204,13 +204,71 @@ export function TunnelScene({
 export function TunnelPage({ step, progress, wide = false, children }: { step: TunnelStep; progress?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
   const dived = !!(useLocation().state as { dived?: boolean } | null)?.dived;
   const [shown, setShown] = useState(!dived);
+  const pane = useRef<HTMLDivElement>(null);
+  useKeptAnswers(pane, step);
   return (
     <div className="lc-tunnel">
       <TunnelScene step={step} arrive={dived} onSettled={() => setShown(true)} />
-      <div className={`lc-reg ${wide ? "lc-reg-wide" : ""} ${shown ? "" : "lc-reg-out"}`}>{children}</div>
+      <div ref={pane} className={`lc-reg ${wide ? "lc-reg-wide" : ""} ${shown ? "" : "lc-reg-out"}`}>
+        {/* Steps already saved stay saved; what's typed on this page is kept in the browser. */}
+        <Link to="/" className="lc-x" aria-label="Leave registration and go to the home page" onClick={() => keepAnswers(pane.current, step)}>×</Link>
+        {children}
+      </div>
       {progress && <div className={`lc-reg-path ${shown ? "" : "lc-reg-out"}`}>{progress}</div>}
     </div>
   );
+}
+
+const keptKey = (step: TunnelStep) => `lc-registration:${step}`;
+/** The fields a person types or picks in, by name. Controlled fields, such as the coupon box, are left alone. */
+const keptFields = (form: HTMLFormElement) =>
+  [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input[name], textarea[name], select[name]")].filter(
+    (el) => el.type !== "hidden" && el.type !== "file" && el.type !== "submit" && el.name !== "coupon",
+  );
+
+/** Keeps this page's unsaved answers in the browser when someone leaves registration with the X. */
+function keepAnswers(pane: HTMLElement | null, step: TunnelStep) {
+  const form = pane?.querySelector("form");
+  if (!form) return;
+  const answers: Record<string, string | string[]> = {};
+  for (const el of keptFields(form)) {
+    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
+      if (!el.checked) continue;
+      if (el.type === "radio") answers[el.name] = el.value;
+      else answers[el.name] = [...((answers[el.name] as string[] | undefined) ?? []), el.value];
+    } else answers[el.name] = el.value;
+  }
+  try {
+    localStorage.setItem(keptKey(step), JSON.stringify(answers));
+  } catch {
+    // Private browsing can refuse storage; the saved steps are still kept.
+  }
+}
+
+/** Puts back the answers kept for this step, once, and forgets them when the page is saved. */
+function useKeptAnswers(pane: React.RefObject<HTMLDivElement | null>, step: TunnelStep) {
+  useEffect(() => {
+    const form = pane.current?.querySelector("form");
+    if (!form) return;
+    let kept: Record<string, string | string[]> | null = null;
+    try {
+      kept = JSON.parse(localStorage.getItem(keptKey(step)) ?? "null");
+      localStorage.removeItem(keptKey(step));
+    } catch {
+      return;
+    }
+    if (!kept) return;
+    for (const el of keptFields(form)) {
+      const value = kept[el.name];
+      if (value === undefined) {
+        if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = false;
+        continue;
+      }
+      if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
+        el.checked = Array.isArray(value) ? value.includes(el.value) : value === el.value;
+      } else el.value = String(value);
+    }
+  }, [pane, step]);
 }
 
 const HELLO_MS = 3000;

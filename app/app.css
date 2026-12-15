@@ -290,7 +290,7 @@ body {
 @media (max-aspect-ratio: 3/4) {
   .lc-paper { overflow: hidden; justify-items: start; }
   .lc-sheet { width: min(165vw, 150vh); margin-left: calc(50vw - min(165vw, 150vh) / 2); }
-  .lc-toss { font-size: 4cqw !important; right: 26% !important; }
+  .lc-x-paper { right: 28% !important; top: 14% !important; }
 }
 .lc-words {
   position: absolute; left: 25.5%; top: 23.5%; width: 49%; height: 53%; overflow: auto; color: #3b2a14;
@@ -303,7 +303,6 @@ body {
 .lc-words .lc-btn { font-size: 0.95em; padding: 0.55em 1.1em; min-height: 0; }
 .lc-words .lc-btn-ghost { background: rgba(255, 255, 255, 0.3); border: 1px solid rgba(110, 80, 30, 0.4); color: #3b2a14; }
 .lc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 0.8em; }
-.lc-toss { position: absolute; top: 18%; right: 24%; background: none; border: 0; font-size: 2.2cqw; opacity: 0.6; color: #3b2a14; }
 
 .lc-btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0.7em 1.3em; font-weight: 600; min-height: 44px; text-decoration: none; transition: transform 0.2s, box-shadow 0.3s; }
 .lc-btn:hover { transform: translateY(-1px); }
@@ -493,3 +492,10 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* The sign-in form's dark button and red errors, turned for the glass like the rest. */
 .lc-reg [class*="bg-gray-900"] { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 999px; font-weight: 600; }
 .lc-reg [class*="text-red-"] { color: #ffb4ab; }
+/* The X that closes a bottle's message, or leaves registration for the home page. */
+.lc-x { position: absolute; top: 14px; right: 14px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 30px; line-height: 1; color: #fff4e2; text-decoration: none; background: rgba(2, 8, 16, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); box-shadow: 0 4px 16px rgba(0, 6, 16, 0.4); transition: background 0.2s, transform 0.2s; }
+.lc-x:hover { background: rgba(30, 40, 60, 0.85); transform: scale(1.06); }
+.lc-x:focus-visible { outline: 2px solid rgba(255, 215, 140, 0.9); outline-offset: 2px; }
+.lc-reg > h1 { padding-right: 52px; }
+/* On the paper, the X sits on its top corner, inside the torn edge. */
+.lc-x-paper { position: absolute; top: 16%; right: 22%; }

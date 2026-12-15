@@ -493,7 +493,7 @@ function BottleMessage({ index, bottles, read, onClose, onNext, onDive }: {
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="lc-sheet">
-        <button ref={close} type="button" className="lc-toss" aria-label="Put the message away" onClick={onClose}>×</button>
+        <button ref={close} type="button" className="lc-x lc-x-paper" aria-label="Put the message away" onClick={onClose}>×</button>
         <div className="lc-words">
           <p className="lc-eyebrow">A message in a bottle · {index + 1} of {bottles.length}</p>
           <h2 id="lc-bottle-title">{bottle.title}</h2>
