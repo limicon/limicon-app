@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DOCK_PHOTO, frameOf, homeCamera, onScreen, signMode, signPlace } from "./dock";
+import { DOCK_PHOTO, dockView, frameOf, homeCamera, onScreen, signMode, signPlace, TALL_VIEW, WIDE_VIEW } from "./dock";
 
 describe("frameOf", () => {
   it("covers the screen with the photo, leaving no gap at an edge", () => {
@@ -66,5 +66,33 @@ describe("signPlace", () => {
     if (place.mode !== "tall") return;
     expect(place.width).toBe(355);
     expect(h - place.bottom - place.maxHeight).toBeGreaterThanOrEqual(70);
+  });
+});
+
+describe("dockView", () => {
+  it("gives phones held upright the tall photo, and tablets and wide screens the wide one", () => {
+    expect(dockView(375, 812)).toBe(TALL_VIEW);
+    expect(dockView(430, 932)).toBe(TALL_VIEW);
+    expect(dockView(768, 1024)).toBe(WIDE_VIEW);
+    expect(dockView(1440, 860)).toBe(WIDE_VIEW);
+    expect(dockView(812, 375)).toBe(WIDE_VIEW);
+  });
+
+  it("keeps the tall photo's bottles and LIMICON on a phone, with the sign panel below the bottles", () => {
+    for (const [w, h] of [[375, 812], [430, 932], [360, 640]] as const) {
+      const f = frameOf(w, h, TALL_VIEW.home!, TALL_VIEW.photo);
+      for (const b of TALL_VIEW.bottles) {
+        const [x] = onScreen(f, b.x, b.y);
+        expect(x - (b.w / 2) * f.scale).toBeGreaterThanOrEqual(0);
+        expect(x + (b.w / 2) * f.scale).toBeLessThanOrEqual(w);
+      }
+      const [wordX] = onScreen(f, TALL_VIEW.word.x, TALL_VIEW.word.y);
+      expect(wordX).toBeGreaterThan(w * 0.3);
+      expect(wordX).toBeLessThan(w * 0.7);
+      const foot = onScreen(f, 0, TALL_VIEW.bottlesFoot)[1];
+      const place = signPlace(f, "tall", w, h, foot);
+      if (place.mode !== "tall") throw new Error("expected a tall panel");
+      if (h >= 700) expect(h - place.bottom - place.maxHeight).toBeGreaterThanOrEqual(foot);
+    }
   });
 });

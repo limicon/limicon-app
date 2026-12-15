@@ -326,8 +326,8 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-night::before, .lc-night::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 .lc-night::before { background: url(/images/dock/dock-night.jpg) center / cover no-repeat; }
 .lc-night::before { background-position: center bottom; }
-/* An upright screen sees a slice of the photo: the lake and LIMICON's glow, not the empty sign beside the paper. */
-@media (max-aspect-ratio: 1/1) { .lc-night::before { background-position: 90% bottom; } }
+/* An upright screen gets the tall photo of the lake, which has no empty sign to show beside the paper. */
+@media (max-aspect-ratio: 1/1) { .lc-night::before { background-image: url(/images/dock/dock-night-portrait.jpg); background-position: center; } }
 .lc-night::after { background: rgba(1, 3, 8, 0.45); }
 .lc-night .lc-wide { max-width: 82rem; }
 .lc-pub-title {

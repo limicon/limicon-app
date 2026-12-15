@@ -4,17 +4,17 @@ import { Link } from "react-router";
 import { PlainText } from "~/components/plain-text";
 import { glow, light, sparkle, star4 } from "~/components/star-light";
 import {
-  BOTTLE_SPOTS,
-  DOCK_PHOTO,
+  dockView,
   frameOf,
   homeCamera,
-  LIMICON_SPOT,
   onScreen,
   PAPER,
-  SIGN_BOARD,
   signMode,
   signPlace,
+  WIDE_VIEW,
+  type DockView,
   type Frame,
+  type LitSpot,
 } from "~/lib/dock";
 import type { Section } from "~/lib/site-pages";
 
@@ -45,6 +45,7 @@ export function DockScene({ section }: { section: DockSection }) {
   const ripples = useRef<{ x: number; y: number; t0: number }[]>([]);
   const clock = useRef(0);
   const frameRef = useRef<Frame | null>(null);
+  const viewRef = useRef<DockView>(WIDE_VIEW);
   const limiHover = useRef(0);
   const fitKey = useRef("");
 
@@ -79,10 +80,17 @@ export function DockScene({ section }: { section: DockSection }) {
     const mask = document.createElement("canvas");
     const m = mask.getContext("2d")!;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const photo = new Image();
-    let ready = false;
-    photo.onload = () => (ready = true);
-    photo.src = DOCK_PHOTO.src;
+    // Each view's photo loads when a screen first needs it: a phone turned sideways fetches the wide one.
+    const photos = new Map<string, HTMLImageElement>();
+    const photoOf = (src: string) => {
+      let img = photos.get(src);
+      if (!img) {
+        img = new Image();
+        img.src = src;
+        photos.set(src, img);
+      }
+      return img;
+    };
     const glitter = Array.from({ length: 40 }, () => ({
       x: Math.random(), y: Math.random(), v: 0.004 + Math.random() * 0.012, r: 0.8 + Math.random() * 2.6, ph: Math.random() * Math.PI * 2, sp: 0.8 + Math.random() * 2.6,
     }));
@@ -104,7 +112,7 @@ export function DockScene({ section }: { section: DockSection }) {
     observer.observe(el);
 
     // Lets the photo through a mask: ellipses [x, y, rx, ry, strength], or rectangles with "rect" last.
-    const shine = (fr: Frame, spots: [number, number, number, number, number, ("rect" | undefined)?][]) => {
+    const shine = (fr: Frame, photo: HTMLImageElement, view: DockView, spots: readonly LitSpot[]) => {
       m.setTransform(1, 0, 0, 1, 0, 0);
       m.clearRect(0, 0, mask.width, mask.height);
       m.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -130,7 +138,7 @@ export function DockScene({ section }: { section: DockSection }) {
         m.restore();
       }
       m.globalCompositeOperation = "source-in";
-      m.drawImage(photo, fr.x, fr.y, DOCK_PHOTO.w * fr.scale, DOCK_PHOTO.h * fr.scale);
+      m.drawImage(photo, fr.x, fr.y, view.photo.w * fr.scale, view.photo.h * fr.scale);
       m.globalCompositeOperation = "source-over";
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -153,8 +161,13 @@ export function DockScene({ section }: { section: DockSection }) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = (clock.current += dt);
-      const mode = signMode(w, h);
-      const fr = frameOf(w, h, homeCamera(mode, w, h));
+      const view = dockView(w, h);
+      viewRef.current = view;
+      const photo = photoOf(view.photo.src);
+      const ready = photo.complete && photo.naturalWidth > 0;
+      // The tall photo has no sign of its own, so its sign is always the panel along the bottom.
+      const mode = view.home ? "tall" : signMode(w, h);
+      const fr = frameOf(w, h, view.home ?? homeCamera(mode, w, h), view.photo);
       frameRef.current = fr;
       const box = el.getBoundingClientRect();
       // Until the visitor moves, the light wanders the dock on its own.
@@ -171,7 +184,7 @@ export function DockScene({ section }: { section: DockSection }) {
       c.fillStyle = "#050817";
       c.fillRect(0, 0, w, h);
       if (ready) {
-        c.drawImage(photo, fr.x, fr.y, DOCK_PHOTO.w * fr.scale, DOCK_PHOTO.h * fr.scale);
+        c.drawImage(photo, fr.x, fr.y, view.photo.w * fr.scale, view.photo.h * fr.scale);
         // The night: darker away from the visitor's light, which is twice Mockup 2's size.
         const px = light.x - box.left;
         const py = light.y - box.top;
@@ -184,25 +197,38 @@ export function DockScene({ section }: { section: DockSection }) {
         c.fillRect(0, 0, w, h);
         const pulse = 0.85 + 0.15 * Math.sin(t * 1.3);
         const isRead = readRef.current;
-        shine(fr, [
-          [1403, 378, 230, 62, 0.95 * pulse], [1405, 468, 190, 120, (0.55 + 0.3 * hv) * pulse], // LIMICON and the cave mouth
-          [911, 88, 78, 78, 0.95], [905, 500, 46, 230, 0.35], // the moon and its path on the water
-          ...BOTTLE_SPOTS.map((b, i): [number, number, number, number, number] => [b.x, b.y - 6, 62, 70, isRead.includes(i) ? 0.5 : 0.75]),
-          // The sign's paper glows most, its wooden frame and post less, a little under the dock.
-          // Overlapping spots add up (the board and paper make 0.8). The dock narrows past x 1540,
-          // and it lights the foot of the post.
-          [...SIGN_BOARD, 0.43, "rect"], [120, 155, 650, 415, 0.37, "rect"], // the sign's wood, then its paper
-          [420, 35, 90, 78, 0.43, "rect"], [420, 619, 90, 136, 0.43, "rect"], // its post
-          [0, 755, 1540, 28, 0.65, "rect"], [0, 783, 1670, 159, 0.65, "rect"], // the dock
+        const { word, cave, moon, moonPath } = view;
+        shine(fr, photo, view, [
+          [word.x, word.y, 230, 62, 0.95 * pulse], [cave[0], cave[1] - 10, 190, 120, (0.55 + 0.3 * hv) * pulse], // LIMICON and the cave mouth
+          [moon[0], moon[1], moon[2], moon[2], 0.95], [...moonPath, 0.35], // the moon and its path on the water
+          ...view.bottles.map((b, i): LitSpot => [b.x, b.y - 6, 62, 70, isRead.includes(i) ? 0.5 : 0.75]),
+          ...view.lit,
         ]);
+        // Where the photo has no LIMICON painted on, its letters glow above the cave mouth.
+        if (word.drawn) {
+          const [x, y] = onScreen(fr, word.x, word.y);
+          const size = word.size * fr.scale;
+          c.save();
+          c.font = `${size}px Marcellus, Georgia, serif`;
+          c.letterSpacing = `${size * 0.12}px`;
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.shadowColor = `rgba(40,220,210,${0.9 * pulse})`;
+          c.shadowBlur = size * (0.5 + 0.3 * hv);
+          c.fillStyle = "#c9fffb";
+          c.fillText("LIMICON", x, y);
+          c.shadowBlur = size * 0.15;
+          c.fillText("LIMICON", x, y);
+          c.restore();
+        }
         c.save();
         c.globalCompositeOperation = "lighter";
         {
-          const [x, y] = onScreen(fr, 1403, 378);
+          const [x, y] = onScreen(fr, word.x, word.y);
           glow(c, x, y, 230 * fr.scale, "40,220,210", (0.12 + 0.08 * hv) * pulse);
         }
         {
-          const [x, y] = onScreen(fr, 1405, 478);
+          const [x, y] = onScreen(fr, cave[0], cave[1]);
           const s = fr.scale;
           const b = (0.9 + 0.1 * Math.sin(t * 1.2)) * (1 + 0.25 * hv);
           c.save();
@@ -224,10 +250,10 @@ export function DockScene({ section }: { section: DockSection }) {
           }
         }
         {
-          const [x, y] = onScreen(fr, 911, 88);
+          const [x, y] = onScreen(fr, moon[0], moon[1]);
           glow(c, x, y, 150 * fr.scale, "210,225,255", 0.16);
         }
-        BOTTLE_SPOTS.forEach((b, i) => {
+        view.bottles.forEach((b, i) => {
           const [x, y] = onScreen(fr, b.cork[0], b.cork[1]);
           glow(c, x, y, Math.max(12, 30 * fr.scale), "255,225,160", isRead.includes(i) ? 0.2 : 0.4 + 0.25 * Math.sin(t * 2 + b.x));
         });
@@ -256,14 +282,15 @@ export function DockScene({ section }: { section: DockSection }) {
 
       // What visitors can click, where the photo puts it.
       {
-        const [x, y] = onScreen(fr, LIMICON_SPOT.x, LIMICON_SPOT.y);
-        place(limi.current, x, y, LIMICON_SPOT.w * fr.scale, LIMICON_SPOT.h * fr.scale);
+        const [x, y] = onScreen(fr, view.limicon.x, view.limicon.y);
+        place(limi.current, x, y, view.limicon.w * fr.scale, view.limicon.h * fr.scale);
       }
-      BOTTLE_SPOTS.forEach((b, i) => {
+      view.bottles.forEach((b, i) => {
         const [x, y] = onScreen(fr, b.x, b.y);
         place(bottleEls.current[i] ?? null, x, y, Math.max(44, b.w * fr.scale), Math.max(44, b.h * fr.scale));
       });
-      const sp = signPlace(fr, mode, w, h);
+      // On the tall photo the panel stays below the bottles.
+      const sp = signPlace(fr, mode, w, h, view.home ? onScreen(fr, 0, view.bottlesFoot)[1] + 8 : 0);
       const key = JSON.stringify(sp, (_, v) => (typeof v === "number" ? Math.round(v) : v));
       if (key !== fitKey.current && sign.current) {
         fitKey.current = key;
@@ -297,7 +324,7 @@ export function DockScene({ section }: { section: DockSection }) {
   const openBottle = async (i: number) => {
     const fr = frameRef.current;
     const box = wrap.current?.getBoundingClientRect();
-    const spot = BOTTLE_SPOTS[i]!;
+    const spot = viewRef.current.bottles[i]!;
     if (fr && box) {
       ripples.current.push({ x: spot.x, y: spot.y + 30, t0: clock.current });
       const [cx, cy] = onScreen(fr, spot.cork[0], spot.cork[1]);
