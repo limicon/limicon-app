@@ -242,3 +242,14 @@ test("someone with a comp ticket answers and agrees before the Members area open
   await comeUp(page);
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
 });
+
+test("leaving with the X goes home and keeps what was typed on the page", async ({ page, request }) => {
+  await signIn(page, request, newEmail());
+  await page.locator("html[data-hydrated]").waitFor();
+  await page.getByLabel("City").fill("Hampton");
+  await page.getByRole("link", { name: "Leave registration and go to the home page" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/tickets");
+  await page.locator("html[data-hydrated]").waitFor();
+  await expect(page.getByLabel("City")).toHaveValue("Hampton");
+});

@@ -221,10 +221,14 @@ export function TunnelPage({ step, progress, wide = false, children }: { step: T
 
 const keptKey = (step: TunnelStep) => `lc-registration:${step}`;
 /** The fields a person types or picks in, by name. Controlled fields, such as the coupon box, are left alone. */
-const keptFields = (form: HTMLFormElement) =>
-  [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input[name], textarea[name], select[name]")].filter(
-    (el) => el.type !== "hidden" && el.type !== "file" && el.type !== "submit" && el.name !== "coupon",
-  );
+function keptFields(form: HTMLFormElement) {
+  const fields: (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement)[] = [];
+  for (const el of Array.from(form.elements) as unknown[]) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) continue;
+    if (el.name && el.type !== "hidden" && el.type !== "file" && el.type !== "submit" && el.name !== "coupon") fields.push(el);
+  }
+  return fields;
+}
 
 /** Keeps this page's unsaved answers in the browser when someone leaves registration with the X. */
 function keepAnswers(pane: HTMLElement | null, step: TunnelStep) {
