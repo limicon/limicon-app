@@ -61,6 +61,14 @@ async function comeUp(page: Page) {
   await expect(page).toHaveURL("/members?arrived");
   await expect(page.getByRole("status").filter({ hasText: "Welcome to Limicon" })).toBeVisible({ timeout: 10_000 });
   await expect(page).toHaveURL("/members", { timeout: 10_000 });
+  // Then, the first time, how they'd like to experience the site, saved before the tour opens.
+  const picker = page.getByRole("dialog", { name: "Welcome to Limicon" });
+  await expect(picker.getByRole("slider")).toHaveAttribute("aria-valuetext", "Dreamy");
+  await picker.getByRole("slider").press("ArrowLeft");
+  const chosen = page.waitForResponse((response) => response.url().endsWith("/members/experience"));
+  await picker.getByRole("button", { name: "Use this view" }).click();
+  expect((await chosen).ok()).toBe(true);
+  await expect(picker).toHaveCount(0);
 }
 
 /** The step the progress list marks as the current one. */
@@ -119,31 +127,36 @@ test("someone new registers from email to the welcome tour, and returns to where
   await page.getByLabel("Bio").fill("I write programs for machines that don't exist yet.");
   await page.getByRole("button", { name: "Save and continue" }).click();
 
-  // The tour opens on Home, and picks up where it was left.
+  // Home asks about the tour, which then picks up where it was left.
   await comeUp(page);
+  const ask = page.getByRole("dialog", { name: "Simple it is!" });
+  await ask.getByRole("button", { name: "Take the tour" }).click();
   const tour = page.getByRole("dialog");
   await expect(tour.getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
   const saved = page.waitForResponse((response) => response.url().endsWith("/members/tour"));
   await tour.getByRole("button", { name: "Next" }).click();
-  await expect(tour.getByRole("heading", { name: "Updates" })).toBeVisible();
+  await expect(tour.getByRole("heading", { name: "Your dashboard" })).toBeVisible();
   expect((await saved).ok()).toBe(true);
   await page.reload();
-  await expect(tour.getByRole("heading", { name: "Updates" })).toBeVisible();
+  await expect(tour.getByRole("heading", { name: "Your dashboard" })).toBeVisible();
   while (await tour.getByRole("button", { name: "Next" }).isVisible()) {
     const moved = page.waitForResponse((response) => response.url().endsWith("/members/tour"));
     await tour.getByRole("button", { name: "Next" }).click();
     await moved;
   }
+  // Its end goes on to who's here.
   const ended = page.waitForResponse((response) => response.url().endsWith("/members/tour"));
-  await tour.getByRole("button", { name: "Finish" }).click();
+  await tour.getByRole("button", { name: "See who's here" }).click();
   expect((await ended).ok()).toBe(true);
+  await expect(page).toHaveURL("/members/people");
 
-  // It doesn't open by itself again, but can be taken again.
-  await page.reload();
+  // It doesn't open by itself again, but can be taken again from the profile menu.
+  await page.goto("/members");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(tour).toHaveCount(0);
   await page.locator("html[data-hydrated]").waitFor();
-  await page.getByRole("button", { name: "Take the tour" }).click();
+  await page.getByRole("button", { name: /^Your account/ }).filter({ visible: true }).click();
+  await page.getByRole("link", { name: "Take the tour" }).click();
   await expect(tour.getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
 });
 
@@ -240,7 +253,7 @@ test("someone with a comp ticket answers and agrees before the Members area open
   await expect(page).toHaveURL("/members/profile");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await comeUp(page);
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Simple it is!" })).toBeVisible();
 });
 
 test("leaving with the X goes home and keeps what was typed on the page", async ({ page, request }) => {

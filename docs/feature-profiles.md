@@ -15,7 +15,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
 | `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, whether they're listed under All members, and whether AI may read their profile. **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
 
-The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile and Settings. Names on Community and Updates posts and comments link to their profiles.
+The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile, Settings, Take the tour, Change my experience ([Experience](#experience)), the Incident Report and, last, Sign out. The knot beside the bell (in the drawer on phones) goes to the public website. Names on Community and Updates posts and comments link to their profiles.
 
 ## The profile page
 
@@ -72,6 +72,27 @@ Settings asks "Include me in AI matching and AI search", on by default. Some mem
 ## Privacy choices
 
 Settings holds these choices, besides [AI matching](#ai-matching): "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
+
+## Experience
+
+Each member chooses how the Members area looks: Simple, Dreamy or Immersive. Every experience has the same pages; only the look changes. Simple is a dusk-blue sky warming to a gold dawn, with drifting lights behind an ink-blue glass menu and a parchment glass sheet under each page (`app/components/members-sky.css`). On phones (under 768 pixels wide) the side menu becomes a top bar: ☰ on the left drops down every page, with the Limicon home page last, and the bell, chats and profile sit on the right. Dreamy is the same layout over a photo that follows the member's own day: the glowing knot over the water from sunrise to sunset, the starry knot from sunset to sunrise. The sun is estimated from the browser's clock and time zone, with no location asked (`isDaylight` in `app/lib/experience.ts`). Immersive drops the side menu for a top bar. Members home is a cliff of six glowing doorways (Updates, All members, Host a session, Community, Schedule and Session forms), with the dashboard in a glass panel beside them, or under them on narrow and portrait screens. A doorway with something new since the last visit glows and shows how much; Host a session and Schedule stay dark while they're closed. Going through one zooms toward it. Every other page sits in a place of its own, a full-screen photo with the page on the right, and **← Members home** goes back. **Menu** in the top bar lists every page, as Simple's side menu does, for the pages with no doorway. Which photo goes with which page, and where the doorways sit on the photo at any window size, are in `app/lib/immersive.ts`; the doorways are `app/components/doorways.tsx`.
+
+Members choose on a slider, "How would you like to experience the site?" (`app/components/experience-picker.tsx`). It comes up after "Welcome to Limicon" at the end of registration, before the tour, and on Members home for anyone who left before choosing. The area shows Simple until then. Moving the slider previews each look behind it; **Use this view** saves the choice to `profiles.experience` through `/members/experience`, so it follows the member to every device. Phones (700 pixels wide or less) can't use Immersive, which is too fiddly there: their slider runs from Simple to Dreamy, and a member who chose Immersive sees Dreamy on a phone while the choice stays, so a computer still opens Immersive (`shownExperience`). Change my experience, in the picture menu, brings the slider back, with Cancel to keep the current look. The admin console keeps its own look regardless.
+
+## Dashboard
+
+Members home is the member's own dashboard of widgets, straight on the sky rather than on a page sheet (`app/routes/members/home.tsx`, `app/components/dashboard.tsx`). Under "Welcome to Limicon 2027" a line says what the widgets count from: "New since your last visit, Tuesday evening", or "New this past week" on a first visit.
+
+- **Limicon Updates** is always first, full width, with the newest Updates posts by others side by side. Members can't move or hide it.
+- **Help Shape Limicon** comes next, full width and glowing warm gold, an invitation to share thoughts rather than a to-do list, with "N to share" beside its title, only when the member has a Host Feedback, Session Harvest or session content form still to submit. Each line opens that session's form. Admins hiding a form in Admin → Forms takes it off.
+- The rest are the member's to arrange, in two columns read across (left, right, left, right): Upcoming sessions (published sessions starting in the next 24 hours, marking the ones they're going to), New sessions added, New content, Replies & mentions, New posts and Who joined (the first six, then "and N more" to All members). The default order is that one.
+- **Network map** is always last, marked coming soon.
+
+**Edit dashboard** turns each widget into a dashed title to drag (or move with the arrow keys: left and right one place, up and down two) with a Hide link; hidden widgets are listed A to Z on the right, and choosing one adds it at the bottom. Every change saves at once to `profiles.dashboard_widgets` through `/members/dashboard` (null means the default; a widget left out is hidden). `app/lib/dashboard.ts` holds the widget list and order rules; `app/lib/dashboard.server.ts` reads each widget's items.
+
+"Since your last visit" comes from `profiles.home_seen_at` and `previous_visit_at`: opening Members home more than an hour after the last time starts a new visit, so moving around the Members area doesn't empty the widgets. New sessions count from when they were created, since sessions keep no publish time. Every widget shows only what every member may see; Replies & mentions lists the member's own mention, @everyone, comment and reply notifications.
+
+Members home has no boxes for each area: the menu holds them, with Members (All members) after Community, and under a line each form the member can fill in (the feedback forms once one is open to them, with their counts, the forms admins added, and the Incident Report).
 
 ## Email notifications
 

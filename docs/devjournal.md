@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | Members choose Simple, Dreamy or Immersive
+
+The Members area takes the mockup's design: a dusk sky with glass panels (Simple), Lauren's day or night photo by the member's own sun (Dreamy), or doorways with a photo per page (Immersive, not on phones). The choice and the home dashboard's widget order are saved on the profile, so they follow the member.
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | The home page is a lake with an underwater cave
 
 The dock scene uses Lauren's lake photo (`home.jpg`): its own sign carries the welcome, the light shows the photo at full colour, and the knot in the cave dives in. Registration swims through her cave photo and comes up at the cave's exit. Pictures are dimmed in code (`tintPixels`), since some browsers ignore the canvas `filter`.

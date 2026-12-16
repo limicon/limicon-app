@@ -18,7 +18,7 @@ test("a member sends an incident report, and an admin is notified and records ho
   const what = `They kept shouting ${crypto.randomUUID()}`;
 
   await page.goto("/members");
-  await page.getByRole("link", { name: /^Incident Report/ }).click();
+  await page.getByRole("navigation", { name: "Members" }).getByRole("link", { name: /^Incident Report/ }).click();
   await expect(page.getByRole("heading", { name: "Incident Report", level: 1 })).toBeVisible();
   await expect(page.getByText("harassment of participants in any form is not tolerated")).toBeVisible();
   await page.locator("html[data-hydrated]").waitFor();

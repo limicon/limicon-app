@@ -1,14 +1,15 @@
 import { useId } from "react";
-import { Link } from "react-router";
+import { Form, Link } from "react-router";
 
 import { Avatar } from "~/components/profile-ui";
 import { usePopover } from "~/components/use-popover";
 
 /**
  * The signed-in member's picture, top right of every Members page. Choosing it opens View Profile,
- * Edit Profile and Settings; Escape, a click elsewhere or following a link closes it.
+ * Edit Profile, Settings, Take the tour and Change my experience, then the Incident Report when
+ * it's shown, then Sign out; Escape, a click elsewhere or following a link closes it.
  */
-export function ProfileMenu({ me, tone = "light" }: { me: { id: string; name: string; avatarKey: string | null }; tone?: "light" | "dark" }) {
+export function ProfileMenu({ me, tone = "light", onChangeExperience, incident }: { me: { id: string; name: string; avatarKey: string | null }; tone?: "light" | "dark"; onChangeExperience?: () => void; incident?: boolean }) {
   const { open, setOpen, box, button } = usePopover<HTMLDivElement>();
   const menuId = useId();
 
@@ -36,6 +37,31 @@ export function ProfileMenu({ me, tone = "light" }: { me: { id: string; name: st
             <li><Link to={`/members/people/${me.id}`} className={item}>View Profile</Link></li>
             <li><Link to="/members/profile" className={item}>Edit Profile</Link></li>
             <li><Link to="/members/settings" className={item}>Settings</Link></li>
+            <li><Link to="/members?tour" className={item} onClick={() => setOpen(false)}>Take the tour</Link></li>
+            {onChangeExperience && (
+              <li>
+                <button
+                  type="button"
+                  className={`${item} w-full text-left`}
+                  onClick={() => {
+                    setOpen(false);
+                    onChangeExperience();
+                  }}
+                >
+                  Change my experience
+                </button>
+              </li>
+            )}
+            {incident && (
+              <li className="mt-1 border-t border-brand-c9dadc pt-1 dark:border-brand-24363b">
+                <Link to="/members/incident" className={item}>Incident Report</Link>
+              </li>
+            )}
+            <li className="mt-1 border-t border-brand-c9dadc pt-1 dark:border-brand-24363b">
+              <Form method="post" action="/sign-out">
+                <button type="submit" className={`${item} w-full text-left`}>Sign out</button>
+              </Form>
+            </li>
           </ul>
         </div>
       )}

@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Db } from "./db.server";
 import type { ProfileBackground } from "./profile-background";
 import type { ProfileEdit } from "./profile-form";
-import { allowsAiMatching, getOwnSettings, getProfileForEdit, getProfileView, isProfileMusic, listDirectory, listMatchCandidates, listMatchingProfiles, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile } from "./profiles.server";
+import { allowsAiMatching, getOwnProfile, getOwnSettings, getProfileForEdit, getProfileView, isProfileMusic, listDirectory, listMatchCandidates, listMatchingProfiles, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile, setOwnExperience } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
 import { addComment, createPost } from "./updates.server";
 import { connectTestDb } from "./test-db";
@@ -36,6 +36,15 @@ const edit = (overrides: Partial<ProfileEdit> = {}): ProfileEdit => ({
 });
 
 describe("profiles", () => {
+  test("keeps how a member experiences the Members area, unset until they choose", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx);
+      expect((await getOwnProfile(tx, ada.id))?.experience).toBeNull();
+      await setOwnExperience(tx, ada.id, "dreamy");
+      expect((await getOwnProfile(tx, ada.id))?.experience).toBe("dreamy");
+    });
+  });
+
   test("saves a profile and shows it to members, with the email only when chosen", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await account(tx);

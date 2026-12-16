@@ -40,6 +40,8 @@ export default [
       route("community/reactions", "routes/members/community-reactions.ts"),
       route("alerts", "routes/members/alerts.ts"),
       route("tour", "routes/members/tour.ts"),
+      route("experience", "routes/members/experience.ts"),
+      route("dashboard", "routes/members/dashboard.ts"),
       route("chats", "routes/members/chats.tsx"),
       route("chats/people", "routes/members/chat-people.ts"),
       route("chats/reactions", "routes/members/chat-reactions.ts"),

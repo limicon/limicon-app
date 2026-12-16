@@ -155,8 +155,9 @@ test("a member reports a comment and a post, and an admin is notified and record
   await adminPage.goto("/members");
   await adminPage.locator("html[data-hydrated]").waitFor();
   await adminPage.getByRole("button", { name: /^Notifications, \d+ new$/ }).click();
-  await expect(adminPage.getByRole("link", { name: new RegExp(postBody) })).toContainText("Ada Reporter reported a post by Grace Author");
-  const notification = adminPage.getByRole("link", { name: new RegExp(body) });
+  // Home's New posts widget links to the same post, so pick the bell's notification by what it says.
+  await expect(adminPage.getByRole("link", { name: new RegExp(postBody) }).filter({ hasText: "reported" })).toContainText("Ada Reporter reported a post by Grace Author");
+  const notification = adminPage.getByRole("link", { name: new RegExp(body) }).filter({ hasText: "reported" });
   await expect(notification).toContainText("Ada Reporter reported a comment by Grace Author");
   await expect(notification).toContainText("Not addressed yet");
   await notification.click();
@@ -172,7 +173,7 @@ test("a member reports a comment and a post, and an admin is notified and record
   await adminPage.goto("/members");
   await adminPage.locator("html[data-hydrated]").waitFor();
   await adminPage.getByRole("button", { name: /^Notifications/ }).click();
-  await expect(adminPage.getByRole("link", { name: new RegExp(body) })).toContainText("✓ Addressed by Lin Admin on ");
+  await expect(adminPage.getByRole("link", { name: new RegExp(body) }).filter({ hasText: "reported" })).toContainText("✓ Addressed by Lin Admin on ");
   await adminContext.close();
 });
 
@@ -251,7 +252,7 @@ test("members chat privately from a profile or New chat, and new messages show o
   await page.getByRole("button", { name: "Chats", exact: true }).click();
   await page.getByRole("button", { name: "New chat" }).click();
   await page.getByRole("searchbox", { name: "To" }).fill(surname);
-  await page.getByRole("link", { name: `Grace ${surname}` }).click();
+  await page.getByRole("dialog").getByRole("link", { name: `Grace ${surname}` }).click();
   await page.getByRole("textbox", { name: `Message Grace ${surname}` }).click();
   await page.keyboard.type("Hello Grace");
   await page.getByRole("button", { name: "Add an emoji" }).click();

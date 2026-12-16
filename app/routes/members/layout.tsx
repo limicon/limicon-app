@@ -1,11 +1,21 @@
-import { Form, Link, NavLink, Outlet, redirect, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Link, NavLink, Outlet, redirect, useLocation, useMatches, type ShouldRevalidateFunctionArgs } from "react-router";
 
+import "~/components/members-sky.css";
+import { ExperienceContext, ExperiencePicker, saveExperience, usePhone, type ExperienceControls } from "~/components/experience-picker";
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { ProfileMenu } from "~/components/profile-menu";
-import { UnseenCount } from "~/components/unseen-count";
+import { ToShareCount, UnseenCount } from "~/components/unseen-count";
 import { servicesContext } from "~/context";
+import { isDaylightAt, shownExperience, type Experience } from "~/lib/experience";
 import { getRoleNames } from "~/lib/admin-roles.server";
+import { customFormPath } from "~/lib/custom-forms";
+import { listCustomForms } from "~/lib/custom-forms.server";
+import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS } from "~/lib/feedback";
+import { countFeedback } from "~/lib/feedback.server";
+import { hiddenForms } from "~/lib/form-wording.server";
+import { placeFor } from "~/lib/immersive";
 import { openChatWith } from "~/lib/chats";
 import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
@@ -44,8 +54,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // An open chat marks itself read, so the icon leaves it out.
     countUnreadMessages(db, userId, openChatWith(request.url)),
   ]);
+  // After the counts rather than alongside them: a Worker invocation can hold only a few database
+  // connections at once, and the page's own loader is querying too.
+  const [feedback, hidden, custom] = await Promise.all([
+    edition ? countFeedback(db, userId, edition.id) : Promise.resolve(null),
+    hiddenForms(db),
+    listCustomForms(db),
+  ]);
+  // The menu lists each form a member can fill in: a feedback form once a session they could answer
+  // it for has ended, the shown forms admins added, and the Incident Report. Admins can hide any.
+  const forms = [
+    ...FEEDBACK_KIND_LIST.filter((kind) => (feedback?.[kind].sessions ?? 0) > 0 && !hidden.includes(FEEDBACK_FORM_IDS[kind]))
+      .map((kind) => ({ to: `/members/feedback/${kind}`, label: FEEDBACK_KINDS[kind].title, pending: feedback![kind].pending })),
+    ...custom.filter((form) => form.shown).map((form) => ({ to: customFormPath(form.slug), label: form.title, pending: 0 })),
+    ...(hidden.includes("incident") ? [] : [{ to: "/members/incident", label: "Incident Report", pending: 0 }]),
+  ];
   const me = { id: userId, name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "You", avatarKey: profile?.avatarKey ?? null };
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, settingUp, comp };
+  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, experience: profile?.experience ?? null, forms, feedback, settingUp, comp };
 }
 
 /** Recounts unseen updates, notifications and messages on every move between pages, besides the usual reloads. */
@@ -58,8 +83,93 @@ const sections = [
   { to: "/members/schedule", label: "Schedule" },
   { to: "/members/host", label: "Host a session" },
   { to: "/members/community", label: "Community" },
+  { to: "/members/people", label: "Members" },
   { to: "/members/content", label: "Content" },
 ];
+
+/** Dreamy's photo for the member's own time of day, rechecked every minute. Night until the page is running. */
+function useDreamyPhoto() {
+  const [day, setDay] = useState(false);
+  useEffect(() => {
+    const check = () => setDay(isDaylightAt(new Date()));
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return day ? "/images/members/dreamy-day.jpg" : "/images/members/dreamy-night.jpg";
+}
+
+/**
+ * A menu that drops open from its button: Immersive's Menu (every page, as on Simple's side menu,
+ * for the ones with no doorway) and the phone's ☰ (every page). It closes once a page in it is
+ * chosen, on Escape, and on a click outside it.
+ */
+function DropMenu({ summary, label, className, panelClassName, children }: {
+  summary: ReactNode;
+  label?: string;
+  className: string;
+  panelClassName: string;
+  children: ReactNode;
+}) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event) => {
+      const details = menu.current;
+      if (!details?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        details.open = false;
+        details.querySelector("summary")?.focus();
+      } else if (!details.contains(event.target as Node)) {
+        details.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+  return (
+    <details
+      ref={menu}
+      className={className}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("a")) event.currentTarget.open = false;
+      }}
+    >
+      <summary aria-label={label} data-tour={label ? "menu" : undefined}>{summary}</summary>
+      <div className={`mem-side text-white ${panelClassName}`}>{children}</div>
+    </details>
+  );
+}
+
+/**
+ * The member's chosen experience and the slider's preview of others. The page shows the preview
+ * while the slider is up and the choice otherwise.
+ */
+function useExperienceControls(saved: Experience | null): ExperienceControls & { shown: number; picker: boolean; openPicker: () => void; closePicker: () => void } {
+  const [chosen, setChosen] = useState(saved);
+  const [previewing, setPreviewing] = useState<number | null>(null);
+  const [picker, setPicker] = useState(false);
+  const phone = usePhone();
+  const preview = useCallback((position: number | null) => setPreviewing(position), []);
+  const choose = useCallback((experience: Experience) => {
+    setChosen(experience);
+    void saveExperience(experience);
+  }, []);
+  return useMemo(() => ({
+    chosen,
+    preview,
+    choose,
+    shown: previewing ?? shownExperience(chosen, phone),
+    immersive: (previewing ?? shownExperience(chosen, phone)) === 2,
+    picker,
+    openPicker: () => setPicker(true),
+    closePicker: () => setPicker(false),
+  }), [chosen, preview, choose, previewing, picker, phone]);
+}
 
 /**
  * The Members area's own shell: a separate site within the site, with its own menu. None of
@@ -67,8 +177,103 @@ const sections = [
  */
 export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
-  const { pathname } = useLocation();
   const { counts, clearNotifications } = useAlertCounts(loaderData.alerts);
+  const experience = useExperienceControls(loaderData.experience);
+  const dreamyPhoto = useDreamyPhoto();
+  // Members home's widgets sit straight on the sky; every other page sits on the glass sheet.
+  const bare = useMatches().some((match) => (match.handle as { bare?: boolean } | undefined)?.bare);
+  // Dreamy is Simple's layout over the photo; Immersive has a shell of its own below.
+  const photoOpacity = experience.shown === 1 ? 1 : 0;
+  const place = placeFor(useLocation().pathname);
+  const menu = (
+    <nav aria-label="Members" className="w-full md:mt-6">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
+        {sections.map((section) => (
+          <li key={section.to} data-tour={section.to.split("/")[2]}>
+            {(section.to === "/members/host" && !loaderData.canHost) || (section.to === "/members/schedule" && loaderData.scheduleClosed) ? (
+              <HostClosed
+                className="block rounded px-2 py-1.5 font-medium md:px-3"
+                reason={loaderData.scheduleClosed ? LIMICON_ENDED : undefined}
+              >
+                {section.label}
+              </HostClosed>
+              ) : (
+              <NavLink
+                to={section.to}
+                end={section.end}
+                className={({ isActive }) =>
+                  `block rounded px-2 py-1.5 font-medium md:px-3 ${
+                    isActive ? "mem-current" : "hover:bg-white/15"
+                  }`
+                }
+              >
+                {section.label}
+                {section.to === "/members/updates" && <UnseenCount count={loaderData.unseenUpdates} />}
+              </NavLink>
+            )}
+          </li>
+        ))}
+        {loaderData.forms.map((form, i) => (
+          <li key={form.to} data-tour={form.to === "/members/incident" ? "incident" : undefined} className={i === 0 ? "md:mt-3 md:border-t md:border-white/15 md:pt-3" : undefined}>
+            <NavLink
+              to={form.to}
+              className={({ isActive }) => `block rounded px-2 py-1.5 font-medium md:px-3 ${isActive ? "mem-current" : "hover:bg-white/15"}`}
+            >
+              {form.label}
+              <ToShareCount count={form.pending} />
+            </NavLink>
+          </li>
+        ))}
+        {loaderData.isAdmin && (
+          <li className="md:mt-3">
+            <Link
+              to="/admin"
+              className="block rounded border border-white/60 px-2 py-1.5 font-semibold hover:bg-white/10 md:px-3"
+            >
+              Admin
+            </Link>
+          </li>
+        )}
+      </ul>
+    </nav>
+  );
+  const account = (
+    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mt-8 md:flex-col md:items-start">
+      {loaderData.email && (
+        <span className="opacity-80">
+          {loaderData.email}
+          {loaderData.roleNames.length > 0 && (
+            <span className="mt-1 flex flex-wrap gap-1">
+              {loaderData.roleNames.map((name) => (
+                <span key={name} className="mem-current rounded-full px-2 py-0.5 text-xs font-semibold">{name}</span>
+              ))}
+            </span>
+          )}
+        </span>
+      )}
+    </div>
+  );
+  const knot = <Link to="/" className="mem-knot" aria-label="Limicon public website" title="Limicon public website" />;
+  const people = (
+    <>
+      <div data-tour="bell"><NotificationBell count={counts.notifications} onSeen={clearNotifications} tone="dark" /></div>
+      <div data-tour="chats"><ChatMenu count={counts.messages} tone="dark" /></div>
+      <div data-tour="profile">
+        <ProfileMenu
+          me={loaderData.me}
+          tone="dark"
+          onChangeExperience={experience.openPicker}
+          incident={loaderData.forms.some((form) => form.to === "/members/incident")}
+        />
+      </div>
+    </>
+  );
+  const icons = (
+    <>
+      {knot}
+      {people}
+    </>
+  );
   if (loaderData.settingUp) {
     return (
       <TunnelPage step="profile" wide progress={<RegistrationProgressBar current="profile" reached="profile" comp={loaderData.comp} />}>
@@ -76,96 +281,93 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
       </TunnelPage>
     );
   }
+  if (experience.immersive) {
+    return (
+      <ExperienceContext.Provider value={experience}>
+        <div className="mem-imm min-h-screen text-brand-15383f dark:text-brand-e3eef0">
+          {place && (
+            <div key={place.place} className="mem-place" aria-hidden="true" style={{ "--fx": `${place.focus}%` } as CSSProperties}>
+              <img src={place.src} alt="" />
+            </div>
+          )}
+          <header className="mem-imm-top">
+            {place ? (
+              <Link to="/members" className="mem-pill">← Members home</Link>
+            ) : (
+              <Link to="/members" className="mem-wordmark">{name}</Link>
+            )}
+            <div className="mem-imm-icons">
+              <DropMenu summary={<span className="mem-pill">Menu</span>} className="mem-imm-places" panelClassName="mem-imm-places-panel">
+                {menu}
+                <div className="mt-4">{account}</div>
+              </DropMenu>
+              {icons}
+            </div>
+          </header>
+          <main className={place ? "mem-imm-main" : undefined}>
+            <div className={bare ? "" : "mem-sheet px-4 py-6 md:px-8 md:py-8"}>
+              <Outlet />
+            </div>
+          </main>
+          {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
+        </div>
+      </ExperienceContext.Provider>
+    );
+  }
   return (
-    <div className="min-h-screen bg-brand-f4f7f7 text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:bg-brand-0b1417 dark:text-brand-e3eef0">
-      <aside className="bg-brand-15383f text-warm-f3e6d7 md:min-h-screen">
-        <div className="relative flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
-          <Link to="/members" className="mr-auto md:mr-0">
+    <ExperienceContext.Provider value={experience}>
+    <div className="mem-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0">
+      <div className="mem-sky-lights" aria-hidden="true">
+        <i className="a" />
+        <i className="b" />
+        <i className="c" />
+        <i className="d" />
+        <b />
+      </div>
+      {photoOpacity > 0 && <img src={dreamyPhoto} alt="" aria-hidden="true" className="mem-photo" style={{ opacity: photoOpacity }} />}
+      {/* Phones: ☰ with every page on the left; the bell, chats and profile on the right. */}
+      <header className="mem-phone-bar md:hidden">
+        <DropMenu
+          label="Menu"
+          summary={<span className="mem-burger" aria-hidden="true"><i /><i /><i /></span>}
+          className="mem-phone-menu"
+          panelClassName="mem-phone-menu-panel"
+        >
+          <Link to="/members" className="mb-3 block">
+            <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Members</span>
+            <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
+          </Link>
+          {menu}
+          <Link to="/" className="mt-3 block rounded border-t border-white/15 px-2 pt-3 pb-1.5 font-medium hover:bg-white/15">
+            Limicon home page
+          </Link>
+          <div className="mt-3">{account}</div>
+        </DropMenu>
+        <div className="ml-auto flex items-center gap-2">{people}</div>
+      </header>
+      <aside className="mem-side hidden text-white md:sticky md:top-0 md:block md:h-screen md:overflow-y-auto">
+        <div className="relative flex flex-col items-stretch gap-y-3 px-5 py-6">
+          <Link to="/members">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">
               Members
             </span>
-            <span className="block text-xl font-semibold">{name}</span>
+            <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
           </Link>
-          <div className="flex items-center gap-2 md:hidden">
-            <NotificationBell count={counts.notifications} onSeen={clearNotifications} tone="dark" />
-            <ChatMenu count={counts.messages} tone="dark" />
-            <ProfileMenu me={loaderData.me} tone="dark" />
-          </div>
-          <nav aria-label="Members" className="w-full md:mt-6">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
-              {sections.map((section) => (
-                <li key={section.to}>
-                  {(section.to === "/members/host" && !loaderData.canHost) || (section.to === "/members/schedule" && loaderData.scheduleClosed) ? (
-                    <HostClosed
-                      className="block rounded px-2 py-1.5 font-medium md:px-3"
-                      reason={loaderData.scheduleClosed ? LIMICON_ENDED : undefined}
-                    >
-                      {section.label}
-                    </HostClosed>
-                    ) : (
-                    <NavLink
-                      to={section.to}
-                      end={section.end}
-                      className={({ isActive }) =>
-                        `block rounded px-2 py-1.5 font-medium md:px-3 ${
-                          // All members and profiles open from Community, so it stays highlighted there.
-                          isActive || (section.to === "/members/community" && /^\/members\/people(\/|$)/.test(pathname)) ?"bg-warm-f3e6d7 text-brand-15383f" : "hover:bg-white/10"
-                        }`
-                      }
-                    >
-                      {section.label}
-                      {section.to === "/members/updates" && <UnseenCount count={loaderData.unseenUpdates} />}
-                    </NavLink>
-                  )}
-                </li>
-              ))}
-              {loaderData.isAdmin && (
-                <li className="md:mt-3">
-                  <Link
-                    to="/admin"
-                    className="block rounded border border-warm-f3e6d7/60 px-2 py-1.5 font-semibold hover:bg-white/10 md:px-3"
-                  >
-                    Admin
-                  </Link>
-                </li>
-              )}
-            </ul>
-          </nav>
-          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mt-8 md:flex-col md:items-start">
-            {loaderData.email && (
-              <span className="opacity-80">
-                {loaderData.email}
-                {loaderData.roleNames.length > 0 && (
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    {loaderData.roleNames.map((name) => (
-                      <span key={name} className="rounded-full bg-warm-f3e6d7 px-2 py-0.5 text-xs font-semibold text-brand-15383f">{name}</span>
-                    ))}
-                  </span>
-                )}
-              </span>
-            )}
-            <Link to="/" className="underline">
-              Public website
-            </Link>
-            <Form method="post" action="/sign-out">
-              <button type="submit" className="underline">
-                Sign out
-              </button>
-            </Form>
-          </div>
+          {menu}
+          {account}
         </div>
       </aside>
       {/* One content width for every page, so each page's right edge lines up with the others'. */}
-      <main className="min-w-0 px-4 py-8 md:px-10 md:pt-4 md:pb-10">
+      <main className="min-w-0 px-3 py-4 md:px-8 md:pt-4 md:pb-10">
         <div className="max-w-5xl">
-          <div className="mb-2 hidden items-center justify-end gap-3 md:flex">
-            <NotificationBell count={counts.notifications} onSeen={clearNotifications} />
-            <ChatMenu count={counts.messages} />
-            <ProfileMenu me={loaderData.me} />
+          <div className="mb-3 hidden items-center justify-end gap-3 text-white md:flex">{icons}</div>
+          <div className={bare ? "" : "mem-sheet px-4 py-6 md:px-8 md:py-8"}>
+            <Outlet />
           </div>
-          <Outlet />
         </div>
       </main>
+      {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
     </div>
+    </ExperienceContext.Provider>
   );
 }

@@ -9,15 +9,18 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   await giveTicket(email);
 
   // Members who haven't hosted a session don't see the host box.
+  const menu = page.getByRole("navigation", { name: "Members" });
   await page.goto("/members");
-  await expect(page.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
 
   const ended = await publishSession({ hostEmail: email, title: `Ended ${run}`, startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
   await publishSession({ hostEmail: email, title: `Upcoming ${run}`, startsAt: "2099-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
 
   await page.goto("/members");
-  const box = page.getByRole("link", { name: /Session Host Feedback/ });
-  await expect(box).toContainText("1 New Form");
+  // Home's Help Shape Limicon lists the form, and the menu counts it.
+  await expect(page.getByRole("region", { name: "Help Shape Limicon" })).toContainText(`Session Host Feedback for Ended ${run}`);
+  const box = menu.getByRole("link", { name: /Session Host Feedback/ });
+  await expect(box).toContainText("1 to share");
   await box.click();
   await expect(page.getByText(`Upcoming ${run}`)).toHaveCount(0);
   await page.getByRole("link", { name: "Fill in the form" }).click();
@@ -37,7 +40,7 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   await expect(page.getByRole("region", { name: "Forms to complete" })).toContainText("Draft saved, not submitted yet");
   await expect(page.getByRole("region", { name: "Submitted forms" })).toHaveCount(0);
   await page.goto("/members");
-  await expect(box).toContainText("1 New Form");
+  await expect(box).toContainText("1 to share");
   await box.click();
   await page.getByRole("link", { name: "Continue your draft" }).click();
   await expect(page.getByLabel("How many participants attended?")).toHaveValue("9");
@@ -73,9 +76,10 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status")).toBeVisible();
 
-  // The box stays, without a count, so the host can come back to their answers.
+  // The menu keeps it, without a count, so the host can come back to their answers.
   await page.goto("/members");
-  await expect(page.getByRole("link", { name: /Session Host Feedback/ })).not.toContainText("New Form");
+  await expect(menu.getByRole("link", { name: /Session Host Feedback/ })).not.toContainText("to share");
+  await expect(page.getByRole("region", { name: "Help Shape Limicon" })).not.toContainText("Session Host Feedback");
 });
 
 test("members who RSVP'd fill in a Session Harvest after the session ends", async ({ page, request }) => {
@@ -88,9 +92,10 @@ test("members who RSVP'd fill in a Session Harvest after the session ends", asyn
   const ended = await publishSession({ hostEmail: host, title: `Harvested ${run}`, startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
   await rsvpTo(email, ended);
 
+  const menu = page.getByRole("navigation", { name: "Members" });
   await page.goto("/members");
-  await expect(page.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
-  await page.getByRole("link", { name: /Session Harvest/ }).filter({ hasText: "1 New Form" }).click();
+  await expect(menu.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
+  await menu.getByRole("link", { name: /Session Harvest/ }).filter({ hasText: "1 to share" }).click();
   await page.getByRole("link", { name: `Fill in the form for Harvested ${run}` }).click();
   await page.getByLabel("What is one take away from this session?").fill("Slow down");
   await page.getByLabel("If you could sum up this session in one word, what would it be?").fill("Spacious");
@@ -142,7 +147,7 @@ test("members harvest a session they joined without RSVPing from its own page, a
   await page.getByRole("button", { name: "Save as draft" }).click();
   await expect(page.getByRole("region", { name: "Forms to complete" })).toContainText(`Walk-in ${run}`);
   await page.goto("/members");
-  await expect(page.getByRole("link", { name: /Session Harvest/ })).toContainText("1 New Form");
+  await expect(page.getByRole("navigation", { name: "Members" }).getByRole("link", { name: /Session Harvest/ })).toContainText("1 to share");
 });
 
 /** A tenth of a second of silence as a WAV file. */

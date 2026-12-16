@@ -5,6 +5,7 @@ import type { EmailChoice } from "~/lib/email-choices";
 import { wholeWordPatterns } from "~/lib/member-search";
 import { IMAGE_KEY } from "~/lib/media";
 import { backgroundColumns, backgroundFromColumns, type ProfileBackground } from "~/lib/profile-background";
+import type { Experience } from "~/lib/experience";
 import type { ProfileEdit, ProfileLink, ProfileProject } from "~/lib/profile-form";
 
 export type Profile = {
@@ -14,17 +15,24 @@ export type Profile = {
   timeZone: string | null;
   /** Their profile picture in the media bucket. */
   avatarKey: string | null;
+  /** How they experience the Members area; null until they choose. */
+  experience: Experience | null;
 };
 
 /** A member's own profile. Callers pass the signed-in member's id, never one from the request. */
 export async function getOwnProfile(sql: Db, userId: string): Promise<Profile | null> {
   const [row] = await sql<Profile[]>`
     select id, first_name as "firstName", last_name as "lastName", time_zone as "timeZone",
-           avatar_key as "avatarKey"
+           avatar_key as "avatarKey", experience
     from public.profiles
     where id = ${userId}
   `;
   return row ?? null;
+}
+
+/** Saves how the signed-in member experiences the Members area. Callers pass their own id. */
+export async function setOwnExperience(sql: Db, userId: string, experience: Experience): Promise<void> {
+  await sql`update public.profiles set experience = ${experience}, updated_at = now() where id = ${userId}`;
 }
 
 /**

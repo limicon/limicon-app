@@ -20,7 +20,7 @@ function registered(sql: Db, userId: string) {
 }
 
 /**
- * Who owes which form, which the "New Form" badge counts: a host or co-host owes Session Host
+ * Who owes which form, which the menu's gold "to share" count shows: a host or co-host owes Session Host
  * Feedback and Submit your session content, and a member with a registered RSVP (not a waitlisted
  * one) owes a Session Harvest. Hosts never hold RSVPs to their own sessions, so nobody owes both a
  * host's form and a harvest for one session.
