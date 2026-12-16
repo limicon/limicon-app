@@ -4,9 +4,13 @@
  */
 import { subjectLabel, TEAM_EMAIL, type ContactMessage } from "./contact";
 import type { Db } from "./db.server";
-import { DELETED_DAYS, type ComposeInput, type InboundEmail, type InboxFolder } from "./inbox";
+import { DELETED_DAYS, mergeRecipients, type ComposeInput, type InboundEmail, type InboxFolder, type MessageBody, type Recipient } from "./inbox";
+import type { RichDoc } from "./rich-text";
 
 export type InboxAdmin = { id: string; name: string };
+
+/** A formatted message's document, as the jsonb value to store. */
+const richJson = (db: Pick<Db, "json">, doc: RichDoc | null) => (doc ? db.json(doc as Parameters<Db["json"]>[0]) : null);
 
 const personName = (alias: string, users: string) => `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), ${users}.email)`;
 
@@ -184,6 +188,8 @@ export type InboxMessage = {
   fromEmail: string;
   toEmail: string;
   body: string;
+  /** The formatting of a message written in the app; null for email that arrived. */
+  bodyRich: RichDoc | null;
   sentByName: string | null;
   createdAt: Date;
 };
@@ -220,7 +226,7 @@ export async function getThread(db: Db, threadId: string, viewer: string): Promi
 
 export async function listMessages(db: Db, threadId: string): Promise<InboxMessage[]> {
   return db<InboxMessage[]>`
-    select m.id, m.direction, m.from_name as "fromName", m.from_email as "fromEmail", m.to_email as "toEmail", m.body,
+    select m.id, m.direction, m.from_name as "fromName", m.from_email as "fromEmail", m.to_email as "toEmail", m.body, m.body_rich as "bodyRich",
            ${db.unsafe(personName("sp", "su"))} as "sentByName", m.created_at as "createdAt"
     from public.inbox_messages m
     left join public.profiles sp on sp.id = m.sent_by left join auth.users su on su.id = sp.id
@@ -403,11 +409,11 @@ export async function receiveInbound(db: Db, email: InboundEmail): Promise<{ thr
  * Records a reply the viewer sent: the thread is replied, it becomes theirs if nobody owned it,
  * and their reply draft goes. Replying to someone else's thread keeps it theirs.
  */
-export async function recordReply(db: Db, threadId: string, viewer: string, m: { toEmail: string; body: string }): Promise<void> {
+export async function recordReply(db: Db, threadId: string, viewer: string, m: { toEmail: string } & MessageBody): Promise<void> {
   await claimThread(db, threadId, viewer);
   await db`
-    insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body, sent_by)
-    values (${threadId}, 'out', 'Limicon', ${TEAM_EMAIL}, ${m.toEmail}, ${m.body}, ${viewer})
+    insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body, body_rich, sent_by)
+    values (${threadId}, 'out', 'Limicon', ${TEAM_EMAIL}, ${m.toEmail}, ${m.body}, ${richJson(db, m.bodyRich ?? null)}, ${viewer})
   `;
   await db`
     update public.inbox_threads set last_message_at = clock_timestamp(), replied_at = now(), replied_by = ${viewer}
@@ -424,18 +430,18 @@ export async function createComposedThread(db: Db, viewer: string, input: Compos
     returning id, reply_token as "replyToken"
   `;
   await db`
-    insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body, sent_by)
-    values (${thread!.id}, 'out', 'Limicon', ${TEAM_EMAIL}, ${input.to}, ${input.body}, ${viewer})
+    insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body, body_rich, sent_by)
+    values (${thread!.id}, 'out', 'Limicon', ${TEAM_EMAIL}, ${input.to}, ${input.body}, ${richJson(db, input.bodyRich)}, ${viewer})
   `;
   return thread!;
 }
 
 // --- Drafts -----------------------------------------------------------------------------------
 
-export type Draft = { id: string; threadId: string | null; to: string; subject: string; topic: string; body: string; updatedAt: Date };
+export type Draft = { id: string; threadId: string | null; to: string; subject: string; topic: string; body: string; bodyRich: RichDoc | null; updatedAt: Date };
 
 const draftColumns = (db: Db) =>
-  db`d.id, d.thread_id as "threadId", d.to_email as "to", d.subject, d.topic, d.body, d.updated_at as "updatedAt"`;
+  db`d.id, d.thread_id as "threadId", d.to_email as "to", d.subject, d.topic, d.body, d.body_rich as "bodyRich", d.updated_at as "updatedAt"`;
 
 /** The viewer's drafts, newest first; a reply's subject is its thread's. */
 export async function listDrafts(db: Db, viewer: string): Promise<(Draft & { threadSubject: string | null; threadTo: string | null })[]> {
@@ -458,11 +464,11 @@ export async function getReplyDraft(db: Db, threadId: string, viewer: string): P
 }
 
 /** Saves the viewer's reply draft; starting a reply takes a thread nobody owns. */
-export async function saveReplyDraft(db: Db, threadId: string, viewer: string, body: string): Promise<void> {
+export async function saveReplyDraft(db: Db, threadId: string, viewer: string, m: MessageBody): Promise<void> {
   await claimThread(db, threadId, viewer);
   await db`
-    insert into public.inbox_drafts (profile_id, thread_id, body) values (${viewer}, ${threadId}, ${body})
-    on conflict (profile_id, thread_id) where thread_id is not null do update set body = excluded.body, updated_at = now()
+    insert into public.inbox_drafts (profile_id, thread_id, body, body_rich) values (${viewer}, ${threadId}, ${m.body}, ${richJson(db, m.bodyRich)})
+    on conflict (profile_id, thread_id) where thread_id is not null do update set body = excluded.body, body_rich = excluded.body_rich, updated_at = now()
   `;
 }
 
@@ -470,15 +476,15 @@ export async function saveReplyDraft(db: Db, threadId: string, viewer: string, b
 export async function saveComposeDraft(db: Db, viewer: string, draftId: string | null, input: ComposeInput): Promise<string> {
   if (draftId) {
     const [row] = await db<{ id: string }[]>`
-      update public.inbox_drafts set to_email = ${input.to}, subject = ${input.subject}, topic = ${input.topic}, body = ${input.body}, updated_at = now()
+      update public.inbox_drafts set to_email = ${input.to}, subject = ${input.subject}, topic = ${input.topic}, body = ${input.body}, body_rich = ${richJson(db, input.bodyRich)}, updated_at = now()
       where id = ${draftId} and profile_id = ${viewer} and thread_id is null
       returning id
     `;
     if (row) return row.id;
   }
   const [row] = await db<{ id: string }[]>`
-    insert into public.inbox_drafts (profile_id, to_email, subject, topic, body)
-    values (${viewer}, ${input.to}, ${input.subject}, ${input.topic}, ${input.body})
+    insert into public.inbox_drafts (profile_id, to_email, subject, topic, body, body_rich)
+    values (${viewer}, ${input.to}, ${input.subject}, ${input.topic}, ${input.body}, ${richJson(db, input.bodyRich)})
     returning id
   `;
   return row!.id;
@@ -521,4 +527,34 @@ export async function takeBackForward(db: Db, forwardId: string, viewer: string)
   if (row) return "taken-back";
   const [exists] = await db`select 1 from public.inbox_forwards where id = ${forwardId} and forwarded_by = ${viewer}`;
   return exists ? "seen" : "not-found";
+}
+
+// --- Recipients -------------------------------------------------------------------------------
+
+/**
+ * Who a new email or forward could go to, for the To box's suggestions: members with an active
+ * account, then the mailing list, whose name or address contains `q`. Those starting with it come
+ * first. Only inbox users reach this, and it shows what the Users and Mailing list pages show them.
+ */
+export async function searchRecipients(db: Db, q: string, limit = 8): Promise<Recipient[]> {
+  const term = q.trim().slice(0, 100);
+  if (!term) return [];
+  const pattern = `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const prefix = `${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const members = await db<{ name: string | null; email: string }[]>`
+    select nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name, lower(u.email) as email
+    from public.profiles p join auth.users u on u.id = p.id
+    where p.deactivated_at is null and u.email is not null
+      and (u.email ilike ${pattern} or concat_ws(' ', p.first_name, p.last_name) ilike ${pattern})
+    order by (u.email ilike ${prefix} or p.first_name ilike ${prefix} or p.last_name ilike ${prefix}) desc,
+             concat_ws(' ', p.first_name, p.last_name), u.email
+    limit ${limit}
+  `;
+  const contacts = await db<{ name: string | null; email: string }[]>`
+    select c.name, c.email from public.contacts c
+    where c.email ilike ${pattern} or c.name ilike ${pattern}
+    order by (c.email ilike ${prefix} or c.name ilike ${prefix}) desc, c.name nulls last, c.email
+    limit ${limit}
+  `;
+  return mergeRecipients(term, members, contacts, limit);
 }

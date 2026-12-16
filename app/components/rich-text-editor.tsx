@@ -19,7 +19,7 @@ export function RichTextEditor(props: {
   basic?: boolean;
   onChange?: (doc: RichDoc) => void;
   inline?: boolean;
-  autoFocus?: boolean;
+  autoFocus?: boolean | "start";
   contentClass?: string;
   toolbarOnFocus?: boolean;
   /** What to show until the editor arrives, such as the words drawn as the page draws them. */

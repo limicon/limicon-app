@@ -126,6 +126,7 @@ export default [
         index("routes/admin/inbox.tsx"),
         route("compose", "routes/admin/inbox-compose.tsx"),
         route("settings", "routes/admin/inbox-settings.tsx"),
+        route("recipients", "routes/admin/inbox-recipients.ts"),
         route(":threadId", "routes/admin/inbox-thread.tsx"),
       ]),
     ]),

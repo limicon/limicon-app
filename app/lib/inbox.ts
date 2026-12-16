@@ -4,6 +4,7 @@
  */
 import { CONTACT_SUBJECTS, TEAM_EMAIL } from "./contact";
 import type { PostmarkEmail } from "./postmark.server";
+import { plainToRichText, readRichText, richTextToPlain, type RichDoc } from "./rich-text";
 import { normalizeEmail } from "./validation";
 
 /** What a thread is about: each contact form subject, then everything else. */
@@ -30,7 +31,8 @@ export function parseFolder(value: string | null): InboxFolder {
 /** Deleted threads are erased for good this many days after deletion. */
 export const DELETED_DAYS = 30;
 
-export const INBOX_LIMITS = { subject: 300, body: 20000, signature: 2000, note: 2000 } as const;
+/** `body` counts a message's words; `rich` its formatted document, as JSON. */
+export const INBOX_LIMITS = { subject: 300, body: 20000, rich: 200000, signature: 2000, note: 2000 } as const;
 
 /**
  * Replied: the team has answered since the last incoming message, from the app, from Gmail or by
@@ -57,12 +59,22 @@ export function startingBody(signature: string | null): string {
   return signature?.trim() ? `\n\n${signature.trim()}` : "";
 }
 
-/** The earlier message under a reply, in the usual "On …, … wrote:" form. */
-export function quoteMessage(m: { fromName: string | null; fromEmail: string; createdAt: Date; body: string }): string {
+/** A reply or new email's starting document: room to write, then the admin's signature. */
+export function startingDoc(signature: string | null): RichDoc {
+  return plainToRichText(startingBody(signature));
+}
+
+/** The line above a quoted message: "On …, … wrote:". */
+export function quoteIntro(m: { fromName: string | null; fromEmail: string; createdAt: Date }): string {
   const when = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(m.createdAt);
   const who = m.fromName ? `${m.fromName} <${m.fromEmail}>` : m.fromEmail;
+  return `On ${when} UTC, ${who} wrote:`;
+}
+
+/** The earlier message under a reply, in the usual "On …, … wrote:" form. */
+export function quoteMessage(m: { fromName: string | null; fromEmail: string; createdAt: Date; body: string }): string {
   const quoted = m.body.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n");
-  return `On ${when} UTC, ${who} wrote:\n${quoted}`;
+  return `${quoteIntro(m)}\n${quoted}`;
 }
 
 /**
@@ -79,7 +91,7 @@ export function replyAddress(inboundAddress: string, token: string): string | nu
  * An email from the inbox, from team@. Replies come back to the thread through the inbound address
  * once it's set, else to team@ in Gmail. Gmail gets no copy: the app keeps the conversation.
  */
-export function outgoingEmail(args: { to: string; subject: string; body: string; inboundAddress: string | null; token: string }): PostmarkEmail {
+export function outgoingEmail(args: { to: string; subject: string; body: string; html?: string; inboundAddress: string | null; token: string }): PostmarkEmail {
   const back = args.inboundAddress ? replyAddress(args.inboundAddress, args.token) : null;
   return {
     From: `Limicon <${TEAM_EMAIL}>`,
@@ -87,6 +99,7 @@ export function outgoingEmail(args: { to: string; subject: string; body: string;
     ReplyTo: back ?? TEAM_EMAIL,
     Subject: args.subject,
     TextBody: args.body,
+    ...(args.html ? { HtmlBody: args.html } : {}),
   };
 }
 
@@ -203,7 +216,19 @@ function text(form: FormLike, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-export type ComposeInput = { to: string; subject: string; topic: string; body: string };
+/**
+ * A formatted message posted from the editor as JSON in `body`: its words, for search, quoting
+ * and the email's plain-text part, and the document itself, or null when it's empty.
+ */
+export type MessageBody = { body: string; bodyRich: RichDoc | null };
+
+function readBody(form: FormLike): MessageBody & { tooBig: boolean } {
+  const raw = text(form, "body");
+  const bodyRich = readRichText(raw);
+  return { body: richTextToPlain(bodyRich), bodyRich, tooBig: raw.length > INBOX_LIMITS.rich };
+}
+
+export type ComposeInput = { to: string; subject: string; topic: string } & MessageBody;
 export type ComposeErrors = Partial<Record<"to" | "subject" | "body", string>>;
 
 /**
@@ -211,11 +236,12 @@ export type ComposeErrors = Partial<Record<"to" | "subject" | "body", string>>;
  * within the limits.
  */
 export function parseCompose(form: FormLike, strict: boolean): { ok: true; value: ComposeInput } | { ok: false; input: ComposeInput; errors: ComposeErrors } {
+  const { tooBig, ...body } = readBody(form);
   const input: ComposeInput = {
     to: text(form, "to").trim(),
     subject: text(form, "subject").replace(/\s+/g, " ").trim(),
     topic: isTopic(text(form, "topic")) ? text(form, "topic") : "other",
-    body: text(form, "body").replace(/\r\n/g, "\n"),
+    ...body,
   };
   const errors: ComposeErrors = {};
   const email = normalizeEmail(input.to);
@@ -223,18 +249,18 @@ export function parseCompose(form: FormLike, strict: boolean): { ok: true; value
   else if (strict && !input.to) errors.to = "Enter who it's to.";
   if (input.subject.length > INBOX_LIMITS.subject) errors.subject = `Keep the subject under ${INBOX_LIMITS.subject} characters.`;
   else if (strict && !input.subject) errors.subject = "Enter a subject.";
-  if (input.body.length > INBOX_LIMITS.body) errors.body = `Keep the message under ${INBOX_LIMITS.body} characters.`;
+  if (input.body.length > INBOX_LIMITS.body || tooBig) errors.body = `Keep the message under ${INBOX_LIMITS.body} characters.`;
   else if (strict && !input.body.trim()) errors.body = "Write a message.";
   if (Object.keys(errors).length) return { ok: false, input, errors };
   return { ok: true, value: { ...input, to: email ?? "" } };
 }
 
 /** A reply's text. */
-export function parseReply(form: FormLike, strict: boolean): { ok: true; body: string } | { ok: false; body: string; error: string } {
-  const body = text(form, "body").replace(/\r\n/g, "\n");
-  if (body.length > INBOX_LIMITS.body) return { ok: false, body, error: `Keep the reply under ${INBOX_LIMITS.body} characters.` };
-  if (strict && !body.trim()) return { ok: false, body, error: "Write a reply." };
-  return { ok: true, body };
+export function parseReply(form: FormLike, strict: boolean): ({ ok: true } & MessageBody) | ({ ok: false; error: string } & MessageBody) {
+  const { tooBig, ...body } = readBody(form);
+  if (body.body.length > INBOX_LIMITS.body || tooBig) return { ok: false, ...body, error: `Keep the reply under ${INBOX_LIMITS.body} characters.` };
+  if (strict && !body.body.trim()) return { ok: false, ...body, error: "Write a reply." };
+  return { ok: true, ...body };
 }
 
 /** Forward's choice: an admin, by id from `admins`, or any email address. */
@@ -268,4 +294,34 @@ export function forwardBody(
     return `From: ${from}\nDate: ${when} UTC\nTo: ${m.toEmail}\n\n${m.body}`;
   });
   return [note, "", "---------- Forwarded conversation ----------", `Subject: ${thread.subject}`, "", parts.join("\n\n----------\n\n")].join("\n").replace(/^\n+/, "");
+}
+
+/** A suggestion for the To box: a member's account, or an address on the mailing list. */
+export type Recipient = { name: string | null; email: string; source: "member" | "mailing-list" };
+
+/**
+ * One list of suggestions from members and the mailing list, an address once, as the member when
+ * it's both. Those whose name or address starts with `q` come first; otherwise members do.
+ */
+export function mergeRecipients(
+  q: string,
+  members: { name: string | null; email: string }[],
+  contacts: { name: string | null; email: string }[],
+  limit = 8,
+): Recipient[] {
+  const term = q.trim().toLowerCase();
+  const starts = (r: { name: string | null; email: string }) =>
+    r.email.toLowerCase().startsWith(term) || (r.name ?? "").toLowerCase().split(/\s+/).some((word) => word.startsWith(term));
+  const seen = new Set<string>();
+  const all: Recipient[] = [];
+  for (const [list, source] of [[members, "member"], [contacts, "mailing-list"]] as const) {
+    for (const r of list) {
+      const email = r.email.toLowerCase();
+      if (seen.has(email)) continue;
+      seen.add(email);
+      all.push({ name: r.name?.trim() || null, email, source });
+    }
+  }
+  // A stable sort keeps each list's own order within the first matches and the rest.
+  return all.sort((a, b) => Number(starts(b)) - Number(starts(a))).slice(0, limit);
 }

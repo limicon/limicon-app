@@ -3,8 +3,12 @@ import { data, Form, Link, redirect, useLocation, useNavigation } from "react-ro
 
 import { dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { RecipientInput } from "~/components/recipient-input";
+import { RichText } from "~/components/rich-text";
+import { RichTextEditor } from "~/components/rich-text-editor";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
+import { emailHtml, plainToEmailHtml, richTextToEmailHtml } from "~/lib/email-html";
 import {
   forwardBody,
   forwardSubject,
@@ -12,9 +16,10 @@ import {
   outgoingEmail,
   parseForward,
   parseReply,
+  quoteIntro,
   quoteMessage,
   replySubject,
-  startingBody,
+  startingDoc,
   threadStatus,
   topicLabel,
 } from "~/lib/inbox";
@@ -39,6 +44,7 @@ import {
   takeBackForward,
 } from "~/lib/inbox.server";
 import { describeError } from "~/lib/log-error";
+import { plainToRichText, type RichDoc } from "~/lib/rich-text";
 import { sendEmail } from "~/lib/postmark.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/inbox-thread";
@@ -80,14 +86,14 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     messages: messages.map((m) => ({ ...m, when: fullDate(new Date(m.createdAt), zone) })),
     forwards: forwards.map((f) => ({ ...f, when: fullDate(new Date(f.createdAt), zone), seenWhen: f.seenAt ? fullDate(new Date(f.seenAt), zone) : null })),
     admins,
-    replyStart: draft?.body ?? startingBody(signature),
+    replyStart: draft ? (draft.bodyRich ?? plainToRichText(draft.body)) : startingDoc(signature),
     hasDraft: draft !== null,
     canSend: services.settings.postmarkServerToken !== null,
     done: new URL(request.url).searchParams.get("done"),
   };
 }
 
-type ActionData = { replyError?: string; replyBody?: string; forwardError?: string; problem?: string };
+type ActionData = { replyError?: string; replyBody?: RichDoc | null; forwardError?: string; problem?: string };
 
 export async function action({ context, params, request }: Route.ActionArgs) {
   const services = context.get(servicesContext);
@@ -103,30 +109,37 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   switch (form.get("intent")) {
     case "reply-send": {
       const reply = parseReply(form, true);
-      if (!reply.ok) return data<ActionData>({ replyError: reply.error, replyBody: reply.body }, { status: 400 });
-      if (!token) return data<ActionData>({ replyError: "Sending email isn't set up yet. Save it as a draft for now.", replyBody: reply.body }, { status: 503 });
+      if (!reply.ok) return data<ActionData>({ replyError: reply.error, replyBody: reply.bodyRich }, { status: 400 });
+      if (!token) return data<ActionData>({ replyError: "Sending email isn't set up yet. Save it as a draft for now.", replyBody: reply.bodyRich }, { status: 503 });
       const messages = await listMessages(db, thread.id);
       const last = messages.at(-1);
       const body = last ? `${reply.body.trimEnd()}\n\n${quoteMessage(last)}` : reply.body;
+      const origin = services.settings.appUrl;
+      const html = reply.bodyRich
+        ? emailHtml(reply.bodyRich, origin, last
+          ? { intro: quoteIntro(last), html: last.bodyRich ? richTextToEmailHtml(last.bodyRich, origin) : plainToEmailHtml(last.body) }
+          : undefined)
+        : undefined;
       try {
         await sendEmail(token, "account-and-sessions", outgoingEmail({
           to: thread.correspondentEmail,
           subject: replySubject(thread.subject),
           body,
+          html,
           inboundAddress: services.settings.postmarkInboundAddress,
           token: thread.replyToken,
         }), { track: false });
       } catch (error) {
         console.error({ message: "Inbox reply failed", error: describeError(error) });
-        return data<ActionData>({ replyError: "The reply didn't send. Try again, or save it as a draft.", replyBody: reply.body }, { status: 502 });
+        return data<ActionData>({ replyError: "The reply didn't send. Try again, or save it as a draft.", replyBody: reply.bodyRich }, { status: 502 });
       }
-      await recordReply(db, thread.id, viewer, { toEmail: thread.correspondentEmail, body: reply.body.trimEnd() });
+      await recordReply(db, thread.id, viewer, { toEmail: thread.correspondentEmail, body: reply.body.trimEnd(), bodyRich: reply.bodyRich });
       throw redirect(`${here}?done=sent`);
     }
     case "reply-draft": {
       const reply = parseReply(form, false);
-      if (!reply.ok) return data<ActionData>({ replyError: reply.error, replyBody: reply.body }, { status: 400 });
-      await saveReplyDraft(db, thread.id, viewer, reply.body);
+      if (!reply.ok) return data<ActionData>({ replyError: reply.error, replyBody: reply.bodyRich }, { status: 400 });
+      await saveReplyDraft(db, thread.id, viewer, reply);
       throw redirect(`${here}?done=draft`);
     }
     case "reply-discard": {
@@ -296,7 +309,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
                 {m.direction === "out" && <> · {m.sentByName ? `sent by ${m.sentByName}` : "sent from Gmail"}</>}
               </span>
             </div>
-            <div className="break-words whitespace-pre-wrap">{m.body}</div>
+            {m.bodyRich ? <RichText doc={m.bodyRich} compact className="break-words" /> : <div className="break-words whitespace-pre-wrap">{m.body}</div>}
           </li>
         ))}
       </ol>
@@ -306,11 +319,10 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
           <h2 id="reply-heading" className="mb-2 font-semibold">Reply to {thread.correspondentName ?? thread.correspondentEmail} <span className="font-normal opacity-75">&lt;{thread.correspondentEmail}&gt;</span></h2>
           {!canSend && <p className="mb-2 text-sm">Sending isn't set up here yet, so replies can only be saved as drafts.</p>}
           <Form method="post">
-            <label htmlFor="reply-body" className="sr-only">Your reply</label>
-            <textarea id="reply-body" name="body" rows={10} autoFocus defaultValue={actionData?.replyBody ?? replyStart}
-              aria-invalid={!!actionData?.replyError} aria-describedby={actionData?.replyError ? "reply-error" : undefined} className={inputClass} />
+            <RichTextEditor name="body" initial={actionData?.replyBody ?? replyStart} label="Your reply" autoFocus="start"
+              describedBy={actionData?.replyError ? "reply-error reply-help" : "reply-help"} />
             <FieldError id="reply-error" message={actionData?.replyError} />
-            <p className="mt-1 text-xs opacity-75">The message you're answering is quoted under your reply. Change your signature in Settings.</p>
+            <p id="reply-help" className="mt-1 text-xs opacity-75">The message you're answering is quoted under your reply. Change your signature in Settings.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="submit" name="intent" value="reply-send" disabled={busy || !canSend} className={`${primaryButton} rounded-full`}>Send</button>
               <button type="submit" name="intent" value="reply-draft" disabled={busy} className={secondaryButton}>Save draft</button>
@@ -340,7 +352,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
             </div>
             <div>
               <label htmlFor="forward-email" className="text-sm font-medium">Or an email address</label>
-              <input id="forward-email" name="toEmail" type="email" className={`${inputClass} mt-1`} />
+              <RecipientInput id="forward-email" name="toEmail" />
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="forward-note" className="text-sm font-medium">Note <span className="font-normal opacity-70">(optional)</span></label>

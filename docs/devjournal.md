@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | The team inbox sends formatted email and suggests recipients
+
+New emails and replies use the formatting editor and go out as HTML with a plain-text part (`email-html.ts`); the document is kept in `body_rich` beside the words in `body`. The To box suggests active members and mailing list addresses as a name or address is typed.
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | Admins delete built-in form sections; the Incident Report is one list
 
 Built-in sections whose heading members see have Delete section (`additions.deletedSections`, `memberHeading`): the heading goes, the questions stay. The Incident Report has no section headings (`untitled`). Deleted questions can't be brought back in the editor.

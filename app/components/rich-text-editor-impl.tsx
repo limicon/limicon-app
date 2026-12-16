@@ -44,7 +44,8 @@ export default function RichTextEditorImpl({
   basic?: boolean;
   onChange?: (doc: RichDoc) => void;
   inline?: boolean;
-  autoFocus?: boolean;
+  /** Puts the cursor in the text: at its end, or at "start", above a signature. */
+  autoFocus?: boolean | "start";
   contentClass?: string;
   toolbarOnFocus?: boolean;
 }) {
@@ -65,7 +66,7 @@ export default function RichTextEditorImpl({
       }),
       ...(basic ? [] : [Image, TextAlign.configure({ types: ["heading", "paragraph"] }), TextStyle, Color, BackgroundColor]),
     ],
-    autofocus: autoFocus ? "end" : false,
+    autofocus: autoFocus === "start" ? "start" : autoFocus ? "end" : false,
     content: initial ?? "",
     // The server can't run the editor, so it draws on the client only.
     immediatelyRender: false,

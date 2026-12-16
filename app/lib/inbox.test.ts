@@ -5,21 +5,27 @@ import {
   forwardBody,
   htmlToText,
   listDate,
+  mergeRecipients,
   parseCompose,
   parseFolder,
   parseForward,
   parseInbound,
   parseReply,
+  quoteIntro,
   quoteMessage,
   replyAddress,
   replySubject,
   snippet,
   startingBody,
+  startingDoc,
   threadStatus,
   topicLabel,
 } from "./inbox";
+import { plainToRichText } from "./rich-text";
 
 const form = (values: Record<string, string>) => ({ get: (key: string) => values[key] ?? null });
+/** The editor's hidden field for some plain text. */
+const doc = (text: string) => JSON.stringify(plainToRichText(text));
 
 describe("a thread's status", () => {
   test("needs attention until someone owns it and has opened it, then is read, or replied", () => {
@@ -58,19 +64,31 @@ describe("replies", () => {
   });
 
   test("need text to send but not to save", () => {
-    expect(parseReply(form({ body: "  " }), true)).toMatchObject({ ok: false, error: "Write a reply." });
-    expect(parseReply(form({ body: "" }), false)).toEqual({ ok: true, body: "" });
-    expect(parseReply(form({ body: "a\r\nb" }), true)).toEqual({ ok: true, body: "a\nb" });
+    expect(parseReply(form({ body: doc("  ") }), true)).toMatchObject({ ok: false, error: "Write a reply." });
+    expect(parseReply(form({ body: "" }), false)).toEqual({ ok: true, body: "", bodyRich: null });
+    expect(parseReply(form({ body: doc("a\nb") }), true)).toEqual({ ok: true, body: "a\nb", bodyRich: plainToRichText("a\nb") });
+    expect(parseReply(form({ body: "not json" }), false)).toEqual({ ok: true, body: "", bodyRich: null });
+  });
+
+  test("keep their formatting, and the words for the plain-text part", () => {
+    const bold = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi", marks: [{ type: "bold" }] }] }] };
+    expect(parseReply(form({ body: JSON.stringify(bold) }), true)).toEqual({ ok: true, body: "Hi", bodyRich: bold });
+    expect(parseReply(form({ body: doc("x".repeat(20001)) }), false)).toMatchObject({ ok: false, error: expect.stringContaining("under") });
+  });
+
+  test("start with room to write over the signature", () => {
+    expect(startingDoc("Lauren")).toEqual(plainToRichText("\n\nLauren"));
+    expect(quoteIntro({ fromName: null, fromEmail: "ada@example.org", createdAt: new Date("2026-12-01T15:00:00Z") })).toBe("On Dec 1, 2026, 3:00 PM UTC, ada@example.org wrote:");
   });
 });
 
 describe("a new email", () => {
   test("needs every field to send, and only valid ones to save", () => {
     expect(parseCompose(form({}), true)).toMatchObject({ ok: false, errors: { to: "Enter who it's to.", subject: "Enter a subject.", body: "Write a message." } });
-    expect(parseCompose(form({}), false)).toEqual({ ok: true, value: { to: "", subject: "", topic: "other", body: "" } });
+    expect(parseCompose(form({}), false)).toEqual({ ok: true, value: { to: "", subject: "", topic: "other", body: "", bodyRich: null } });
     expect(parseCompose(form({ to: "nope" }), false)).toMatchObject({ ok: false, errors: { to: expect.any(String) } });
-    expect(parseCompose(form({ to: " Ada@Example.org ", subject: "Hi  there", topic: "tech", body: "Hello" }), true))
-      .toEqual({ ok: true, value: { to: "ada@example.org", subject: "Hi there", topic: "tech", body: "Hello" } });
+    expect(parseCompose(form({ to: " Ada@Example.org ", subject: "Hi  there", topic: "tech", body: doc("Hello") }), true))
+      .toEqual({ ok: true, value: { to: "ada@example.org", subject: "Hi there", topic: "tech", body: "Hello", bodyRich: plainToRichText("Hello") } });
     expect(parseCompose(form({ topic: "made-up" }), false)).toMatchObject({ value: { topic: "other" } });
   });
 });
@@ -147,5 +165,20 @@ describe("the inbox's own emails", () => {
       TextBody: "Yes",
     });
     expect(outgoingEmail({ to: "a@b.co", subject: "s", body: "b", inboundAddress: null, token: "t1" }).ReplyTo).toBe("team@limicon.org");
+    expect(outgoingEmail({ to: "a@b.co", subject: "s", body: "b", html: "<p>b</p>", inboundAddress: null, token: "t1" })).toMatchObject({ TextBody: "b", HtmlBody: "<p>b</p>" });
+  });
+});
+
+describe("To box suggestions", () => {
+  test("list an address once, as the member, with those starting with the words first", () => {
+    const members = [{ name: "Bo Adams", email: "bo@example.org" }, { name: "Ada Lovelace", email: "ADA@example.org" }];
+    const contacts = [{ name: "Ada again", email: "ada@example.org" }, { name: null, email: "adam@list.org" }, { name: "  ", email: "zed@list.org" }];
+    expect(mergeRecipients("ada", members, contacts)).toEqual([
+      { name: "Bo Adams", email: "bo@example.org", source: "member" },
+      { name: "Ada Lovelace", email: "ada@example.org", source: "member" },
+      { name: null, email: "adam@list.org", source: "mailing-list" },
+      { name: null, email: "zed@list.org", source: "mailing-list" },
+    ]);
+    expect(mergeRecipients("lov", members, contacts, 1)).toEqual([{ name: "Ada Lovelace", email: "ada@example.org", source: "member" }]);
   });
 });

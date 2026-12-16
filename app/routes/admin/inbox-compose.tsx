@@ -2,11 +2,15 @@ import { data, Form, redirect, useNavigation } from "react-router";
 
 import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { RecipientInput } from "~/components/recipient-input";
+import { RichTextEditor } from "~/components/rich-text-editor";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
-import { INBOX_LIMITS, INBOX_TOPICS, outgoingEmail, parseCompose, startingBody, type ComposeErrors, type ComposeInput } from "~/lib/inbox";
+import { emailHtml } from "~/lib/email-html";
+import { INBOX_LIMITS, INBOX_TOPICS, outgoingEmail, parseCompose, startingDoc, type ComposeErrors, type ComposeInput } from "~/lib/inbox";
 import { createComposedThread, deleteDraft, getDraft, getSignature, saveComposeDraft } from "~/lib/inbox.server";
 import { describeError } from "~/lib/log-error";
+import { plainToRichText } from "~/lib/rich-text";
 import { sendEmail } from "~/lib/postmark.server";
 import type { Route } from "./+types/inbox-compose";
 
@@ -23,7 +27,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const signature = draft ? null : await getSignature(db, viewer);
   return {
     draftId: draft?.id ?? null,
-    start: draft ? { to: draft.to, subject: draft.subject, topic: draft.topic, body: draft.body } : { to: "", subject: "", topic: "other", body: startingBody(signature) },
+    start: draft
+      ? { to: draft.to, subject: draft.subject, topic: draft.topic, bodyRich: draft.bodyRich ?? plainToRichText(draft.body) }
+      : { to: "", subject: "", topic: "other", bodyRich: startingDoc(signature) },
     canSend: services.settings.postmarkServerToken !== null,
   };
 }
@@ -60,6 +66,7 @@ export async function action({ context, request }: Route.ActionArgs) {
         to: parsed.value.to,
         subject: parsed.value.subject,
         body: parsed.value.body,
+        html: parsed.value.bodyRich ? emailHtml(parsed.value.bodyRich, services.settings.appUrl) : undefined,
         inboundAddress: services.settings.postmarkInboundAddress,
         token: thread.replyToken,
       }), { track: false });
@@ -78,6 +85,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 export default function ComposePage({ loaderData, actionData }: Route.ComponentProps) {
   const { draftId, start, canSend } = loaderData;
   const input = actionData?.input ?? start;
+  const bodyStart = "body" in input ? (input.bodyRich ?? plainToRichText(input.body)) : input.bodyRich;
   const errors = actionData?.errors ?? {};
   const busy = useNavigation().state !== "idle";
 
@@ -90,8 +98,9 @@ export default function ComposePage({ loaderData, actionData }: Route.ComponentP
           <p className="text-sm opacity-80">From Limicon &lt;team@limicon.org&gt;</p>
           <div>
             <label htmlFor="compose-to" className="text-sm font-medium">To</label>
-            <input id="compose-to" name="to" type="email" defaultValue={input.to} aria-invalid={!!errors.to}
-              aria-describedby={errors.to ? "compose-to-error" : undefined} className={`${inputClass} mt-1`} />
+            <RecipientInput id="compose-to" name="to" defaultValue={input.to} invalid={!!errors.to}
+              describedBy={errors.to ? "compose-to-error" : "compose-to-help"} />
+            {!errors.to && <p id="compose-to-help" className="mt-1 text-xs opacity-75">Type a name or address to pick a member or someone on the mailing list.</p>}
             <FieldError id="compose-to-error" message={errors.to} />
           </div>
           <div>
@@ -108,9 +117,7 @@ export default function ComposePage({ loaderData, actionData }: Route.ComponentP
             <p id="compose-topic-help" className="mt-1 text-xs opacity-75">Replies show in the inbox of the admins who watch this subject.</p>
           </div>
           <div>
-            <label htmlFor="compose-body" className="sr-only">Message</label>
-            <textarea id="compose-body" name="body" rows={14} defaultValue={input.body} aria-invalid={!!errors.body}
-              aria-describedby={errors.body ? "compose-body-error" : undefined} className={inputClass} />
+            <RichTextEditor name="body" initial={bodyStart} label="Message" describedBy={errors.body || errors.send ? "compose-body-error" : undefined} />
             <FieldError id="compose-body-error" message={errors.body ?? errors.send} />
           </div>
         </div>

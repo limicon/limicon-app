@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { setUserRoles } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { parseInbound } from "./inbox";
+import { plainToRichText } from "./rich-text";
 import {
   claimThread,
   countUnread,
@@ -26,6 +27,7 @@ import {
   restoreThread,
   saveComposeDraft,
   saveReplyDraft,
+  searchRecipients,
   saveTopicWatchers,
   setReplied,
   setStar,
@@ -86,11 +88,11 @@ describe("the team inbox", () => {
       // Reading doesn't take it; replying does, and then only the owner and repliers see it.
       await openThread(tx, tickets, cy);
       expect(await getThread(tx, tickets, cy)).toMatchObject({ assignedTo: null });
-      await recordReply(tx, tickets, bo, { toEmail: "ada@example.org", body: "Sure" });
+      await recordReply(tx, tickets, bo, { toEmail: "ada@example.org", body: "Sure", bodyRich: null });
       expect(await getThread(tx, tickets, bo)).toMatchObject({ assignedTo: bo });
       expect(await mine(cy)).toEqual([]);
       // A second reply by mistake includes Cy, but Bo keeps it.
-      await recordReply(tx, tickets, cy, { toEmail: "ada@example.org", body: "Also sure" });
+      await recordReply(tx, tickets, cy, { toEmail: "ada@example.org", body: "Also sure", bodyRich: null });
       expect(await getThread(tx, tickets, cy)).toMatchObject({ assignedTo: bo });
       expect(await mine(cy)).toEqual([tickets]);
     });
@@ -117,10 +119,10 @@ describe("the team inbox", () => {
       expect(await openThread(tx, id, bo)).toBe(true);
       expect((await getThread(tx, id, bo))!.readAt).not.toBeNull();
 
-      await saveReplyDraft(tx, id, bo, "Half");
-      await saveReplyDraft(tx, id, bo, "Half done");
-      expect(await getReplyDraft(tx, id, bo)).toMatchObject({ body: "Half done" });
-      await recordReply(tx, id, bo, { toEmail: "ada@example.org", body: "Yes!" });
+      await saveReplyDraft(tx, id, bo, { body: "Half", bodyRich: null });
+      await saveReplyDraft(tx, id, bo, { body: "Half done", bodyRich: plainToRichText("Half done") });
+      expect(await getReplyDraft(tx, id, bo)).toMatchObject({ body: "Half done", bodyRich: plainToRichText("Half done") });
+      await recordReply(tx, id, bo, { toEmail: "ada@example.org", body: "Yes!", bodyRich: null });
       expect(await getReplyDraft(tx, id, bo)).toBeNull();
       expect(await getThread(tx, id, bo)).toMatchObject({ repliedByName: "Bo" });
       expect((await listThreads(tx, { viewer: bo, folder: "sent", all: true })).map((t) => t.id)).toContain(id);
@@ -132,7 +134,7 @@ describe("the team inbox", () => {
 
       // A reply draft or ticking Replied takes an email nobody owns.
       const second = (await createContactThread(tx, contact("tickets"), null)).id;
-      await saveReplyDraft(tx, second, ada, "Draft");
+      await saveReplyDraft(tx, second, ada, { body: "Draft", bodyRich: null });
       expect(await getThread(tx, second, ada)).toMatchObject({ assignedTo: ada });
       const third = (await createContactThread(tx, contact("tickets"), null)).id;
       await setReplied(tx, third, bo, true);
@@ -160,7 +162,7 @@ describe("the team inbox", () => {
     await inRolledBackTransaction(async (tx) => {
       await tx`delete from public.inbox_topic_watchers`;
       const ada = await account(tx, "Ada");
-      const sent = await createComposedThread(tx, ada, { to: "bo@example.org", subject: "Hello", topic: "other", body: "Hi Bo" });
+      const sent = await createComposedThread(tx, ada, { to: "bo@example.org", subject: "Hello", topic: "other", body: "Hi Bo", bodyRich: plainToRichText("Hi Bo") });
       expect((await listThreads(tx, { viewer: ada, folder: "inbox", all: true })).map((t) => t.id)).not.toContain(sent.id);
 
       const reply = parseInbound({ MessageID: "pm-1", FromFull: { Email: "bo@example.org", Name: "Bo" }, Subject: "Re: Hello", TextBody: "Hi back", MailboxHash: sent.replyToken })!;
@@ -172,6 +174,8 @@ describe("the team inbox", () => {
       const gmail = parseInbound({ MessageID: "pm-2", From: "team@limicon.org", TextBody: "From Gmail", MailboxHash: sent.replyToken })!;
       await receiveInbound(tx, gmail);
       const messages = await listMessages(tx, sent.id);
+      expect(messages[0]!.bodyRich).toEqual(plainToRichText("Hi Bo"));
+      expect(messages[1]!.bodyRich).toBeNull();
       expect(messages.map((m) => [m.direction, m.toEmail])).toEqual([["out", "bo@example.org"], ["in", "team@limicon.org"], ["out", "bo@example.org"]]);
       expect((await getThread(tx, sent.id, ada))!.repliedAt).not.toBeNull();
 
@@ -186,9 +190,9 @@ describe("the team inbox", () => {
       await tx`delete from public.inbox_topic_watchers`;
       const ada = await account(tx, "Ada");
       const bo = await account(tx, "Bo");
-      const draft = await saveComposeDraft(tx, ada, null, { to: "", subject: "Idea", topic: "other", body: "" });
-      expect(await saveComposeDraft(tx, ada, draft, { to: "x@example.org", subject: "Idea 2", topic: "tech", body: "b" })).toBe(draft);
-      expect(await saveComposeDraft(tx, bo, draft, { to: "", subject: "Not Ada's", topic: "other", body: "" })).not.toBe(draft);
+      const draft = await saveComposeDraft(tx, ada, null, { to: "", subject: "Idea", topic: "other", body: "", bodyRich: null });
+      expect(await saveComposeDraft(tx, ada, draft, { to: "x@example.org", subject: "Idea 2", topic: "tech", body: "b", bodyRich: null })).toBe(draft);
+      expect(await saveComposeDraft(tx, bo, draft, { to: "", subject: "Not Ada's", topic: "other", body: "", bodyRich: null })).not.toBe(draft);
       expect((await listDrafts(tx, ada)).map((d) => d.subject)).toEqual(["Idea 2"]);
 
       const id = (await createContactThread(tx, contact("tech"), null)).id;
@@ -209,6 +213,28 @@ describe("the team inbox", () => {
       const [again] = await listForwards(tx, id);
       expect(again!.seenAt).not.toBeNull();
       expect(await takeBackForward(tx, again!.id, ada)).toBe("seen");
+    });
+  });
+
+  test("suggests active members and mailing list addresses, an address once", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const tag = crypto.randomUUID().slice(0, 8);
+      const [zed] = await tx<{ id: string }[]>`
+        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${`zed-${tag}@example.org`}, 'authenticated', 'authenticated') returning id`;
+      await tx`update public.profiles set first_name = 'Zed', last_name = ${`Quill${tag}`} where id = ${zed!.id}`;
+      const [gone] = await tx<{ id: string }[]>`
+        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${`gone-${tag}@example.org`}, 'authenticated', 'authenticated') returning id`;
+      await tx`update public.profiles set first_name = ${`Quill${tag}`}, deactivated_at = now() where id = ${gone!.id}`;
+      await tx`insert into public.contacts (email, name, source) values
+        (${`zed-${tag}@example.org`}, 'Zed again', 'admin'), (${`list-${tag}@example.org`}, ${`Quill${tag} Fan`}, 'signup')`;
+
+      expect(await searchRecipients(tx, `quill${tag}`)).toEqual([
+        { name: `Zed Quill${tag}`, email: `zed-${tag}@example.org`, source: "member" },
+        { name: `Quill${tag} Fan`, email: `list-${tag}@example.org`, source: "mailing-list" },
+      ]);
+      expect(await searchRecipients(tx, `list-${tag}`)).toEqual([{ name: `Quill${tag} Fan`, email: `list-${tag}@example.org`, source: "mailing-list" }]);
+      expect(await searchRecipients(tx, "  ")).toEqual([]);
+      expect(await searchRecipients(tx, "%")).not.toContainEqual(expect.objectContaining({ email: `gone-${tag}@example.org` }));
     });
   });
 });
