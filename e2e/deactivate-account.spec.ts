@@ -68,20 +68,21 @@ test("a member deactivates their own account, and it stays closed on every devic
   await page.goto("/members/settings");
   const section = page.getByRole("region", { name: "Deactivate my account" });
   const dialog = page.getByRole("dialog", { name: "Deactivate your account?" });
-  await expect(async () => {
-    await section.getByRole("button", { name: "Deactivate my account" }).click({ timeout: 1000 });
-    await expect(dialog).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  // Clicks until the page has loaded enough to open the window, and not again once it's open:
+  // the window has its own Deactivate my account button inside the section.
+  const openDialog = () =>
+    expect(async () => {
+      if (!(await dialog.isVisible())) await section.getByRole("button", { name: "Deactivate my account" }).click({ timeout: 1000 });
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  await openDialog();
   await expect(dialog).toContainText("This doesn't delete your data");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
   await expect(page).toHaveURL("/members/settings");
 
-  await expect(async () => {
-    await section.getByRole("button", { name: "Deactivate my account" }).click({ timeout: 1000 });
-    await expect(dialog).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  await openDialog();
   await dialog.getByRole("button", { name: "Deactivate my account" }).click();
   await expect(page).toHaveURL("/sign-in?deactivated");
   await expect(page.getByRole("status")).toContainText("Your account is deactivated");
