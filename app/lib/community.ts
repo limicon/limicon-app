@@ -1,6 +1,8 @@
 /** Limits for the Community page, shared by its server code and its forms. */
 export const COMMUNITY_POST_MAX = 5000;
 export const FEED_PAGE = 30;
+/** Photos on the Photos tab per page: a grid of three or four across. */
+export const PHOTOS_PAGE = 48;
 
 /** Most recent activity (a new post or comment; not a like or an edit) first, or newest post first. */
 export type FeedSort = "activity" | "newest";

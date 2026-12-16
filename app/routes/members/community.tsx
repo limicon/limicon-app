@@ -11,7 +11,7 @@ import { SocialEditor } from "~/components/social-editor";
 import { PostText, SocialText } from "~/components/social-text";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
-import { COMMUNITY_POST_MAX, FEED_PAGE, type FeedSort } from "~/lib/community";
+import { COMMUNITY_POST_MAX, FEED_PAGE, PHOTOS_PAGE, type FeedSort } from "~/lib/community";
 import {
   addCommunityComment,
   createCommunityPost,
@@ -19,11 +19,13 @@ import {
   deleteCommunityPost,
   editCommunityComment,
   editCommunityPost,
+  listCommunityPhotos,
   listCommunityPosts,
   resolveMentions,
   setReaction,
   type CommentThread,
   type CommunityComment,
+  type CommunityPhoto,
   type CommunityPost,
 } from "~/lib/community.server";
 import { IMAGE_KEY, mediaUrl } from "~/lib/media";
@@ -43,7 +45,10 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Community · Members · Limicon" }];
 }
 
-/** The members' group: everyone's posts, by latest activity or newest first, searchable, 30 at a time. */
+/**
+ * The members' group: everyone's posts, by latest activity or newest first, searchable, 30 at a time;
+ * or with `?tab=photos`, every photo on them, newest first.
+ */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
@@ -55,26 +60,32 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const beforeParam = new Date(url.searchParams.get("before") ?? "");
   const before = Number.isNaN(beforeParam.getTime()) ? null : beforeParam;
   const sort: FeedSort = url.searchParams.get("sort") === "newest" ? "newest" : "activity";
-  const [posts, me, viewerZone, privileges] = await Promise.all([
-    listCommunityPosts(db, userId, { query, before, postId, sort }),
+  const tab: CommunityTab = url.searchParams.get("tab") === "photos" && !postId ? "photos" : "posts";
+  const [posts, photos, me, viewerZone, privileges] = await Promise.all([
+    tab === "posts" ? listCommunityPosts(db, userId, { query, before, postId, sort }) : [],
+    tab === "photos" ? listCommunityPhotos(db, { before }) : [],
     getOwnProfile(db, userId),
     getViewerZone(db, userId, request.headers.get("Cookie")),
     services.privileges(),
   ]);
   const name = [me?.firstName, me?.lastName].filter(Boolean).join(" ") || "You";
   return {
+    tab,
     posts,
+    photos,
     sort,
     query,
     postId,
     paged: before !== null,
-    hasMore: !postId && posts.length === FEED_PAGE,
+    hasMore: tab === "photos" ? photos.length === PHOTOS_PAGE : !postId && posts.length === FEED_PAGE,
     zone: viewerZone.zone,
     userId,
     me: { name, avatarKey: me?.avatarKey ?? null },
     isAdmin: privileges.has("admin"),
   };
 }
+
+type CommunityTab = "posts" | "photos";
 
 type Outcome = { ok: true; intent: string } | { ok: false; intent: string; problem: string };
 
@@ -197,7 +208,7 @@ function when(value: Date | string, zone: string) {
 }
 
 export default function Community({ loaderData }: Route.ComponentProps) {
-  const { posts, sort, query, postId, paged, hasMore, zone, userId, me, isAdmin } = loaderData;
+  const { tab, posts, photos, sort, query, postId, paged, hasMore, zone, userId, me, isAdmin } = loaderData;
   const viewer: Viewer = { userId, me, isAdmin, zone };
   const last = posts.at(-1);
   // Keeps the search and order in every link through the feed.
@@ -226,46 +237,101 @@ export default function Community({ loaderData }: Route.ComponentProps) {
         </div>
       </header>
 
-      <Form method="get" role="search" className="mt-6 flex flex-wrap gap-2">
-        <label htmlFor="community-search" className="sr-only">Search posts</label>
-        <input id="community-search" name="q" type="search" defaultValue={query ?? ""} placeholder="Search posts and comments"
-          className={`${inputClass} min-w-0 flex-1`} />
-        {sort === "newest" && <input type="hidden" name="sort" value="newest" />}
-        <button type="submit" className={primaryButton}>Search</button>
-      </Form>
+      <CommunityTabs tab={tab} />
 
-      {!query && !postId && !paged && <Composer viewer={viewer} />}
-
-      {(query || postId || paged) && (
-        <p className="mt-6" aria-live="polite">
-          {query && <>{posts.length === 0 ? "No posts mention" : posts.length === 1 ? "1 post mentions" : posts.length === FEED_PAGE ? `The latest ${FEED_PAGE} posts that mention` : `${posts.length} posts mention`} “{query}”. </>}
-          <Link to="/members/community" className="underline">See all posts</Link>
-        </p>
-      )}
-
-      {!postId && posts.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-          <p className="text-sm opacity-80">{sort === "newest" ? "Newest posts first" : "Recent activity first"}</p>
-          <Link to={feed(sort === "newest" ? "activity" : "newest")} preventScrollReset className={secondaryButton}>
-            {sort === "newest" ? "Sort by recent activity" : "Sort by newest post"}
-          </Link>
-        </div>
-      )}
-
-      {posts.length === 0 ? (
-        !query && <p className="mt-8">{postId ? "That post isn't here any more." : "No posts yet. Start the conversation!"}</p>
+      {tab === "photos" ? (
+        <Photos photos={photos} hasMore={hasMore} />
       ) : (
-        <div className={`${postId ? "mt-6" : "mt-3"} grid gap-6`}>
-          {posts.map((post) => <Post key={post.id} post={post} viewer={viewer} startOpen={Boolean(postId || query)} />)}
-        </div>
-      )}
+        <>
+          <Form method="get" role="search" className="mt-6 flex flex-wrap gap-2">
+            <label htmlFor="community-search" className="sr-only">Search posts</label>
+            <input id="community-search" name="q" type="search" defaultValue={query ?? ""} placeholder="Search posts and comments"
+              className={`${inputClass} min-w-0 flex-1`} />
+            {sort === "newest" && <input type="hidden" name="sort" value="newest" />}
+            <button type="submit" className={primaryButton}>Search</button>
+          </Form>
 
-      {hasMore && last && (
-        <Link to={feed(sort, sort === "newest" ? last.createdAt : last.activeAt)} className={`${secondaryButton} mt-6 inline-block`}>
-          Older posts
-        </Link>
+          {!query && !postId && !paged && <Composer viewer={viewer} />}
+
+          {(query || postId || paged) && (
+            <p className="mt-6" aria-live="polite">
+              {query && <>{posts.length === 0 ? "No posts mention" : posts.length === 1 ? "1 post mentions" : posts.length === FEED_PAGE ? `The latest ${FEED_PAGE} posts that mention` : `${posts.length} posts mention`} “{query}”. </>}
+              <Link to="/members/community" className="underline">See all posts</Link>
+            </p>
+          )}
+
+          {!postId && posts.length > 0 && (
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+              <p className="text-sm opacity-80">{sort === "newest" ? "Newest posts first" : "Recent activity first"}</p>
+              <Link to={feed(sort === "newest" ? "activity" : "newest")} preventScrollReset className={secondaryButton}>
+                {sort === "newest" ? "Sort by recent activity" : "Sort by newest post"}
+              </Link>
+            </div>
+          )}
+
+          {posts.length === 0 ? (
+            !query && <p className="mt-8">{postId ? "That post isn't here any more." : "No posts yet. Start the conversation!"}</p>
+          ) : (
+            <div className={`${postId ? "mt-6" : "mt-3"} grid gap-6`}>
+              {posts.map((post) => <Post key={post.id} post={post} viewer={viewer} startOpen={Boolean(postId || query)} />)}
+            </div>
+          )}
+
+          {hasMore && last && (
+            <Link to={feed(sort, sort === "newest" ? last.createdAt : last.activeAt)} className={`${secondaryButton} mt-6 inline-block`}>
+              Older posts
+            </Link>
+          )}
+        </>
       )}
     </div>
+  );
+}
+
+/** Posts and Photos, as on a Facebook group. */
+function CommunityTabs({ tab }: { tab: CommunityTab }) {
+  const tabClass = (active: boolean) =>
+    `flex items-center justify-center rounded-md px-4 py-2 text-center font-semibold ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+  const tabs = [
+    { value: "posts", label: "Posts", to: "/members/community" },
+    { value: "photos", label: "Photos", to: "/members/community?tab=photos" },
+  ] as const;
+  return (
+    <nav aria-label="Community" className="mt-6 grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
+      {tabs.map(({ value, label, to }) => (
+        <Link key={value} to={to} className={tabClass(tab === value)} aria-current={tab === value ? "page" : undefined}>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Every photo on posts, comments and replies, newest first. Each opens the post it's on. */
+function Photos({ photos, hasMore }: { photos: CommunityPhoto[]; hasMore: boolean }) {
+  const last = photos.at(-1);
+  if (photos.length === 0) return <p className="mt-8">No photos yet. Photos added to posts and comments show here.</p>;
+  return (
+    <>
+      <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" aria-label="Photos">
+        {photos.map((photo) => (
+          <li key={photo.imageKey}>
+            <Link
+              to={`/members/community?post=${photo.postId}${photo.commentId ? `#comment-${photo.commentId}` : ""}`}
+              className="block overflow-hidden rounded-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-1f6f86"
+            >
+              <img src={mediaUrl(photo.imageKey)} alt={`Photo from ${photo.authorName}`} loading="lazy"
+                className="aspect-square w-full bg-brand-c9dadc object-cover transition hover:opacity-90 dark:bg-brand-24363b" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {hasMore && last && (
+        <Link to={`/members/community?tab=photos&before=${encodeURIComponent(new Date(last.createdAt).toISOString())}`} className={`${secondaryButton} mt-6 inline-block`}>
+          Older photos
+        </Link>
+      )}
+    </>
   );
 }
 

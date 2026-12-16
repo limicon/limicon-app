@@ -9,6 +9,7 @@ import {
   editCommunityComment,
   editCommunityPost,
   findMentionable,
+  listCommunityPhotos,
   listCommunityPosts,
   listNotifications,
   listReactors,
@@ -299,6 +300,31 @@ describe("community", () => {
       expect(await comment()).toMatchObject({ body: "Words instead", imageKey: null, versions: [{ body: "", imageKey }] });
       await editCommunityComment(tx, { commentId, userId: grace, body: "Words instead", imageKey });
       expect(await comment()).toMatchObject({ imageKey, versions: [{ body: "Words instead", imageKey: null }, { body: "", imageKey }] });
+    });
+  });
+
+  test("photos come from posts, comments and replies, newest first, without GIFs", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const grace = await account(tx, "Grace");
+      const key = (ext: string) => `${crypto.randomUUID()}.${ext}`;
+      const postPhoto = key("jpg");
+      const postId = await createCommunityPost(tx, { authorId: ada, body: "Look", imageKey: postPhoto });
+      await tx`update public.community_posts set created_at = now() + interval '1 day' where id = ${postId}`;
+      const commentPhoto = key("png");
+      const commentId = (await addCommunityComment(tx, { postId, userId: grace, body: "", imageKey: commentPhoto }))!;
+      await tx`update public.community_comments set created_at = now() + interval '2 days' where id = ${commentId}`;
+      await addCommunityComment(tx, { postId, userId: grace, body: "", imageKey: key("gif") });
+      await post(tx, ada, "No picture");
+
+      const photos = await listCommunityPhotos(tx);
+      expect(photos).toEqual([
+        { imageKey: commentPhoto, postId, commentId, authorName: "Grace", createdAt: expect.any(Date) },
+        { imageKey: postPhoto, postId, commentId: null, authorName: "Ada", createdAt: expect.any(Date) },
+      ]);
+      expect((await listCommunityPhotos(tx, { before: photos[0]!.createdAt })).map((p) => p.imageKey)).toEqual([postPhoto]);
+      await deleteCommunityPost(tx, { postId, userId: ada, moderator: false });
+      expect(await listCommunityPhotos(tx)).toEqual([]);
     });
   });
 });

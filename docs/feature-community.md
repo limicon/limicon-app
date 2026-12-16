@@ -1,6 +1,6 @@
 # Community
 
-The Members area's Community page (`/members/community`) works like a Facebook group for Limicon: any member posts, and everyone reacts and comments. It opens with the Limicon logo, a **View all members** button and a **Code of Conduct** button that opens `/conduct` in a new tab, then a search bar, a box for writing a post, and everyone's posts. Members also chat privately, one to one and in groups ([Chats](#chats)).
+The Members area's Community page (`/members/community`) works like a Facebook group for Limicon: any member posts, and everyone reacts and comments. It opens with the Limicon logo, a **View all members** button and a **Code of Conduct** button that opens `/conduct` in a new tab, then **Posts** and **Photos** tabs. Posts has a search bar, a box for writing a post, and everyone's posts. Photos (`?tab=photos`) shows every photo on a post, comment or reply in a grid, newest first, 48 at a time with **Older photos** below; choosing one opens the post it's on, at its comment. GIFs aren't listed there, as they're reactions rather than photos: a picture counts as a GIF by its `.gif` key (`listCommunityPhotos` in `app/lib/community.server.ts`). A photo leaves the tab when its post or comment is deleted or edited to take it off. Members also chat privately, one to one and in groups ([Chats](#chats)).
 
 ## Who can do what
 

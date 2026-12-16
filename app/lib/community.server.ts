@@ -3,7 +3,7 @@
  * to. Functions that change a member's own posts, likes and comments take that member's id and
  * touch only their rows, unless the caller says they moderate.
  */
-import { FEED_PAGE, type FeedSort } from "~/lib/community";
+import { FEED_PAGE, PHOTOS_PAGE, type FeedSort } from "~/lib/community";
 import type { Db } from "~/lib/db.server";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "~/lib/mentions";
 import { isCurrentMember } from "~/lib/profiles.server";
@@ -164,6 +164,44 @@ export async function listCommunityPosts(
     limit ${options.limit ?? FEED_PAGE}
   `;
   return rows.map(({ comments, ...row }) => ({ ...row, commentCount: comments.length, comments: threads(comments) }));
+}
+
+/** A photo on a post or comment, for the Photos tab. */
+export type CommunityPhoto = {
+  imageKey: string;
+  postId: string;
+  /** Set when it's on a comment or reply. */
+  commentId: string | null;
+  authorName: string;
+  createdAt: Date;
+};
+
+/**
+ * Every photo members have put on posts, comments and replies, newest first, as Facebook's Photos
+ * tab does. GIFs stay out: they're reactions, not photos. `before` pages on from a photo's time.
+ */
+export async function listCommunityPhotos(
+  sql: Db,
+  options: { before?: Date | null; limit?: number } = {},
+): Promise<CommunityPhoto[]> {
+  const before = options.before ?? null;
+  const rows = await sql<CommunityPhoto[]>`
+    select * from (
+      select p.image_key as "imageKey", p.id as "postId", null::uuid as "commentId",
+             ${sql.unsafe(personName("a"))} as "authorName", p.created_at as "createdAt"
+      from public.community_posts p join public.profiles a on a.id = p.author_id
+      where p.image_key is not null
+      union all
+      select c.image_key, c.post_id, c.id, ${sql.unsafe(personName("a"))}, c.created_at
+      from public.community_comments c join public.profiles a on a.id = c.author_id
+      where c.image_key is not null
+    ) photo
+    where lower(photo."imageKey") not like '%.gif'
+      and (${before}::timestamptz is null or photo."createdAt" < ${before})
+    order by photo."createdAt" desc, photo."imageKey"
+    limit ${options.limit ?? PHOTOS_PAGE}
+  `;
+  return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt) }));
 }
 
 /** Members whose name matches what's typed after "@", for the mention suggestions. Names only. */
