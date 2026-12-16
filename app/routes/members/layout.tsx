@@ -360,9 +360,9 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           {account}
         </div>
       </aside>
-      {/* One content width for every page, so each page's right edge lines up with the others'. */}
+      {/* One content width for every page, so edges line up page to page, centered so the gaps beside it match. */}
       <main className="min-w-0 px-3 py-4 md:px-8 md:pt-4 md:pb-10">
-        <div className="max-w-5xl">
+        <div className="mx-auto max-w-5xl">
           <div className="mb-3 hidden items-center justify-end gap-3 text-white md:flex">{icons}</div>
           <div className={bare ? "" : "mem-sheet px-4 py-6 md:px-8 md:py-8"}>
             <Outlet />

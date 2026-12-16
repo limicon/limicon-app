@@ -23,7 +23,7 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   await expect(box).toContainText("1 to share");
   await box.click();
   await expect(page.getByText(`Upcoming ${run}`)).toHaveCount(0);
-  await page.getByRole("link", { name: "Fill in the form" }).click();
+  await page.getByRole("link", { name: "Complete the form" }).click();
   await expect(page).toHaveURL(`/members/feedback/host/${ended}`);
 
   // The experience and tensions questions are required to submit.
@@ -96,7 +96,7 @@ test("members who RSVP'd fill in a Session Harvest after the session ends", asyn
   await page.goto("/members");
   await expect(menu.getByRole("link", { name: /Host Feedback/ })).toHaveCount(0);
   await menu.getByRole("link", { name: /Session Harvest/ }).filter({ hasText: "1 to share" }).click();
-  await page.getByRole("link", { name: `Fill in the form for Harvested ${run}` }).click();
+  await page.getByRole("link", { name: `Complete the form for Harvested ${run}` }).click();
   await page.getByLabel("What is one take away from this session?").fill("Slow down");
   await page.getByLabel("If you could sum up this session in one word, what would it be?").fill("Spacious");
   // A voice note uploaded from a file, such as a phone's voice memo.
@@ -127,7 +127,7 @@ test("members harvest a session they joined without RSVPing from its own page, a
   // The harvest page doesn't list sessions they didn't RSVP to.
   await page.goto("/members/feedback/harvest");
   await expect(page.getByRole("heading", { name: "Forms to complete" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Fill in the form/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Complete the form/ })).toHaveCount(0);
 
   // They harvest one from its own page.
   await page.goto(`/members/schedule/${first}`);

@@ -58,8 +58,8 @@ export default function FeedbackList({ loaderData }: Route.ComponentProps) {
           <ul className="grid gap-3">
             {toComplete.map((session) => (
               <SessionRow key={session.sessionId} session={session} zone={zone} note={session.draft ? "Draft saved, not submitted yet" : undefined}>
-                <Link to={form(session.sessionId)} aria-label={`${session.draft ? "Continue your draft" : "Fill in the form"} for ${session.title}`} className={primaryButton}>
-                  {session.draft ? "Continue your draft" : "Fill in the form"}
+                <Link to={form(session.sessionId)} aria-label={`${session.draft ? "Continue your draft" : "Complete the form"} for ${session.title}`} className={primaryButton}>
+                  {session.draft ? "Continue your draft" : "Complete the form"}
                 </Link>
               </SessionRow>
             ))}

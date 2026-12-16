@@ -66,6 +66,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     text: `${FEEDBACK_KINDS[form.kind].title} for ${form.title}`,
     when: form.draft ? "Draft saved" : `Session ended ${agoText(new Date(form.endedAt), now, zone.zone).toLowerCase()}`,
     href: `/members/feedback/${form.kind}/${form.sessionId}`,
+    /** The form's page, listing the member's open forms of its kind and then the ones they've submitted. */
+    list: `/members/feedback/${form.kind}`,
   }));
 
   // A hidden form's address sends members here, to say so.
@@ -250,7 +252,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   );
   if (!immersive || !shell) return home;
   // Immersive: the doorways, glowing with what's new behind each, and the dashboard beside them.
-  const formsTo = loaderData.waiting[0]?.href ?? shell.forms.find((form) => form.to !== "/members/incident")?.to;
+  const formsTo = loaderData.waiting[0]?.list ?? shell.forms.find((form) => form.to !== "/members/incident")?.to;
   const doors: Record<DoorKey, Door> = {
     updates: { to: "/members/updates", news: shell.unseenUpdates },
     people: { to: "/members/people", news: loaderData.joinedTotal },

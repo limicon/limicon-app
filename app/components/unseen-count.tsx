@@ -12,14 +12,15 @@ export function UnseenCount({ count, noun = ["Update", "Updates"] }: { count: nu
 }
 
 /**
- * "1 to share" in soft gold beside a form's name: forms the member is invited to fill in after a
+ * A number in soft gold beside a form's name ("1 to share" to screen readers), kept short so the menu item stays on one line: forms the member is invited to fill in after a
  * session. Gold, like Members home's Help Shape Limicon box, so it reads as an invitation, not a chore.
  */
 export function ToShareCount({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
     <span className="ml-2 inline-block rounded-full bg-[#F3D9A0] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-[#5C3A0C]">
-      {count} to share
+      {count}
+      <span className="sr-only"> to share</span>
     </span>
   );
 }
