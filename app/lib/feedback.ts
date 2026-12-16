@@ -16,19 +16,23 @@ export const FEEDBACK_KIND_LIST: readonly FeedbackKind[] = ["host", "harvest", "
 /** Each kind's form in Admin → Forms (app/lib/form-wording.ts). */
 export const FEEDBACK_FORM_IDS = { host: "host-feedback", harvest: "harvest", content: "session-content" } as const;
 
-export const FEEDBACK_KINDS: Record<FeedbackKind, { title: string; intro: string; empty: string }> = {
+/** `menu` is the shorter name in the Members menu, which fits on one line; `title` heads the form itself. */
+export const FEEDBACK_KINDS: Record<FeedbackKind, { title: string; menu: string; intro: string; empty: string }> = {
   host: {
     title: "Session Host Feedback",
+    menu: "Host Feedback",
     intro: "Tell the Organizing Team how each session you hosted went.",
     empty: "Once a session you host has ended, its feedback form appears here.",
   },
   harvest: {
     title: "Session Harvest",
+    menu: "Session Harvest",
     intro: "Share what you're taking away from each session you joined.",
     empty: "Once a session you RSVP'd to has ended, its harvest form appears here.",
   },
   content: {
     title: "Submit your session content",
+    menu: "Submit Content",
     intro: "Share the files and recording from each session you hosted. Members find them on the Content page.",
     empty: "Once a session you host has ended, its content form appears here.",
   },

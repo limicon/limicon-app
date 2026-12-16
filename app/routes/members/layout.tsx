@@ -65,7 +65,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // it for has ended, the shown forms admins added, and the Incident Report. Admins can hide any.
   const forms = [
     ...FEEDBACK_KIND_LIST.filter((kind) => (feedback?.[kind].sessions ?? 0) > 0 && !hidden.includes(FEEDBACK_FORM_IDS[kind]))
-      .map((kind) => ({ to: `/members/feedback/${kind}`, label: FEEDBACK_KINDS[kind].title, pending: feedback![kind].pending })),
+      .map((kind) => ({ to: `/members/feedback/${kind}`, label: FEEDBACK_KINDS[kind].menu, pending: feedback![kind].pending })),
     ...custom.filter((form) => form.shown).map((form) => ({ to: customFormPath(form.slug), label: form.title, pending: 0 })),
     ...(hidden.includes("incident") ? [] : [{ to: "/members/incident", label: "Incident Report", pending: 0 }]),
   ];

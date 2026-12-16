@@ -11,7 +11,7 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   // Members who haven't hosted a session don't see the host box.
   const menu = page.getByRole("navigation", { name: "Members" });
   await page.goto("/members");
-  await expect(menu.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: /Host Feedback/ })).toHaveCount(0);
 
   const ended = await publishSession({ hostEmail: email, title: `Ended ${run}`, startsAt: "2026-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
   await publishSession({ hostEmail: email, title: `Upcoming ${run}`, startsAt: "2099-01-10T16:00:00Z", minutes: 60, timeZone: "UTC" });
@@ -19,7 +19,7 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
   await page.goto("/members");
   // Home's Help Shape Limicon lists the form, and the menu counts it.
   await expect(page.getByRole("region", { name: "Help Shape Limicon" })).toContainText(`Session Host Feedback for Ended ${run}`);
-  const box = menu.getByRole("link", { name: /Session Host Feedback/ });
+  const box = menu.getByRole("link", { name: /Host Feedback/ });
   await expect(box).toContainText("1 to share");
   await box.click();
   await expect(page.getByText(`Upcoming ${run}`)).toHaveCount(0);
@@ -78,7 +78,7 @@ test("hosts fill in Session Host Feedback after their session ends, and can edit
 
   // The menu keeps it, without a count, so the host can come back to their answers.
   await page.goto("/members");
-  await expect(menu.getByRole("link", { name: /Session Host Feedback/ })).not.toContainText("to share");
+  await expect(menu.getByRole("link", { name: /Host Feedback/ })).not.toContainText("to share");
   await expect(page.getByRole("region", { name: "Help Shape Limicon" })).not.toContainText("Session Host Feedback");
 });
 
@@ -94,7 +94,7 @@ test("members who RSVP'd fill in a Session Harvest after the session ends", asyn
 
   const menu = page.getByRole("navigation", { name: "Members" });
   await page.goto("/members");
-  await expect(menu.getByRole("link", { name: /Session Host Feedback/ })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: /Host Feedback/ })).toHaveCount(0);
   await menu.getByRole("link", { name: /Session Harvest/ }).filter({ hasText: "1 to share" }).click();
   await page.getByRole("link", { name: `Fill in the form for Harvested ${run}` }).click();
   await page.getByLabel("What is one take away from this session?").fill("Slow down");
