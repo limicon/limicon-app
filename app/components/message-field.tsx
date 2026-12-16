@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { SocialEditor, type SocialEditorProps } from "~/components/social-editor";
+import { shrinkImage } from "~/lib/image-shrink";
 import { extensionOf, IMAGE_ACCEPT, MEDIA_TYPES } from "~/lib/media";
 
 type Picture = { key: string; url: string };
@@ -49,6 +50,8 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
     setProblem(null);
     setBusy(true);
     try {
+      // Shrinks a photo first (app/lib/image-shrink.ts); GIFs go as they are.
+      file = await shrinkImage(file);
       const body = new FormData();
       // A pasted picture may come without a name, which is where the server reads its type.
       const typed = MEDIA_TYPES[extensionOf(file.name)]?.image;

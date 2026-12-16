@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { secondaryButton, dangerButton } from "~/components/admin-ui";
 import { PhotoCropper } from "~/components/photo-cropper";
+import { shrinkImage } from "~/lib/image-shrink";
 import { IMAGE_ACCEPT, mediaKeyFromUrl, mediaUrl } from "~/lib/media";
 
 /**
@@ -9,7 +10,8 @@ import { IMAGE_ACCEPT, mediaKeyFromUrl, mediaUrl } from "~/lib/media";
  * Delete. It uploads straight away and posts the stored file's key in a hidden field `name`; the
  * form's own Save keeps or discards the change. Admin pages upload to /admin/upload; members'
  * photos go to /upload/photo, which takes smaller images only. With `crop`, the member first
- * places the photo in the square (or circle) it's shown in, and the square result uploads.
+ * places the photo in the square (or circle) it's shown in, and the square result uploads. Photos
+ * are shrunk in the browser first (`app/lib/image-shrink.ts`).
  */
 export function ImageUploadField({
   name,
@@ -70,7 +72,7 @@ export function ImageUploadField({
     setBusy(true);
     try {
       const body = new FormData();
-      body.set("file", file);
+      body.set("file", await shrinkImage(file));
       body.set("images", "1");
       const response = await fetch(endpoint, { method: "POST", body });
       const result = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
