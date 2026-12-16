@@ -4,6 +4,8 @@ import {
   checkAdditions,
   conditionSources,
   countAdditions,
+  editorGroups,
+  headingShown,
   readAddedAnswers,
   readAdditions,
   valuesOf,
@@ -51,7 +53,7 @@ describe("reading additions", () => {
     expect(read.hidden).toEqual(["takeaway"]);
     expect(Object.keys(read.slots)).toEqual(["harvest"]);
     expect(read.slots.harvest!.questions.map((q) => q.id)).toEqual(["aaaaaa1"]);
-    expect(readAdditions("harvest", "not json")).toEqual({ hidden: [], slots: {} });
+    expect(readAdditions("harvest", "not json")).toEqual({ hidden: [], slots: {}, deletedSections: [] });
   });
 
   test("keeps deleted Incident Report questions, but never What happened? or a choice", () => {
@@ -164,5 +166,48 @@ describe("which sections show and which answers count", () => {
       posted({ hadTensions: "no", "added.aaaaaa1": "aaaaaa1no", "added.bbbbbb1": "bbbbbb1yes", "added.dddddd1": "ignored" }),
     );
     expect(answers).toEqual([{ id: "aaaaaa1", question: "Question aaaaaa1", value: ["aaaaaa1no"], answer: "No" }]);
+  });
+});
+
+describe("deleting built-in sections", () => {
+  const none = { hidden: [], slots: {} };
+
+  test("keeps only sections whose heading members see", () => {
+    const read = readAdditions("host-session", { deletedSections: ["coHosts", "nope", "coHosts"] });
+    expect(read.deletedSections).toEqual(["coHosts"]);
+    expect(readAdditions("incident", { deletedSections: ["followUp"] }).deletedSections).toEqual([]);
+    expect(readAdditions("session-content", { deletedSections: ["files"] }).deletedSections).toEqual([]);
+    expect(countAdditions("host-session", read)).toMatchObject({ sectionsDeleted: 1 });
+  });
+
+  test("members see a heading until it's deleted, and the Incident Report has none", () => {
+    expect(headingShown("host-session", none, "coHosts")).toBe(true);
+    expect(headingShown("host-session", { ...none, deletedSections: ["coHosts"] }, "coHosts")).toBe(false);
+    expect(headingShown("host-feedback", none, "tension")).toBe(true);
+    for (const slot of ["followUp", "whenWhere", "people", "next"]) expect(headingShown("incident", none, slot)).toBe(false);
+  });
+
+  test("the editor shows the Incident Report's questions as one list after the top of the page", () => {
+    expect(editorGroups("incident", none).map((g) => [g.heading, g.sections.length])).toEqual([["Top of the page", 1], [null, 6]]);
+  });
+
+  test("a section admins added breaks the list, and what follows starts again without a heading", () => {
+    const additions = { ...none, slots: { kind: { questions: [], sections: [{ id: "ssssss1", heading: "Extra", intro: "", showIf: null, questions: [] }] } } };
+    expect(editorGroups("incident", additions).map((g) => g.sections.map((s) => s.slot))).toEqual([
+      [undefined],
+      ["followUp", "whenWhere", "kind"],
+      ["people", "happened", "next"],
+    ]);
+  });
+
+  test("a deleted section's questions join the card before", () => {
+    const groups = editorGroups("host-session", { ...none, deletedSections: ["coHosts", "where"] });
+    expect(groups.map((g) => [g.heading, g.sections.map((s) => s.slot)])).toEqual([
+      ["Top of the page", [undefined]],
+      ["About the session", ["about", "coHosts"]],
+      ["When", ["when", "where"]],
+      ["Recording", ["recording"]],
+      ["Limicon AI assistant", ["ai"]],
+    ]);
   });
 });

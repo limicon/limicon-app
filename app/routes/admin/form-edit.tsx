@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
-import { card, FieldError, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { card, dangerButton, FieldError, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { blankSection, moved, QuestionList, SectionEditor } from "~/components/form-builder-editor";
 import { ShareFormButton } from "~/components/share-form-button";
 import { ShowFormField } from "~/components/show-form-field";
 import { servicesContext } from "~/context";
-import { checkAdditions, conditionSources, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
+import { checkAdditions, conditionSources, editorGroups, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
 import {
   checkWordingForm,
   FORMS,
@@ -80,11 +80,12 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
     setAdditions((all) => ({ ...all, slots: { ...all.slots, [slot]: change(all.slots[slot] ?? { questions: [], sections: [] }) } }));
   const setHidden = (key: string, hide: boolean) =>
     setAdditions((all) => ({ ...all, hidden: hide ? [...all.hidden, key] : all.hidden.filter((k) => k !== key) }));
-  // Deleted questions, with the hints and choices that went with them, leave the editor. An
+  // Deleted questions, with the hints and choices that went with them, leave the editor for good. An
   // optional question that's only hidden stays, marked Hidden.
   const gone = goneItems(id, additions.hidden);
   const removed = (item: WordingItem) => gone.has(item.key) && !item.hideable;
   const deletes = form.deletable !== undefined;
+  const deleteSection = (slot: string) => setAdditions((all) => ({ ...all, deletedSections: [...(all.deletedSections ?? []), slot] }));
 
   return (
     <>
@@ -100,8 +101,7 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
                   Reword any question, hint or choice, delete questions, and add your own questions and sections. An
                   added section can show only after a particular answer, as in Google Forms. Built-in questions stay
                   where they are, and “{values.description ?? "What happened?"}” can't be deleted, because without it
-                  there's no report. Deleted questions can be brought back. Reports already sent keep every answer and
-                  the wording they answered.
+                  there's no report. Reports already sent keep every answer and the wording they answered.
                 </>
               ) : (
                 <>
@@ -134,65 +134,82 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
             switch in Settings decides whether they can use it to host a new session.
           </p>
         )}
-        {form.sections.map((section) => {
-          const slot = section.slot;
-          const added = slot ? slotOf(slot) : null;
+        {editorGroups(id, additions).map((group) => {
+          const first = group.sections[0]!;
+          const lastSlot = group.sections.at(-1)!.slot;
+          const added = lastSlot ? slotOf(lastSlot) : null;
+          const firstHeading = values[`${first.slot}.heading`] ?? first.heading.replace(/ \(.*\)$/, "");
           return (
-            <div key={section.heading} className="grid gap-6">
+            <div key={first.heading} className="grid gap-6">
               <section className={`${card} grid gap-5`}>
-                <h2 className="text-xl font-semibold">{section.heading}</h2>
-                {section.items.map((item) =>
-                  removed(item) ? (
-                    // Kept as it was, so bringing the question back brings its wording too.
-                    <input key={item.key} type="hidden" name={item.key} value={values[item.key] ?? item.text} />
-                  ) : (
-                    <WordingField
-                      key={item.key}
-                      item={item}
-                      value={values[item.key] ?? item.text}
-                      hidden={additions.hidden.includes(item.key)}
-                      error={errors[item.key]}
-                      onChange={(value) => setValues((all) => ({ ...all, [item.key]: value }))}
-                      onHide={(hide) => setHidden(item.key, hide)}
-                      onDelete={isDeletable(id, item.key) ? () => setHidden(item.key, true) : undefined}
-                    />
-                  ),
-                )}
-                <DeletedQuestions
-                  items={section.items.filter((item) => isDeletable(id, item.key) && removed(item))}
-                  values={values}
-                  onBringBack={(key) => setHidden(key, false)}
-                />
-                {slot && added && (
-                  <QuestionList
-                    title="Questions you added to this section"
-                    questions={added.questions}
-                    errors={errors}
-                    onChange={(questions) => setSlot(slot, (now) => ({ ...now, questions }))}
-                  />
-                )}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <h2 className="text-xl font-semibold">{group.heading ?? "Questions"}</h2>
+                  {group.heading && first.memberHeading && first.slot && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        confirm(
+                          `Delete the section “${firstHeading}”? Members stop seeing its heading once you save the form. Its questions stay where they are, under the section before.`,
+                        ) && deleteSection(first.slot!)
+                      }
+                      aria-label={`Delete the section “${firstHeading}”`}
+                      className={dangerButton}
+                    >
+                      Delete section
+                    </button>
+                  )}
+                </div>
+                {group.sections.map((section) => (
+                  <Fragment key={section.heading}>
+                    {section.items.map((item) =>
+                      removed(item) || (item.label === "Section heading" && (section !== first || !group.heading)) ? (
+                        // Kept as it was, so nothing reworded is lost.
+                        <input key={item.key} type="hidden" name={item.key} value={values[item.key] ?? item.text} />
+                      ) : (
+                        <WordingField
+                          key={item.key}
+                          item={item}
+                          value={values[item.key] ?? item.text}
+                          hidden={additions.hidden.includes(item.key)}
+                          error={errors[item.key]}
+                          onChange={(value) => setValues((all) => ({ ...all, [item.key]: value }))}
+                          onHide={(hide) => setHidden(item.key, hide)}
+                          onDelete={isDeletable(id, item.key) ? () => setHidden(item.key, true) : undefined}
+                        />
+                      ),
+                    )}
+                    {section.slot && (
+                      <QuestionList
+                        title={group.sections.length > 1 ? "Questions you added here" : "Questions you added to this section"}
+                        questions={slotOf(section.slot).questions}
+                        errors={errors}
+                        onChange={(questions) => setSlot(section.slot!, (now) => ({ ...now, questions }))}
+                      />
+                    )}
+                  </Fragment>
+                ))}
               </section>
-              {slot &&
+              {lastSlot &&
                 added &&
                 added.sections.map((addedSection, index) => (
                   <SectionEditor
                     key={addedSection.id}
                     section={addedSection}
-                    sources={conditionSources(id, additions, values, slot, index)}
+                    sources={conditionSources(id, additions, values, lastSlot, index)}
                     errors={errors}
                     first={index === 0}
                     last={index === added.sections.length - 1}
                     onChange={(change) =>
-                      setSlot(slot, (now) => ({ ...now, sections: now.sections.map((s) => (s.id === addedSection.id ? { ...s, ...change } : s)) }))
+                      setSlot(lastSlot, (now) => ({ ...now, sections: now.sections.map((s) => (s.id === addedSection.id ? { ...s, ...change } : s)) }))
                     }
-                    onMove={(by) => setSlot(slot, (now) => ({ ...now, sections: moved(now.sections, index, by) }))}
-                    onRemove={() => setSlot(slot, (now) => ({ ...now, sections: now.sections.filter((s) => s.id !== addedSection.id) }))}
+                    onMove={(by) => setSlot(lastSlot, (now) => ({ ...now, sections: moved(now.sections, index, by) }))}
+                    onRemove={() => setSlot(lastSlot, (now) => ({ ...now, sections: now.sections.filter((s) => s.id !== addedSection.id) }))}
                   />
                 ))}
-              {slot && (
+              {lastSlot && (
                 <div>
-                  <button type="button" onClick={() => setSlot(slot, (now) => ({ ...now, sections: [...now.sections, blankSection()] }))} className={secondaryButton}>
-                    + Add a section after “{section.heading.replace(/ \(.*\)$/, "")}”
+                  <button type="button" onClick={() => setSlot(lastSlot, (now) => ({ ...now, sections: [...now.sections, blankSection()] }))} className={secondaryButton}>
+                    {group.heading ? `+ Add a section after “${firstHeading}”` : "+ Add a section"}
                   </button>
                 </div>
               )}
@@ -205,26 +222,6 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
         </div>
       </Form>
     </>
-  );
-}
-
-/** A section's deleted questions, each with Bring back. */
-function DeletedQuestions({ items, values, onBringBack }: { items: WordingItem[]; values: Wording; onBringBack: (key: string) => void }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="rounded border border-dashed border-brand-c9dadc p-3 text-sm dark:border-brand-24363b">
-      <p className="font-medium">Deleted from this section</p>
-      <ul className="mt-2 grid gap-2">
-        {items.map((item) => (
-          <li key={item.key} className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <span className="opacity-80">{values[item.key] ?? item.text}</span>
-            <button type="button" onClick={() => onBringBack(item.key)} aria-label={`Bring back “${values[item.key] ?? item.text}”`} className="font-semibold underline">
-              Bring back
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -269,7 +266,7 @@ function WordingField({
             type="button"
             onClick={() =>
               confirm(
-                `Delete the question “${value.trim() || item.text}”? Its hints and choices go with it. Members stop seeing it once you save the form. Reports already sent keep their answers to it, and you can bring it back.`,
+                `Delete the question “${value.trim() || item.text}”? Its hints and choices go with it. Members stop seeing it once you save the form. Reports already sent keep their answers to it.`,
               ) && onDelete()
             }
             aria-label={`Delete the question “${value.trim() || item.text}”`}

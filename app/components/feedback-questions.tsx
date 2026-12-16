@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { AddedFormProvider, AddedQuestions, AddedSections, useShown } from "~/components/added-questions";
+import { AddedFormProvider, AddedQuestions, AddedSections, useHeadingShown, useShown } from "~/components/added-questions";
 import { card, inputClass, secondaryButton } from "~/components/admin-ui";
 import { VoiceNoteField } from "~/components/voice-note-field";
 import { EXPERIENCE_OPTIONS, TENSION_OPTIONS, type Harvest, type HostDraft } from "~/lib/feedback";
@@ -172,6 +172,7 @@ export function HostQuestions(props: Props<HostDraft>) {
 function HostBody(props: Props<HostDraft>) {
   const { wording: w, saved, errors } = props;
   const shown = useShown();
+  const heading = useHeadingShown();
   const [hadTensions, setHadTensions] = useState<string | null>(saved?.hadTensions == null ? null : saved.hadTensions ? "yes" : "no");
   return (
     <>
@@ -194,7 +195,7 @@ function HostBody(props: Props<HostDraft>) {
       </label>
       )}
 
-      <h2 className="text-xl font-semibold">Feedback</h2>
+      {heading("feedback") && <h2 className="text-xl font-semibold">Feedback</h2>}
       <CheckboxGroup
         name="experience"
         legend={w.experience!}
@@ -219,7 +220,7 @@ function HostBody(props: Props<HostDraft>) {
 
       {hadTensions === "yes" && (
         <>
-          <h2 className="text-xl font-semibold">Tension</h2>
+          {heading("tension") && <h2 className="text-xl font-semibold">Tension</h2>}
           <CheckboxGroup
             name="tensions"
             legend={w.tensions!}
@@ -255,11 +256,12 @@ export function HarvestQuestions(props: Props<Harvest>) {
 function HarvestBody(props: Props<Harvest>) {
   const { wording: w, saved } = props;
   const shown = useShown();
+  const heading = useHeadingShown();
   return (
     <>
       <VoiceNote {...props} />
 
-      <h2 className="text-xl font-semibold">Harvest</h2>
+      {heading("harvest") && <h2 className="text-xl font-semibold">Harvest</h2>}
       {shown("takeaway") && <LongAnswer name="takeaway" label={w.takeaway!} value={saved?.takeaway ?? null} />}
       {shown("feedBack") && <LongAnswer name="feedBack" label={w.feedBack!} value={saved?.feedBack ?? null} />}
       {shown("attractedRepelled") && <LongAnswer name="attractedRepelled" label={w.attractedRepelled!} value={saved?.attractedRepelled ?? null} />}

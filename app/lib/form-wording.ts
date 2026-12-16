@@ -45,6 +45,10 @@ export type WordingSection = {
   items: WordingItem[];
   slot?: string;
   showIf?: { field: string; values: string[] };
+  /** Members see this section's heading, so admins may delete it (app/lib/form-builder.ts → `deletedSections`). */
+  memberHeading?: true;
+  /** No heading anywhere: the editor runs it on from the section before, as one list. */
+  untitled?: true;
 };
 
 export const FORM_IDS = ["host-session", "host-feedback", "harvest", "session-content", "incident"] as const;
@@ -118,6 +122,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "About the session",
         slot: "about",
+        memberHeading: true,
         items: [
           item("about.heading", "Section heading", "About the session"),
           item("title.label", "Question", "Session title"),
@@ -134,6 +139,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Co-hosts",
         slot: "coHosts",
+        memberHeading: true,
         items: [
           item("coHosts.heading", "Section heading", "Co-hosts"),
           item("coHosts.label", "Question", "Co-hosts"),
@@ -148,6 +154,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "When",
         slot: "when",
+        memberHeading: true,
         items: [
           item("when.heading", "Section heading", "When"),
           item("date.label", "Question", "Date"),
@@ -162,6 +169,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Where",
         slot: "where",
+        memberHeading: true,
         items: [
           item("where.heading", "Section heading", "Where"),
           item("meetingLink.label", "Question", "Meeting link"),
@@ -173,6 +181,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Recording",
         slot: "recording",
+        memberHeading: true,
         items: [
           item("recording.heading", "Section heading", "Recording"),
           item("recorded.label", "Question", "Will you record this session?"),
@@ -188,6 +197,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Limicon AI assistant",
         slot: "ai",
+        memberHeading: true,
         items: [
           item("ai.heading", "Section heading", "Limicon AI assistant"),
           item(
@@ -219,6 +229,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Feedback",
         slot: "feedback",
+        memberHeading: true,
         items: [
           optional(item("participantCount", "Question", HOST_QUESTIONS.participantCount)),
           item("experience", "Question", HOST_QUESTIONS.experience),
@@ -233,6 +244,7 @@ export const FORMS: Record<FormId, FormInfo> = {
         heading: "Tension (shown when a host answers Yes)",
         slot: "tension",
         showIf: { field: "hadTensions", values: ["yes"] },
+        memberHeading: true,
         items: [
           item("tensions", "Question", HOST_QUESTIONS.tensions),
           ...choices("tensions", TENSION_OPTIONS),
@@ -260,6 +272,7 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Harvest",
         slot: "harvest",
+        memberHeading: true,
         items: [
           optional(item("takeaway", "Question", HARVEST_QUESTIONS.takeaway)),
           optional(item("feedBack", "Question", HARVEST_QUESTIONS.feedBack)),
@@ -345,8 +358,8 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "Following up",
         slot: "followUp",
+        untitled: true,
         items: [
-          item("followUp.heading", "Section heading", "Following up"),
           item("contactBy", "Question", INCIDENT_QUESTIONS.contactBy),
           ...choices("contactBy", CONTACT_OPTIONS),
           item("phone", "Question", INCIDENT_QUESTIONS.phone),
@@ -355,8 +368,8 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "When and where",
         slot: "whenWhere",
+        untitled: true,
         items: [
-          item("whenWhere.heading", "Section heading", "When and where"),
           item("occurredOn", "Question", INCIDENT_QUESTIONS.occurredOn),
           item("occurredOn.help", "Hint", "If it happened more than once, give the most recent date."),
           item("occurredTime", "Question", INCIDENT_QUESTIONS.occurredTime),
@@ -369,8 +382,8 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "What kind of incident",
         slot: "kind",
+        untitled: true,
         items: [
-          item("kind.heading", "Section heading", "What kind of incident"),
           item("types", "Question", INCIDENT_QUESTIONS.types),
           item("types.help", "Hint", "Check all that apply. Many of these come from our Code of Conduct. It doesn't have to match one exactly.", true),
           ...choices("types", TYPE_OPTIONS),
@@ -379,8 +392,8 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "People involved",
         slot: "people",
+        untitled: true,
         items: [
-          item("people.heading", "Section heading", "People involved"),
           item("people.intro", "Paragraph", "If you don't know someone's name, describe them in a way that helps us know who you mean.", true),
           item(
             "people.tags",
@@ -409,8 +422,8 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "What happened",
         slot: "happened",
+        untitled: true,
         items: [
-          item("happened.heading", "Section heading", "What happened"),
           item("description", "Question", INCIDENT_QUESTIONS.description),
           item("description.help", "Hint", "Share what you saw and heard, and the words people used if you remember them.", true),
           item("leadUp", "Question", INCIDENT_QUESTIONS.leadUp),
@@ -430,8 +443,8 @@ export const FORMS: Record<FormId, FormInfo> = {
       {
         heading: "What happens next",
         slot: "next",
+        untitled: true,
         items: [
-          item("next.heading", "Section heading", "What happens next"),
           item("resolutionAttempted", "Question", INCIDENT_QUESTIONS.resolutionAttempted),
           item("resolved", "Question", INCIDENT_QUESTIONS.resolved),
           ...choices("yesNo", YES_NO_OPTIONS),

@@ -214,15 +214,15 @@ test("an admin deletes Incident Report questions, members aren't asked them, and
     adminPage.once("dialog", (dialog) => dialog.dismiss());
     await follow.click();
     await expect(follow).toBeVisible();
-    for (const question of ["How should we follow up with you?", "What would you like to happen next?", "Time of the incident"]) {
+    for (const question of ["How should we follow up with you?", "What would you like to happen next?"]) {
       adminPage.once("dialog", (dialog) => dialog.accept());
       await adminPage.getByRole("button", { name: `Delete the question “${question}”` }).click();
     }
     await expect(follow).toHaveCount(0);
-    // Its choices go with it, keeping their wording, and it can come back.
+    // Its choices go with it, keeping their wording.
     await expect(adminPage.locator('input[name="contactBy.phone"]')).toHaveAttribute("type", "hidden");
-    await adminPage.getByRole("button", { name: "Bring back “Time of the incident”" }).click();
-    await expect(adminPage.getByRole("button", { name: "Delete the question “Time of the incident”" })).toBeVisible();
+    // The form is one list, with no sections of its own to delete.
+    await expect(adminPage.getByRole("button", { name: /^Delete the section/ })).toHaveCount(0);
     // What happened? can't be deleted.
     await expect(adminPage.getByRole("button", { name: "Delete the question “What happened?”" })).toHaveCount(0);
     await adminPage.getByRole("button", { name: "Save form" }).click();
@@ -234,6 +234,7 @@ test("an admin deletes Incident Report questions, members aren't asked them, and
     await expect(group("How should we follow up")).toHaveCount(0);
     await expect(group("What would you like to happen next?")).toHaveCount(0);
     await expect(page.getByLabel("Time of the incident")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "When and where" })).toHaveCount(0);
     const what = `Deleted questions ${crypto.randomUUID()}`;
     await page.getByLabel("Date of the incident").fill("2026-01-02");
     await group("Where did it happen?").getByLabel("During a session").check();

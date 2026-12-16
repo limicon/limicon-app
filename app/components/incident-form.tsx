@@ -59,10 +59,8 @@ export function IncidentForm(props: IncidentFormProps) {
   );
 }
 
-function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, zone, today, errors, preview = false }: IncidentFormProps) {
+function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today, errors, preview = false }: IncidentFormProps) {
   const shown = useShown();
-  // A section's heading goes once admins deleted all its questions and added none.
-  const hasQuestions = (slot: string, keys: string[]) => keys.some(shown) || (additions.slots[slot]?.questions.length ?? 0) > 0;
   const busy = useNavigation().state !== "idle";
   const [contactBy, setContactBy] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
@@ -84,7 +82,7 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
           role.{" "}
           {shown("private") && (
             <>
-              If your report is about an admin, tag them with @ under People involved and tick <q>{w.private}</q>, and
+              If your report is about an admin, tag them with @ where the form asks for names and tick <q>{w.private}</q>, and
               they won't see it.{" "}
             </>
           )}
@@ -120,7 +118,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
       )}
 
       <Form method="post" className="mt-4 grid gap-6" noValidate onSubmit={preview ? (event) => event.preventDefault() : undefined}>
-        {hasQuestions("followUp", ["contactBy"]) && <Heading>{w["followUp.heading"]}</Heading>}
         {shown("contactBy") && (
           <Choices
             name="contactBy"
@@ -138,7 +135,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
         <AddedQuestions slot="followUp" />
         <AddedSections slot="followUp" />
 
-        {hasQuestions("whenWhere", ["occurredOn", "occurredTime", "place", "placeDetails"]) && <Heading>{w["whenWhere.heading"]}</Heading>}
         {shown("occurredOn") && (
           <ShortText name="occurredOn" label={w.occurredOn!} help={w["occurredOn.help"]} type="date" max={today} errors={errors} required />
         )}
@@ -152,7 +148,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
         <AddedQuestions slot="whenWhere" />
         <AddedSections slot="whenWhere" />
 
-        {hasQuestions("kind", ["types"]) && <Heading>{w["kind.heading"]}</Heading>}
         {shown("types") && (
           <Choices
             name="types"
@@ -168,9 +163,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
         <AddedQuestions slot="kind" />
         <AddedSections slot="kind" />
 
-        {hasQuestions("people", ["affected", "affectedNames", "affectedRoles", "othersNames", "othersRoles", "witnesses", "private"]) && (
-          <Heading>{w["people.heading"]}</Heading>
-        )}
         {shown("people.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.intro"]}</p>}
         {shown("people.tags") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.tags"]}</p>}
         {shown("affected") && <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required />}
@@ -187,7 +179,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
         <AddedQuestions slot="people" />
         <AddedSections slot="people" />
 
-        <Heading>{w["happened.heading"]}</Heading>
         <LongText name="description" label={w.description!} help={w["description.help"]} rows={8} errors={errors} required />
         {shown("leadUp") && <LongText name="leadUp" label={w.leadUp!} errors={errors} />}
         {shown("askedToStop") && (
@@ -218,7 +209,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
         <AddedQuestions slot="happened" />
         <AddedSections slot="happened" />
 
-        {hasQuestions("next", ["resolutionAttempted", "resolved", "preferences", "comments"]) && <Heading>{w["next.heading"]}</Heading>}
         {shown("resolutionAttempted") && (
           <Choices name="resolutionAttempted" legend={w.resolutionAttempted!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />
         )}
@@ -238,10 +228,6 @@ function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, z
       </Form>
     </>
   );
-}
-
-function Heading({ children }: { children: React.ReactNode }) {
-  return <h2 className="mt-2 text-xl font-semibold">{children}</h2>;
 }
 
 type Question = { name: string; help?: React.ReactNode; errors: Errors; required?: boolean };

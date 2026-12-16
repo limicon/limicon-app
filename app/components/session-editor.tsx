@@ -19,7 +19,7 @@ import {
   type FieldErrors,
   type SessionFormInput,
 } from "~/lib/session-form";
-import { NO_ADDITIONS, type AddedAnswer, type FormAdditions } from "~/lib/form-builder";
+import { headingShown, NO_ADDITIONS, type AddedAnswer, type FormAdditions } from "~/lib/form-builder";
 import { dayHeading } from "~/lib/format-time";
 import { relabel, withEdition, wordingFor, type Wording } from "~/lib/form-wording";
 import { plainToRichText, type RichDoc } from "~/lib/rich-text";
@@ -82,10 +82,11 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-function Fieldset({ legend, children }: { legend: string; children: React.ReactNode }) {
+/** A box of questions, under its heading unless admins deleted the heading. */
+function Fieldset({ legend, children }: { legend?: string; children: React.ReactNode }) {
   return (
     <fieldset className="grid gap-5 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
-      <legend className="px-1 text-lg font-semibold">{legend}</legend>
+      {legend && <legend className="px-1 text-lg font-semibold">{legend}</legend>}
       {children}
     </fieldset>
   );
@@ -169,13 +170,14 @@ export function SessionEditor({
   const members = `${edition} members`;
   const titleLength = [...title].length;
   const shown = (key: string) => !additions.hidden.includes(key);
+  const heading = (slot: string) => headingShown("host-session", additions, slot);
   const hasErrors = Object.keys(errors).length > 0 || Object.keys(addedErrors).length > 0;
   const builtin = { sessionTypes: initial.sessionTypes, experience: initial.experience, recorded: initial.recorded, aiAllowed: initial.aiAllowed, aiPermissions: initial.aiPermissions };
 
   return (
     <Form ref={formRef} method="post" className="grid gap-6" noValidate onSubmit={preview ? (event) => event.preventDefault() : undefined}>
       <AddedFormProvider formId="host-session" additions={additions} saved={added} errors={addedErrors} initial={builtin} cards={false}>
-      <Fieldset legend={w["about.heading"]!}>
+      <Fieldset legend={heading("about") ? w["about.heading"] : undefined}>
         <div>
           <label htmlFor="title" className="block font-medium">{w["title.label"]}</label>
           <input
@@ -252,7 +254,7 @@ export function SessionEditor({
       </Fieldset>
       <AddedSections slot="about" heading="legend" />
 
-      <Fieldset legend={w["coHosts.heading"]!}>
+      <Fieldset legend={heading("coHosts") ? w["coHosts.heading"] : undefined}>
         <div>
           <label htmlFor="coHosts" className="block font-medium">{w["coHosts.label"]} <span className="font-normal">(optional)</span></label>
           <p id="coHosts-help" className="text-sm whitespace-pre-line">{withEdition(w["coHosts.help"]!, edition)}</p>
@@ -265,7 +267,7 @@ export function SessionEditor({
       </Fieldset>
       <AddedSections slot="coHosts" heading="legend" />
 
-      <Fieldset legend={w["when.heading"]!}>
+      <Fieldset legend={heading("when") ? w["when.heading"] : undefined}>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="date" className="block font-medium">{w["date.label"]}</label>
@@ -317,7 +319,7 @@ export function SessionEditor({
       </Fieldset>
       <AddedSections slot="when" heading="legend" />
 
-      <Fieldset legend={w["where.heading"]!}>
+      <Fieldset legend={heading("where") ? w["where.heading"] : undefined}>
         {inPerson ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -346,7 +348,7 @@ export function SessionEditor({
       </Fieldset>
       <AddedSections slot="where" heading="legend" />
 
-      <Fieldset legend={w["recording.heading"]!}>
+      <Fieldset legend={heading("recording") ? w["recording.heading"] : undefined}>
         <fieldset {...errorProps("recorded", errors)}>
           <legend className="font-medium">{w["recorded.label"]}</legend>
           <div className="mt-2 grid gap-2">
@@ -376,7 +378,7 @@ export function SessionEditor({
       </Fieldset>
       <AddedSections slot="recording" heading="legend" />
 
-      <Fieldset legend={w["ai.heading"]!}>
+      <Fieldset legend={heading("ai") ? w["ai.heading"] : undefined}>
         <p className="text-sm whitespace-pre-line">{w["ai.intro"]}</p>
         <fieldset>
           <legend className="font-medium">{w["ai.label"]}</legend>

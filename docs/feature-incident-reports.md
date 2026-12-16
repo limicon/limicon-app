@@ -25,7 +25,7 @@ Admins read reports at `/admin/incidents` (**Incident reports**), whose menu ite
 
 ## Who can see a report
 
-Every admin sees every report unless the reporter ticks **Hide this report from the people I've tagged**, at the end of People involved. A private report is then hidden from everyone tagged in it: those admins don't get the bell notification, and don't see it at `/admin/incidents`, in its count, or in the Archive. They can't mark it addressed. Every other admin sees it as usual, with a **Private** badge naming who it's hidden from. The box needs at least one tag, so a reporter can't think a report is hidden when it isn't. The form's "Who sees this" note says so, unless admins deleted the box, when every admin sees every report.
+Every admin sees every report unless the reporter ticks **Hide this report from the people I've tagged**, after the questions about the people involved. A private report is then hidden from everyone tagged in it: those admins don't get the bell notification, and don't see it at `/admin/incidents`, in its count, or in the Archive. They can't mark it addressed. Every other admin sees it as usual, with a **Private** badge naming who it's hidden from. The box needs at least one tag, so a reporter can't think a report is hidden when it isn't. The form's "Who sees this" note says so, unless admins deleted the box, when every admin sees every report.
 
 A report can't become private after it's sent, and nothing stops a reporter from tagging every admin.
 

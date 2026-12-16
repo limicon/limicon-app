@@ -5,6 +5,7 @@ import {
   addedField,
   ADDED_LIMITS,
   CUSTOM,
+  headingShown,
   NO_ADDITIONS,
   valuesOf,
   visibility,
@@ -64,6 +65,12 @@ export function useShown() {
   const { formId, additions } = useContext(AddedContext);
   const gone = formId === CUSTOM ? new Set(additions.hidden) : goneItems(formId, additions.hidden);
   return (key: string) => !gone.has(key);
+}
+
+/** Whether members see a built-in section's heading: not once admins deleted it. */
+export function useHeadingShown() {
+  const { formId, additions } = useContext(AddedContext);
+  return (slot: string) => headingShown(formId, additions, slot);
 }
 
 /** The questions added at the end of a built-in section. */

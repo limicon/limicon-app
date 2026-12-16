@@ -12,7 +12,7 @@
  * questions: it is `CUSTOM`, with one slot, `main`, holding all its questions and sections.
  */
 import { EXPERIENCE_OPTIONS, TENSION_OPTIONS } from "~/lib/feedback";
-import { FORMS, isDeletable, type FormId, type Wording } from "~/lib/form-wording";
+import { FORMS, isDeletable, type FormId, type Wording, type WordingSection } from "~/lib/form-wording";
 import {
   AFFECTED_OPTIONS,
   CONTACT_OPTIONS,
@@ -79,6 +79,11 @@ export type FormAdditions = {
    */
   hidden: string[];
   slots: Record<string, SlotAdditions>;
+  /**
+   * Built-in sections, by slot, whose heading admins deleted (app/lib/form-wording.ts →
+   * `memberHeading`). Their questions stay where they are, under the section before.
+   */
+  deletedSections?: string[];
 };
 
 /** An answer to an added question, as stored on the response. */
@@ -91,7 +96,7 @@ export type AddedAnswer = {
   answer: string | string[];
 };
 
-export const NO_ADDITIONS: FormAdditions = { hidden: [], slots: {} };
+export const NO_ADDITIONS: FormAdditions = { hidden: [], slots: {}, deletedSections: [] };
 
 export const ADDED_LIMITS = { questions: 100, options: 50, label: 2000, help: 500, option: 300, heading: 200, intro: 2000, short: 500, long: 10000 };
 
@@ -375,7 +380,9 @@ export function readAdditions(id: BuilderId, raw: unknown): FormAdditions {
       : [...FORMS[id].sections.flatMap((section) => section.items.filter((item) => item.hideable).map((item) => item.key)), ...Object.keys(FORMS[id].deletable ?? {})],
   );
   const hidden = [...new Set(list(form.hidden).filter((key): key is string => typeof key === "string" && removable.has(key)))];
-  return { hidden, slots };
+  const headed = new Set(id === CUSTOM ? [] : FORMS[id].sections.flatMap((section) => (section.memberHeading && section.slot ? [section.slot] : [])));
+  const deletedSections = [...new Set(list(form.deletedSections).filter((slot): slot is string => typeof slot === "string" && headed.has(slot)))];
+  return { hidden, slots, deletedSections };
 }
 
 /** Whether any added question needs an answer. */
@@ -393,7 +400,37 @@ export function countAdditions(id: BuilderId, additions: FormAdditions) {
   );
   const sections = Object.values(additions.slots).reduce((sum, slot) => sum + slot.sections.length, 0);
   const deleted = id === CUSTOM ? 0 : additions.hidden.filter((key) => isDeletable(id, key)).length;
-  return { added, sections, hidden: additions.hidden.length - deleted, deleted };
+  return { added, sections, hidden: additions.hidden.length - deleted, deleted, sectionsDeleted: additions.deletedSections?.length ?? 0 };
+}
+
+/** Built-in sections the editor shows in one card, and the card's heading, if it has one. */
+export type EditorGroup = { heading: string | null; sections: WordingSection[] };
+
+/**
+ * The built-in sections in the editor's cards. A section with no heading, because it has none
+ * (`untitled`) or admins deleted it, runs on in the card before, unless that card is the top of
+ * the page or admins added sections after it; then it starts a card of its own with no heading.
+ */
+export function editorGroups(id: FormId, additions: FormAdditions): EditorGroup[] {
+  const deleted = new Set(additions.deletedSections ?? []);
+  const groups: EditorGroup[] = [];
+  for (const section of FORMS[id].sections) {
+    const headless = Boolean(section.slot && (section.untitled || deleted.has(section.slot)));
+    const last = groups.at(-1);
+    const before = last?.sections.at(-1);
+    const joins =
+      headless && last && last.sections[0]!.slot && before?.slot && (additions.slots[before.slot]?.sections.length ?? 0) === 0;
+    if (joins) last.sections.push(section);
+    else groups.push({ heading: headless ? null : section.heading, sections: [section] });
+  }
+  return groups;
+}
+
+/** Whether members see the heading of the built-in section at `slot`: one it has, that admins didn't delete. */
+export function headingShown(id: BuilderId, additions: FormAdditions, slot: string) {
+  if (id === CUSTOM) return false;
+  const section = FORMS[id].sections.find((s) => s.slot === slot);
+  return Boolean(section?.memberHeading) && !(additions.deletedSections ?? []).includes(slot);
 }
 
 // --- Reading a member's answers -----------------------------------------------------------------

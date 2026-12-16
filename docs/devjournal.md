@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | Admins delete built-in form sections; the Incident Report is one list
+
+Built-in sections whose heading members see have Delete section (`additions.deletedSections`, `memberHeading`): the heading goes, the questions stay. The Incident Report has no section headings (`untitled`). Deleted questions can't be brought back in the editor.
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | Admins delete Incident Report questions
 
 In Admin → Forms, any Incident Report question but "What happened?" can be deleted (and brought back), with its hints and choices (`deletable` in `form-wording.ts`). Deleted keys share `additions.hidden` with hidden questions. Its required columns on `incident_reports` now allow null; earlier reports keep their answers.
