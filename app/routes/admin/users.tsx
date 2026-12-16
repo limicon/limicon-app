@@ -172,7 +172,7 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
       {users.length === 0 ? (
         <p>Nobody matches.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+        <div className="overflow-x-auto rounded-lg border border-brand-c9dadc bg-[#EEF6FB] dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>

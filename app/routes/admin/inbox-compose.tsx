@@ -82,7 +82,7 @@ export default function ComposePage({ loaderData, actionData }: Route.ComponentP
   const busy = useNavigation().state !== "idle";
 
   return (
-    <section aria-labelledby="compose-heading" className="max-w-3xl rounded-lg border border-black/10 bg-white shadow-md dark:border-white/10 dark:bg-transparent">
+    <section aria-labelledby="compose-heading" className="max-w-3xl rounded-lg border border-black/10 bg-[#EEF6FB] shadow-md dark:border-white/10 dark:bg-transparent">
       <h1 id="compose-heading" className="rounded-t-lg bg-[#F2F6FC] px-4 py-2 font-semibold text-brand-15383f">{draftId ? "Draft" : "New message"}</h1>
       <Form method="post" noValidate className="p-4">
         {draftId && <input type="hidden" name="draftId" value={draftId} />}

@@ -85,7 +85,7 @@ export default function AdminRole({ loaderData, actionData }: Route.ComponentPro
           <FieldError id="privileges-error" message={errors.privileges} />
           <div className="mt-2 grid gap-3">
             {PRIVILEGES.map((p) => (
-              <label key={p.key} className="flex gap-3 rounded border border-brand-c9dadc bg-white p-3 dark:border-brand-24363b dark:bg-brand-12201f">
+              <label key={p.key} className="flex gap-3 rounded border border-brand-c9dadc bg-[#EEF6FB] p-3 dark:border-brand-24363b dark:bg-brand-12201f">
                 <input type="checkbox" name="privilege" value={p.key} defaultChecked={input.privileges.includes(p.key)} className="mt-1 size-4 shrink-0" />
                 <span>
                   <span className="block font-semibold">{p.label}</span>

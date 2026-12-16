@@ -302,7 +302,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
       </ol>
 
       {!deleted && panel === "reply" && (
-        <section id="reply" aria-labelledby="reply-heading" className="mt-4 rounded-lg border border-black/10 bg-white p-4 shadow-md dark:border-white/10 dark:bg-transparent">
+        <section id="reply" aria-labelledby="reply-heading" className="mt-4 rounded-lg border border-black/10 bg-[#EEF6FB] p-4 shadow-md dark:border-white/10 dark:bg-transparent">
           <h2 id="reply-heading" className="mb-2 font-semibold">Reply to {thread.correspondentName ?? thread.correspondentEmail} <span className="font-normal opacity-75">&lt;{thread.correspondentEmail}&gt;</span></h2>
           {!canSend && <p className="mb-2 text-sm">Sending isn't set up here yet, so replies can only be saved as drafts.</p>}
           <Form method="post">
@@ -325,7 +325,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
       )}
 
       {!deleted && panel === "forward" && (
-        <section aria-labelledby="forward-heading" className="mt-4 rounded-lg border border-black/10 bg-white p-4 shadow-md dark:border-white/10 dark:bg-transparent">
+        <section aria-labelledby="forward-heading" className="mt-4 rounded-lg border border-black/10 bg-[#EEF6FB] p-4 shadow-md dark:border-white/10 dark:bg-transparent">
           <h2 id="forward-heading" className="mb-1 font-semibold">Forward</h2>
           <p className="mb-3 text-sm">
             To another admin, it shows in their inbox, and you can take it back until they open it. To an email address, it sends the whole conversation, and can't be taken back.
