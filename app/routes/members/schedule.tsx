@@ -192,7 +192,7 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
         <div className="mt-8 grid gap-8">
           {days.map(([key, daySessions]) => (
             <section key={key} aria-labelledby={`day-${key}`}>
-              <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-brand-f4f7f7 py-2 text-lg font-semibold dark:bg-brand-0b1417">
+              <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-brand-f4f7f7 px-3 py-2 text-lg font-semibold dark:bg-brand-0b1417">
                 {dayHeading(key)}
               </h2>
               <ul className="mt-2 grid gap-3">
