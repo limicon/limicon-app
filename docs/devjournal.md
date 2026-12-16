@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | The home page is a lake with an underwater cave
+
+The dock scene uses Lauren's lake photo (`home.jpg`): its own sign carries the welcome, the light shows the photo at full colour, and the knot in the cave dives in. Registration swims through her cave photo and comes up at the cave's exit. Pictures are dimmed in code (`tintPixels`), since some browsers ignore the canvas `filter`.
+
 ## 2026-12-15 | Lauren (with Opus 5.5) | The admin console has a team inbox
 
 Admin → Inbox (`inbox` privilege) keeps team@ mail like Gmail: contact form messages land there too. Replying or Assign to me owns an email (a subject's lone watcher owns it on arrival); owned email shows only to its people; status is shared. Replies come back through Postmark's inbound webhook (`/postmark/inbound`), which needs `POSTMARK_INBOUND_ADDRESS` and `POSTMARK_INBOUND_SECRET`.

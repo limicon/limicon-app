@@ -1,48 +1,60 @@
 /**
- * The underwater tunnel that registration swims through (components/tunnel-scene.tsx): each step
- * brings the light at its end closer. Everything here is in the photo's own pixels
- * (public/images/dock/tunnel.jpg) unless it says screen.
+ * The underwater cave that registration swims through (components/tunnel-scene.tsx): each step
+ * brings the light at its end closer, and the profile, after payment, looks up from the cave's exit
+ * at the light on the water. Everything here is in a photo's own pixels unless it says screen.
  */
 import type { Camera } from "~/lib/dock";
 
-/** The tunnel's photo for a screen's shape, and where the light at its end is in it. */
+/** A photo, and where its light is in it. */
 export type TunnelView = { src: string; w: number; h: number; light: readonly [number, number] };
 
-export const WIDE_TUNNEL: TunnelView = { src: "/images/dock/tunnel.jpg", w: 1672, h: 941, light: [1108, 498] };
-/** For phones and tablets held upright: the light is centered. */
-export const TALL_TUNNEL: TunnelView = { src: "/images/dock/tunnel-portrait.jpg", w: 1024, h: 1536, light: [512, 720] };
-
-/** The upright photo for screens taller than they are wide. */
-export const tunnelView = (w: number, h: number) => (w < h ? TALL_TUNNEL : WIDE_TUNNEL);
+/** The cave, swum toward its opening. Upright screens show its middle, around the light. */
+export const CAVE_VIEW: TunnelView = { src: "/images/dock/cave.jpg", w: 1800, h: 1350, light: [985, 400] };
+/** The cave's exit, looking up through the water at the light. */
+export const EXIT_VIEW: TunnelView = { src: "/images/dock/cave-exit.jpg", w: 1200, h: 1800, light: [580, 380] };
 export const KNOT = "/images/dock/knot.png";
 
 /** The registration steps in the order they're swum, from the email to the profile. */
 export const TUNNEL_STEPS = ["email", "contact", "questions", "payment", "profile"] as const;
 export type TunnelStep = (typeof TUNNEL_STEPS)[number];
 
-/** How close each step is to the light, as zoom past "just covers the screen". */
-const STEP_ZOOM = [1.15, 1.5, 2, 2.7, 3.7] as const;
+/** How close each step in the cave is to the light, as zoom past "just covers the screen". The profile is at the exit. */
+const STEP_ZOOM = [1.1, 1.3, 1.55, 1.85] as const;
 
-/** Where the dive lands, before the first step: the whole tunnel. */
+/** Where the dive lands, before the first step: the whole cave. */
 export const ARRIVAL_ZOOM = 1;
-/** Through the light, at the end. */
-export const SURFACE_ZOOM = 9;
 
-/** How close a step is to the light. */
-export const stepZoom = (step: TunnelStep): number => STEP_ZOOM[TUNNEL_STEPS.indexOf(step)]!;
+/** Whether a step is at the cave's exit rather than in the cave. */
+export const atExit = (step: TunnelStep) => step === "profile";
+
+/** How close a step in the cave is to the light; the exit's step stays at the cave's last. */
+export const stepZoom = (step: TunnelStep): number => STEP_ZOOM[Math.min(TUNNEL_STEPS.indexOf(step), STEP_ZOOM.length - 1)]!;
+
+/** Wide screens keep room on the left for the step's form. */
+const wide = (w: number) => w >= 900;
 
 /**
- * The camera on a screen `w` by `h` at zoom `z`. On wide screens the light sits right of center,
- * leaving room on the left for the step's form; on narrow ones it's centered, a little low.
+ * The camera in the cave on a screen `w` wide at zoom `z`. On wide screens the light sits right of
+ * center, leaving room for the form; on narrow ones it's centered, a little low.
  */
-export function tunnelCamera(w: number, h: number, z: number): Camera {
-  const [ix, iy] = tunnelView(w, h).light;
-  const wide = w >= 900;
-  return { ix, iy, z, sx: wide ? 0.68 : 0.5, sy: wide ? 0.5 : 0.6 };
+export function tunnelCamera(w: number, z: number): Camera {
+  const [ix, iy] = CAVE_VIEW.light;
+  return { ix, iy, z, sx: wide(w) ? 0.66 : 0.5, sy: wide(w) ? 0.5 : 0.6 };
 }
+
+/**
+ * The camera at the cave's exit: `p` 0 looks at the floor below, and it rises to 1, looking up
+ * at the light.
+ */
+export function exitCamera(w: number, p: number): Camera {
+  return { ix: EXIT_VIEW.light[0], iy: 1300 + (720 - 1300) * p, z: 1 + 0.08 * p, sx: wide(w) ? 0.64 : 0.5, sy: 0.5 };
+}
+
+/** Through the light at the exit, at the end. */
+export const SURFACE_CAMERA: Camera = { ix: EXIT_VIEW.light[0], iy: EXIT_VIEW.light[1], z: 3.6, sx: 0.5, sy: 0.45 };
 
 /** Where registering ends: the Members home, which comes up through the light to "Welcome to Limicon". */
 export const ARRIVED = "/members?arrived";
 
-/** How bright the light is at a step: 0 at the first, growing by one with each step. */
-export const lightAt = (step: TunnelStep) => TUNNEL_STEPS.indexOf(step);
+/** How bright the cave's light is at a step: 0 at the first, growing by one with each step. */
+export const lightAt = (step: TunnelStep) => Math.min(TUNNEL_STEPS.indexOf(step), STEP_ZOOM.length - 1);

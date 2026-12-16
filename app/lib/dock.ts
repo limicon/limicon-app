@@ -1,26 +1,71 @@
 /**
- * The home page's dock at night (components/dock-scene.tsx): where things are in its photo, and
+ * The home page's lake at night (components/dock-scene.tsx): where things are in its photo, and
  * how the photo and the sign fit any screen. Everything here is in the photo's own pixels
- * (public/images/dock/dock-night.jpg) unless it says screen.
+ * (public/images/dock/home.jpg) unless it says screen.
  */
 
-export const DOCK_PHOTO = { src: "/images/dock/dock-night.jpg", w: 1670, h: 942 } as const;
-export const SIGN_WOOD = "/images/dock/sign.jpg";
+export const DOCK_PHOTO = { src: "/images/dock/home.jpg", w: 1672, h: 941 } as const;
+/** The photo's own sign, cut out of it, whose frame stretches around the words. */
+export const SIGN_IMAGE = "/images/dock/home-sign.webp";
 export const PAPER = "/images/dock/paper.png";
+/** A real bottle with its own ripples; its waterline sits at (330, 322) and its cork at (715, 40). */
+export const BOTTLE = { src: "/images/dock/bottle.webp", w: 820, h: 460, waterline: [330, 322], cork: [715, 40] } as const;
+/** The small knot just inside the cave. */
+export const CAVE_KNOT = "/images/dock/cave-knot.png";
 
-/** The three bottles on the water, left to right: their hit area's center and size, and the cork that glows. */
-export const BOTTLE_SPOTS = [
-  { x: 935, y: 497, w: 80, h: 100, cork: [917, 462] },
-  { x: 1043, y: 512, w: 80, h: 100, cork: [1020, 476] },
-  { x: 1137, y: 515, w: 80, h: 100, cork: [1112, 484] },
-] as const;
+/** A bottle on the water: its waterline, how much the cut-out is scaled, whether it faces the other way, and its bob's phase. */
+export type BottleSpot = {
+  x: number;
+  y: number;
+  s: number;
+  flip: boolean;
+  phase: number;
+  /** The cork, which glows until the message is read. */
+  cork: readonly [number, number];
+  /** The hit area's center and size. */
+  hit: { x: number; y: number; w: number; h: number };
+};
 
-/** The sign's whole board, and the paper on it where the words go: x, y, width, height. */
-export const SIGN_BOARD = [80, 113, 730, 506] as const;
-export const SIGN_PAPER = [150, 200, 592, 346] as const;
+const bottleAt = (x: number, y: number, s: number, flip: boolean, phase: number): BottleSpot => {
+  const d = flip ? -1 : 1;
+  return {
+    x, y, s, flip, phase,
+    cork: [x + d * (BOTTLE.cork[0] - BOTTLE.waterline[0]) * s, y - (BOTTLE.waterline[1] - BOTTLE.cork[1]) * s],
+    hit: { x: x + d * 90 * s, y: y - 120 * s, w: 700 * s, h: 380 * s },
+  };
+};
 
-/** LIMICON above the cave mouth, which glows and is the way in to register. */
-export const LIMICON_SPOT = { x: 1403, y: 425, w: 420, h: 230 } as const;
+/** The three bottles on the water, left to right. */
+export const BOTTLE_SPOTS = [bottleAt(900, 600, 0.13, false, 0), bottleAt(1000, 780, 0.19, true, 2.1), bottleAt(1130, 630, 0.13, false, 4.2)] as const;
+/** On a screen held upright, nearer the far shore, so they float above the sign along the bottom. */
+export const TALL_BOTTLE_SPOTS = [bottleAt(870, 545, 0.11, false, 0), bottleAt(985, 585, 0.14, true, 2.1), bottleAt(1100, 552, 0.11, false, 4.2)] as const;
+/** Their feet, where an upright screen's sign may begin. */
+const TALL_BOTTLES_FOOT = 610;
+
+export const bottleSpots = (mode: SignMode): readonly BottleSpot[] => (mode === "tall" ? TALL_BOTTLE_SPOTS : BOTTLE_SPOTS);
+
+/** The knot just inside the underwater cave, which is the way in to register. */
+export const CAVE = [1405, 722] as const;
+/** The cave's opening: its center and half-width and half-height. The knot's pulse lights it. */
+export const CAVE_OPEN = [1405, 712, 255, 145] as const;
+/** The way in's hit area around the knot. */
+export const CAVE_SPOT = { w: 300, h: 170 } as const;
+export const MOON = [1008, 187] as const;
+/** LIMICON over the far shore, and the lake's surface, which mirrors it. */
+export const TITLE = { x: 1390, y: 494, size: 46 } as const;
+export const WATER = 498;
+
+/** The sign in the photo, as cut: x, y, width, height. */
+export const SIGN_CUT = [106, 222, 606, 304] as const;
+/** The cut's frame (top, right, bottom, left), which the parchment between stretches inside. */
+export const SIGN_EDGE = [38, 38, 35, 44] as const;
+/** Space between the frame and the words. */
+export const SIGN_PAD = [22, 30, 24, 30] as const;
+/** The sign grows downward, never wider, up to this much taller than the photo's. */
+const SIGN_GROWS = 1.45;
+
+/** The knot's slow pulse, 0 to 1, sharp at the peak. */
+export const knotPulse = (t: number) => Math.pow(0.5 + 0.5 * Math.sin(t * 2.2), 3);
 
 /** A camera puts photo point (ix, iy) at screen fraction (sx, sy), zoomed z times past just covering the screen. */
 export type Camera = { ix: number; iy: number; z: number; sx: number; sy: number };
@@ -40,10 +85,10 @@ export function frameOf(w: number, h: number, cam: Camera, photo: { w: number; h
   };
 }
 
-/** Where the camera dives: from the dock toward LIMICON, then down through the cave mouth below it. */
+/** Where the camera dives: toward the cave, then down through its opening. */
 export const DIVE_CAMERAS = [
-  { ix: 1403, iy: 430, z: 2.6, sx: 0.5, sy: 0.5 },
-  { ix: 1403, iy: 470, z: 5.5, sx: 0.5, sy: 0.5 },
+  { ix: CAVE[0], iy: CAVE[1] - 10, z: 2.6, sx: 0.5, sy: 0.5 },
+  { ix: CAVE[0], iy: CAVE[1], z: 5.5, sx: 0.5, sy: 0.5 },
 ] as const;
 
 /** A camera part of the way (0 to 1) from one to another. */
@@ -58,137 +103,78 @@ export function onScreen(frame: Frame, x: number, y: number): [number, number] {
 }
 
 /**
- * How the sign is shown. "photo" writes on the photo's own sign. Where that would be too small to
- * read, the sign becomes a wooden panel of its own: "tall" (a phone held upright) puts it along the
- * bottom with the bottles above it; "side" (a short, wide screen) puts it over the photo's sign.
+ * How the sign is shown. "photo" lays the words on the photo's own sign. On a screen held upright
+ * ("tall") that sign would be too small to read, so the same sign sits along the bottom, full width.
  */
-export type SignMode = "photo" | "tall" | "side";
+export type SignMode = "photo" | "tall";
 
-export function signMode(w: number, h: number): SignMode {
-  const scale = Math.max(w / DOCK_PHOTO.w, h / DOCK_PHOTO.h);
-  const x = clamp(0.5 * w - 836 * scale, w - DOCK_PHOTO.w * scale, 0);
-  if (SIGN_PAPER[2] * scale >= 400 && SIGN_PAPER[3] * scale >= 236 && x + 62 * scale >= 0) return "photo";
-  return w / h < 1.15 ? "tall" : "side";
-}
-
-/** From the first bottle's left edge to the end of LIMICON's letters: what an upright screen wants in view. */
-const BOTTLES_TO_LIMICON = [880, 1535] as const;
+export const signMode = (w: number, h: number): SignMode => (w / h < 1.15 ? "tall" : "photo");
 
 /**
- * The camera for the dock: centered, or on a screen held upright, the bottles and LIMICON
- * together where they fit (a tablet), else the bottles alone (a phone, whose menu keeps Register).
+ * The camera for the lake. Upright screens look at the bottles. Wider ones trim the empty sky: zoomed
+ * in a little (less on narrower screens, so the cave stays in view), the photo sits on the screen's
+ * bottom edge, losing up to 120 photo pixels at the top and about 90 at the left (the sign starts at 106).
  */
-export function homeCamera(mode: SignMode, w?: number, h?: number): Camera {
-  if (mode !== "tall") return { ix: 836, iy: 470, z: 1, sx: 0.5, sy: 0.5 };
-  const [left, right] = BOTTLES_TO_LIMICON;
-  const seen = w && h ? w / Math.max(w / DOCK_PHOTO.w, h / DOCK_PHOTO.h) : 0;
-  return { ix: seen >= right - left ? (left + right) / 2 : 1040, iy: 470, z: 1, sx: 0.5, sy: 0.5 };
+export function homeCamera(mode: SignMode, w: number, h: number): Camera {
+  if (mode === "tall") return { ix: 960, iy: 600, z: 1.05, sx: 0.5, sy: 0.42 };
+  const z = w / h >= 1.7 ? 1.08 : 1.04;
+  const scale = Math.max(w / DOCK_PHOTO.w, h / DOCK_PHOTO.h) * z;
+  const y = Math.max(h - DOCK_PHOTO.h * scale, -120 * scale);
+  return { ix: (0.5 * w) / scale + 90, iy: (0.5 * h - y) / scale, z, sx: 0.5, sy: 0.5 };
 }
 
-/** Where the sign sits on screen. A panel is as tall as its words need, up to `maxHeight`. */
-export type SignPlace =
-  | { mode: "photo"; left: number; top: number; width: number; height: number }
-  | { mode: "tall"; left: number; bottom: number; width: number; maxHeight: number }
-  | { mode: "side"; left: number; top: number; width: number; maxHeight: number; minHeight: number };
+/**
+ * Where the sign sits on screen: its left edge and width, its top ("photo") or how far above the
+ * screen's foot it ends ("tall"), the tallest it may grow, and `k`, how much the cut is scaled.
+ */
+export type SignPlace = { mode: SignMode; left: number; width: number; top: number; bottom: number; maxHeight: number; k: number };
 
-/** `floor`: a screen height a "tall" panel stays below, such as the foot of the bottles. */
-export function signPlace(frame: Frame, mode: SignMode, w: number, h: number, floor = 0): SignPlace {
+export function signPlace(frame: Frame, mode: SignMode, w: number, h: number): SignPlace {
   if (mode === "photo") {
-    const [left, top] = onScreen(frame, SIGN_PAPER[0], SIGN_PAPER[1]);
-    return { mode, left, top, width: SIGN_PAPER[2] * frame.scale, height: SIGN_PAPER[3] * frame.scale };
+    const [left, top] = onScreen(frame, SIGN_CUT[0], SIGN_CUT[1]);
+    const width = SIGN_CUT[2] * frame.scale;
+    return { mode, left, width, top, bottom: 0, maxHeight: Math.min(h - top - 24, SIGN_CUT[3] * frame.scale * SIGN_GROWS), k: frame.scale };
   }
-  if (mode === "tall") {
-    const bottom = 58;
-    const top = Math.max(70, Math.min(Math.max(Math.round(h * 0.6), floor), h - bottom - 250));
-    return { mode, left: 10, bottom, width: w - 20, maxHeight: h - bottom - top };
-  }
-  const [bx, by] = onScreen(frame, SIGN_BOARD[0], SIGN_BOARD[1]);
-  const bw = SIGN_BOARD[2] * frame.scale;
-  const bh = SIGN_BOARD[3] * frame.scale;
-  const width = Math.min(Math.max(bw + 8, Math.min(460, w * 0.5)), w - 24);
-  const top = Math.max(64, by - 4);
-  const maxHeight = h - top - 12;
-  return {
-    mode,
-    left: clamp(bx + bw / 2 - width / 2, 12, w - 12 - width),
-    top,
-    width,
-    maxHeight,
-    minHeight: Math.min(by + bh + 4 - top, maxHeight),
-  };
+  // Along the bottom, below the bottles, scrolling if the words need more room.
+  const width = w - 16;
+  const bottom = 58;
+  const floor = onScreen(frame, 0, TALL_BOTTLES_FOOT)[1];
+  return { mode, left: 8, width, top: 0, bottom, maxHeight: Math.min(h * 0.56, h - bottom - floor), k: width / SIGN_CUT[2] };
 }
 
-/** A patch of photo the night lets through: an ellipse [x, y, rx, ry, strength], or a rectangle with "rect" last. */
-export type LitSpot = readonly [number, number, number, number, number, ("rect" | undefined)?];
+/** The sign's text size: as large as fits, between these, in pixels. */
+export function signFontRange(place: SignPlace): { min: number; max: number } {
+  const min = 11.5;
+  return { min, max: Math.max(min, Math.min(15.5, place.width / 38)) };
+}
+
+/** The sign's height for words that need `need` pixels: never shorter than the photo's sign, nor past `maxHeight`. */
+export function signHeight(place: SignPlace, need: number): number {
+  const frame = (SIGN_EDGE[0] + SIGN_EDGE[2] + SIGN_PAD[0] + SIGN_PAD[2]) * place.k;
+  return Math.min(place.maxHeight, Math.max(SIGN_CUT[3] * place.k, need + frame));
+}
+
+/** A patch of photo the night lets through: an ellipse [x, y, rx, ry, strength]. */
+export type LitSpot = readonly [number, number, number, number, number];
 
 /**
- * One photo of the dock and where things are in it. The wide photo fills most screens; a phone
- * held upright gets the tall one, whose bottles, glow and dock sit one above another.
+ * CSS's `saturate(saturate) brightness(brightness)` applied to RGBA pixels in place. The scene
+ * dims its pictures once this way rather than with the canvas's own `filter`, which some
+ * browsers ignore.
  */
-export type DockView = {
-  photo: { src: string; w: number; h: number };
-  bottles: readonly { x: number; y: number; w: number; h: number; cork: readonly [number, number] }[];
-  /** The bottles' feet: an upright phone's sign panel stays below them. */
-  bottlesFoot: number;
-  /** LIMICON's hit area, the way in to register. */
-  limicon: { x: number; y: number; w: number; h: number };
-  /** LIMICON's letters: painted on the photo, or drawn over it at this size where they aren't. */
-  word: { x: number; y: number; size: number; drawn: boolean };
-  /** The cave mouth's glow, where the dive plunges in. */
-  cave: readonly [number, number];
-  moon: readonly [number, number, number];
-  /** The moon's path on the water. */
-  moonPath: readonly [number, number, number, number];
-  /** What else the night lets through: the sign and the dock. */
-  lit: readonly LitSpot[];
-  dive: readonly [Camera, Camera];
-  /** Where the camera rests, where homeCamera's choice is for the wide photo. */
-  home?: Camera;
-};
-
-export const WIDE_VIEW: DockView = {
-  photo: DOCK_PHOTO,
-  bottles: BOTTLE_SPOTS,
-  bottlesFoot: 560,
-  limicon: LIMICON_SPOT,
-  word: { x: 1403, y: 378, size: 0, drawn: false },
-  cave: [1405, 478],
-  moon: [911, 88, 78],
-  moonPath: [905, 500, 46, 230],
-  // The sign's paper glows most, its wooden frame and post less, a little under the dock.
-  // Overlapping spots add up (the board and paper make 0.8). The dock narrows past x 1540,
-  // and it lights the foot of the post.
-  lit: [
-    [...SIGN_BOARD, 0.43, "rect"], [120, 155, 650, 415, 0.37, "rect"], // the sign's wood, then its paper
-    [420, 35, 90, 78, 0.43, "rect"], [420, 619, 90, 136, 0.43, "rect"], // its post
-    [0, 755, 1540, 28, 0.65, "rect"], [0, 783, 1670, 159, 0.65, "rect"], // the dock
-  ],
-  dive: DIVE_CAMERAS,
-};
-
-/** The tall photo has no sign (the panel is the sign) and no painted LIMICON: it's drawn above the glow. */
-export const TALL_VIEW: DockView = {
-  photo: { src: "/images/dock/dock-night-portrait.jpg", w: 1024, h: 1536 },
-  bottles: [
-    { x: 315, y: 860, w: 100, h: 150, cork: [298, 785] },
-    { x: 528, y: 878, w: 100, h: 150, cork: [515, 808] },
-    { x: 730, y: 865, w: 100, h: 150, cork: [722, 792] },
-  ],
-  bottlesFoot: 945,
-  limicon: { x: 535, y: 520, w: 460, h: 190 },
-  word: { x: 535, y: 462, size: 64, drawn: true },
-  cave: [535, 590],
-  moon: [512, 130, 78],
-  moonPath: [532, 860, 40, 280],
-  lit: [[0, 1175, 1024, 361, 0.65, "rect"]], // the dock
-  dive: [
-    { ix: 535, iy: 500, z: 2.6, sx: 0.5, sy: 0.5 },
-    { ix: 535, iy: 590, z: 5.5, sx: 0.5, sy: 0.5 },
-  ],
-  home: { ix: 512, iy: 768, z: 1, sx: 0.5, sy: 0.5 },
-};
-
-/** Phones held upright, narrower than the tall photo's own 2:3, get the tall photo; tablets keep the wide one. */
-export function dockView(w: number, h: number): DockView {
-  return w / h < 0.68 ? TALL_VIEW : WIDE_VIEW;
+export function tintPixels(data: Uint8ClampedArray, brightness: number, saturate: number): void {
+  const s = saturate;
+  const m = [
+    0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s,
+    0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s,
+    0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s,
+  ].map((v) => v * brightness);
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    data[i] = m[0]! * r + m[1]! * g + m[2]! * b;
+    data[i + 1] = m[3]! * r + m[4]! * g + m[5]! * b;
+    data[i + 2] = m[6]! * r + m[7]! * g + m[8]! * b;
+  }
 }

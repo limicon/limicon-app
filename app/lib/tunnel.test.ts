@@ -1,43 +1,43 @@
 import { describe, expect, it } from "vitest";
 
-import { frameOf, onScreen } from "./dock";
-import { lightAt, stepZoom, TALL_TUNNEL, TUNNEL_STEPS, tunnelCamera, tunnelView, WIDE_TUNNEL } from "./tunnel";
+import { between, frameOf, onScreen } from "./dock";
+import { atExit, CAVE_VIEW, exitCamera, EXIT_VIEW, lightAt, stepZoom, SURFACE_CAMERA, TUNNEL_STEPS, tunnelCamera } from "./tunnel";
 
-const lightOnScreen = (w: number, h: number, z: number) => {
-  const view = tunnelView(w, h);
-  return onScreen(frameOf(w, h, tunnelCamera(w, h, z), view), ...view.light);
-};
+const caveSteps = TUNNEL_STEPS.filter((s) => !atExit(s));
+const lightOnScreen = (w: number, h: number, z: number) => onScreen(frameOf(w, h, tunnelCamera(w, z), CAVE_VIEW), ...CAVE_VIEW.light);
+const onScreenAt = (w: number, h: number, [x, y]: readonly [number, number]) => x > 0 && x < w && y > 0 && y < h;
 
 describe("tunnel", () => {
-  it("comes closer to the light with each step", () => {
-    const zooms = TUNNEL_STEPS.map(stepZoom);
+  it("comes closer to the light with each step in the cave", () => {
+    const zooms = caveSteps.map(stepZoom);
     for (let i = 1; i < zooms.length; i++) expect(zooms[i]!).toBeGreaterThan(zooms[i - 1]!);
   });
 
-  it("uses the upright photo on upright screens", () => {
-    expect(tunnelView(390, 844)).toBe(TALL_TUNNEL);
-    expect(tunnelView(768, 1024)).toBe(TALL_TUNNEL);
-    expect(tunnelView(1400, 800)).toBe(WIDE_TUNNEL);
+  it("puts only the profile at the cave's exit", () => {
+    expect(TUNNEL_STEPS.filter(atExit)).toEqual(["profile"]);
   });
 
   it("puts the light right of center on wide screens, leaving room for the form", () => {
-    for (const step of TUNNEL_STEPS) expect(lightOnScreen(1400, 800, stepZoom(step))[0]).toBeGreaterThan(700);
+    for (const step of caveSteps) expect(lightOnScreen(1400, 800, stepZoom(step))[0]).toBeGreaterThan(700);
   });
 
-  it("keeps the light on screen on phones and tablets", () => {
+  it("keeps the cave's light on screen on phones and tablets", () => {
     for (const [w, h] of [[390, 844], [768, 1024]] as const) {
-      for (const step of TUNNEL_STEPS) {
-        const [x, y] = lightOnScreen(w, h, stepZoom(step));
-        expect(x).toBeGreaterThan(0);
-        expect(x).toBeLessThan(w);
-        expect(y).toBeGreaterThan(0);
-        expect(y).toBeLessThan(h);
-      }
+      for (const step of caveSteps) expect(onScreenAt(w, h, lightOnScreen(w, h, stepZoom(step)))).toBe(true);
+    }
+  });
+
+  it("rises at the exit toward the light, then goes through it", () => {
+    for (const [w, h] of [[1400, 800], [390, 844], [768, 1024]] as const) {
+      const at = (p: number, surf = 0) => onScreen(frameOf(w, h, between(exitCamera(w, p), SURFACE_CAMERA, surf), EXIT_VIEW), ...EXIT_VIEW.light);
+      expect(onScreenAt(w, h, at(1, 1))).toBe(true);
+      expect(at(1)[1]).toBeGreaterThan(at(0)[1]);
     }
   });
 
   it("counts the steps", () => {
     expect(lightAt("email")).toBe(0);
-    expect(lightAt("profile")).toBe(4);
+    expect(lightAt("payment")).toBe(3);
+    expect(lightAt("profile")).toBe(3);
   });
 });

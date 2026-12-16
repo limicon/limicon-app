@@ -2,8 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { glow } from "~/components/star-light";
-import { frameOf, onScreen } from "~/lib/dock";
-import { ARRIVAL_ZOOM, lightAt, stepZoom, SURFACE_ZOOM, tunnelCamera, tunnelView, type TunnelStep } from "~/lib/tunnel";
+import { between, frameOf, onScreen } from "~/lib/dock";
+import {
+  ARRIVAL_ZOOM,
+  atExit,
+  CAVE_VIEW,
+  exitCamera,
+  EXIT_VIEW,
+  lightAt,
+  stepZoom,
+  SURFACE_CAMERA,
+  tunnelCamera,
+  type TunnelStep,
+} from "~/lib/tunnel";
 
 type Ease = (t: number) => number;
 const ease: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -13,30 +24,40 @@ const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
 type Bubble = { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number };
 
 /**
- * The tunnel registration swims through, filling the screen behind the step's form. Each step
- * glides closer to the light at its end, which glows brighter, and never pulls back.
+ * The underwater cave registration swims through, filling the screen behind the step's form. Each
+ * step glides closer to the light at its end, which glows brighter, and never pulls back. The
+ * profile, after payment, fades to the cave's exit and rises to look up at the light on the water.
  *
  * - `arrive`: just dived in from the dock. The sea-green flash of the water clears over the whole
  *   tunnel, which glides in to the step; then `onSettled` runs, so the form can come in.
- * - `surface`: the last step is done. The camera rushes through the light until the screen is
- *   white, then `onSurfaced` runs. The white stays, for "Welcome to Limicon" to fade in from.
+ * - `fadeToExit`: just back from payment. The profile step opens in the cave and fades to its exit;
+ *   otherwise it opens at the exit, already looking up at the light.
+ * - `surface`: the last step is done. The camera rises through the light at the exit until the
+ *   screen is white, then `onSurfaced` runs. The white stays, for "Welcome to Limicon" to fade in from.
  */
 export function TunnelScene({
   step,
   arrive = false,
   surface = false,
+  fadeToExit = false,
   onSettled,
   onSurfaced,
 }: {
   step: TunnelStep;
   arrive?: boolean;
   surface?: boolean;
+  fadeToExit?: boolean;
   onSettled?: () => void;
   onSurfaced?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const flashEl = useRef<HTMLDivElement>(null);
-  const view = useRef({ z: arrive ? ARRIVAL_ZOOM : stepZoom(step), k: lightAt(step), flash: arrive ? 1 : 0, flashCol: "200,245,245" });
+  // z, k: the cave's zoom and light. mix: how much the exit shows over it; ep: how far its camera has
+  // risen; ek: its light; surf: how far through that light toward the surface.
+  const view = useRef({
+    z: arrive ? ARRIVAL_ZOOM : stepZoom(step), k: lightAt(step), flash: arrive ? 1 : 0, flashCol: "200,245,245",
+    mix: atExit(step) && !fadeToExit ? 1 : 0, ep: atExit(step) && !fadeToExit ? 1 : 0, ek: 0, surf: 0,
+  });
   const tweens = useRef<{ from: Record<string, number>; to: Record<string, number>; t0: number; dur: number; ez: Ease; done?: () => void }[]>([]);
   const bubbles = useRef<Bubble[]>([]);
   const size = useRef({ w: 0, h: 0 });
@@ -63,7 +84,7 @@ export function TunnelScene({
     reduce.current = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cv = canvas.current!;
     const c = cv.getContext("2d")!;
-    // The wide photo, or the upright one on screens taller than wide; each loads when first needed.
+    // The cave and its exit, each loading when first needed.
     const photos = new Map<string, HTMLImageElement>();
     const photoFor = (src: string) => {
       let im = photos.get(src);
@@ -97,7 +118,8 @@ export function TunnelScene({
       }
     };
     const slow = setTimeout(settle, 1500);
-    photoFor(tunnelView(size.current.w, size.current.h).src);
+    photoFor(CAVE_VIEW.src);
+    photoFor(EXIT_VIEW.src);
 
     let last = performance.now();
     let raf = 0;
@@ -120,19 +142,34 @@ export function TunnelScene({
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = "#02101a";
       c.fillRect(0, 0, w, h);
-      const shot = tunnelView(w, h);
-      const photo = photoFor(shot.src);
-      if (photo.complete && photo.naturalWidth) {
-        const { z, k } = view.current;
-        const fr = frameOf(w, h, tunnelCamera(w, h, z), shot);
-        c.drawImage(photo, fr.x, fr.y, shot.w * fr.scale, shot.h * fr.scale);
-        // The light at the end glows like the orange doorway in the Members area, growing with each step.
-        const [lx, ly] = onScreen(fr, ...shot.light);
+      const { z, k, mix, ep, ek, surf } = view.current;
+      const cave = photoFor(CAVE_VIEW.src);
+      const exit = photoFor(EXIT_VIEW.src);
+      // The cave, its light growing a little with each step.
+      if (mix < 1 && cave.complete && cave.naturalWidth) {
+        const fr = frameOf(w, h, tunnelCamera(w, z), CAVE_VIEW);
+        c.drawImage(cave, fr.x, fr.y, CAVE_VIEW.w * fr.scale, CAVE_VIEW.h * fr.scale);
+        const [lx, ly] = onScreen(fr, ...CAVE_VIEW.light);
         c.save();
         c.globalCompositeOperation = "lighter";
-        glow(c, lx, ly, (70 + k * 70) * fr.scale, "255,120,30", 0.55 + k * 0.08);
-        glow(c, lx, ly, (36 + k * 36) * fr.scale, "255,170,70", 0.7 + k * 0.06);
-        glow(c, lx, ly, (14 + k * 12) * fr.scale, "255,245,215", 0.75 + k * 0.05);
+        glow(c, lx, ly, (110 + k * 50) * fr.scale, "140,220,255", 0.06 + k * 0.02);
+        glow(c, lx, ly, (40 + k * 16) * fr.scale, "220,248,255", 0.05 + k * 0.015);
+        c.restore();
+      }
+      // The exit, looking up at the light on the water, which floods out as you rise through it.
+      if (mix > 0 && exit.complete && exit.naturalWidth) {
+        const fr = frameOf(w, h, between(exitCamera(w, ep), SURFACE_CAMERA, surf), EXIT_VIEW);
+        c.save();
+        c.globalAlpha = mix;
+        c.drawImage(exit, fr.x, fr.y, EXIT_VIEW.w * fr.scale, EXIT_VIEW.h * fr.scale);
+        const [lx, ly] = onScreen(fr, ...EXIT_VIEW.light);
+        c.globalCompositeOperation = "lighter";
+        glow(c, lx, ly, 300 * fr.scale * (1 + ek * 1.5), "190,235,255", (0.1 + 0.5 * ek) * mix);
+        c.restore();
+      }
+      {
+        c.save();
+        c.globalCompositeOperation = "lighter";
         const bs = bubbles.current;
         for (let i = bs.length - 1; i >= 0; i--) {
           const b = bs[i]!;
@@ -167,24 +204,33 @@ export function TunnelScene({
     // The scene is set up once; steps and surfacing move it below.
   }, []);
 
-  // A new step: swim on toward the light, with a few bubbles.
+  // A new step: swim on toward the light, with a few bubbles. The profile, after payment, fades
+  // to the cave's exit, even when its page is the first one opened (coming back from payment).
   const first = useRef(true);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
+    const firstRun = first.current;
+    first.current = false;
+    if (surface) return;
+    const { w, h } = size.current;
+    if (atExit(step)) {
+      if (view.current.mix >= 1) return;
+      if (!reduce.current) bubble(50, () => Math.random() * w, () => h * 0.3 + Math.random() * h * 0.7, { vy: -280, v: 30, r: [2, 8] });
+      tween({ mix: 1 }, 1800);
+      tween({ ep: 1 }, 4200);
       return;
     }
-    const { w, h } = size.current;
+    if (firstRun) return;
     if (!reduce.current) bubble(12, () => w * (0.3 + Math.random() * 0.4), () => h * 0.9, { vy: -140, v: 30, r: [2, 6] });
+    if (view.current.mix > 0) tween({ mix: 0, ep: 0 }, 1200);
     tween({ z: stepZoom(step), k: lightAt(step) }, 2400);
-  }, [step]);
+  }, [step, surface]);
 
-  // Through the light at the end of the tunnel, until the screen is white.
+  // Through the light at the cave's exit, until the screen is white.
   useEffect(() => {
     if (!surface) return;
     view.current.flashCol = "255,246,236";
-    tween({ k: 7 }, 2600, easeIn);
-    tween({ z: SURFACE_ZOOM }, 2600, easeIn, () => tween({ flash: 1 }, 500, ease, () => callbacks.current.onSurfaced?.()));
+    tween({ ek: 1 }, 2600, easeIn);
+    tween({ surf: 1 }, 2600, easeIn, () => tween({ flash: 1 }, 500, ease, () => callbacks.current.onSurfaced?.()));
   }, [surface]);
 
   return (
@@ -201,14 +247,21 @@ export function TunnelScene({
  * so moving between steps keeps the scene and swims on rather than starting again. After the
  * dive from the dock, the glass comes in once the tunnel has glided into place.
  */
-export function TunnelPage({ step, progress, wide = false, children }: { step: TunnelStep; progress?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
+export function TunnelPage({ step, progress, wide = false, fadeToExit = false, children }: {
+  step: TunnelStep;
+  progress?: React.ReactNode;
+  wide?: boolean;
+  /** Back from payment: fade from the cave to its exit. */
+  fadeToExit?: boolean;
+  children: React.ReactNode;
+}) {
   const dived = !!(useLocation().state as { dived?: boolean } | null)?.dived;
   const [shown, setShown] = useState(!dived);
   const pane = useRef<HTMLDivElement>(null);
   useKeptAnswers(pane, step);
   return (
     <div className="lc-tunnel">
-      <TunnelScene step={step} arrive={dived} onSettled={() => setShown(true)} />
+      <TunnelScene step={step} arrive={dived} fadeToExit={fadeToExit} onSettled={() => setShown(true)} />
       <div ref={pane} className={`lc-reg ${wide ? "lc-reg-wide" : ""} ${shown ? "" : "lc-reg-out"}`}>
         {/* Steps already saved stay saved; what's typed on this page is kept in the browser. */}
         <Link to="/" className="lc-x" aria-label="Leave registration and go to the home page" onClick={() => keepAnswers(pane.current, step)}>×</Link>

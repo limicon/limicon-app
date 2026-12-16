@@ -433,7 +433,7 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
     return () => window.clearTimeout(timer);
   }, [navigate]);
   return (
-    <TunnelPage step="profile" progress={<RegistrationProgressBar current="profile" reached="profile" />}>
+    <TunnelPage step="profile" fadeToExit progress={<RegistrationProgressBar current="profile" reached="profile" />}>
       <h1>Thank You!</h1>
       <div role="status" className="mt-6 grid gap-3">
         <p>

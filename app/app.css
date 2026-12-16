@@ -375,19 +375,25 @@ body {
 .lc-hint.lc-gone { opacity: 0; }
 @media (pointer: coarse) { .lc-hint { display: none; } }
 
-/* The sign: on wide screens the words sit on the photo's own sign; where that's too small to read, a wooden panel of its own. */
-.lc-sign { position: absolute; z-index: 3; display: flex; flex-direction: column; color: #33230f; line-height: 1.42; }
+/*
+ * The sign: the photo's own, cut out of it (home-sign.webp) and laid over it, growing downward as far
+ * as the words need, with only the parchment between its top and bottom bars stretched. On a phone
+ * held upright it sits along the bottom. It rests as dim as the night and lights up when the light
+ * falls on it (hover, or a tap that focuses it).
+ */
+.lc-sign {
+  position: absolute; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box; color: #1e1209;
+  font-weight: 600; line-height: 1.42; text-shadow: 0 0 1px rgba(255, 248, 232, 0.5);
+  border-style: solid; border-color: transparent; border-image: url(/images/dock/home-sign.webp) 76 76 70 88 fill stretch;
+  filter: saturate(0.45) brightness(0.46); transition: filter 0.6s ease;
+}
+.lc-sign:is(:hover, :focus-within) { filter: none; }
 .lc-sign-body { flex: 1; min-height: 0; overflow: auto; padding: 0 0.3em; scrollbar-width: thin; text-align: center; display: flex; flex-direction: column; }
 .lc-sign-body > :first-child { margin-top: auto; }
 .lc-sign-body > :last-child { margin-bottom: auto; }
 .lc-sign-body p { margin: 0 0 0.62em; }
 .lc-sign-body p:last-child { margin-top: 0; font-family: var(--lc-display); font-size: 1.12em; color: #4a2c0c; }
 .lc-sign-body ul { margin: 0 0 0.62em; padding-left: 1.2em; text-align: left; align-self: center; list-style: disc; }
-.lc-sign.lc-panel {
-  border-style: solid; border-width: 22px 20px 25px; border-image: url(/images/dock/sign.jpg) 44 40 50 40 fill stretch;
-  padding: 24px 16px 12px; box-shadow: 0 18px 50px rgba(0, 0, 20, 0.6);
-  filter: brightness(0.85); /* as dim as the photo's sign, which the dock's light shines on */
-}
 .lc-sign.lc-scrolls:not(.lc-at-end) .lc-sign-body {
   mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); padding-bottom: 16px;
 }
@@ -474,9 +480,8 @@ main > .lc-night-pad:first-child, .lc-night-top { padding-top: calc(72px + var(-
 main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 @media (max-width: 620px) { main > .lc-night-pad:first-child, .lc-night-top { padding-top: calc(62px + var(--rh) * 0.5 + 4px); } }
 .lc-night::before, .lc-night::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-/* The tall photo of the lake, on every screen: the wide one's empty sign would show past the paper. */
-.lc-night::before { background: url(/images/dock/dock-night-portrait.jpg) center 62% / cover no-repeat; }
-@media (max-aspect-ratio: 1/1) { .lc-night::before { background-position: center; } }
+/* The home page's lake, cropped past the sign's posts so no empty sign shows past the paper. */
+.lc-night::before { background: url(/images/dock/lake.jpg) center bottom / cover no-repeat; }
 .lc-night::after { background: rgba(1, 3, 8, 0.45); }
 .lc-night .lc-wide { max-width: 82rem; }
 .lc-pub-title {
@@ -570,7 +575,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-foot-title { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.1; }
 .lc-foot h3 { font-family: var(--lc-display); font-weight: 400; font-size: 1.1rem; letter-spacing: 0.08em; margin-bottom: 0.6rem; }
 /* On a night page the footer follows straight on from the night, with no gap, and the dock shows through it. */
-.lc-night-page { background: linear-gradient(rgba(1, 3, 8, 0.45), rgba(1, 3, 8, 0.45)), url(/images/dock/dock-night-portrait.jpg) center 62% / cover fixed #02040c; }
+.lc-night-page { background: linear-gradient(rgba(1, 3, 8, 0.45), rgba(1, 3, 8, 0.45)), url(/images/dock/lake.jpg) center bottom / cover fixed #02040c; }
 .lc-night-page > footer { margin-top: 0; }
 /* More room between the words and the paper's edges; a darker, bolder plus and lines on the FAQ. */
 .lc-faq details { border-top-color: rgba(70, 42, 12, 0.45); }
