@@ -396,7 +396,7 @@ body:has(.lc-edit-page) .lc-dock-ctas { bottom: 76px; }
   position: absolute; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box; color: #1e1209;
   font-weight: 600; line-height: 1.42; text-shadow: 0 0 1px rgba(255, 248, 232, 0.5);
   border-style: solid; border-color: transparent; border-image: url(/images/dock/home-sign.webp) 76 76 70 88 fill stretch;
-  filter: saturate(0.45) brightness(0.46); transition: filter 0.6s ease;
+  filter: saturate(0.6) brightness(0.66); transition: filter 0.6s ease;
 }
 .lc-sign:is(:hover, :focus-within) { filter: brightness(1.14) saturate(1.05); }
 .lc-sign-body { flex: 1; min-height: 0; overflow: auto; padding: 0 0.3em; scrollbar-width: thin; text-align: center; display: flex; flex-direction: column; }
