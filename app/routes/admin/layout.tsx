@@ -22,7 +22,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     privileges.has("admin") ? countOpenIncidents(db, services.viewer!.userId) : 0,
     privileges.has("admin") || privileges.has("inbox") ? countUnread(db, services.viewer!.userId) : 0,
   ]);
-  // How many each menu item has to address.
+  // How many each menu item has to address, shown as a bare number so the item stays on one line.
   const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/inbox": unread };
   return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
@@ -102,7 +102,8 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     {section.label}
                     {(loaderData.toAddress[section.to] ?? 0) > 0 && (
                       <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
-                        {loaderData.toAddress[section.to]} {section.to === "/admin/inbox" ? "unread" : "to address"}
+                        {loaderData.toAddress[section.to]}
+                        <span className="sr-only"> {section.to === "/admin/inbox" ? "unread" : "to address"}</span>
                       </span>
                     )}
                   </NavLink>
