@@ -248,3 +248,21 @@
 .mem-phone-menu-panel { position: fixed; left: 0; top: 64px; bottom: 0; width: min(18rem, 85vw); overflow-y: auto; padding: 18px 16px; border-radius: 0 22px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 24px 0 60px rgba(0, 10, 30, 0.45); background: linear-gradient(180deg, rgba(6, 24, 42, 0.94), rgba(12, 38, 58, 0.9)); }
 .mem-phone-menu-panel ul { flex-direction: column; flex-wrap: nowrap; gap: 4px; }
 .mem-phone-menu-panel ul > li:has(> a[href="/admin"]) { margin-top: 12px; }
+
+/*
+ * View page image (page-image-peek.tsx): a small text link at the bottom right of Dreamy's photo pages
+ * and the bottom left of Immersive's, an option rather than a feature. The page leaves room below its box so the link rests on bare photo at the end of the page.
+ * Opening it fades everything but the photo; the exit is a clear button over the whole screen.
+ */
+.mem-photo ~ main, .mem-place ~ main { padding-bottom: 3rem; }
+.mem-peek-open { position: fixed; right: 14px; bottom: 10px; z-index: 30; font-size: 0.75rem; color: rgba(255, 255, 255, 0.72); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.4); text-underline-offset: 2px; text-shadow: 0 1px 4px rgba(10, 6, 24, 0.75); }
+/* Immersive's page sits on the right, so its bare photo, and the link, are on the left. */
+.mem-imm > .mem-peek-open { right: auto; left: 14px; }
+.mem-peek-open:hover, .mem-peek-open:focus-visible { color: #fff; text-decoration-color: #fff; }
+.mem-sky > :is(header, aside, main), .mem-imm > :is(header, main) { transition: opacity 0.35s ease; }
+.mem-peeking .mem-sky > :is(header, aside, main), .mem-peeking .mem-imm > :is(header, main) { opacity: 0; pointer-events: none; }
+.mem-peek-exit { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 28px; cursor: zoom-out; background: transparent; }
+.mem-peek-exit:focus { outline: none; }
+.mem-peek-hint { font-size: 0.75rem; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 4px rgba(10, 6, 24, 0.75); animation: mem-peek-hint 3.5s ease-in forwards; }
+@keyframes mem-peek-hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mem-sky > :is(header, aside, main), .mem-imm > :is(header, main) { transition: none; } }

@@ -10,12 +10,17 @@ export type ExperienceControls = {
   chosen: Experience | null;
   /** Shows the look at a slider position, 0 Simple to 2 Immersive, or the chosen one again with null. */
   preview: (position: number | null) => void;
+  /**
+   * The slider position being previewed, or null. Previewing Immersive swaps the layout, which
+   * mounts the picker afresh, so the new picker starts here rather than back at the chosen one.
+   */
+  previewing: number | null;
   choose: (experience: Experience) => void;
   /** Whether the page shows Immersive now, chosen or previewed: Members home is the doorways. */
   immersive: boolean;
 };
 
-export const ExperienceContext = createContext<ExperienceControls>({ chosen: null, preview: () => {}, choose: () => {}, immersive: false });
+export const ExperienceContext = createContext<ExperienceControls>({ chosen: null, preview: () => {}, previewing: null, choose: () => {}, immersive: false });
 export const useExperience = () => useContext(ExperienceContext);
 
 /** Whether the screen is a phone's (experience.ts → PHONE_QUERY), following it as the window changes. */
@@ -46,10 +51,10 @@ export function saveExperience(experience: Experience) {
  * Escape or Cancel goes back to the chosen one.
  */
 export function ExperiencePicker({ first, onClose }: { first: boolean; onClose: () => void }) {
-  const { chosen, preview, choose } = useExperience();
+  const { chosen, preview, previewing, choose } = useExperience();
   const phone = usePhone();
   const top = topExperience(phone);
-  const [index, setIndex] = useState(() => shownExperience(chosen ?? "dreamy", false));
+  const [index, setIndex] = useState(() => previewing ?? shownExperience(chosen ?? "dreamy", false));
   // A phone's slider ends at Dreamy.
   useEffect(() => setIndex((i) => Math.min(i, top)), [top]);
   const [shown, setShown] = useState(false);

@@ -21,6 +21,7 @@ import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
 import { getOwnProfile } from "~/lib/profiles.server";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
+import { PageImagePeek } from "~/components/page-image-peek";
 import { RegistrationProgressBar } from "~/components/registration-steps";
 import { TunnelPage } from "~/components/tunnel-scene";
 import { getWelcome, holdsComp } from "~/lib/welcome.server";
@@ -162,6 +163,7 @@ function useExperienceControls(saved: Experience | null): ExperienceControls & {
   return useMemo(() => ({
     chosen,
     preview,
+    previewing,
     choose,
     shown: previewing ?? shownExperience(chosen, phone),
     immersive: (previewing ?? shownExperience(chosen, phone)) === 2,
@@ -309,6 +311,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
               <Outlet />
             </div>
           </main>
+          {place && <PageImagePeek />}
           {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
         </div>
       </ExperienceContext.Provider>
@@ -366,6 +369,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </main>
+      {photoOpacity > 0 && <PageImagePeek />}
       {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
     </div>
     </ExperienceContext.Provider>
