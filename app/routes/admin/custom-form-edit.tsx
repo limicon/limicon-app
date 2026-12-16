@@ -142,7 +142,7 @@ export default function AdminCustomFormEdit({ loaderData, actionData }: Route.Co
             />
             <FieldError id="form-intro-error" message={errors.intro} />
           </div>
-          <QuestionList title="Questions" questions={main.questions} errors={errors} onChange={(questions) => setMain((now) => ({ ...now, questions }))} />
+          <QuestionList questions={main.questions} errors={errors} onChange={(questions) => setMain((now) => ({ ...now, questions }))} />
         </section>
         {main.sections.map((section, index) => (
           <SectionEditor

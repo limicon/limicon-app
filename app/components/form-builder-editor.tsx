@@ -1,6 +1,5 @@
-import { useId, useState } from "react";
-
 import { card, dangerButton, FieldError, inputClass, secondaryButton } from "~/components/admin-ui";
+import { EditorRow, MemberView, OptionMarker, QuestionBox, ResponsePreview } from "~/components/form-question-box";
 import {
   ADDED_KINDS,
   CUSTOM,
@@ -40,26 +39,21 @@ export function moved<T>(list: T[], index: number, by: -1 | 1): T[] {
   return next;
 }
 
-/** Added questions in order, with a button to add another of a chosen kind. */
+/** Added questions in order, each in its own box, with a button to add another. */
 export function QuestionList({
-  title,
   questions,
   errors,
   onChange,
   kinds = DEFAULT_KINDS,
 }: {
-  title: string;
   questions: AddedQuestion[];
   errors: Record<string, string>;
   onChange: (questions: AddedQuestion[]) => void;
   /** The kinds this form offers (app/lib/form-builder.ts → `kindsFor`). */
   kinds?: Kinds;
 }) {
-  const [kind, setKind] = useState<AddedKind>("short");
-  const pickerId = useId();
   return (
-    <div className="grid gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
-      {questions.length > 0 && <h3 className="font-semibold">{title}</h3>}
+    <div className="grid gap-4">
       {questions.map((question, index) => (
         <QuestionEditor
           key={question.id}
@@ -73,17 +67,9 @@ export function QuestionList({
           kinds={kinds}
         />
       ))}
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <label htmlFor={pickerId} className="block text-sm font-medium">New question</label>
-          <select id={pickerId} value={kind} onChange={(event) => setKind(event.target.value as AddedKind)} className={`${inputClass} mt-1`}>
-            {kinds.map((k) => (
-              <option key={k.value} value={k.value}>{k.label}</option>
-            ))}
-          </select>
-        </div>
-        <button type="button" onClick={() => onChange([...questions, blankQuestion(kind)])} className={secondaryButton}>
-          + Add a question
+      <div>
+        <button type="button" onClick={() => onChange([...questions, blankQuestion("short")])} className={secondaryButton}>
+          + Add a question here
         </button>
       </div>
     </div>
@@ -113,125 +99,164 @@ function QuestionEditor({
   const err = (part: string) => errors[`${question.id}.${part}`];
   const invalid = (part: string) => (err(part) ? { "aria-invalid": true, "aria-describedby": `${id(part)}-error` } : {});
   const choices = hasChoices(question.kind);
-  const name = question.label || "Untitled question";
+  const isText = question.kind === "text";
+  const name = question.label || (isText ? "Untitled text" : "Untitled question");
+  const hasError = Object.keys(errors).some(
+    (key) => key.startsWith(`${question.id}.`) || question.options.some((o) => key === `${o.key}.label`),
+  );
   const setKind = (kind: AddedKind) =>
     onChange({
       kind,
       required: kind === "text" ? false : question.required,
       options: hasChoices(kind) ? (question.options.length ? question.options : [{ key: newId(), label: "" }]) : [],
     });
+  const setOption = (key: string, label: string) => onChange({ options: question.options.map((o) => (o.key === key ? { ...o, label } : o)) });
+  const addOption = () => {
+    const key = newId();
+    onChange({ options: [...question.options, { key, label: "" }] });
+    requestAnimationFrame(() => document.getElementById(`o-${key}`)?.focus());
+  };
 
   return (
-    <div className="grid gap-3 rounded-lg border border-l-4 border-brand-c9dadc border-l-brand-8cc7d3 p-4 dark:border-brand-24363b dark:border-l-brand-8cc7d3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <label htmlFor={id("kind")} className="block text-sm font-medium">Kind</label>
-          <select id={id("kind")} value={question.kind} onChange={(event) => setKind(event.target.value as AddedKind)} className={`${inputClass} mt-1`}>
-            {kinds.map((k) => (
-              <option key={k.value} value={k.value}>{k.label}</option>
-            ))}
-          </select>
-        </div>
-        {question.kind !== "text" && (
-          <label className="flex items-center gap-2 pb-2">
-            <input type="checkbox" checked={question.required} onChange={(event) => onChange({ required: event.target.checked })} className="size-4" />
-            Required field
-          </label>
-        )}
-        <div className="ml-auto flex gap-1">
-          <button type="button" onClick={() => onMove(-1)} disabled={first} aria-label={`Move “${name}” up`} className={`${secondaryButton} disabled:opacity-40`}>↑</button>
-          <button type="button" onClick={() => onMove(1)} disabled={last} aria-label={`Move “${name}” down`} className={`${secondaryButton} disabled:opacity-40`}>↓</button>
+    <QuestionBox
+      name={name}
+      editLabel={isText ? "Edit text" : "Edit question"}
+      startEditing={!question.label}
+      forceEditing={hasError}
+      view={
+        <MemberView
+          label={question.label}
+          hints={isText ? [] : [question.help]}
+          format={question.kind}
+          choices={question.options.map((o) => o.label)}
+          required={question.required}
+        />
+      }
+      tools={
+        <>
+          <div className="flex gap-1">
+            <button type="button" onClick={() => onMove(-1)} disabled={first} aria-label={`Move “${name}” up`} className={`${secondaryButton} flex-1 disabled:opacity-40`}>↑</button>
+            <button type="button" onClick={() => onMove(1)} disabled={last} aria-label={`Move “${name}” down`} className={`${secondaryButton} flex-1 disabled:opacity-40`}>↓</button>
+          </div>
           <button
             type="button"
-            onClick={() => confirm(`Remove the question “${name}”? Answers already given keep it.`) && onRemove()}
+            onClick={() => confirm(`Delete the question “${name}”? Answers already given keep it.`) && onRemove()}
+            aria-label={`Delete the question “${name}”`}
             className={dangerButton}
           >
-            Remove
+            Delete question
           </button>
-        </div>
-      </div>
-      <div>
-        <label htmlFor={id("label")} className="block text-sm font-medium">{question.kind === "text" ? "Text" : "Question"}</label>
-        <textarea
-          id={id("label")}
-          rows={question.kind === "text" ? 3 : 1}
-          maxLength={ADDED_LIMITS.label}
-          value={question.label}
-          onChange={(event) => onChange({ label: event.target.value })}
-          className={`${inputClass} mt-1`}
-          {...invalid("label")}
-        />
-        <FieldError id={`${id("label")}-error`} message={err("label")} />
-      </div>
-      {question.kind !== "text" && (
-        <div>
-          <label htmlFor={id("help")} className="block text-sm font-medium">Hint under it <span className="font-normal">(optional)</span></label>
-          <input
-            id={id("help")}
-            maxLength={ADDED_LIMITS.help}
-            value={question.help}
-            onChange={(event) => onChange({ help: event.target.value })}
-            className={`${inputClass} mt-1`}
-            {...invalid("help")}
-          />
-          <FieldError id={`${id("help")}-error`} message={err("help")} />
-        </div>
-      )}
-      {choices && (
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Choices</legend>
-          {question.options.map((option, index) => {
-            const optionId = `o-${option.key}`;
-            const optionError = errors[`${option.key}.label`];
-            return (
-              <div key={option.key}>
-                <div className="flex items-center gap-2">
-                  <span aria-hidden className="w-5 text-center opacity-60">{question.kind === "many" ? "☐" : question.kind === "one" ? "○" : `${index + 1}.`}</span>
-                  <input
-                    id={optionId}
-                    aria-label={`Choice ${index + 1}`}
-                    maxLength={ADDED_LIMITS.option}
-                    value={option.label}
-                    onChange={(event) => onChange({ options: question.options.map((o) => (o.key === option.key ? { ...o, label: event.target.value } : o)) })}
-                    className={`${inputClass} flex-1`}
-                    {...(optionError ? { "aria-invalid": true, "aria-describedby": `${optionId}-error` } : {})}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onChange({ options: moved(question.options, index, -1) })}
-                    disabled={index === 0}
-                    aria-label={`Move choice ${index + 1} up`}
-                    className={`${secondaryButton} disabled:opacity-40`}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChange({ options: question.options.filter((o) => o.key !== option.key) })}
-                    aria-label={`Remove choice ${index + 1}`}
-                    className={dangerButton}
-                  >
-                    ✕
-                  </button>
+        </>
+      }
+      edit={
+        <div className="grid gap-4">
+          <EditorRow label={isText ? "Text" : "Question"} htmlFor={id("label")}>
+            <textarea
+              id={id("label")}
+              rows={isText ? 3 : 1}
+              maxLength={ADDED_LIMITS.label}
+              value={question.label}
+              placeholder={isText ? "The text members read" : "Question"}
+              onChange={(event) => onChange({ label: event.target.value })}
+              className={inputClass}
+              {...invalid("label")}
+            />
+            <FieldError id={`${id("label")}-error`} message={err("label")} />
+          </EditorRow>
+          {!isText && (
+            <EditorRow label="Hint" htmlFor={id("help")}>
+              <input
+                id={id("help")}
+                maxLength={ADDED_LIMITS.help}
+                value={question.help}
+                placeholder="Optional: a line under the question"
+                onChange={(event) => onChange({ help: event.target.value })}
+                className={inputClass}
+                {...invalid("help")}
+              />
+              <FieldError id={`${id("help")}-error`} message={err("help")} />
+            </EditorRow>
+          )}
+          <EditorRow label="Format" htmlFor={id("kind")}>
+            <select id={id("kind")} value={question.kind} onChange={(event) => setKind(event.target.value as AddedKind)} className={`${inputClass} max-w-xs`}>
+              {kinds.map((k) => (
+                <option key={k.value} value={k.value}>{k.label}</option>
+              ))}
+            </select>
+          </EditorRow>
+          {!isText && (
+            <EditorRow label="Response">
+              {choices ? (
+                <div className="grid gap-2">
+                  {question.options.map((option, index) => {
+                    const optionId = `o-${option.key}`;
+                    const optionError = errors[`${option.key}.label`];
+                    return (
+                      <div key={option.key}>
+                        <div className="flex items-center gap-2">
+                          <OptionMarker format={question.kind} index={index} />
+                          <input
+                            id={optionId}
+                            aria-label={`Option ${index + 1}`}
+                            placeholder={`Option ${index + 1}`}
+                            maxLength={ADDED_LIMITS.option}
+                            value={option.label}
+                            onChange={(event) => setOption(option.key, event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                if (question.options.length < ADDED_LIMITS.options) addOption();
+                              }
+                            }}
+                            className={`${inputClass} flex-1`}
+                            {...(optionError ? { "aria-invalid": true, "aria-describedby": `${optionId}-error` } : {})}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => onChange({ options: moved(question.options, index, -1) })}
+                            disabled={index === 0}
+                            aria-label={`Move option ${index + 1} up`}
+                            className={`${secondaryButton} disabled:opacity-40`}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onChange({ options: question.options.filter((o) => o.key !== option.key) })}
+                            aria-label={`Remove option ${index + 1}`}
+                            className={dangerButton}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <FieldError id={`${optionId}-error`} message={optionError} />
+                      </div>
+                    );
+                  })}
+                  <FieldError id={`${id("options")}-error`} message={err("options")} />
+                  {question.options.length < ADDED_LIMITS.options && (
+                    <button type="button" onClick={addOption} className="flex w-fit items-center gap-2 text-sm font-semibold underline">
+                      <OptionMarker format={question.kind} index={question.options.length} />
+                      Add another option
+                    </button>
+                  )}
                 </div>
-                <FieldError id={`${optionId}-error`} message={optionError} />
-              </div>
-            );
-          })}
-          <FieldError id={`${id("options")}-error`} message={err("options")} />
-          <div>
-            <button
-              type="button"
-              disabled={question.options.length >= ADDED_LIMITS.options}
-              onClick={() => onChange({ options: [...question.options, { key: newId(), label: "" }] })}
-              className={secondaryButton}
-            >
-              + Add a choice
-            </button>
-          </div>
-        </fieldset>
-      )}
-    </div>
+              ) : (
+                <ResponsePreview format={question.kind} />
+              )}
+            </EditorRow>
+          )}
+          {!isText && (
+            <div className="border-t border-brand-e2e8e9 pt-3 dark:border-brand-24363b">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={question.required} onChange={(event) => onChange({ required: event.target.checked })} className="size-4" />
+                Required field
+              </label>
+            </div>
+          )}
+        </div>
+      }
+    />
   );
 }
 
@@ -350,7 +375,6 @@ export function SectionEditor({
         <FieldError id={`${id("showIf")}-error`} message={err("showIf")} />
       </fieldset>
       <QuestionList
-        title="Questions in this section"
         questions={section.questions}
         errors={errors}
         onChange={(questions) => onChange({ questions })}
