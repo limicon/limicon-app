@@ -58,4 +58,11 @@ describe("contactEmail", () => {
     expect(contactEmail(message, "ada@example.com").TextBody).not.toContain("Signed in as");
     expect(contactEmail(message, "countess@example.com").TextBody).toContain("Signed in as: countess@example.com");
   });
+
+  it("links to the inbox and copies replies to it", () => {
+    const email = contactEmail(message, null, { url: "https://limicon.org/admin/inbox/t1", replyAddress: "abc+t1@inbound.postmarkapp.com" });
+    expect(email.TextBody).toContain("inbox: https://limicon.org/admin/inbox/t1");
+    expect(email.ReplyTo).toBe('"Ada the Countess Lovelace" <ada@example.com>, abc+t1@inbound.postmarkapp.com');
+    expect(contactEmail(message, null, { url: "u", replyAddress: null }).ReplyTo).toBe('"Ada the Countess Lovelace" <ada@example.com>');
+  });
 });

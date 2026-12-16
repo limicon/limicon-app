@@ -67,10 +67,11 @@ export function parseContact(form: FormData): { ok: true; value: ContactMessage 
 
 /**
  * The email the team gets. It comes from team@ to team@, and Reply in Gmail goes to the sender.
+ * `inbox` links it to its thread in the console's team inbox.
  * `signedInAs` is the account's email when the sender was signed in, which may differ from the
  * address they typed.
  */
-export function contactEmail(message: ContactMessage, signedInAs: string | null) {
+export function contactEmail(message: ContactMessage, signedInAs: string | null, inbox?: { url: string; replyAddress: string | null }) {
   // Quotes and backslashes would end the quoted display name early.
   const displayName = message.name.replace(/["\\]/g, "");
   const lines = [
@@ -83,11 +84,14 @@ export function contactEmail(message: ContactMessage, signedInAs: string | null)
     "",
     "—",
     "Sent from the Contact us form on the Limicon website. Reply to answer them.",
+    ...(inbox ? [`Open it in the admin console's inbox: ${inbox.url}`] : []),
   ];
   return {
     From: `Limicon Contact Form <${TEAM_EMAIL}>`,
     To: TEAM_EMAIL,
-    ReplyTo: `"${displayName}" <${message.email}>`,
+    // With the inbox's reply address too, a reply from Gmail and the sender's answer to it land in
+    // the console's inbox as well.
+    ReplyTo: `"${displayName}" <${message.email}>${inbox?.replyAddress ? `, ${inbox.replyAddress}` : ""}`,
     Subject: `Contact Form: ${subjectLabel(message.subject)}`,
     TextBody: lines.join("\n"),
   };

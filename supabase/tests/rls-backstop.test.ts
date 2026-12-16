@@ -168,6 +168,15 @@ describe("row-level security backstop", () => {
       const [customForm] = await tx<{ id: string }[]>`insert into public.custom_forms (slug, title) values ('rls-test-form', 'RLS test form') returning id`;
       await tx`insert into public.custom_form_responses (form_id, profile_id) values (${customForm!.id}, ${user!.id})`;
       await tx`insert into public.site_page_drafts (page_id, draft) select id, '{}' from public.site_pages where slug = 'home'`;
+      const [thread] = await tx<{ id: string }[]>`
+        insert into public.inbox_threads (subject, correspondent_email) values ('Hello', 'rls-inbox@example.org') returning id
+      `;
+      await tx`insert into public.inbox_messages (thread_id, direction, from_email, to_email, body) values (${thread!.id}, 'in', 'rls-inbox@example.org', 'team@limicon.org', 'Hi')`;
+      await tx`insert into public.inbox_stars (thread_id, profile_id) values (${thread!.id}, ${user!.id})`;
+      await tx`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${user!.id})`;
+      await tx`insert into public.inbox_signatures (profile_id, body) values (${user!.id}, 'Ada')`;
+      await tx`insert into public.inbox_drafts (profile_id) values (${user!.id})`;
+      await tx`insert into public.inbox_forwards (thread_id, forwarded_by, to_email) values (${thread!.id}, ${user!.id}, 'rls-fwd@example.org')`;
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`

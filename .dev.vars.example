@@ -30,3 +30,9 @@ SUPABASE_SECRET_KEY=
 # Sends the footer's contact form to team@limicon.org through Postmark (docs/config-postmark.md).
 # Leave it empty locally: with a real token, every test message reaches the team's inbox.
 POSTMARK_SERVER_TOKEN=
+
+# The admin console's team inbox: Postmark's inbound address (replies to the inbox's emails come
+# back through it) and the password its inbound webhook sends to /postmark/inbound. Without them,
+# replies to the inbox's emails reach team@ in Gmail only.
+POSTMARK_INBOUND_ADDRESS=
+POSTMARK_INBOUND_SECRET=

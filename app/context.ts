@@ -31,6 +31,13 @@ export type RequestServices = {
     stripeSecretKey: string | null;
     /** Postmark's server token for the app's own email (app/lib/postmark.server.ts), once set. */
     postmarkServerToken: string | null;
+    /**
+     * Postmark's inbound address for the team inbox, such as abc123@inbound.postmarkapp.com, once
+     * set: replies to the inbox's emails come back through it (docs/config-postmark.md).
+     */
+    postmarkInboundAddress: string | null;
+    /** The password Postmark's inbound webhook sends to /postmark/inbound, once set. */
+    postmarkInboundSecret: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
     stripeWebhookSecret: string | null;
     /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */

@@ -2,6 +2,7 @@ import { createRequestHandler } from "react-router";
 
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
+import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
 import { extendOpenSeries } from "../app/lib/sessions.server";
 
@@ -20,13 +21,15 @@ export default {
   },
 
   // Every minute (wrangler.jsonc `triggers`): adds the next dates of series with no end date,
-  // which does nothing while each has 12 weeks ahead, then syncs Google Calendar with any session
-  // still queued, which retries syncs that failed after a form post.
+  // which does nothing while each has 12 weeks ahead, erases the team inbox's threads deleted more
+  // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
+  // that failed after a form post.
   async scheduled(_controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
     const sql = createDb(env.HYPERDRIVE.connectionString);
     try {
       await extendOpenSeries(sql);
+      await purgeDeletedThreads(sql);
       await runCalendarSync(sql, config);
     } finally {
       await sql.end();

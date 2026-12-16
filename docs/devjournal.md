@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-15 | Lauren (with Opus 5.5) | The admin console has a team inbox
+
+Admin → Inbox (`inbox` privilege) keeps team@ mail like Gmail: contact form messages land there too. Replying or Assign to me owns an email (a subject's lone watcher owns it on arrival); owned email shows only to its people; status is shared. Replies come back through Postmark's inbound webhook (`/postmark/inbound`), which needs `POSTMARK_INBOUND_ADDRESS` and `POSTMARK_INBOUND_SECRET`.
+
 ## 2026-12-15 | Lauren (with Opus 5.5) | Members choose whether AI reads their profile; My matches
 
 Settings' "Include me in AI matching and AI search" (`profiles.ai_matching`, on by default) keeps a member out of everything that sends profiles to AI; any new AI feature must check it. All members' Filter has an exact-words, no-AI box, and View my matches ranks pgvector similarity of Workers AI embeddings (`WORKERS_AI_TOKEN`).

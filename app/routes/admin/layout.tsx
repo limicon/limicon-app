@@ -6,6 +6,7 @@ import { servicesContext } from "~/context";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
 import { countOpenIncidents } from "~/lib/incidents.server";
+import { countUnread } from "~/lib/inbox.server";
 import { countOpenReports } from "~/lib/reports.server";
 import { requireAdmin } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
@@ -16,21 +17,28 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
   const db = services.db();
-  const [openReports, openIncidents] = privileges.has("admin") ? await Promise.all([countOpenReports(db), countOpenIncidents(db, services.viewer!.userId)]) : [0, 0];
+  const [openReports, openIncidents, unread] = await Promise.all([
+    privileges.has("admin") ? countOpenReports(db) : 0,
+    privileges.has("admin") ? countOpenIncidents(db, services.viewer!.userId) : 0,
+    privileges.has("admin") || privileges.has("inbox") ? countUnread(db, services.viewer!.userId) : 0,
+  ]);
   // How many each menu item has to address.
-  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents };
+  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/inbox": unread };
   return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
 type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[] };
 
 /**
- * The console's pages in groups, a short line between them: the Overview, then people, then what
+ * The console's pages in groups, a short line between them: the Overview and Inbox, then people, then what
  * the event and site are made of, then the console's own settings and the past. Each page lists the
  * privileges that open it, any one of them (none for the Overview).
  */
 const groups: MenuItem[][] = [
-  [{ to: "/admin", label: "Overview", end: true }],
+  [
+    { to: "/admin", label: "Overview", end: true },
+    { to: "/admin/inbox", label: "Inbox", needs: ["admin", "inbox"] },
+  ],
   [
     { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
     { to: "/admin/mailing-list", label: "Contacts", needs: ["admin", "email"] },
@@ -94,7 +102,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     {section.label}
                     {(loaderData.toAddress[section.to] ?? 0) > 0 && (
                       <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
-                        {loaderData.toAddress[section.to]} to address
+                        {loaderData.toAddress[section.to]} {section.to === "/admin/inbox" ? "unread" : "to address"}
                       </span>
                     )}
                   </NavLink>

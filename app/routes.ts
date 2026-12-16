@@ -120,6 +120,12 @@ export default [
       route("incidents", "routes/admin/incidents.tsx"),
       route("archive", "routes/admin/archive.tsx"),
       route("mailing-list", "routes/admin/mailing-list.tsx"),
+      route("inbox", "routes/admin/inbox-layout.tsx", [
+        index("routes/admin/inbox.tsx"),
+        route("compose", "routes/admin/inbox-compose.tsx"),
+        route("settings", "routes/admin/inbox-settings.tsx"),
+        route(":threadId", "routes/admin/inbox-thread.tsx"),
+      ]),
     ]),
     route("users.csv", "routes/admin/users-csv.ts"),
     route("mailing-list.csv", "routes/admin/mailing-list-csv.ts"),
@@ -136,4 +142,6 @@ export default [
   route("sign-out", "routes/sign-out.tsx"),
   // Stripe calls this when a ticket is paid for; it checks Stripe's signature itself.
   route("stripe/webhook", "routes/stripe-webhook.ts"),
+  // Postmark posts email sent to the team inbox's reply address here, with its password.
+  route("postmark/inbound", "routes/postmark-inbound.ts"),
 ] satisfies RouteConfig;
