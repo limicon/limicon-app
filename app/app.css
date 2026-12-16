@@ -95,6 +95,121 @@ body {
   & hr { @apply border-current/20; }
 }
 
+/*
+ * A section's words edited in place in the page editor, drawn exactly as RichText draws them on the
+ * page (the same sizes as its classes, in the same layer, so the dock's paper restyles both alike).
+ */
+@layer utilities {
+  .rich-live {
+    & :is(h2, h3, h4) { margin-top: 0.5rem; font-weight: 600; }
+    & h2 { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }
+    & h3 { font-size: var(--text-xl); line-height: var(--text-xl--line-height); }
+    & h4 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); }
+    & ul { list-style: disc; padding-left: 1.5rem; }
+    & ol { list-style: decimal; padding-left: 1.5rem; }
+    & :is(ul, ol) > li + li { margin-top: 0.25rem; }
+    & li > p { display: inline; }
+    & blockquote { border-left: 4px solid color-mix(in oklab, currentColor 30%, transparent); padding-left: 1rem; font-style: italic; }
+    & hr { margin-block: 0.5rem; border-color: color-mix(in oklab, currentColor 20%, transparent); }
+    & img { max-width: 100%; border-radius: 0.25rem; }
+    & img.ProseMirror-selectednode { outline: 3px solid var(--color-brand-2e6b78); }
+    & a { text-decoration: underline; }
+  }
+}
+
+/*
+ * The theme's text and button styles (lib/site-theme.ts → TEXT_STYLES, BUTTON_STYLES) on the public
+ * site's sections. Free layouts style each box themselves, and the dock at night keeps its own look.
+ */
+.site-sec:not(.site-sec-canvas) {
+  & :is(.rich-text, .rich-live) { font-family: var(--tx-body-font); font-size: var(--tx-body-size); font-weight: var(--tx-body-weight); line-height: var(--tx-body-lh); letter-spacing: var(--tx-body-ls); text-transform: var(--tx-body-case); font-style: var(--tx-body-style); color: var(--tx-body-color); }
+  & :is(.rich-text, .rich-live) h2 { font-family: var(--tx-heading-font); font-size: var(--tx-heading-size); font-weight: var(--tx-heading-weight); line-height: var(--tx-heading-lh); letter-spacing: var(--tx-heading-ls); text-transform: var(--tx-heading-case); font-style: var(--tx-heading-style); color: var(--tx-heading-color); }
+  & :is(.rich-text, .rich-live) h3 { font-family: var(--tx-subheading-font); font-size: var(--tx-subheading-size); font-weight: var(--tx-subheading-weight); line-height: var(--tx-subheading-lh); letter-spacing: var(--tx-subheading-ls); text-transform: var(--tx-subheading-case); font-style: var(--tx-subheading-style); color: var(--tx-subheading-color); }
+  & .site-title { font-family: var(--tx-title-font); font-size: var(--tx-title-size); font-weight: var(--tx-title-weight); line-height: var(--tx-title-lh); letter-spacing: var(--tx-title-ls); text-transform: var(--tx-title-case); font-style: var(--tx-title-style); color: var(--tx-title-color); }
+}
+.site-btn { display: inline-block; text-align: center; text-decoration: none; transition: background-color 0.2s; }
+.site-btn-1:not(.lc-night .site-btn) { background: var(--btn-primary-fill); color: var(--btn-primary-text); border: var(--btn-primary-border); border-radius: var(--btn-primary-radius); padding: var(--btn-primary-pad); font-size: var(--btn-primary-size); font-weight: var(--btn-primary-weight); letter-spacing: var(--btn-primary-ls); text-transform: var(--btn-primary-case); box-shadow: var(--btn-primary-shadow); }
+.site-btn-1:not(.lc-night .site-btn):hover { background: var(--btn-primary-hover); }
+.site-btn-2:not(.lc-night .site-btn) { background: var(--btn-secondary-fill); color: var(--btn-secondary-text); border: var(--btn-secondary-border); border-radius: var(--btn-secondary-radius); padding: var(--btn-secondary-pad); font-size: var(--btn-secondary-size); font-weight: var(--btn-secondary-weight); letter-spacing: var(--btn-secondary-ls); text-transform: var(--btn-secondary-case); box-shadow: var(--btn-secondary-shadow); }
+.site-btn-2:not(.lc-night .site-btn):hover { background: var(--btn-secondary-hover); }
+
+/* Words the page editor lets admins change in place (components/edit-in-place.tsx). */
+.lc-editing [data-edit] { cursor: text; border-radius: 2px; outline: 1.5px dashed transparent; outline-offset: 4px; transition: outline-color 0.15s; }
+.lc-editing [data-edit]:hover { outline-color: rgb(58 166 185 / 0.75); }
+.lc-editing [data-edit]:focus, .lc-editing [data-edit]:focus-within { outline: 2px solid #3aa6b9; }
+.lc-editing [data-edit]:empty::before { content: attr(data-placeholder); opacity: 0.5; }
+.lc-edit-writing { white-space: pre-wrap; }
+
+/*
+ * The page editor's own controls (components/page-editor.tsx), floating over the page so the page
+ * stays exactly as visitors see it: outlines, section toolbars, "+ Add section", and its bar.
+ */
+.lc-ed-bar {
+  position: fixed; left: 50%; bottom: 1rem; z-index: 95; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.25rem; max-width: calc(100% - 1rem); overflow-x: auto;
+  padding: 0.35rem 0.5rem; border-radius: 999px; background: rgb(15 35 40 / 0.94); color: #fff;
+  font: 500 0.875rem/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: normal; text-transform: none;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); white-space: nowrap;
+}
+/* With a side panel open, the bar keeps clear of it. */
+.lc-ed-bar-side { left: calc((100% - 20rem) / 2); max-width: calc(100% - 21rem); }
+.lc-ed-sep { width: 1px; align-self: stretch; margin: 0.2rem 0.25rem; background: rgb(255 255 255 / 0.25); }
+.lc-ed-btn {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.3rem 0.6rem; border-radius: 999px;
+  color: inherit; text-decoration: none; cursor: pointer;
+  &:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+  &[aria-pressed="true"] { background: rgb(255 255 255 / 0.22); }
+  &:disabled { opacity: 0.4; cursor: default; }
+}
+.lc-ed-primary { background: #3aa6b9; color: #06262c; font-weight: 700; &:hover:not(:disabled) { background: #5cc0d1; } }
+.lc-ed-pill {
+  padding: 0.35rem 0.9rem; border-radius: 999px; background: #3aa6b9; color: #06262c;
+  font: 600 0.8rem/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: normal; text-transform: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); cursor: pointer;
+  &:hover:not(:disabled) { background: #5cc0d1; }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
+.lc-ed-device { margin-inline: auto; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 20px 50px rgb(0 0 0 / 0.35); }
+.lc-ed-image { cursor: pointer; }
+.lc-sec-frame { position: relative; }
+.lc-editing .lc-sec-frame { outline: 2px solid transparent; outline-offset: -2px; }
+.lc-editing .lc-sec-frame:hover { outline-color: rgb(58 166 185 / 0.55); }
+.lc-editing .lc-sec-frame.is-selected { outline-color: #3aa6b9; }
+.lc-editing .lc-sec-frame.has-error { outline-color: #e5484d; }
+/* A section on paper is drawn inside the paper; its outline frames the paper's part of it. */
+.lc-scroll .lc-sec-frame { outline-offset: 6px; }
+.lc-sec-tools {
+  position: absolute; right: 0.5rem; z-index: 60; display: none; align-items: center; gap: 0.1rem;
+  padding: 0.2rem 0.3rem; border-radius: 0.5rem; background: rgb(15 35 40 / 0.94); color: #fff;
+  font: 500 0.8rem/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: normal; text-transform: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); white-space: nowrap;
+}
+/* On paper, it sits just above the section's words, so it covers none of them. */
+.lc-scroll .lc-sec-tools { top: -0.4rem !important; right: -0.4rem; transform: translateY(-100%); }
+.lc-sec-frame:hover > .lc-sec-tools, .lc-sec-frame.is-selected > .lc-sec-tools { display: flex; }
+.lc-sec-add { position: absolute; left: 50%; bottom: 0; z-index: 61; transform: translate(-50%, 50%); display: none; }
+.lc-sec-add-top { bottom: auto; top: 0; transform: translate(-50%, -50%); }
+.lc-scroll .lc-sec-add { transform: translate(-50%, 110%); }
+.lc-scroll .lc-sec-add-top { transform: translate(-50%, -110%); }
+.lc-sec-frame:hover > .lc-sec-add, .lc-sec-frame.is-selected > .lc-sec-add { display: block; }
+.lc-sec-error {
+  position: absolute; right: 0.5rem; top: 0.5rem; z-index: 60; max-width: 22rem; padding: 0.4rem 0.7rem; border-radius: 0.4rem;
+  background: #fff; color: #b3261e; font: 600 0.85rem/1.3 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+.lc-cv-add {
+  position: absolute; top: 0.5rem; left: 0.5rem; z-index: 60; display: none; align-items: center; gap: 0.1rem;
+  padding: 0.2rem 0.4rem; border-radius: 0.5rem; background: rgb(15 35 40 / 0.94); color: #fff;
+  font: 500 0.8rem/1.2 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); white-space: nowrap;
+}
+.lc-sec-frame:hover .lc-cv-add, .lc-sec-frame.is-selected .lc-cv-add { display: flex; }
+.lc-cv-notice {
+  position: absolute; left: 50%; bottom: 0.75rem; z-index: 60; transform: translateX(-50%); max-width: calc(100% - 2rem);
+  padding: 0.35rem 0.8rem; border-radius: 0.5rem; background: rgb(15 35 40 / 0.9); color: #fff;
+  font: 500 0.8rem/1.3 ui-sans-serif, system-ui, sans-serif;
+}
+.lc-edit-empty { opacity: 0.55; font-style: italic; }
+.lc-editing a[data-edit], .lc-editing .site-btn { cursor: text; }
+
 /* Comments and chat messages set their lines as close in the editor as when they're shown. */
 .rich-text-editor.social-message {
   overflow-wrap: anywhere;
@@ -302,6 +417,42 @@ body {
 .lc-words ul { margin: 0 0 0.6em; padding-left: 1.2em; list-style: disc; }
 .lc-words .lc-btn { font-size: 0.95em; padding: 0.55em 1.1em; min-height: 0; }
 .lc-words .lc-btn-ghost { background: rgba(255, 255, 255, 0.3); border: 1px solid rgba(110, 80, 30, 0.4); color: #3b2a14; }
+/*
+ * The Contact the Organizing Team letter (components/site-footer.tsx): the bottle paper again, with
+ * the visitor writing straight onto it in ink, on ruled lines, as in a letter.
+ */
+dialog.lc-contact { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; font-family: var(--lc-body); text-shadow: none; color: #3b2a14; }
+dialog.lc-contact[open] { display: grid; place-items: center; }
+dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
+@media (max-aspect-ratio: 3/4) { dialog.lc-contact[open] { justify-items: start; } }
+.lc-letter { text-align: left; }
+.lc-letter h2 { font-size: 1.7em; }
+.lc-letter :is(input, select, textarea) {
+  font-family: "Caveat Variable", cursive; font-size: 1.5em; line-height: 1.25; color: #1d2b55;
+  background: transparent; border: 0; border-bottom: 1px solid rgba(90, 60, 20, 0.4); border-radius: 0; padding: 0 0.15em; width: 100%; min-width: 0;
+}
+.lc-letter select { appearance: none; cursor: pointer; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%235b4220' stroke-width='1.6'/></svg>") right 0.2em center / 0.5em no-repeat; padding-right: 1em; }
+.lc-letter select:invalid { color: rgba(59, 42, 20, 0.5); }
+.lc-letter select option { font-family: var(--lc-body); font-size: 1rem; color: #1d2b55; }
+.lc-letter :is(input, textarea)::placeholder { color: rgba(59, 42, 20, 0.42); }
+.lc-letter textarea {
+  display: block; margin: 0.15em 0 0.6em; border: 0; resize: vertical; line-height: 1.3em; min-height: calc(1.3em * 5);
+  background: repeating-linear-gradient(transparent 0 calc(1.3em - 1px), rgba(90, 60, 20, 0.35) calc(1.3em - 1px) 1.3em) local;
+}
+.lc-letter :is(input, select, textarea):focus { outline: none; border-bottom-color: #1d2b55; background-color: rgba(255, 236, 190, 0.28); }
+.lc-letter textarea:focus { border-bottom-color: transparent; }
+.lc-letter [aria-invalid="true"] { border-bottom-color: #9b2414; }
+.lc-letter label { font-family: var(--lc-display); color: #4a2c0c; }
+.lc-letter-line { display: flex; align-items: baseline; gap: 0.5em; margin-top: 0.55em; }
+.lc-letter-line label { white-space: nowrap; }
+.lc-letter-dear { display: block; margin-top: 0.9em; font-size: 1.15em; }
+.lc-letter-error { margin: 0.2em 0 0; color: #9b2414; font-size: 0.9em; }
+.lc-letter-note { margin: 0 0 0.4em; font-size: 0.85em; color: #5b4220; }
+.lc-letter-note a { color: #6b3f10; font-weight: 600; text-decoration: underline; }
+.lc-letter-strong { padding: 0.5em 0.7em; border-left: 3px solid #8a5a22; background: rgba(255, 236, 190, 0.45); color: #3b2a14; font-size: 0.95em; }
+.lc-letter-small { margin-top: 0.7em; font-size: 0.8em; color: #6b5030; }
+.lc-letter-small a { text-decoration: underline; }
+.lc-letter .lc-btn:disabled { opacity: 0.6; }
 .lc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 0.8em; }
 
 .lc-btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0.7em 1.3em; font-weight: 600; min-height: 44px; text-decoration: none; transition: transform 0.2s, box-shadow 0.3s; }
@@ -323,10 +474,9 @@ main > .lc-night-pad:first-child, .lc-night-top { padding-top: calc(72px + var(-
 main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 @media (max-width: 620px) { main > .lc-night-pad:first-child, .lc-night-top { padding-top: calc(62px + var(--rh) * 0.5 + 4px); } }
 .lc-night::before, .lc-night::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.lc-night::before { background: url(/images/dock/dock-night.jpg) center / cover no-repeat; }
-.lc-night::before { background-position: center bottom; }
-/* An upright screen gets the tall photo of the lake, which has no empty sign to show beside the paper. */
-@media (max-aspect-ratio: 1/1) { .lc-night::before { background-image: url(/images/dock/dock-night-portrait.jpg); background-position: center; } }
+/* The tall photo of the lake, on every screen: the wide one's empty sign would show past the paper. */
+.lc-night::before { background: url(/images/dock/dock-night-portrait.jpg) center 62% / cover no-repeat; }
+@media (max-aspect-ratio: 1/1) { .lc-night::before { background-position: center; } }
 .lc-night::after { background: rgba(1, 3, 8, 0.45); }
 .lc-night .lc-wide { max-width: 82rem; }
 .lc-pub-title {
@@ -335,6 +485,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 }
 .lc-night .lc-site-btn-primary { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border: 0; border-radius: 999px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
 .lc-night .lc-site-btn-secondary { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; border-radius: 999px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; }
+.lc-night .site-btn { font-weight: 600; }
 .lc-night .lc-site-btn-secondary:hover { background: rgba(40, 28, 70, 0.75); }
 
 /*
@@ -386,7 +537,20 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* The site's menu and footer over the night: white, on no background of their own. */
 .lc-head { position: absolute; inset: 0 0 auto; z-index: 40; color: #fff; font-family: var(--lc-body); }
 .lc-head a, .lc-head button { text-shadow: 0 1px 10px rgba(0, 10, 40, 0.85); }
-.lc-brand { font-family: var(--lc-display); letter-spacing: 0.3em; text-transform: uppercase; }
+/*
+ * LIMICON in glass lettering, the same wherever it's written: the menu, the footer, the letters
+ * over the cave mouth (dock-scene.tsx draws them with WORDMARK_GLASS) and the Members area
+ * (.mem-wordmark, in its own warm colors). A bright top, a reflection line across the middle and
+ * light below, glowing in the cave's sea-green.
+ */
+:is(.lc-wordmark, .mem-wordmark) { font-family: var(--lc-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.16em; }
+.lc-wordmark {
+  background: linear-gradient(180deg, #f6fffe 0%, #dcfffb 30%, #a6f4ec 47%, #1d6f6c 49%, #3fb3ab 58%, #cbfbf6 78%, #a6f4ec 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  filter: drop-shadow(0 0 8px rgba(40, 220, 210, 0.6)) drop-shadow(0 2px 3px rgba(0, 20, 40, 0.45));
+}
+.lc-head a.lc-wordmark { text-shadow: none; }
+.lc-brand { font-size: 1.15rem; }
 .lc-navlink { border: 1px solid transparent; border-radius: 999px; padding: 0.45em 0.9em; }
 .lc-navlink:hover { border-color: rgba(255, 255, 255, 0.55); }
 .lc-navlink[aria-current="page"] { border-color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.12); }
@@ -401,11 +565,12 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* A page that is only the full-screen dock: no footer, so it never scrolls. */
 .lc-dock-only > footer { display: none; }
 /* The footer (components/site-footer.tsx): white words on see-through black, in the dock's fonts. */
-.lc-foot { font-family: var(--lc-body); background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-.lc-foot-title { font-family: var(--lc-display); font-weight: 400; letter-spacing: 0.3em; text-transform: uppercase; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.1; }
+.lc-foot { font-family: var(--lc-body); background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+.lc-foot .lc-btn { text-shadow: none; }
+.lc-foot-title { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.1; }
 .lc-foot h3 { font-family: var(--lc-display); font-weight: 400; font-size: 1.1rem; letter-spacing: 0.08em; margin-bottom: 0.6rem; }
-/* On a night page the footer follows straight on from the night, with no white gap. */
-.lc-night-page { background: #02040c; }
+/* On a night page the footer follows straight on from the night, with no gap, and the dock shows through it. */
+.lc-night-page { background: linear-gradient(rgba(1, 3, 8, 0.45), rgba(1, 3, 8, 0.45)), url(/images/dock/dock-night-portrait.jpg) center 62% / cover fixed #02040c; }
 .lc-night-page > footer { margin-top: 0; }
 /* More room between the words and the paper's edges; a darker, bolder plus and lines on the FAQ. */
 .lc-faq details { border-top-color: rgba(70, 42, 12, 0.45); }
@@ -415,7 +580,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* On phones the white menu tightens up, as in the mockup. */
 @media (max-width: 620px) {
   .lc-head nav { padding: 10px 8px; column-gap: 2px; }
-  .lc-head .lc-brand { letter-spacing: 0.2em; font-size: 0.9rem; }
+  .lc-head .lc-brand { letter-spacing: 0.12em; font-size: 0.95rem; }
   .lc-head .lc-navlink { padding: 0.4em 0.55em; font-size: 0.86rem; }
   .lc-head .lc-btn { padding: 0.4em 0.8em; font-size: 0.84rem; min-height: 0; }
 }

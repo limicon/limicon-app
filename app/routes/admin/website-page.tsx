@@ -1,11 +1,10 @@
-import { data, Link, type ShouldRevalidateFunctionArgs } from "react-router";
+import { Link, redirect, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { PageEditor } from "~/components/page-editor";
 import { servicesContext } from "~/context";
 import { getEventDetails } from "~/lib/event.server";
 import { savePageAction } from "~/lib/page-route.server";
 import { newSection, pagePath, type PageMeta } from "~/lib/site-pages";
-import { getDraft, getPage } from "~/lib/site-pages.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/website-page";
 
@@ -24,24 +23,22 @@ export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRe
   return formData?.get("intent") === "save-draft" ? false : defaultShouldRevalidate;
 }
 
-/** A page in the editor inside the console; `new` starts a blank page with one text section. */
+/**
+ * `new` starts a blank page with one text section. A page that exists is edited on the site
+ * itself, where it looks exactly as visitors see it.
+ */
 export async function loader({ context, params }: Route.LoaderArgs) {
+  if (params.slug !== "new") throw redirect(`${pagePath(params.slug)}?edit=1`);
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
-  const db = services.db();
-  const event = edition ? await getEventDetails(db, edition.id) : null;
-  if (params.slug === "new") {
-    const meta: PageMeta = { title: "", slug: "", menuLabel: "", inMenu: true, published: false };
-    return { isNew: true, meta, sections: [newSection("text", "intro")], draft: null, updatedAt: "new", event };
-  }
-  const page = await getPage(db, params.slug);
-  if (!page) throw data("Page not found", { status: 404 });
-  const draft = await getDraft(db, page.id, page.slug === "home");
-  return { isNew: false, meta: page as PageMeta, sections: page.sections, draft, updatedAt: String(page.updatedAt), event };
+  const event = edition ? await getEventDetails(services.db(), edition.id) : null;
+  const meta: PageMeta = { title: "", slug: "", menuLabel: "", inMenu: true, published: false };
+  return { isNew: true, meta, sections: [newSection("text", "intro")], draft: null, updatedAt: "new", event };
 }
 
+/** Once saved, the new page goes on being edited on the site. */
 export async function action({ context, request, params }: Route.ActionArgs) {
-  return savePageAction(request, context.get(servicesContext), params.slug === "new" ? null : params.slug, (slug) => `/admin/website?saved=${slug}`);
+  return savePageAction(request, context.get(servicesContext), params.slug === "new" ? null : params.slug, (slug) => `${pagePath(slug)}?edit=1`);
 }
 
 export default function AdminWebsitePage({ loaderData, actionData }: Route.ComponentProps) {

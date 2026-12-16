@@ -70,7 +70,8 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
           </PageHeading>
         </div>
         {/* A new key after each add gives the next form an empty window. */}
-        <div className="mb-6">
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <Link to="/admin/forms/submissions" className={`${secondaryButton} py-2`}>Submissions</Link>
           <AddFormDialog key={custom.length} />
         </div>
       </div>

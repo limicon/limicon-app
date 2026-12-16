@@ -4,11 +4,13 @@ import type { Db } from "./db.server";
 import type { HostFeedback } from "./feedback";
 import {
   countFeedback,
+  countSubmissions,
   getDraft,
   getHarvest,
   getHostFeedback,
   getSessionContent,
   listFeedback,
+  listSubmissions,
   saveDraft,
   saveHarvest,
   saveHostFeedback,
@@ -208,6 +210,27 @@ describe("session feedback", () => {
       expect(await countFeedback(tx, host, editionId)).toMatchObject({ content: { sessions: 1, pending: 0 } });
       expect(await listFeedback(tx, "content", host, editionId)).toMatchObject([{ sessionId: id, draft: false }]);
       expect(await saveSessionContent(tx, guest, editionId, id, content)).toBe(false);
+    });
+  });
+
+  test("admins list every form sent for the edition's sessions, with who sent it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await edition(tx);
+      const [host, guest] = [await account(tx), await account(tx)];
+      await tx`update public.profiles set first_name = 'Ada', last_name = 'Host' where id = ${host}`;
+      const id = await session(tx, editionId);
+      await tx`insert into public.session_hosts (session_id, profile_id, role) values (${id}, ${host}, 'host')`;
+      const before = await countSubmissions(tx, editionId);
+      expect(await saveHostFeedback(tx, host, editionId, id, { ...answers, hadTensions: true, tensions: ["conflicts"], tensionsDescription: "Talking over", wantsSupport: false })).toBe(true);
+      expect(await saveHarvest(tx, guest, editionId, id, { takeaway: "Listen", feedBack: null, attractedRepelled: null, oneWord: "Warm", voiceNoteKey: null })).toBe(true);
+
+      expect(await countSubmissions(tx, editionId)).toEqual({ host: before.host + 1, harvest: before.harvest + 1, content: before.content });
+      const hosts = (await listSubmissions(tx, "host", editionId)).filter((s) => s.sessionId === id);
+      expect(hosts).toMatchObject([{ title: "Feedback test", name: "Ada Host", host: { participantCount: 8, tensions: ["conflicts"], added: [] }, harvest: null }]);
+      const harvests = (await listSubmissions(tx, "harvest", editionId)).filter((s) => s.sessionId === id);
+      expect(harvests).toMatchObject([{ name: null, harvest: { oneWord: "Warm" }, host: null, content: null }]);
+      expect(harvests[0]!.email).toMatch(/@example\.org$/);
+      expect((await listSubmissions(tx, "content", editionId)).filter((s) => s.sessionId === id)).toEqual([]);
     });
   });
 });

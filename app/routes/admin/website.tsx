@@ -113,8 +113,7 @@ export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
                 {p.updatedBy ? ` by ${p.updatedBy}` : ""}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <a href={`${pagePath(p.slug)}?edit=1`} className={primaryButton}>Edit on the website</a>
-                <Link to={`/admin/website/${p.slug}`} className={secondaryButton}>Edit here</Link>
+                <a href={`${pagePath(p.slug)}?edit=1`} className={primaryButton}>Edit</a>
                 <a href={pagePath(p.slug)} className="px-2 text-sm underline">View</a>
                 {p.slug !== "home" && (
                   <Form method="post" className="ml-auto flex flex-wrap gap-1">

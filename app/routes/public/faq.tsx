@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { FaqAnswer } from "~/components/faq-answer";
 import { PaperScroll } from "~/components/site-sections";
+import { CONTACT_EVENT } from "~/components/site-footer";
 import { servicesContext } from "~/context";
 import { listPublishedFaq } from "~/lib/faq.server";
 import type { Route } from "./+types/faq";
@@ -38,8 +39,19 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
               </details>
             ))
           )}
-          <p className="mt-6 text-center text-[0.9em] text-[#5b4220]">
-            Still have a question? Email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
+          <p className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.9em] text-[#5b4220]">
+            Still have a question?
+            {/* Opens the footer's Contact the Organizing Team letter; without JavaScript, the link opens it on the home page. */}
+            <a
+              href="/#contact"
+              className="lc-btn lc-btn-gold"
+              onClick={(e) => {
+                e.preventDefault();
+                dispatchEvent(new Event(CONTACT_EVENT));
+              }}
+            >
+              Contact us
+            </a>
           </p>
         </PaperScroll>
         {/* As far below the paper as the About page's Register: its section's padding plus the paper's. */}

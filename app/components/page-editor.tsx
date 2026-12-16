@@ -1,36 +1,37 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useNavigation, useRouteLoaderData, useSubmit } from "react-router";
 
-import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { FieldError, inputClass } from "~/components/admin-ui";
 import { CanvasEditor, ElementInspector, type Selection } from "~/components/canvas-editor";
-import { BackgroundFields, EffectField, Toggle } from "~/components/editor-controls";
-import { ImageUploadField } from "~/components/image-upload-field";
-import { RichTextEditor } from "~/components/rich-text-editor";
 import { DockScene } from "~/components/dock-scene";
-import { ON_PAPER, SectionBody, SectionShell } from "~/components/site-sections";
+import { EditableLine, EditablePlain } from "~/components/edit-in-place";
+import { BackgroundFields, EffectField, SelectField, TextField, Toggle } from "~/components/editor-controls";
+import { ImageUploadField } from "~/components/image-upload-field";
+import { PlainText } from "~/components/plain-text";
+import { RichText } from "~/components/rich-text";
+import { RichTextEditor } from "~/components/rich-text-editor";
+import { SectionBody, siteButtonClass, SiteSections, titleOnPaper } from "~/components/site-sections";
 import { ThemePanel } from "~/components/theme-panel";
-import { usePopover } from "~/components/use-popover";
 import { addElement, duplicate as duplicateElement } from "~/lib/canvas";
 import type { EventDetails } from "~/lib/event.server";
-import { DOCK_PHOTO, SIGN_BOARD } from "~/lib/dock";
 import { canRedo, canUndo, preview, record, redo, settle, startHistory, undo, type History } from "~/lib/history";
+import { mediaUrl } from "~/lib/media";
+import type { RichDoc } from "~/lib/rich-text";
 import {
-  BOTTLE_MESSAGE_MAX,
-  BOTTLE_TITLE_MAX,
   BUTTONS_MAX,
   canJoinAbove,
-  SIGN_MAX,
-  STEP_TEXT_MAX,
-  STEP_TITLE_MAX,
-  STEPS_MAX,
   DESIGN_WIDTH,
   DEVICES,
   MENU_LABEL_MAX,
   newId,
   newSection,
+  pageLook,
   SECTION_KINDS,
   SECTIONS_MAX,
   slugFromTitle,
+  STEP_TEXT_MAX,
+  STEP_TITLE_MAX,
+  STEPS_MAX,
   TITLE_MAX,
   type CanvasElement,
   type Device,
@@ -39,7 +40,7 @@ import {
   type Section,
   type SectionType,
 } from "~/lib/site-pages";
-import { DEFAULT_THEME, themeVars, type SiteTheme } from "~/lib/site-theme";
+import { DEFAULT_THEME, themeCss, type SiteTheme } from "~/lib/site-theme";
 
 /** The editor's document: the page's settings and its sections. */
 export type PageDoc = { meta: PageMeta; sections: Section[] };
@@ -50,12 +51,21 @@ export type PageDoc = { meta: PageMeta; sections: Section[] };
  */
 export type ChangeMode = "record" | "preview" | "silent";
 
+type SectionChange = (next: (s: Section) => Section, mode?: ChangeMode) => void;
+
+/** The side panel showing, if any: a section's settings, the page's, or the theme. */
+type Panel = "section" | "page" | "theme" | null;
+
 /**
- * Builds a page from sections, laid out as the page will look. Sections can be added anywhere,
- * moved, copied and removed; free-layout sections take text boxes, images, buttons and shapes
- * placed anywhere (canvas-editor.tsx). Every change can be undone, and the work is saved as a
- * draft as it goes, so only Publish shows it to visitors. The device buttons show and arrange the
- * page as tablets and phones see it; the Theme panel tries out colors and fonts for the whole site.
+ * Edits a page the way a site builder does: the page is drawn exactly as visitors see it, by the
+ * same code (SiteSections), and every word on it changes right where it is: click a heading, a
+ * paragraph, the dock's sign or a bottle's message and type. Nothing shrinks, scrolls or moves to
+ * make room: the editor's outlines, section toolbars and "+ Add section" buttons float over the
+ * page, its settings open in panels at the side, and its own bar floats at the foot of the screen.
+ * Free layouts take text boxes, images, buttons and shapes dragged anywhere (canvas-editor.tsx).
+ * Every change can be undone, and the work is saved as a draft as it goes, so only Publish shows
+ * it to visitors. The device buttons show the page as tablets and phones see it; the Theme panel
+ * tries out colors, fonts, text styles and buttons for the whole site.
  */
 export function PageEditor({
   meta,
@@ -87,6 +97,7 @@ export function PageEditor({
   const doc = history.present;
   const [device, setDevice] = useState<Device>("desktop");
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [panel, setPanel] = useState<Panel>(isNew || errors.title || errors.slug || errors.menuLabel ? "page" : null);
   const [adding, setAdding] = useState<number | null>(null);
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [previewing, setPreviewing] = useState(false);
@@ -110,6 +121,8 @@ export function PageEditor({
   }, [change, endGesture]);
   const setSection = useCallback((id: string, next: (s: Section) => Section, mode: ChangeMode = "record") =>
     change((d) => ({ ...d, sections: d.sections.map((s) => (s.id === id ? next(s) : s)) }), mode), [change]);
+  const typeSection = useCallback((id: string, next: (s: Section) => Section) =>
+    typed((d) => ({ ...d, sections: d.sections.map((s) => (s.id === id ? next(s) : s)) })), [typed]);
   const setMeta = (patch: Partial<PageMeta>) => typed((d) => ({ ...d, meta: { ...d.meta, ...patch } }));
   const doUndo = useCallback(() => {
     setHistory((h) => undo(h));
@@ -158,20 +171,20 @@ export function PageEditor({
   // --- Theme -----------------------------------------------------------------------------------
   const savedTheme = useRouteLoaderData<{ theme: SiteTheme }>("root")?.theme ?? DEFAULT_THEME;
   const [theme, setTheme] = useState<SiteTheme>(savedTheme);
-  const [themeOpen, setThemeOpen] = useState(false);
   // "Change the site's colors and fonts" on the console's Website page opens the editor on the Theme panel.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("panel") === "theme") setThemeOpen(true);
+    if (new URLSearchParams(window.location.search).get("panel") === "theme") setPanel("theme");
   }, []);
   const themeSaver = useFetcher();
   useEffect(() => setTheme(savedTheme), [savedTheme]);
+  const tryingTheme = JSON.stringify(theme) !== JSON.stringify(savedTheme);
 
   // --- Keyboard --------------------------------------------------------------------------------
   const clipboard = useRef<CanvasElement | null>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      const typing = target.closest("input, textarea, select, [contenteditable=true]");
+      const typing = target.closest("input, textarea, select, [contenteditable=true], [contenteditable=plaintext-only]");
       const mod = event.metaKey || event.ctrlKey;
       if (mod && event.key.toLowerCase() === "z" && !typing) {
         event.preventDefault();
@@ -236,132 +249,191 @@ export function PageEditor({
       if (copy.type === "canvas") copy.elements = copy.elements.map((e) => ({ ...e, id: newId() }));
       return { ...d, sections: [...d.sections.slice(0, index + 1), copy, ...d.sections.slice(index + 1)] };
     });
+  const removeSection = (id: string) => {
+    change((d) => ({ ...d, sections: d.sections.filter((s) => s.id !== id) }));
+    setSelection(null);
+    if (panel === "section") setPanel(null);
+  };
   const sectionErrors = errors.section ?? {};
   const selectedSection = selection ? doc.sections.find((s) => s.id === selection.sectionId) : undefined;
+  const selectedIndex = selectedSection ? doc.sections.indexOf(selectedSection) : -1;
   const selectedElement =
     selectedSection?.type === "canvas" && selection?.elementId ? selectedSection.elements.find((e) => e.id === selection.elementId) : undefined;
 
-  const frameWidth = device === "desktop" ? undefined : DESIGN_WIDTH[device];
+  const night = pageLook(doc.sections) === "night";
+  const editing = !previewing;
+  const pageTitle = editing ? (
+    <EditableLine as="h1" className={titleOnPaper(doc.sections) ? undefined : "lc-pub-title"} value={doc.meta.title} onChange={(title) => setMeta({ title, ...(slugTouched || isHome ? {} : { slug: slugFromTitle(title) }) })} label="The page's title" maxLength={TITLE_MAX} />
+  ) : (
+    doc.meta.title
+  );
+
+  const page = (
+    <main>
+      {/* A page on the night writes its title on its first paper scroll, or else over the photo. */}
+      {night && !titleOnPaper(doc.sections) && (
+        <div className="lc-night lc-night-pad">{editing ? pageTitle : <h1 className="lc-pub-title">{doc.meta.title}</h1>}</div>
+      )}
+      {doc.sections.length > 0 ? (
+        <SiteSections
+          key={revision}
+          sections={doc.sections}
+          event={event}
+          signedIn
+          title={night ? pageTitle : undefined}
+          editing={editing ? {
+            body: (section) => (
+              <EditBody
+                key={`${section.id}-${revision}`}
+                section={section}
+                event={event}
+                device={device}
+                selection={selection?.sectionId === section.id ? selection : null}
+                onSelect={setSelection}
+                onChange={(next, mode) => setSection(section.id, next, mode)}
+                onTyped={(next) => typeSection(section.id, next)}
+                onGestureEnd={endGesture}
+                onOpenSettings={() => {
+                  setSelection({ sectionId: section.id });
+                  setPanel("section");
+                }}
+              />
+            ),
+            frame: (section, index, content) => (
+              <SectionFrame
+                section={section}
+                index={index}
+                count={doc.sections.length}
+                selected={selection?.sectionId === section.id}
+                error={sectionErrors[section.id]}
+                full={doc.sections.length >= SECTIONS_MAX}
+                onSelect={() => selection?.sectionId !== section.id && setSelection({ sectionId: section.id })}
+                onSettings={() => {
+                  setSelection({ sectionId: section.id });
+                  setPanel("section");
+                }}
+                onMove={(by) => move(index, by)}
+                onCopy={() => copySection(index)}
+                onRemove={() => removeSection(section.id)}
+                onAdd={(at) => setAdding(at)}
+              >
+                {content}
+              </SectionFrame>
+            ),
+          } : undefined}
+        />
+      ) : (
+        <div className="mx-auto grid max-w-5xl place-items-center gap-4 px-4 py-24 text-center">
+          <p className="opacity-80">This page is empty.</p>
+          <button type="button" onClick={() => setAdding(0)} className="lc-ed-pill">+ Add a section</button>
+        </div>
+      )}
+    </main>
+  );
 
   return (
-    <div className="pb-24" onPointerDown={(event) => {
-      // A click outside every section lets go of what was selected.
-      if (!(event.target as HTMLElement).closest("[data-section], aside, [data-keep-selection]")) setSelection(null);
-    }}>
-      {/* Top bar */}
-      <div data-keep-selection className="sticky top-0 z-40 border-b border-brand-c9dadc bg-[#FFF8E1] px-4 py-2 text-brand-15383f shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto min-w-0 font-semibold">
-            <span className="truncate">Editing {isNew ? "a new page" : `“${doc.meta.title || meta.title}”`}</span>
-            <span className="ml-2 text-sm font-normal" role="status">
-              {isNew ? "Publish once to start saving as you go." : unsaved ? "Saving draft…" : draftSavedAt ? `Draft saved${inBrowser ? ` ${draftSavedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. Visitors see it once you publish.` : "No unpublished changes."}
-            </span>
-          </p>
-          <div role="group" aria-label="Show the page as on" className="flex overflow-hidden rounded border border-brand-9db5b9 bg-white">
-            {DEVICES.map((d) => (
-              <button
-                key={d.key}
-                type="button"
-                aria-pressed={device === d.key}
-                onClick={() => setDevice(d.key)}
-                className={`px-3 py-1.5 text-sm ${device === d.key ? "bg-brand-15383f text-white" : ""}`}
-              >
-                {d.key === "desktop" ? "🖥" : d.key === "tablet" ? "▭" : "📱"} {d.label}
-              </button>
-            ))}
-          </div>
-          <button type="button" onClick={doUndo} disabled={!canUndo(history)} title="Undo (⌘Z)" className={`${secondaryButton} bg-white disabled:opacity-40`}>↶ Undo</button>
-          <button type="button" onClick={doRedo} disabled={!canRedo(history)} title="Redo (⇧⌘Z)" className={`${secondaryButton} bg-white disabled:opacity-40`}>↷ Redo</button>
-          <button type="button" aria-pressed={themeOpen} onClick={() => { setThemeOpen(!themeOpen); setSelection(null); }} className={`${secondaryButton} bg-white`}>🎨 Theme</button>
-          <button type="button" aria-pressed={previewing} onClick={() => { setPreviewing(!previewing); setSelection(null); }} className={`${secondaryButton} bg-white`}>
-            {previewing ? "✎ Back to editing" : "👁 Preview"}
-          </button>
-          {draftSavedAt && !isNew && (
-            <button
-              type="button"
-              onClick={() => confirm("Throw away every change since the page was last published? This can't be undone.") && submit({ intent: "discard-draft" }, { method: "post" })}
-              className={`${dangerButton} bg-white`}
-            >
-              Discard changes
-            </button>
-          )}
-          <button type="button" disabled={busy} onClick={publish} className={primaryButton}>{busy ? "Publishing…" : "Publish"}</button>
-          <Link to={cancelHref} className={`${secondaryButton} bg-white`}>Close</Link>
-        </div>
-        {draft && !isNew && history.past.length === 0 && (
-          <p className="mt-1 text-sm">
-            This opened on unpublished changes{draft.savedBy ? ` ${draft.savedBy} made` : ""}. Publish them, keep working, or discard them.
-          </p>
-        )}
-      </div>
+    <div
+      className={editing ? "lc-editing" : ""}
+      onPointerDown={(event) => {
+        // A click outside every section and panel lets go of what was selected.
+        if (!(event.target as HTMLElement).closest("[data-section], aside, [data-keep-selection], .lc-paper")) setSelection(null);
+      }}
+      onClickCapture={(event) => {
+        // While editing, the page's links and buttons don't leave the page; the editor's own do.
+        const link = (event.target as HTMLElement).closest("a");
+        if (editing && link && !link.closest("[data-chrome]")) event.preventDefault();
+      }}
+    >
+      {/* A theme being tried out covers the saved one, on the menu and footer too. */}
+      {tryingTheme && <style>{themeCss(theme)}</style>}
+
+      {device === "desktop" ? (
+        page
+      ) : (
+        <div className="lc-ed-device" style={{ width: DESIGN_WIDTH[device] }}>{page}</div>
+      )}
 
       {Object.keys(errors).length > 0 && (
-        <p role="alert" className="mx-auto mt-4 max-w-5xl rounded border border-[#B3261E] bg-white p-3 font-medium text-[#B3261E]">
-          {errors.sections ?? "Some things need fixing before this can be published. They're marked below."}
+        <p role="alert" data-chrome className="fixed top-20 left-1/2 z-[95] w-[min(40rem,calc(100%-2rem))] -translate-x-1/2 rounded-lg border border-[#B3261E] bg-white p-3 font-sans font-medium text-[#B3261E] shadow-xl">
+          {errors.sections ?? "Some things need fixing before this can be published."}{" "}
+          {(errors.title || errors.slug || errors.menuLabel) && (
+            <button type="button" className="underline" onClick={() => setPanel("page")}>Open the page settings</button>
+          )}
         </p>
       )}
 
-      {!previewing && (
-        <PageSettings meta={doc.meta} isHome={isHome} isNew={isNew} errors={errors} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} onChange={setMeta} />
+      {/* The editor's own bar, floating at the foot of the screen. */}
+      <div data-keep-selection data-chrome className={`lc-ed-bar ${panel || selectedElement ? "lc-ed-bar-side" : ""}`}>
+        <span className="min-w-0 truncate px-1">
+          <b className="font-semibold">{isNew ? "New page" : doc.meta.title || meta.title}</b>
+          <span className="ml-2 opacity-80" role="status">
+            {isNew ? "Publish once to start saving as you go." : unsaved ? "Saving…" : draftSavedAt ? `Draft saved${inBrowser ? ` ${draftSavedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}` : "Published"}
+          </span>
+        </span>
+        <span className="lc-ed-sep" />
+        <div role="group" aria-label="Show the page as on" className="flex">
+          {DEVICES.map((d) => (
+            <button key={d.key} type="button" aria-pressed={device === d.key} title={d.label} onClick={() => setDevice(d.key)} className="lc-ed-btn">
+              <span aria-hidden>{d.key === "desktop" ? "🖥" : d.key === "tablet" ? "▭" : "📱"}</span>
+              <span className="sr-only">{d.label}</span>
+            </button>
+          ))}
+        </div>
+        <span className="lc-ed-sep" />
+        <button type="button" onClick={doUndo} disabled={!canUndo(history)} title="Undo (⌘Z)" aria-label="Undo" className="lc-ed-btn">↶</button>
+        <button type="button" onClick={doRedo} disabled={!canRedo(history)} title="Redo (⇧⌘Z)" aria-label="Redo" className="lc-ed-btn">↷</button>
+        <span className="lc-ed-sep" />
+        {editing && (
+          <button type="button" disabled={doc.sections.length >= SECTIONS_MAX} onClick={() => setAdding(doc.sections.length)} className="lc-ed-btn">+ Add section</button>
+        )}
+        <button type="button" aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} className="lc-ed-btn">Page</button>
+        <button type="button" aria-pressed={panel === "theme"} onClick={() => setPanel(panel === "theme" ? null : "theme")} className="lc-ed-btn">🎨 Theme</button>
+        <button type="button" aria-pressed={previewing} onClick={() => { setPreviewing(!previewing); setSelection(null); setPanel(null); }} className="lc-ed-btn">
+          {previewing ? "✎ Edit" : "👁 Preview"}
+        </button>
+        <span className="lc-ed-sep" />
+        {draftSavedAt && !isNew && (
+          <button
+            type="button"
+            onClick={() => confirm("Throw away every change since the page was last published? This can't be undone.") && submit({ intent: "discard-draft" }, { method: "post" })}
+            className="lc-ed-btn"
+          >
+            Discard
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={publish} className="lc-ed-btn lc-ed-primary">{busy ? "Publishing…" : "Publish"}</button>
+        <Link to={cancelHref} className="lc-ed-btn" title="Close the editor">✕<span className="sr-only">Close</span></Link>
+      </div>
+      {draft && !isNew && history.past.length === 0 && (
+        <p data-chrome className="fixed bottom-20 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-[#0f2328]/90 px-4 py-1.5 font-sans text-sm text-white shadow-lg">
+          This opened on unpublished changes{draft.savedBy ? ` ${draft.savedBy} made` : ""}. Publish them, keep working, or discard them.
+        </p>
       )}
 
-      {/* The page, drawn in the theme being tried out, at the width of the device chosen. */}
-      <div className="mt-4 overflow-x-auto">
-        <div
-          className={`mx-auto bg-white font-sans text-gray-900 ${device === "desktop" ? "min-w-[1024px]" : "shadow-[0_0_0_1px_#c9dadc,0_8px_30px_rgb(0_0_0/0.12)]"}`}
-          style={{ ...(themeVars(theme) as CSSProperties), fontFamily: "var(--font-body)", width: frameWidth }}
-        >
-          {!previewing && <Adder index={0} adding={adding} setAdding={setAdding} add={add} full={doc.sections.length >= SECTIONS_MAX} />}
-          {doc.sections.map((section, index) => (
-            <div key={section.id} data-section>
-              <div className={previewing ? "" : `relative ${selection?.sectionId === section.id ? "outline-2 outline-offset-[-2px] outline-brand-2e6b78" : "outline-1 outline-offset-[-1px] outline-brand-2e6b78/30 outline-dashed"}`}>
-                {!previewing && (
-                  <SectionToolbar
-                    section={section}
-                    index={index}
-                    count={doc.sections.length}
-                    canJoin={canJoinAbove(doc.sections, index)}
-                    onSelect={() => setSelection({ sectionId: section.id })}
-                    onMove={(by) => move(index, by)}
-                    onCopy={() => copySection(index)}
-                    onRemove={() => change((d) => ({ ...d, sections: d.sections.filter((s) => s.id !== section.id) }))}
-                    onChange={(next) => setSection(section.id, next)}
-                  />
-                )}
-                <EditableSection
-                  key={`${section.id}-${revision}`}
-                  section={section}
-                  event={event}
-                  device={device}
-                  previewing={previewing}
-                  selection={selection?.sectionId === section.id ? selection : null}
-                  onSelect={setSelection}
-                  onChange={(next, mode) => setSection(section.id, next, mode)}
-                  onTyped={(next) => typed((d) => ({ ...d, sections: d.sections.map((s) => (s.id === section.id ? next(s) : s)) }))}
-                  onGestureEnd={endGesture}
-                />
-                {sectionErrors[section.id] && (
-                  <p role="alert" className="mx-auto max-w-5xl px-4 pb-4 font-medium text-[#B3261E]">{sectionErrors[section.id]}</p>
-                )}
-              </div>
-              {!previewing && <Adder index={index + 1} adding={adding} setAdding={setAdding} add={add} full={doc.sections.length >= SECTIONS_MAX} />}
-            </div>
-          ))}
-          {doc.sections.length === 0 && <p className="mx-auto max-w-5xl px-4 py-6 text-center opacity-80">This page is empty. Add a section to start.</p>}
-        </div>
-      </div>
-
-      {themeOpen && (
+      {panel === "theme" && (
         <ThemePanel
           theme={theme}
           saved={savedTheme}
           onChange={setTheme}
           saving={themeSaver.state !== "idle"}
           onSave={() => void themeSaver.submit({ intent: "save-theme", theme: JSON.stringify(theme) }, { method: "post" })}
-          onClose={() => setThemeOpen(false)}
+          onClose={() => setPanel(null)}
         />
       )}
-      {!themeOpen && !previewing && selectedSection?.type === "canvas" && selectedElement && (
+      {panel === "page" && (
+        <PageSettings meta={doc.meta} isHome={isHome} isNew={isNew} errors={errors} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} onChange={setMeta} onClose={() => setPanel(null)} />
+      )}
+      {panel === "section" && selectedSection && !selectedElement && (
+        <SectionPanel
+          key={`${selectedSection.id}-${revision}`}
+          section={selectedSection}
+          canJoin={canJoinAbove(doc.sections, selectedIndex)}
+          onChange={(next, mode) => setSection(selectedSection.id, next, mode)}
+          onTyped={(next) => typeSection(selectedSection.id, next)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel !== "theme" && panel !== "page" && editing && selectedSection?.type === "canvas" && selectedElement && (
         <ElementInspector
           key={`${selectedElement.id}-${revision}`}
           section={selectedSection}
@@ -373,11 +445,347 @@ export function PageEditor({
           onClose={() => setSelection({ sectionId: selectedSection.id })}
         />
       )}
+      {adding !== null && <AddSection onAdd={(type) => add(adding, type)} onClose={() => setAdding(null)} />}
     </div>
   );
 }
 
-function PageSettings({ meta, isHome, isNew, errors, slugTouched, onSlugTouched, onChange }: {
+/**
+ * The editor's hold on one section: an outline when the pointer is over it or it's selected, a
+ * small toolbar in its corner and "+ Add section" on its lower edge, all floating over the page.
+ */
+function SectionFrame({ section, index, count, selected, error, full, onSelect, onSettings, onMove, onCopy, onRemove, onAdd, children }: {
+  section: Section;
+  index: number;
+  count: number;
+  selected: boolean;
+  error?: string;
+  full: boolean;
+  onSelect: () => void;
+  onSettings: () => void;
+  onMove: (by: -1 | 1) => void;
+  onCopy: () => void;
+  onRemove: () => void;
+  onAdd: (at: number) => void;
+  children: ReactNode;
+}) {
+  const kind = SECTION_KINDS.find((k) => k.type === section.type)!;
+  // The dock fills the screen under the site's menu, so its toolbar sits below the menu.
+  const toolsTop = section.type === "dock" ? 84 : 8;
+  return (
+    <div data-section className={`lc-sec-frame ${selected ? "is-selected" : ""} ${error ? "has-error" : ""}`} onPointerDown={onSelect}>
+      {children}
+      <div data-keep-selection data-chrome className="lc-sec-tools" style={{ top: toolsTop }} onPointerDown={(e) => e.stopPropagation()}>
+        <span className="px-1.5 font-semibold">{kind.label}</span>
+        <button type="button" onClick={onSettings} className="lc-ed-btn" title="Background, effect and this section's settings">⚙ Design</button>
+        <button type="button" onClick={() => onMove(-1)} disabled={index === 0} className="lc-ed-btn" aria-label={`Move this ${kind.label.toLowerCase()} section up`}>↑</button>
+        <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} className="lc-ed-btn" aria-label={`Move this ${kind.label.toLowerCase()} section down`}>↓</button>
+        <button type="button" onClick={onCopy} className="lc-ed-btn" title="Copy this section">⧉<span className="sr-only">Copy</span></button>
+        <button type="button" onClick={() => confirm(`Remove this ${kind.label.toLowerCase()} section? Undo brings it back.`) && onRemove()} className="lc-ed-btn" title="Remove this section">🗑<span className="sr-only">Remove</span></button>
+      </div>
+      {error && <p role="alert" data-chrome className="lc-sec-error">{error}</p>}
+      {/* Over the dock, the top of the section is under the site's menu. */}
+      {index === 0 && section.type !== "dock" && (
+        <button type="button" data-chrome disabled={full} onPointerDown={(e) => e.stopPropagation()} onClick={() => onAdd(0)} className="lc-ed-pill lc-sec-add lc-sec-add-top">+ Add section</button>
+      )}
+      <button type="button" data-chrome disabled={full} onPointerDown={(e) => e.stopPropagation()} onClick={() => onAdd(index + 1)} className="lc-ed-pill lc-sec-add">+ Add section</button>
+    </div>
+  );
+}
+
+/** The rich text of a section, editable where it's drawn, in the classes RichText draws it with. */
+function InPlaceText({ doc, label, className = "", onTyped }: { doc: RichDoc | null; label: string; className?: string; onTyped: (doc: RichDoc) => void }) {
+  return (
+    <RichTextEditor
+      inline
+      toolbarOnFocus
+      initial={doc}
+      label={label}
+      contentClass={`rich-text rich-live grid gap-3 leading-relaxed ${className}`}
+      fallback={doc ? <RichText doc={doc} className={className} /> : <div className={`rich-text grid gap-3 leading-relaxed ${className}`}><p className="lc-edit-empty">{label}</p></div>}
+      onChange={onTyped}
+    />
+  );
+}
+
+/** A section's content drawn as visitors see it, its words editable in place. */
+function EditBody({ section, event, device, selection, onSelect, onChange, onTyped, onGestureEnd, onOpenSettings }: {
+  section: Section;
+  event: EventDetails | null;
+  device: Device;
+  selection: Selection | null;
+  onSelect: (selection: Selection | null) => void;
+  onChange: SectionChange;
+  onTyped: (next: (s: Section) => Section) => void;
+  onGestureEnd: () => void;
+  onOpenSettings: () => void;
+}) {
+  switch (section.type) {
+    case "dock":
+      return (
+        <DockScene
+          section={section}
+          editing={{
+            onSign: (sign) => onTyped((s) => (s.type === "dock" ? { ...s, sign } : s)),
+            onBottle: (i, patch) => onTyped((s) => (s.type === "dock" ? { ...s, bottles: s.bottles.map((b, j) => (j === i ? { ...b, ...patch } : b)) } : s)),
+          }}
+        />
+      );
+    case "text":
+      return <InPlaceText doc={section.doc} label="Write here" className="max-w-3xl" onTyped={(doc) => onTyped((s) => ({ ...s, doc }))} />;
+    case "image":
+      return (
+        <figure className={section.size === "full" ? "" : "mx-auto max-w-3xl"}>
+          <PickImage imageKey={section.imageKey} alt={section.alt} className="w-full rounded-lg" onPick={onOpenSettings} />
+          {(section.caption || selection) && (
+            <EditableLine as="figcaption" className="mt-2 block text-sm opacity-80" value={section.caption} onChange={(caption) => onTyped((s) => ({ ...s, caption }))} label="Caption (optional)" />
+          )}
+        </figure>
+      );
+    case "imageText":
+      return (
+        <div className={`grid items-center gap-8 md:grid-cols-2 ${section.imageSide === "right" ? "md:[&>*:first-child]:order-2" : ""}`}>
+          <div><PickImage imageKey={section.imageKey} alt={section.alt} className="w-full rounded-lg" onPick={onOpenSettings} /></div>
+          <div><InPlaceText doc={section.doc} label="Write here" onTyped={(doc) => onTyped((s) => ({ ...s, doc }))} /></div>
+        </div>
+      );
+    case "columns":
+      return (
+        <div className={`grid gap-8 ${section.columns.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+          {section.columns.map((column, i) => (
+            <div key={i}>
+              <InPlaceText doc={column} label={`Column ${i + 1}`} onTyped={(doc) => onTyped((s) => (s.type === "columns" ? { ...s, columns: s.columns.map((c, j) => (j === i ? doc : c)) } : s))} />
+            </div>
+          ))}
+        </div>
+      );
+    case "buttons":
+      return (
+        <div className={`flex flex-wrap gap-3 ${section.align === "center" ? "justify-center" : ""}`}>
+          {section.buttons.map((b, i) => (
+            <EditableLine
+              key={i}
+              as="span"
+              className={siteButtonClass(b.style)}
+              value={b.label}
+              label={`Button ${i + 1}'s words`}
+              onChange={(label) => onTyped((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.map((x, j) => (j === i ? { ...x, label } : x)) } : s))}
+            />
+          ))}
+          {section.buttons.length === 0 && <button type="button" data-chrome onClick={onOpenSettings} className="lc-ed-pill">+ Add a button</button>}
+        </div>
+      );
+    case "steps": {
+      const setStep = (i: number, patch: Partial<{ title: string; text: string }>) =>
+        onTyped((s) => (s.type === "steps" ? { ...s, steps: s.steps.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
+      const title = (i: number, value: string) => (
+        <EditableLine as="h3" value={value} onChange={(t) => setStep(i, { title: t })} label={`Step ${i + 1}'s title`} maxLength={STEP_TITLE_MAX} />
+      );
+      const words = (i: number, value: string) => (
+        <EditablePlain value={value} onChange={(text) => setStep(i, { text })} label={`Step ${i + 1}'s words`} maxLength={STEP_TEXT_MAX}>
+          <PlainText text={value} />
+        </EditablePlain>
+      );
+      return (
+        <>
+          <EditableLine as="h2" value={section.heading} onChange={(heading) => onTyped((s) => (s.type === "steps" ? { ...s, heading } : s))} label="Heading" maxLength={TITLE_MAX} />
+          {section.layout === "columns" ? (
+            <ol className="lc-steps" data-count={Math.min(section.steps.length, 4)}>
+              {section.steps.map((step, i) => (
+                <li key={i}>
+                  <span className="lc-num" aria-hidden>{i + 1}</span>
+                  {title(i, step.title)}
+                  {words(i, step.text)}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <ol className="lc-list">
+              {section.steps.map((step, i) => (
+                <li key={i}>
+                  {title(i, step.title)}
+                  <div>{words(i, step.text)}</div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      );
+    }
+    case "canvas":
+      return (
+        <CanvasEditor
+          section={section}
+          device={device}
+          selection={selection}
+          onSelect={onSelect}
+          onChange={(next, mode) => onChange((s) => (s.type === "canvas" ? next(s) : s), mode)}
+          onTyped={(next) => onTyped((s) => (s.type === "canvas" ? next(s) : s))}
+          onGestureEnd={onGestureEnd}
+        />
+      );
+    case "event":
+      // The event's words come from the Settings page; the section's toolbar says so.
+      return (
+        <div className="pointer-events-none">
+          <SectionBody section={section} event={event} signedIn />
+        </div>
+      );
+  }
+}
+
+/** A section's picture, which opens the section's settings to change it; an empty spot asks for one. */
+function PickImage({ imageKey, alt, className, onPick }: { imageKey: string | null; alt: string; className: string; onPick: () => void }) {
+  return imageKey ? (
+    <button type="button" data-chrome onClick={onPick} className="lc-ed-image block w-full" title="Change the image">
+      <img src={mediaUrl(imageKey)} alt={alt} className={className} />
+    </button>
+  ) : (
+    <button type="button" data-chrome onClick={onPick} className="grid aspect-[16/9] w-full place-items-center rounded-lg border-2 border-dashed border-current/40 font-sans opacity-80">
+      + Add an image
+    </button>
+  );
+}
+
+/** A side panel of the editor's, floating over the page at the right. */
+function SidePanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <aside aria-label={title} data-chrome className="fixed top-0 right-0 bottom-0 z-[96] flex w-80 flex-col border-l border-brand-9db5b9 bg-white font-sans text-brand-15383f shadow-2xl">
+      <div className="flex items-center justify-between border-b border-brand-c9dadc px-4 py-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <button type="button" onClick={onClose} className="rounded px-2 py-1 text-sm underline">Done</button>
+      </div>
+      <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4">{children}</div>
+    </aside>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-3">
+      <h3 className="border-b border-brand-e2e8e9 pb-1 text-sm font-semibold">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** A section's settings: its background and effect, and what its kind needs beyond its words. */
+function SectionPanel({ section, canJoin, onChange, onTyped, onClose }: {
+  section: Section;
+  canJoin: boolean;
+  onChange: SectionChange;
+  onTyped: (next: (s: Section) => Section) => void;
+  onClose: () => void;
+}) {
+  const kind = SECTION_KINDS.find((k) => k.type === section.type)!;
+  const id = section.id;
+  return (
+    <SidePanel title={`${kind.label} section`} onClose={onClose}>
+      {section.type === "dock" && <p className="text-sm">Click the sign to change its words, or a bottle to change its message, right on the page. A blank line starts a new paragraph; start a line with “- ” for a bullet.</p>}
+      {(section.type === "text" || section.type === "columns" || section.type === "imageText") && (
+        <p className="text-sm">Click the words on the page to change them. Select words for bold, links, headings, colors and lists.</p>
+      )}
+      {section.type === "event" && (
+        <p className="text-sm">
+          The event's image, name, teaser, dates and About come from the <a href="/admin/settings" className="underline">Settings page</a> in the admin console.
+        </p>
+      )}
+      {section.type === "canvas" && (
+        <p className="text-sm">Use <b>+ Add</b> at the section's top right to put in text, images, buttons and shapes, then drag them anywhere. Double-click text to write in it.</p>
+      )}
+
+      {(section.type === "image" || section.type === "imageText") && (
+        <Group title="Image">
+          <ImageUploadField
+            key={section.imageKey ?? "none"}
+            name={`imageKey-${id}`}
+            initialKey={section.imageKey}
+            label={section.alt || "The image"}
+            previewClassName="max-h-36 w-full object-cover"
+            onUploaded={(imageKey) => onChange((s) => ({ ...s, imageKey }))}
+          />
+          <TextField label="Describe it, for people who can't see it" value={section.alt} onChange={(alt) => onTyped((s) => ({ ...s, alt }))} />
+          {section.type === "image" && (
+            <SelectField label="Width" value={section.size} options={[{ value: "medium", label: "Medium" }, { value: "full", label: "Full width" }] as const} onChange={(size) => onChange((s) => (s.type === "image" ? { ...s, size } : s))} />
+          )}
+          {section.type === "imageText" && (
+            <SelectField label="Image on the" value={section.imageSide} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }] as const} onChange={(imageSide) => onChange((s) => (s.type === "imageText" ? { ...s, imageSide } : s))} />
+          )}
+        </Group>
+      )}
+
+      {section.type === "columns" && (
+        <Group title="Columns">
+          <SelectField
+            label="How many"
+            value={String(section.columns.length) as "2" | "3"}
+            options={[{ value: "2", label: "Two" }, { value: "3", label: "Three" }] as const}
+            onChange={(n) => onChange((s) => (s.type === "columns" ? { ...s, columns: Array.from({ length: Number(n) }, (_, i) => s.columns[i] ?? null) } : s))}
+          />
+        </Group>
+      )}
+
+      {section.type === "steps" && (
+        <Group title="Steps">
+          <SelectField label="Steps" value={section.layout} options={[{ value: "columns", label: "Side by side" }, { value: "list", label: "One under another" }] as const} onChange={(layout) => onChange((s) => (s.type === "steps" ? { ...s, layout } : s))} />
+          <ul className="grid gap-1 text-sm">
+            {section.steps.map((step, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">{i + 1}. {step.title || "Untitled step"}</span>
+                <button type="button" onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: s.steps.filter((_, j) => j !== i) } : s))} className="text-[#B3261E] underline">Remove</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" disabled={section.steps.length >= STEPS_MAX} onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: [...s.steps, { title: "", text: "" }] } : s))} className="justify-self-start rounded border border-brand-9db5b9 px-2 py-1 text-sm disabled:opacity-50">+ Add step</button>
+          <p className="text-xs">Click a step's title or words on the page to change them.</p>
+        </Group>
+      )}
+
+      {section.type === "buttons" && (
+        <Group title="Buttons">
+          <p className="text-xs">Click a button's words on the page to change them. Their look is the theme's (🎨 Theme → Buttons).</p>
+          {section.buttons.map((b, i) => {
+            const set = (patch: Partial<typeof b>, gradual = false) =>
+              (gradual ? onTyped : onChange)((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
+            return (
+              <div key={i} className="grid gap-2 rounded border border-brand-e2e8e9 p-2">
+                <p className="text-sm font-semibold">{b.label || `Button ${i + 1}`}</p>
+                <TextField label="Links to" value={b.href} placeholder="/tickets or https://…" onChange={(href) => set({ href }, true)} />
+                <SelectField label="Style" value={b.style} options={[{ value: "primary", label: "Main button" }, { value: "secondary", label: "Second button" }] as const} onChange={(style) => set({ style })} />
+                <button type="button" onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.filter((_, j) => j !== i) } : s))} className="justify-self-start text-sm text-[#B3261E] underline">Remove</button>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            disabled={section.buttons.length >= BUTTONS_MAX}
+            onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: [...s.buttons, { label: "Button", href: "", style: "primary" }] } : s))}
+            className="justify-self-start rounded border border-brand-9db5b9 px-2 py-1 text-sm disabled:opacity-50"
+          >
+            + Add button
+          </button>
+          <SelectField label="Line up" value={section.align} options={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }] as const} onChange={(align) => onChange((s) => (s.type === "buttons" ? { ...s, align } : s))} />
+        </Group>
+      )}
+
+      {section.type !== "dock" && (
+        <Group title="Background and effect">
+          <BackgroundFields idPrefix={id} value={section.background} onChange={(background) => onChange((s) => ({ ...s, background }))} />
+          <EffectField label="As it scrolls into view" value={section.effect} onChange={(effect) => onChange((s) => ({ ...s, effect }))} />
+          {canJoin && (
+            <Toggle
+              label="On the same paper as the section above"
+              checked={!!section.joinAbove}
+              onChange={(join) => onChange(({ joinAbove: _, ...s }) => (join ? { ...s, joinAbove: true } : s) as Section)}
+            />
+          )}
+        </Group>
+      )}
+    </SidePanel>
+  );
+}
+
+function PageSettings({ meta, isHome, isNew, errors, slugTouched, onSlugTouched, onChange, onClose }: {
   meta: PageMeta;
   isHome: boolean;
   isNew: boolean;
@@ -385,24 +793,24 @@ function PageSettings({ meta, isHome, isNew, errors, slugTouched, onSlugTouched,
   slugTouched: boolean;
   onSlugTouched: () => void;
   onChange: (patch: Partial<PageMeta>) => void;
+  onClose: () => void;
 }) {
   return (
-    <details open={isNew || Boolean(errors.title || errors.slug || errors.menuLabel)} className="mx-auto mt-4 max-w-5xl rounded-lg border border-brand-c9dadc bg-white p-4 text-brand-15383f">
-      <summary className="cursor-pointer font-semibold">Page settings</summary>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="page-title" className="block text-sm font-medium">Title</label>
-          <input
-            id="page-title"
-            maxLength={TITLE_MAX}
-            value={meta.title}
-            onChange={(event) => onChange({ title: event.target.value, ...(slugTouched || isHome ? {} : { slug: slugFromTitle(event.target.value) }) })}
-            className={`${inputClass} mt-1`}
-            {...(errors.title ? { "aria-invalid": true, "aria-describedby": "page-title-error" } : {})}
-          />
-          <FieldError id="page-title-error" message={errors.title} />
-        </div>
-        {!isHome && (
+    <SidePanel title="Page settings" onClose={onClose}>
+      <div>
+        <label htmlFor="page-title" className="block text-sm font-medium">Title</label>
+        <input
+          id="page-title"
+          maxLength={TITLE_MAX}
+          value={meta.title}
+          onChange={(event) => onChange({ title: event.target.value, ...(slugTouched || isHome ? {} : { slug: slugFromTitle(event.target.value) }) })}
+          className={`${inputClass} mt-1`}
+          {...(errors.title ? { "aria-invalid": true, "aria-describedby": "page-title-error" } : {})}
+        />
+        <FieldError id="page-title-error" message={errors.title} />
+      </div>
+      {!isHome && (
+        <>
           <div>
             <label htmlFor="page-slug" className="block text-sm font-medium">Address</label>
             <div className="mt-1 flex items-center gap-1">
@@ -420,341 +828,50 @@ function PageSettings({ meta, isHome, isNew, errors, slugTouched, onSlugTouched,
             </div>
             <FieldError id="page-slug-error" message={errors.slug} />
           </div>
-        )}
-        {!isHome && (
-          <>
-            <div>
-              <label htmlFor="page-menu" className="block text-sm font-medium">Name in the menu <span className="font-normal">(optional)</span></label>
-              <input id="page-menu" maxLength={MENU_LABEL_MAX} value={meta.menuLabel} onChange={(event) => onChange({ menuLabel: event.target.value })} placeholder="The title" className={`${inputClass} mt-1`} />
-              <FieldError id="page-menu-error" message={errors.menuLabel} />
-            </div>
-            <div className="grid content-end gap-2">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={meta.inMenu} onChange={(event) => onChange({ inMenu: event.target.checked })} className="size-4" />
-                Show in the site menu
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={meta.published} onChange={(event) => onChange({ published: event.target.checked })} className="size-4" />
-                Published: anyone can see this page once you publish
-              </label>
-            </div>
-          </>
-        )}
-        {isHome && <p className="text-sm opacity-80 sm:self-end">The front page is always published, at the site's main address.</p>}
-      </div>
-    </details>
-  );
-}
-
-function Adder({ index, adding, setAdding, add, full }: {
-  index: number;
-  adding: number | null;
-  setAdding: (index: number | null) => void;
-  add: (index: number, type: SectionType) => void;
-  full: boolean;
-}) {
-  return adding === index ? (
-    <div data-keep-selection className="mx-auto my-3 max-w-5xl rounded-lg border-2 border-dashed border-brand-2e6b78 bg-white p-4 text-brand-15383f">
-      <p className="mb-3 font-semibold">Add a section</p>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {SECTION_KINDS.map((k) => (
-          <button key={k.type} type="button" onClick={() => add(index, k.type)} className="rounded border border-brand-c9dadc p-3 text-left hover:border-brand-15383f">
-            <span className="block font-semibold">{k.label}</span>
-            <span className="block text-sm opacity-80">{k.help}</span>
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={() => setAdding(null)} className="mt-3 text-sm underline">Cancel</button>
-    </div>
-  ) : (
-    <div className="relative mx-auto flex max-w-5xl justify-center py-1">
-      <button
-        type="button"
-        disabled={full}
-        onClick={() => setAdding(index)}
-        className="rounded-full border border-dashed border-brand-2e6b78 bg-white px-3 py-1 text-sm font-semibold text-brand-15383f hover:bg-brand-e6f5f6"
-      >
-        + Add section
-      </button>
-    </div>
-  );
-}
-
-function SectionToolbar({ section, index, count, canJoin, onSelect, onMove, onCopy, onRemove, onChange }: {
-  section: Section;
-  index: number;
-  count: number;
-  /** Whether this section and the one above are both on paper, so they can share it. */
-  canJoin: boolean;
-  onSelect: () => void;
-  onMove: (by: -1 | 1) => void;
-  onCopy: () => void;
-  onRemove: () => void;
-  onChange: (next: (s: Section) => Section) => void;
-}) {
-  const kind = SECTION_KINDS.find((k) => k.type === section.type)!;
-  const look = usePopover<HTMLDivElement>();
-  return (
-    <div className="relative z-20 flex flex-wrap items-center gap-2 bg-brand-2e6b78 px-3 py-1.5 font-sans text-sm text-white" onPointerDown={onSelect}>
-      <span className="mr-auto font-semibold">{kind.label}</span>
-      <div ref={look.box} className="relative">
-        <button ref={look.button} type="button" aria-expanded={look.open} onClick={() => look.setOpen(!look.open)} className="rounded px-2 py-0.5 hover:bg-white/20">
-          Background and effect ▾
-        </button>
-        {look.open && (
-          <div className="absolute top-full right-0 z-50 mt-1 grid w-72 gap-3 rounded border border-brand-9db5b9 bg-white p-3 text-brand-15383f shadow-xl">
-            <BackgroundFields idPrefix={section.id} value={section.background} onChange={(background) => onChange((s) => ({ ...s, background }))} />
-            <EffectField label="As it scrolls into view" value={section.effect} onChange={(effect) => onChange((s) => ({ ...s, effect }))} />
-            {canJoin && (
-              <Toggle
-                label="On the same paper as the section above"
-                checked={!!section.joinAbove}
-                onChange={(join) => onChange(({ joinAbove: _, ...s }) => (join ? { ...s, joinAbove: true } : s) as Section)}
-              />
-            )}
+          <div>
+            <label htmlFor="page-menu" className="block text-sm font-medium">Name in the menu <span className="font-normal">(optional)</span></label>
+            <input id="page-menu" maxLength={MENU_LABEL_MAX} value={meta.menuLabel} onChange={(event) => onChange({ menuLabel: event.target.value })} placeholder="The title" className={`${inputClass} mt-1`} />
+            <FieldError id="page-menu-error" message={errors.menuLabel} />
           </div>
-        )}
-      </div>
-      <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move this ${kind.label.toLowerCase()} section up`} className="rounded px-2 hover:bg-white/20 disabled:opacity-40">↑</button>
-      <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Move this ${kind.label.toLowerCase()} section down`} className="rounded px-2 hover:bg-white/20 disabled:opacity-40">↓</button>
-      <button type="button" onClick={onCopy} className="rounded px-2 hover:bg-white/20">Copy</button>
-      <button type="button" onClick={() => confirm(`Remove this ${kind.label.toLowerCase()} section? Undo brings it back.`) && onRemove()} className="rounded px-2 font-semibold hover:bg-white/20">Remove</button>
-    </div>
-  );
-}
-
-/** A section's content, edited where it will appear. */
-function EditableSection({ section, event, device, previewing, selection, onSelect, onChange, onTyped, onGestureEnd }: {
-  section: Section;
-  event: EventDetails | null;
-  device: Device;
-  previewing: boolean;
-  selection: Selection | null;
-  onSelect: (selection: Selection | null) => void;
-  onChange: (next: (s: Section) => Section, mode?: ChangeMode) => void;
-  onTyped: (next: (s: Section) => Section) => void;
-  onGestureEnd: () => void;
-}) {
-  const shell = (children: React.ReactNode) => (
-    <SectionShell background={section.background} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)}>{children}</SectionShell>
-  );
-  if (section.type === "dock") return previewing ? <DockScene section={section} /> : <DockEditor section={section} onTyped={onTyped} />;
-  if (previewing) return shell(<SectionBody section={section} event={event} signedIn />);
-  const id = section.id;
-  switch (section.type) {
-    case "steps": {
-      const setStep = (i: number, patch: Partial<{ title: string; text: string }>) =>
-        onTyped((s) => (s.type === "steps" ? { ...s, steps: s.steps.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
-      return shell(
-        <div className="grid gap-3">
-          <label className="block">
-            <span className="sr-only">Heading</span>
-            <input value={section.heading} maxLength={TITLE_MAX} placeholder="Heading" onChange={(e) => onTyped((s) => (s.type === "steps" ? { ...s, heading: e.target.value } : s))} className={`${onPaperInput} text-center font-[family-name:var(--lc-display)] text-2xl`} />
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={meta.inMenu} onChange={(event) => onChange({ inMenu: event.target.checked })} className="size-4" />
+            Show in the site menu
           </label>
-          <div className={section.layout === "columns" ? "grid gap-3 md:grid-cols-2 xl:grid-cols-4" : "grid gap-3"}>
-            {section.steps.map((step, i) => (
-              <div key={i} className="grid content-start gap-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-[family-name:var(--lc-display)] text-2xl text-[#8a5a22]" aria-hidden>{i + 1}</span>
-                  <input aria-label={`Step ${i + 1} title`} value={step.title} maxLength={STEP_TITLE_MAX} placeholder="Title" onChange={(e) => setStep(i, { title: e.target.value })} className={`${onPaperInput} font-semibold`} />
-                  <button type="button" onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: s.steps.filter((_, j) => j !== i) } : s))} aria-label={`Remove step ${i + 1}`} className="rounded px-2 text-[#8a2a1a] hover:bg-black/10">×</button>
-                </div>
-                <textarea aria-label={`Step ${i + 1} words`} value={step.text} maxLength={STEP_TEXT_MAX} rows={5} onChange={(e) => setStep(i, { text: e.target.value })} className={onPaperInput} />
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-end gap-3 text-sm">
-            <button type="button" disabled={section.steps.length >= STEPS_MAX} onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: [...s.steps, { title: "", text: "" }] } : s))} className={`${secondaryButton} bg-white/70`}>+ Add step</button>
-            <SmallSelect id={`layout-${id}`} label="Steps" value={section.layout} options={[{ value: "columns", label: "Side by side" }, { value: "list", label: "One under another" }]} onChange={(layout) => onChange((s) => (s.type === "steps" ? { ...s, layout: layout as "columns" } : s))} />
-            <p className="text-[#5b4220]">{plainTextHelp}</p>
-          </div>
-        </div>,
-      );
-    }
-    case "canvas":
-      return shell(
-        <CanvasEditor
-          section={section}
-          device={device}
-          selection={selection}
-          onSelect={onSelect}
-          onChange={(next, mode) => onChange((s) => (s.type === "canvas" ? next(s) : s), mode)}
-          onTyped={(next) => onTyped((s) => (s.type === "canvas" ? next(s) : s))}
-          onGestureEnd={onGestureEnd}
-        />,
-      );
-    case "event":
-      return shell(
-        <>
-          <div className="pointer-events-none opacity-90">
-            <SectionBody section={section} event={event} signedIn />
-          </div>
-          <p className="mx-auto mt-4 max-w-3xl rounded bg-[#FFF8E1] p-3 text-sm text-[#3A3214]">
-            The event's image, name, teaser, dates and About come from the{" "}
-            <Link to="/admin/settings" className="underline">Settings page</Link> in the admin console.
-          </p>
-        </>,
-      );
-    case "text":
-      return shell(
-        <div className="max-w-3xl text-brand-15383f">
-          <RichTextEditor initial={section.doc} label="Text" onChange={(doc) => onTyped((s) => ({ ...s, doc }))} />
-        </div>,
-      );
-    case "image":
-      return shell(
-        <div className="mx-auto grid max-w-3xl gap-3 text-brand-15383f">
-          <ImageUploadField name={`imageKey-${id}`} initialKey={section.imageKey} label={section.alt || "The image"} onUploaded={(imageKey) => onChange((s) => ({ ...s, imageKey }))} />
-          <SmallInput id={`alt-${id}`} label="Describe the image, for people who can't see it" value={section.alt} onChange={(alt) => onTyped((s) => ({ ...s, alt }))} />
-          <SmallInput id={`caption-${id}`} label="Caption (optional)" value={section.caption} onChange={(caption) => onTyped((s) => ({ ...s, caption }))} />
-          <SmallSelect id={`size-${id}`} label="Width" value={section.size} options={[{ value: "medium", label: "Medium" }, { value: "full", label: "Full width" }]} onChange={(size) => onChange((s) => ({ ...s, size: size as "medium" }))} />
-        </div>,
-      );
-    case "imageText":
-      return shell(
-        <div className="grid gap-6 text-brand-15383f md:grid-cols-2">
-          <div className="grid content-start gap-3">
-            <ImageUploadField name={`imageKey-${id}`} initialKey={section.imageKey} label={section.alt || "The image"} onUploaded={(imageKey) => onChange((s) => ({ ...s, imageKey }))} />
-            <SmallInput id={`alt-${id}`} label="Describe the image" value={section.alt} onChange={(alt) => onTyped((s) => ({ ...s, alt }))} />
-            <SmallSelect id={`side-${id}`} label="Image on the" value={section.imageSide} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} onChange={(imageSide) => onChange((s) => ({ ...s, imageSide: imageSide as "left" }))} />
-          </div>
-          <RichTextEditor initial={section.doc} label="Text beside the image" onChange={(doc) => onTyped((s) => ({ ...s, doc }))} />
-        </div>,
-      );
-    case "columns":
-      return shell(
-        <>
-          <div className="mb-3 flex items-center gap-2 text-sm">
-            <span>Columns:</span>
-            {[2, 3].map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={section.columns.length === n}
-                onClick={() => onChange((s) => (s.type === "columns" ? { ...s, columns: Array.from({ length: n }, (_, i) => s.columns[i] ?? null) } : s))}
-                className={`rounded border px-2 py-0.5 ${section.columns.length === n ? "bg-brand-15383f text-warm-f3e6d7" : ""}`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-          <div className={`grid gap-4 text-brand-15383f ${section.columns.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-            {section.columns.map((column, i) => (
-              <RichTextEditor
-                key={i}
-                initial={column}
-                label={`Column ${i + 1}`}
-                onChange={(doc) => onTyped((s) => (s.type === "columns" ? { ...s, columns: s.columns.map((c, j) => (j === i ? doc : c)) } : s))}
-              />
-            ))}
-          </div>
-        </>,
-      );
-    case "buttons":
-      return shell(
-        <div className="grid gap-3">
-          {section.buttons.map((b, i) => {
-            const set = (patch: Partial<typeof b>) => onTyped((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
-            return (
-              <div key={i} className="grid items-end gap-2 rounded bg-white/90 p-3 text-brand-15383f sm:grid-cols-[1fr_1.5fr_auto_auto]">
-                <SmallInput id={`btn-label-${id}-${i}`} label={`Button ${i + 1} text`} value={b.label} onChange={(label) => set({ label })} />
-                <SmallInput id={`btn-href-${id}-${i}`} label="Links to" value={b.href} placeholder="/tickets or https://…" onChange={(href) => set({ href })} />
-                <SmallSelect id={`btn-style-${id}-${i}`} label="Style" value={b.style} options={[{ value: "primary", label: "Filled" }, { value: "secondary", label: "Outline" }]} onChange={(style) => set({ style: style as "primary" })} />
-                <button type="button" onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.filter((_, j) => j !== i) } : s))} className={dangerButton}>Remove</button>
-              </div>
-            );
-          })}
-          <div className="flex flex-wrap items-end gap-3">
-            <button
-              type="button"
-              disabled={section.buttons.length >= BUTTONS_MAX}
-              onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: [...s.buttons, { label: "", href: "", style: "primary" }] } : s))}
-              className={`${secondaryButton} bg-white text-brand-15383f`}
-            >
-              + Add button
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={meta.published} onChange={(event) => onChange({ published: event.target.checked })} className="size-4" />
+            Published: anyone can see this page once you publish
+          </label>
+        </>
+      )}
+      {isHome && <p className="text-sm opacity-80">The front page is always published, at the site's main address.</p>}
+      {isNew && <p className="text-sm opacity-80">Give the page a title, then build it on the page and Publish.</p>}
+    </SidePanel>
+  );
+}
+
+/** Choosing what kind of section to add. */
+function AddSection({ onAdd, onClose }: { onAdd: (type: SectionType) => void; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div data-keep-selection data-chrome className="fixed inset-0 z-[97] grid place-items-center bg-black/50 p-4 font-sans" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="add-section-title" className="w-[min(46rem,100%)] rounded-xl bg-white p-5 text-brand-15383f shadow-2xl">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id="add-section-title" className="text-lg font-semibold">Add a section</h2>
+          <button type="button" onClick={onClose} className="text-sm underline">Cancel</button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {SECTION_KINDS.map((k) => (
+            <button key={k.type} type="button" onClick={() => onAdd(k.type)} className="rounded border border-brand-c9dadc p-3 text-left hover:border-brand-15383f">
+              <span className="block font-semibold">{k.label}</span>
+              <span className="block text-sm opacity-80">{k.help}</span>
             </button>
-            <div className="text-brand-15383f">
-              <SmallSelect id={`align-${id}`} label="Line up" value={section.align} options={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }]} onChange={(align) => onChange((s) => ({ ...s, align: align as "left" }))} />
-            </div>
-          </div>
-        </div>,
-      );
-  }
-}
-
-const onPaperInput = "w-full rounded border border-dashed border-[#8a5a22]/50 bg-white/40 px-2 py-1 text-[#3b2a14] placeholder:text-[#7a5a2c]/70 focus:bg-white/70 focus:outline-2 focus:outline-[#8a5a22]";
-const plainTextHelp = "A blank line starts a new paragraph. Start a line with “- ” for a bullet.";
-const pct = (v: number, of: number) => `${(v / of) * 100}%`;
-
-/**
- * The dock, edited where its words appear: the sign's words in a text box on the photo's sign,
- * and each bottle's title and message on paper below. Preview shows the dock as visitors see it.
- */
-function DockEditor({ section, onTyped }: {
-  section: Extract<Section, { type: "dock" }>;
-  onTyped: (next: (s: Section) => Section) => void;
-}) {
-  const set = (next: (s: Extract<Section, { type: "dock" }>) => Extract<Section, { type: "dock" }>) =>
-    onTyped((s) => (s.type === "dock" ? next(s) : s));
-  return (
-    <div className="bg-[#050817] px-4 pt-4 pb-6 font-[family-name:var(--lc-body)] text-white">
-      <div
-        className="relative mx-auto max-w-5xl overflow-hidden rounded"
-        style={{ aspectRatio: `${DOCK_PHOTO.w} / ${DOCK_PHOTO.h}`, background: `linear-gradient(rgb(1 3 8 / 0.35), rgb(1 3 8 / 0.35)), url(${DOCK_PHOTO.src}) center / cover` }}
-      >
-        <label
-          className="absolute flex flex-col"
-          style={{ left: pct(SIGN_BOARD[0] + 40, DOCK_PHOTO.w), top: pct(SIGN_BOARD[1] + 40, DOCK_PHOTO.h), width: pct(SIGN_BOARD[2] - 80, DOCK_PHOTO.w), height: pct(SIGN_BOARD[3] - 80, DOCK_PHOTO.h) }}
-        >
-          <span className="sr-only">The sign's words</span>
-          <textarea
-            value={section.sign}
-            maxLength={SIGN_MAX}
-            onChange={(e) => set((s) => ({ ...s, sign: e.target.value }))}
-            className="h-full w-full resize-none rounded border border-dashed border-[#5b3a12]/60 bg-[#fff8e8]/45 p-2 text-center text-[15px] leading-snug text-[#33230f] focus:bg-[#fff8e8]/80 focus:outline-2 focus:outline-[#ffd27a]"
-          />
-        </label>
+          ))}
+        </div>
       </div>
-      <p className="mx-auto mt-2 max-w-5xl text-sm opacity-85">
-        The sign's words. {plainTextHelp} The last paragraph is set a little larger, like a signature. On small screens the words shrink to fit and then scroll, so the layout never breaks.
-      </p>
-      <h3 className="mx-auto mt-5 max-w-5xl font-[family-name:var(--lc-display)] text-xl">The messages in the bottles</h3>
-      <div className="mx-auto mt-2 grid max-w-5xl gap-4 md:grid-cols-3">
-        {section.bottles.map((bottle, i) => (
-          <div key={i} className="grid content-start gap-2 rounded bg-[#f3e4c4] p-3 text-[#3b2a14] shadow-lg">
-            <label className="text-sm font-semibold">
-              Bottle {i + 1}, {["the left", "the middle", "the right"][i]} one: its question
-              <input value={bottle.title} maxLength={BOTTLE_TITLE_MAX} onChange={(e) => set((s) => ({ ...s, bottles: s.bottles.map((b, j) => (j === i ? { ...b, title: e.target.value } : b)) }))} className={`${onPaperInput} mt-1 font-[family-name:var(--lc-display)] text-lg font-normal`} />
-            </label>
-            <label className="text-sm font-semibold">
-              Its message
-              <textarea value={bottle.message} maxLength={BOTTLE_MESSAGE_MAX} rows={9} onChange={(e) => set((s) => ({ ...s, bottles: s.bottles.map((b, j) => (j === i ? { ...b, message: e.target.value } : b)) }))} className={`${onPaperInput} mt-1 font-normal`} />
-            </label>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SmallInput({ id, label, value, onChange, placeholder }: { id: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-      <input id={id} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} className={`${inputClass} mt-1 text-brand-15383f`} />
-    </div>
-  );
-}
-
-function SmallSelect({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={`${inputClass} mt-1 text-brand-15383f`}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
     </div>
   );
 }

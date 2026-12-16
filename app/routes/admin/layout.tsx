@@ -22,21 +22,33 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
-/** The console's pages, each with the privileges that open it, any one of them (none for the Overview). */
-const sections: { to: string; label: string; end?: boolean; needs?: Privilege[] }[] = [
-  { to: "/admin", label: "Overview", end: true },
-  { to: "/admin/settings", label: "Settings", needs: ["settings"] },
-  { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
-  { to: "/admin/sessions", label: "Sessions", needs: ["admin"] },
-  { to: "/admin/website", label: "Website", needs: ["website"] },
-  { to: "/admin/faq", label: "FAQ", needs: ["website"] },
-  { to: "/admin/policies", label: "Policies", needs: ["website"] },
-  { to: "/admin/forms", label: "Forms", needs: ["settings"] },
-  { to: "/admin/mailing-list", label: "Mailing list", needs: ["admin", "email"] },
-  { to: "/admin/reports", label: "Reports", needs: ["admin"] },
-  { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
-  { to: "/admin/team", label: "Team", needs: ["admin"] },
-  { to: "/admin/archive", label: "Archive", needs: ["admin"] },
+type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[] };
+
+/**
+ * The console's pages in groups, a short line between them: the Overview, then people, then what
+ * the event and site are made of, then the console's own settings and the past. Each page lists the
+ * privileges that open it, any one of them (none for the Overview).
+ */
+const groups: MenuItem[][] = [
+  [{ to: "/admin", label: "Overview", end: true }],
+  [
+    { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
+    { to: "/admin/mailing-list", label: "Contacts", needs: ["admin", "email"] },
+    { to: "/admin/team", label: "Team", needs: ["admin"] },
+  ],
+  [
+    { to: "/admin/sessions", label: "Sessions", needs: ["admin"] },
+    { to: "/admin/website", label: "Website", needs: ["website"] },
+    { to: "/admin/faq", label: "FAQ", needs: ["website"] },
+    { to: "/admin/policies", label: "Policies", needs: ["website"] },
+    { to: "/admin/forms", label: "Forms", needs: ["settings"] },
+    { to: "/admin/reports", label: "Reports", needs: ["admin"] },
+    { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
+  ],
+  [
+    { to: "/admin/settings", label: "Settings", needs: ["settings"] },
+    { to: "/admin/archive", label: "Archive", needs: ["admin"] },
+  ],
 ];
 
 /** The admin console's shell (ADM-1): its own menu, apart from the public site and Members area. */
@@ -65,8 +77,11 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           </Link>
           <nav aria-label="Admin" className="w-full md:mt-6">
             <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
-              {sections.filter((section) => !section.needs || section.needs.some((p) => loaderData.privileges.includes(p))).map((section) => (
-                <li key={section.to}>
+              {groups
+                .map((group) => group.filter((item) => !item.needs || item.needs.some((p) => loaderData.privileges.includes(p))))
+                .filter((group) => group.length > 0)
+                .flatMap((group, g) => group.map((section, i) => (
+                <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
                   <NavLink
                     to={section.to}
                     end={section.end}
@@ -84,17 +99,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     )}
                   </NavLink>
                 </li>
-              ))}
-              {loaderData.privileges.includes("website") && (
-              <li className="md:mt-4 md:border-t md:border-white/15 md:pt-4">
-                <a
-                  href="/?edit=1"
-                  className="block rounded bg-warm-f3e6d7 px-2 py-1.5 font-semibold text-warm-2a1e14 hover:bg-white md:px-3"
-                >
-                  ✎ Edit website
-                </a>
-              </li>
-              )}
+              )))}
             </ul>
           </nav>
           <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mt-8 md:flex-col md:items-start">

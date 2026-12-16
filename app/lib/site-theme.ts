@@ -36,6 +36,57 @@ export const RADII = [
 ] as const;
 export type Radius = (typeof RADII)[number]["value"];
 
+/**
+ * How one kind of words looks on the public site's pages: the page title (and the event's name),
+ * headings, subheadings and paragraphs. A font is the theme's headings or text font, or one of its
+ * own; a color of null keeps the section's own ink, so words stay readable on dark sections.
+ */
+export type TextStyle = {
+  font: "heading" | "body" | FontKey;
+  /** Pixels. */
+  size: number;
+  weight: number;
+  lineHeight: number;
+  /** Hundredths of the font size. */
+  letterSpacing: number;
+  color: ColorRef | null;
+  uppercase: boolean;
+  italic: boolean;
+};
+export const TEXT_STYLES = [
+  { key: "title", label: "Page title", sample: "Welcome to Limicon" },
+  { key: "heading", label: "Heading", sample: "What happens at Limicon" },
+  { key: "subheading", label: "Subheading", sample: "Open space sessions" },
+  { key: "body", label: "Paragraph", sample: "Sessions, gatherings and conversations, all month long." },
+] as const;
+export type TextStyleKey = (typeof TEXT_STYLES)[number]["key"];
+
+/**
+ * How the buttons sections' buttons look: Main (filled) and Second (outlined) styles. A fill or
+ * border of null has none; text and border colors of null follow the section's own ink. Corners of
+ * null follow the theme's button corners.
+ */
+export type ButtonStyle = {
+  fill: ColorRef | null;
+  hoverFill: ColorRef | null;
+  text: ColorRef | null;
+  border: ColorRef | null;
+  borderWidth: number;
+  radius: number | null;
+  padX: number;
+  padY: number;
+  size: number;
+  weight: number;
+  letterSpacing: number;
+  uppercase: boolean;
+  shadow: boolean;
+};
+export const BUTTON_STYLES = [
+  { key: "primary", label: "Main button" },
+  { key: "secondary", label: "Second button" },
+] as const;
+export type ButtonStyleKey = (typeof BUTTON_STYLES)[number]["key"];
+
 export type SiteTheme = {
   /** The preset it started from, or "custom" once its colors were changed by hand. */
   preset: string;
@@ -46,6 +97,22 @@ export type SiteTheme = {
   headingFont: FontKey;
   bodyFont: FontKey;
   radius: Radius;
+  text: Record<TextStyleKey, TextStyle>;
+  buttons: Record<ButtonStyleKey, ButtonStyle>;
+};
+
+/** The text styles as the site has always drawn them. */
+export const DEFAULT_TEXT: Record<TextStyleKey, TextStyle> = {
+  title: { font: "heading", size: 36, weight: 600, lineHeight: 1.11, letterSpacing: 0, color: null, uppercase: false, italic: false },
+  heading: { font: "heading", size: 24, weight: 600, lineHeight: 1.33, letterSpacing: 0, color: null, uppercase: false, italic: false },
+  subheading: { font: "heading", size: 20, weight: 600, lineHeight: 1.4, letterSpacing: 0, color: null, uppercase: false, italic: false },
+  body: { font: "body", size: 16, weight: 400, lineHeight: 1.625, letterSpacing: 0, color: null, uppercase: false, italic: false },
+};
+
+/** The buttons as the site has always drawn them. */
+export const DEFAULT_BUTTONS: Record<ButtonStyleKey, ButtonStyle> = {
+  primary: { fill: "theme:main", hoverFill: "theme:deep", text: "theme:white", border: null, borderWidth: 0, radius: null, padX: 20, padY: 10, size: 16, weight: 600, letterSpacing: 0, uppercase: false, shadow: false },
+  secondary: { fill: null, hoverFill: null, text: null, border: null, borderWidth: 2, radius: null, padX: 20, padY: 8, size: 16, weight: 600, letterSpacing: 0, uppercase: false, shadow: false },
 };
 
 export const DEFAULT_THEME: SiteTheme = {
@@ -57,6 +124,8 @@ export const DEFAULT_THEME: SiteTheme = {
   headingFont: "system",
   bodyFont: "system",
   radius: "square",
+  text: DEFAULT_TEXT,
+  buttons: DEFAULT_BUTTONS,
 };
 
 /**
@@ -70,19 +139,19 @@ export const PRESETS: { key: string; label: string; description: string; theme: 
     key: "members-basic",
     label: "Members Basic",
     description: "The mockup's clear teal, with amber and Sora.",
-    theme: { preset: "members-basic", brandHue: 207, brandChroma: 0.1, warmHue: 70, warmChroma: 0.06, headingFont: "sora", bodyFont: "sora", radius: "rounded" },
+    theme: { ...DEFAULT_THEME, preset: "members-basic", brandHue: 207, brandChroma: 0.1, warmHue: 70, warmChroma: 0.06, headingFont: "sora", bodyFont: "sora", radius: "rounded" },
   },
   {
     key: "members-dreamy",
     label: "Members Dreamy",
     description: "Glowing aqua and gold, softly rounded.",
-    theme: { preset: "members-dreamy", brandHue: 190, brandChroma: 0.11, warmHue: 83, warmChroma: 0.07, headingFont: "sora", bodyFont: "sora", radius: "pill" },
+    theme: { ...DEFAULT_THEME, preset: "members-dreamy", brandHue: 190, brandChroma: 0.11, warmHue: 83, warmChroma: 0.07, headingFont: "sora", bodyFont: "sora", radius: "pill" },
   },
   {
     key: "members-immersive",
     label: "Members Immersive",
     description: "Deep night ink and gold, in Marcellus and Figtree.",
-    theme: { preset: "members-immersive", brandHue: 294, brandChroma: 0.075, warmHue: 83, warmChroma: 0.07, headingFont: "marcellus", bodyFont: "figtree", radius: "rounded" },
+    theme: { ...DEFAULT_THEME, preset: "members-immersive", brandHue: 294, brandChroma: 0.075, warmHue: 83, warmChroma: 0.07, headingFont: "marcellus", bodyFont: "figtree", radius: "rounded" },
   },
 ];
 
@@ -109,7 +178,55 @@ export function cleanTheme(value: unknown): SiteTheme {
     headingFont: pick(v.headingFont, FONT_KEYS, d.headingFont),
     bodyFont: pick(v.bodyFont, FONT_KEYS, d.bodyFont),
     radius: pick(v.radius, RADII.map((r) => r.value), d.radius),
+    text: Object.fromEntries(TEXT_STYLES.map(({ key }) => [key, cleanTextStyle(obj(obj(v.text)[key]), d.text[key])])) as SiteTheme["text"],
+    buttons: Object.fromEntries(BUTTON_STYLES.map(({ key }) => [key, cleanButtonStyle(obj(obj(v.buttons)[key]), d.buttons[key])])) as SiteTheme["buttons"],
   };
+}
+
+const obj = (value: unknown) => (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+const WEIGHT_STEPS = [300, 400, 500, 600, 700, 800];
+const weight = (value: unknown, fallback: number) => {
+  const n = num(value, 100, 900, fallback);
+  return WEIGHT_STEPS.reduce((best, w) => (Math.abs(w - n) < Math.abs(best - n) ? w : best), WEIGHT_STEPS[0]!);
+};
+const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+/** A color that may be "none": null stays null, anything unreadable takes the fallback. */
+const color = (value: unknown, fallback: ColorRef | null) => (value === null ? null : cleanColor(value, fallback));
+
+function cleanTextStyle(v: Record<string, unknown>, d: TextStyle): TextStyle {
+  return {
+    font: v.font === "heading" || v.font === "body" ? v.font : pick(v.font, FONT_KEYS, d.font as FontKey),
+    size: Math.round(num(v.size, 8, 160, d.size)),
+    weight: weight(v.weight, d.weight),
+    lineHeight: Math.round(num(v.lineHeight, 0.8, 3, d.lineHeight) * 1000) / 1000,
+    letterSpacing: Math.round(num(v.letterSpacing, -10, 50, d.letterSpacing)),
+    color: color(v.color, d.color),
+    uppercase: bool(v.uppercase, d.uppercase),
+    italic: bool(v.italic, d.italic),
+  };
+}
+
+function cleanButtonStyle(v: Record<string, unknown>, d: ButtonStyle): ButtonStyle {
+  return {
+    fill: color(v.fill, d.fill),
+    hoverFill: color(v.hoverFill, d.hoverFill),
+    text: color(v.text, d.text),
+    border: color(v.border, d.border),
+    borderWidth: Math.round(num(v.borderWidth, 0, 12, d.borderWidth)),
+    radius: v.radius === null ? null : v.radius === undefined ? d.radius : Math.round(num(v.radius, 0, 999, d.radius ?? 0)),
+    padX: Math.round(num(v.padX, 0, 80, d.padX)),
+    padY: Math.round(num(v.padY, 0, 40, d.padY)),
+    size: Math.round(num(v.size, 10, 40, d.size)),
+    weight: weight(v.weight, d.weight),
+    letterSpacing: Math.round(num(v.letterSpacing, -10, 50, d.letterSpacing)),
+    uppercase: bool(v.uppercase, d.uppercase),
+    shadow: bool(v.shadow, d.shadow),
+  };
+}
+
+/** A text style's font as CSS. */
+export function textStyleFont(font: TextStyle["font"]) {
+  return font === "heading" ? "var(--font-heading), var(--font-body)" : font === "body" ? "var(--font-body)" : fontStack(font);
 }
 
 export function fontStack(key: FontKey) {
@@ -126,7 +243,49 @@ export function themeVars(theme: SiteTheme): Record<string, string> {
     "--font-body": fontStack(theme.bodyFont),
     "--font-heading": fontStack(theme.headingFont),
     "--site-radius": RADII.find((r) => r.value === theme.radius)!.css,
+    ...textVars(theme),
+    ...buttonVars(theme),
   };
+}
+
+/** Each text style as --tx-<style>-<property>, which app.css's `.site-sec` rules read. */
+function textVars(theme: SiteTheme): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const { key } of TEXT_STYLES) {
+    const t = theme.text[key];
+    const p = `--tx-${key}`;
+    vars[`${p}-font`] = textStyleFont(t.font);
+    vars[`${p}-size`] = `${t.size}px`;
+    vars[`${p}-weight`] = String(t.weight);
+    vars[`${p}-lh`] = String(t.lineHeight);
+    vars[`${p}-ls`] = `${t.letterSpacing / 100}em`;
+    vars[`${p}-case`] = t.uppercase ? "uppercase" : "none";
+    vars[`${p}-style`] = t.italic ? "italic" : "normal";
+    // No color keeps the section's own ink.
+    vars[`${p}-color`] = colorCss(t.color) ?? "currentColor";
+  }
+  return vars;
+}
+
+/** Each button style as --btn-<style>-<property>, which app.css's `.site-btn` rules read. */
+function buttonVars(theme: SiteTheme): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const { key } of BUTTON_STYLES) {
+    const b = theme.buttons[key];
+    const p = `--btn-${key}`;
+    vars[`${p}-fill`] = colorCss(b.fill) ?? "transparent";
+    vars[`${p}-hover`] = colorCss(b.hoverFill ?? b.fill) ?? "transparent";
+    vars[`${p}-text`] = colorCss(b.text) ?? "currentColor";
+    vars[`${p}-border`] = `${b.borderWidth}px solid ${colorCss(b.border) ?? "currentColor"}`;
+    vars[`${p}-radius`] = b.radius === null ? "var(--site-radius)" : `${b.radius}px`;
+    vars[`${p}-pad`] = `${b.padY}px ${b.padX}px`;
+    vars[`${p}-size`] = `${b.size}px`;
+    vars[`${p}-weight`] = String(b.weight);
+    vars[`${p}-ls`] = `${b.letterSpacing / 100}em`;
+    vars[`${p}-case`] = b.uppercase ? "uppercase" : "none";
+    vars[`${p}-shadow`] = b.shadow ? "0 6px 18px rgb(0 0 0 / 0.2)" : "none";
+  }
+  return vars;
 }
 
 /**

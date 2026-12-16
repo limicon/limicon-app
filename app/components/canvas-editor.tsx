@@ -263,21 +263,22 @@ export function CanvasEditor({ section, device, selection, onSelect, onChange, o
   })();
 
   return (
-    <div className="font-sans">
-      <div className="flex flex-wrap items-center gap-1 border-b border-brand-c9dadc bg-brand-f4f7f7 px-3 py-1.5 text-sm text-brand-15383f">
-        <span className="mr-1 font-semibold">Add:</span>
+    <div className="relative font-sans">
+      {/* Floats over the section's top left, so the layout below it never moves. */}
+      <div data-chrome data-keep-selection className="lc-cv-add" onPointerDown={(event) => event.stopPropagation()}>
+        <span className="mr-1 font-semibold">+ Add</span>
         {ADDABLE.map((a) => (
-          <button key={a.key} type="button" disabled={section.elements.length >= ELEMENTS_MAX} onClick={() => add(a.make)} className="rounded border border-brand-c9dadc bg-white px-2 py-0.5 hover:border-brand-15383f">
+          <button key={a.key} type="button" disabled={section.elements.length >= ELEMENTS_MAX} onClick={() => add(a.make)} className="lc-ed-btn">
             {a.label}
           </button>
         ))}
-        {notice && (
-          <span className="ml-auto flex flex-wrap items-center gap-2 text-xs">
-            {notice.text}
-            {notice.action && <button type="button" onClick={notice.run!} className="font-semibold underline">{notice.action}</button>}
-          </span>
-        )}
       </div>
+      {notice && (
+        <p data-chrome data-keep-selection className="lc-cv-notice" onPointerDown={(event) => event.stopPropagation()}>
+          {notice.text}
+          {notice.action && <button type="button" onClick={notice.run!} className="ml-2 font-semibold underline">{notice.action}</button>}
+        </p>
+      )}
       <div
         onPointerDown={(event) => {
           if (!(event.target as HTMLElement).closest(".cv-el")) onSelect({ sectionId: section.id });

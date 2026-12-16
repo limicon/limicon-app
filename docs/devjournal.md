@@ -6,6 +6,14 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-15 | Lauren (with Opus 5.5) | The website editor edits pages in place
+
+The editor draws the page with the visitors' own code (`SiteSections` `editing`, `DockScene` `editing`), words change where they sit (`edit-in-place.tsx`), and its controls float over the page, so nothing moves. Existing pages are edited only on the page. The theme adds text styles and button styles.
+
+## 2026-12-15 | Lauren (with Opus 5.5) | Admins read every form's answers under Forms → Submissions
+
+Host feedback, harvests and session content now have admin pages (FRM-5, admins only), reached from Forms → Submissions with the Incident Report and the forms admins made. `formAnswers` in `app/lib/feedback-answers.ts` words them for both admins and the member who sent them. LIMICON shares one glass lettering, `.lc-wordmark`.
+
 ## 2026-12-15 | Lauren (with Opus 5.5) | Phones get their own dock photo and a Menu button
 
 Phones held upright get a tall dock photo (`TALL_VIEW` in `app/lib/dock.ts`, chosen by `dockView`); a photo's bottles, LIMICON and glow live in its view, so a new photo needs its own. Below 1024 pixels the public menu folds into a Menu button. The footer is white on see-through black in the dock's fonts.

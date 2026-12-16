@@ -127,7 +127,7 @@ Two feedback forms open when a session ends, replacing the last edition's Google
 ### To do
 
 - **Alert the Organizing Team to issues (FRM-4). Needs addressing before the event.** A host who reports tensions and answers "Yes, please email me to discuss" is saved, but nobody is told. The team needs an alert, by email or in the app. Email waits on the app's Postmark sending code ([`config-postmark.md`](config-postmark.md)).
-- **Admins see responses (FRM-5).** The console has no page for host feedback or harvests yet, nor a CSV export.
+- **Admins see responses (FRM-5).** Admin → Forms → **Submissions** lists each form's answers for the edition, newest first ([`feature-admin-console.md`](feature-admin-console.md#pages)). There's no CSV export yet.
 - **Email the forms.** Members should get each form by email when a session ends. This waits on the app's Postmark sending code too.
 - **Say how answers are used.** Once the team decides how it uses, shares and keeps answers and voice notes, both forms must tell members before they submit. It's on [Lauren's to-do list](todo-lauren.md).
 

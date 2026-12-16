@@ -22,6 +22,20 @@ describe("cleanTheme", () => {
   });
 });
 
+test("text and button styles keep what's sensible, start as the site always looked, and stay CSS-safe", () => {
+  const theme = cleanTheme({
+    text: { heading: { size: 9999, weight: 650, font: "serif", color: "red", uppercase: true }, body: "nope" },
+    buttons: { primary: { fill: null, radius: 12, padX: -5, shadow: true } },
+  });
+  expect(theme.text.heading).toEqual({ ...DEFAULT_THEME.text.heading, size: 160, weight: 600, font: "serif", uppercase: true });
+  expect(theme.text.body).toEqual(DEFAULT_THEME.text.body);
+  expect(theme.buttons.primary).toEqual({ ...DEFAULT_THEME.buttons.primary, fill: null, radius: 12, padX: 0, shadow: true });
+  const css = themeCss(theme);
+  expect(css).toContain("--tx-heading-size:160px");
+  expect(css).toContain("--btn-primary-fill:transparent");
+  expect(css).toContain("--btn-secondary-radius:var(--site-radius)");
+});
+
 test("cleanColor allows only theme colors and plain hex", () => {
   expect(cleanColor("theme:main", null)).toBe("theme:main");
   expect(cleanColor("#AABBCC", null)).toBe("#aabbcc");

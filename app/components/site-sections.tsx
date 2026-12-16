@@ -63,31 +63,46 @@ export function titleOnPaper(sections: Section[]) {
 
 export { ON_PAPER };
 
+/**
+ * How the page editor draws a page with this same code, so editing looks exactly like the page:
+ * `body` draws a section's content with its words editable, and `frame` puts the editor's
+ * outline and controls around it, floating over the page so nothing moves.
+ */
+export type SectionsEditing = {
+  body: (section: Section, index: number) => ReactNode;
+  frame: (section: Section, index: number, content: ReactNode) => ReactNode;
+};
+
 /** A page's sections, each across the full width with its background and centered content. */
-export function SiteSections({ sections, event, signedIn, title }: {
+export function SiteSections({ sections, event, signedIn, title, editing }: {
   sections: Section[];
   event: EventDetails | null;
   signedIn: boolean;
   /** The page's title, written at the top of the first paper scroll when titleOnPaper says it can be. */
-  title?: string;
+  title?: ReactNode;
+  editing?: SectionsEditing;
 }) {
+  const body = (section: Section) => {
+    const index = sections.indexOf(section);
+    return editing ? editing.frame(section, index, editing.body(section, index)) : <SectionBody section={section} event={event} signedIn={signedIn} />;
+  };
   return (
     <>
       {paperRuns(sections).map(([section, ...joined], i) =>
         section.type === "dock" ? (
-          <DockScene key={section.id} section={section} />
+          editing ? <div key={section.id}>{body(section)}</div> : <DockScene key={section.id} section={section} />
         ) : (
-          <SectionShell key={section.id} background={section.background} effect={section.effect} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)} title={i === 0 && title && titleOnPaper(sections) ? title : undefined}>
-            <SectionBody section={section} event={event} signedIn={signedIn} />
+          <SectionShell key={section.id} background={section.background} effect={editing ? "none" : section.effect} canvas={section.type === "canvas"} paper={ON_PAPER.has(section.type)} title={i === 0 && title && titleOnPaper(sections) ? title : undefined}>
+            {body(section)}
             {joined.map((next) => (
               <div key={next.id} className="lc-paper-next">
-                <SectionBody section={next} event={event} signedIn={signedIn} />
+                {body(next)}
               </div>
             ))}
           </SectionShell>
         ),
       )}
-      <RevealEffects />
+      {!editing && <RevealEffects />}
       {hasStarLight(sections) && <StarLight />}
     </>
   );
@@ -100,8 +115,8 @@ export function SectionShell({ background, effect = "none", canvas = false, pape
   canvas?: boolean;
   /** On the night background, the content goes on a paper scroll. */
   paper?: boolean;
-  /** The page's title, at the top of the paper. */
-  title?: string;
+  /** The page's title, at the top of the paper: words, or the editor's own heading. */
+  title?: ReactNode;
   children: ReactNode;
 }) {
   const look = backgroundLook(background, canvas);
@@ -112,7 +127,7 @@ export function SectionShell({ background, effect = "none", canvas = false, pape
         <div className={canvas ? "" : "lc-wide mx-auto"} data-fx={effect !== "none" ? effect : undefined}>
           {paper && !canvas ? (
             <PaperScroll>
-              {title && <h1>{title}</h1>}
+              {typeof title === "string" ? <h1>{title}</h1> : title}
               {children}
             </PaperScroll>
           ) : (
@@ -123,7 +138,7 @@ export function SectionShell({ background, effect = "none", canvas = false, pape
     );
   }
   return (
-    <section className={`relative ${canvas ? "" : "px-4 py-10"} ${look.className}`} style={look.style}>
+    <section className={`site-sec relative ${canvas ? "site-sec-canvas" : "px-4 py-10"} ${look.className}`} style={look.style}>
       {overlay && <div aria-hidden className="absolute inset-0" style={{ background: colorCss(background.overlay), opacity: background.overlayOpacity / 100 }} />}
       <div className={`relative ${canvas ? "" : "mx-auto max-w-5xl"}`} data-fx={effect !== "none" ? effect : undefined}>
         {children}
@@ -178,7 +193,7 @@ export function SectionBody({ section, event, signedIn }: { section: Section; ev
 }
 
 /** A heading over numbered steps: side by side, or one under another with their numbers beside them. */
-function StepsBody({ section }: { section: Extract<Section, { type: "steps" }> }) {
+export function StepsBody({ section }: { section: Extract<Section, { type: "steps" }> }) {
   return (
     <>
       {section.heading && <h2>{section.heading}</h2>}
@@ -208,13 +223,15 @@ function StepsBody({ section }: { section: Extract<Section, { type: "steps" }> }
   );
 }
 
+/**
+ * A buttons section's button, in the theme's button style (app.css → .site-btn). The marker
+ * classes turn them gold and glass on the night background.
+ */
+export const siteButtonClass = (style: "primary" | "secondary") =>
+  style === "primary" ? "site-btn site-btn-1 lc-site-btn-primary" : "site-btn site-btn-2 lc-site-btn-secondary";
+
 function SiteButtonLink({ label, href, style }: { label: string; href: string; style: "primary" | "secondary" }) {
-  // The marker classes turn them gold and glass on the night background (app/app.css).
-  const className =
-    style === "primary"
-      ? "lc-site-btn-primary rounded-[var(--site-radius)] bg-brand-1f5f68 px-5 py-2.5 font-semibold text-white no-underline hover:bg-brand-15383f"
-      : "lc-site-btn-secondary rounded-[var(--site-radius)] border-2 border-current px-5 py-2 font-semibold no-underline";
-  return <SmartLink href={href} className={className}>{label}</SmartLink>;
+  return <SmartLink href={href} className={siteButtonClass(style)}>{label}</SmartLink>;
 }
 
 /** A link within the site, or one that opens another site in a new tab. */
@@ -233,13 +250,13 @@ function EventSection({ event, signedIn }: { event: EventDetails | null; signedI
   return (
     <div className="mx-auto max-w-3xl">
       {event?.imageKey && <img src={mediaUrl(event.imageKey)} alt="" className="mb-8 aspect-[16/9] w-full rounded-lg object-cover" />}
-      <h1 className="text-4xl font-semibold">{event?.name ?? "Limicon"}</h1>
+      <h1 className="site-title text-4xl font-semibold">{event?.name ?? "Limicon"}</h1>
       {event?.teaser && <p className="mt-3 text-lg">{event.teaser}</p>}
       {event?.startsAt && event.startTimeZone && (
         <EventWhen startsAt={event.startsAt} endsAt={event.endsAt} zone={event.startTimeZone} className="mt-3 font-medium" />
       )}
       <p className="mt-6 flex flex-wrap items-center gap-4">
-        <Link className="rounded-[var(--site-radius)] bg-brand-1f5f68 px-5 py-2.5 font-semibold text-white hover:bg-brand-15383f" to="/tickets">
+        <Link className={siteButtonClass("primary")} to="/tickets">
           Register
         </Link>
         {!signedIn && (

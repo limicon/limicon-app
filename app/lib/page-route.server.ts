@@ -26,19 +26,22 @@ export async function loadSitePage(services: RequestServices, request: Request, 
   const needsEvent = query.has("edit") || page.sections.some((s) => s.type === "event");
   const event = needsEvent && membership.edition ? await getEventDetails(db, membership.edition.id) : null;
   const editing = canEdit && query.get("edit") === "1";
+  // The editor opens on unpublished changes, if an editor left some.
+  const draft = editing ? await getDraft(db, page.id, slug === "home") : null;
+  // The editor draws the page as visitors will see it, so its menu and footer go by the draft too.
+  const sections = draft?.sections ?? page.sections;
   return {
     page,
-    // The editor opens on unpublished changes, if an editor left some.
-    draft: editing ? await getDraft(db, page.id, slug === "home") : null,
+    draft,
     event,
     isAdmin: canEdit,
     editing,
     saved: query.has("saved"),
     signedIn: services.viewer !== null,
     // The public layout reads it to turn its menu white over the night, and to drop its footer
-    // from a page that is only the full-screen dock. The editor keeps the usual menu.
-    look: editing ? null : pageLook(page.sections),
-    dockOnly: !editing && page.sections.length > 0 && page.sections.every((s) => s.type === "dock"),
+    // from a page that is only the full-screen dock.
+    look: pageLook(sections),
+    dockOnly: sections.length > 0 && sections.every((s) => s.type === "dock"),
   };
 }
 

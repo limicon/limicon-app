@@ -21,7 +21,9 @@ import type { RichDoc } from "~/lib/rich-text";
  *
  * `onChange` hears every change, for editors that keep the document themselves. `inline` draws
  * the text in place, in the surrounding font and color, with the toolbar floating above it, for
- * text boxes in the page editor.
+ * text boxes in the page editor. `contentClass` gives the writing area the classes the saved text
+ * is drawn with, so editing a section's words in place looks just like the page; `toolbarOnFocus`
+ * shows the floating toolbar only while the words are being edited.
  */
 export default function RichTextEditorImpl({
   name,
@@ -32,6 +34,8 @@ export default function RichTextEditorImpl({
   onChange,
   inline = false,
   autoFocus = false,
+  contentClass,
+  toolbarOnFocus = false,
 }: {
   name?: string;
   initial: RichDoc | string | null;
@@ -41,7 +45,10 @@ export default function RichTextEditorImpl({
   onChange?: (doc: RichDoc) => void;
   inline?: boolean;
   autoFocus?: boolean;
+  contentClass?: string;
+  toolbarOnFocus?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   const [json, setJson] = useState(() => (initial && typeof initial !== "string" ? JSON.stringify(initial) : ""));
   const [problem, setProblem] = useState<string | null>(null);
   // The editor keeps the options it was made with, so it calls the latest onChange through this.
@@ -64,7 +71,7 @@ export default function RichTextEditorImpl({
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class: inline ? "cv-rich focus:outline-none" : `rich-text-editor ${basic ? "min-h-32" : "min-h-48"} px-3 py-2 focus:outline-none`,
+        class: inline ? `${contentClass ?? "cv-rich"} focus:outline-none` : `rich-text-editor ${basic ? "min-h-32" : "min-h-48"} px-3 py-2 focus:outline-none`,
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": label,
@@ -80,8 +87,14 @@ export default function RichTextEditorImpl({
 
   if (inline) {
     return (
-      <div className="relative">
-        {editor && (
+      <div
+        className="relative"
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+        }}
+      >
+        {editor && (!toolbarOnFocus || focused) && (
           // The toolbar keeps the console's own look, whatever the text box's font and size.
           <div className="absolute bottom-full left-0 z-40 mb-2 w-max max-w-[min(90vw,44rem)] rounded border border-brand-9db5b9 bg-white text-left font-sans text-sm leading-normal font-normal tracking-normal text-brand-15383f normal-case not-italic shadow-lg">
             <Toolbar editor={editor} onProblem={setProblem} blocks media />

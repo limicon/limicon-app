@@ -48,15 +48,14 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
           aria-label="Main"
           className={`relative mx-auto flex items-center gap-y-2 ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-3 px-4 py-4 lg:gap-x-6"}`}
         >
-          <Link to="/" className={night ? "lc-brand mr-auto text-base" : "mr-auto text-xl font-semibold"}>
-            {night ? (
-              <>
-                Limicon{membership.edition && <small className="ml-2 tracking-[0.2em] opacity-80 max-sm:hidden">{membership.edition.year}</small>}
-              </>
-            ) : (
-              "Limicon"
-            )}
-          </Link>
+          {night ? (
+            <span className="mr-auto flex items-baseline gap-2">
+              <Link to="/" className="lc-wordmark lc-brand">Limicon</Link>
+              {membership.edition && <small className="tracking-[0.2em] opacity-80 max-sm:hidden">{membership.edition.year}</small>}
+            </span>
+          ) : (
+            <Link to="/" className="mr-auto text-xl font-semibold">Limicon</Link>
+          )}
           {night && look?.look !== "tunnel" && membership.status !== "member" && (
             <Link
               to="/tickets"

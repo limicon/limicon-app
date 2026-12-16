@@ -105,6 +105,8 @@ export default [
       route("website/:slug", "routes/admin/website-page.tsx"),
       route("policies/:slug", "routes/admin/policy-edit.tsx"),
       route("forms", "routes/admin/forms.tsx"),
+      route("forms/submissions", "routes/admin/form-submissions.tsx"),
+      route("forms/submissions/:kind", "routes/admin/form-submissions-kind.tsx"),
       route("forms/:form", "routes/admin/form-edit.tsx"),
       route("forms/custom/:slug", "routes/admin/custom-form-edit.tsx"),
       route("forms/custom/:slug/preview", "routes/admin/custom-form-preview.tsx"),

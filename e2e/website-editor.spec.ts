@@ -14,13 +14,14 @@ test("an admin builds a free layout, which autosaves as a draft until it's publi
   // A new page with a free layout section, published.
   await page.goto("/admin/website/new");
   await page.locator("html[data-hydrated]").waitFor();
-  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Published: anyone can see this page once you publish").check();
   await page.getByRole("button", { name: "+ Add section" }).first().click();
   await page.getByRole("button", { name: /^Free layout/ }).click();
   await expect(page.locator(".cv-el")).toHaveCount(2);
   await page.getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByText(`“${title}” saved.`)).toBeVisible();
+  // Once saved, the page goes on being edited on the site itself.
+  await expect(page).toHaveURL(`/${slug}?edit=1`);
   await page.goto(`/${slug}`);
   await expect(page.getByText("Your headline")).toBeVisible();
 
@@ -42,9 +43,11 @@ test("an admin builds a free layout, which autosaves as a draft until it's publi
   // Undo takes the step back; publishing shows the page as it stands.
   await page.goto(`/${slug}?edit=1`);
   await page.locator("html[data-hydrated]").waitFor();
+  // The free layout's Add bar floats over it once the pointer is on it.
+  await page.locator(".cv").first().hover();
   await page.getByRole("button", { name: "Box", exact: true }).click();
   await expect(page.locator(".cv-el")).toHaveCount(3);
-  await page.getByRole("button", { name: "↶ Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.locator(".cv-el")).toHaveCount(2);
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByText("Saved. This is what visitors see now.")).toBeVisible();

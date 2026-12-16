@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { EditableLine, EditablePlain } from "~/components/edit-in-place";
 import { PlainText } from "~/components/plain-text";
 import { glow, light, sparkle, star4 } from "~/components/star-light";
 import {
@@ -17,9 +18,15 @@ import {
   type Frame,
   type LitSpot,
 } from "~/lib/dock";
-import type { Section } from "~/lib/site-pages";
+import { BOTTLE_MESSAGE_MAX, BOTTLE_TITLE_MAX, SIGN_MAX, type DockBottle, type Section } from "~/lib/site-pages";
 
 type DockSection = Extract<Section, { type: "dock" }>;
+
+/** The page editor's hold on the dock: its words change in place, and nothing dives. */
+export type DockEditing = {
+  onSign: (text: string) => void;
+  onBottle: (index: number, patch: Partial<DockBottle>) => void;
+};
 
 /** Where registering starts, in the tunnel under the cave mouth. */
 const REGISTER = "/tickets";
@@ -30,6 +37,11 @@ export const DIVE_EVENT = "lc-dive";
 /** The dive's two parts: rushing toward LIMICON, then plunging into the cave mouth below it. */
 const DIVE_MS = [2000, 500] as const;
 const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** LIMICON's glass lettering, top to bottom: the stops of app.css's .lc-wordmark. */
+const WORDMARK_GLASS = [
+  [0, "#f6fffe"], [0.3, "#dcfffb"], [0.47, "#a6f4ec"], [0.49, "#1d6f6c"], [0.58, "#3fb3ab"], [0.78, "#cbfbf6"], [1, "#a6f4ec"],
+] as const;
 
 /** Whether a click on a link should open it as usual: in a new tab or window, say. */
 const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -42,7 +54,7 @@ const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.c
  * held out over a dark veil. LIMICON is the way in to register: the dive rushes toward it and
  * plunges through the cave mouth into the water, then registration opens in the tunnel.
  */
-export function DockScene({ section }: { section: DockSection }) {
+export function DockScene({ section, editing }: { section: DockSection; editing?: DockEditing }) {
   const wrap = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const limi = useRef<HTMLAnchorElement>(null);
@@ -239,14 +251,18 @@ export function DockScene({ section }: { section: DockSection }) {
           const size = word.size * fr.scale;
           c.save();
           c.font = `${size}px Marcellus, Georgia, serif`;
-          c.letterSpacing = `${size * 0.12}px`;
+          c.letterSpacing = `${size * 0.16}px`;
           c.textAlign = "center";
           c.textBaseline = "middle";
           c.shadowColor = `rgba(40,220,210,${0.9 * pulse})`;
           c.shadowBlur = size * (0.5 + 0.3 * hv);
           c.fillStyle = "#c9fffb";
           c.fillText("LIMICON", x, y);
+          // The glass lettering the menu and footer share (app.css → .lc-wordmark).
+          const glass = c.createLinearGradient(0, y - size * 0.36, 0, y + size * 0.36);
+          for (const [at, color] of WORDMARK_GLASS) glass.addColorStop(at, color);
           c.shadowBlur = size * 0.15;
+          c.fillStyle = glass;
           c.fillText("LIMICON", x, y);
           c.restore();
         }
@@ -365,12 +381,13 @@ export function DockScene({ section }: { section: DockSection }) {
   }, [navigate]);
 
   useEffect(() => {
+    if (editing) return;
     addEventListener(DIVE_EVENT, dive);
     return () => {
       removeEventListener(DIVE_EVENT, dive);
       document.documentElement.classList.remove("lc-diving");
     };
-  }, [dive]);
+  }, [dive, editing]);
 
   const openBottle = async (i: number) => {
     const fr = frameRef.current;
@@ -396,12 +413,13 @@ export function DockScene({ section }: { section: DockSection }) {
         className="lc-on lc-limi"
         aria-label="Dive in to register"
         onClick={(e) => {
+          if (editing) return e.preventDefault();
           if (!plainClick(e)) return;
           e.preventDefault();
           dive();
         }}
       >
-        <span className="lc-q" aria-hidden>Dive in to register</span>
+        <span className="lc-q" aria-hidden>{editing ? "Visitors dive in here to register" : "Dive in to register"}</span>
       </Link>
       {section.bottles.map((bottle, i) => (
         <button
@@ -426,7 +444,13 @@ export function DockScene({ section }: { section: DockSection }) {
       <p className={`lc-hint ${hintGone ? "lc-gone" : ""}`} aria-hidden>Move your light to look around</p>
       <div ref={sign} className="lc-sign" data-no-light>
         <div ref={signBody} className="lc-sign-body" onScroll={fitSignEnd(sign)}>
-          <PlainText text={section.sign} />
+          {editing ? (
+            <EditablePlain value={section.sign} onChange={editing.onSign} label="The sign's words" maxLength={SIGN_MAX} className="my-auto">
+              <PlainText text={section.sign} />
+            </EditablePlain>
+          ) : (
+            <PlainText text={section.sign} />
+          )}
         </div>
       </div>
       {open !== null && (
@@ -439,7 +463,8 @@ export function DockScene({ section }: { section: DockSection }) {
             setOpen(null);
             void openBottle(i);
           }}
-          onDive={dive}
+          onDive={editing ? () => {} : dive}
+          editing={editing ? { onBottle: (patch) => editing.onBottle(open, patch) } : undefined}
         />
       )}
       <div ref={flash} aria-hidden className="lc-tunnel-flash lc-dive-flash" />
@@ -466,20 +491,22 @@ function paperReady(): Promise<void> {
 }
 
 /** A bottle's message on a sheet of paper, held out over a dark veil. */
-function BottleMessage({ index, bottles, read, onClose, onNext, onDive }: {
+function BottleMessage({ index, bottles, read, onClose, onNext, onDive, editing }: {
   index: number;
   bottles: { title: string; message: string }[];
   read: number[];
   onClose: () => void;
   onNext: (index: number) => void;
   onDive: () => void;
+  editing?: { onBottle: (patch: Partial<DockBottle>) => void };
 }) {
   const close = useRef<HTMLButtonElement>(null);
   const bottle = bottles[index]!;
   const next = bottles.findIndex((_, i) => i !== index && !read.includes(i));
   useEffect(() => {
     close.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Escape while writing only leaves the words; another Escape puts the message away.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("[data-edit]") && onClose();
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -495,9 +522,20 @@ function BottleMessage({ index, bottles, read, onClose, onNext, onDive }: {
       <div className="lc-sheet">
         <button ref={close} type="button" className="lc-x lc-x-paper" aria-label="Put the message away" onClick={onClose}>×</button>
         <div className="lc-words">
-          <p className="lc-eyebrow">A message in a bottle · {index + 1} of {bottles.length}</p>
-          <h2 id="lc-bottle-title">{bottle.title}</h2>
-          <PlainText text={bottle.message} />
+          <p className="lc-eyebrow">A message in a bottle</p>
+          {editing ? (
+            <>
+              <EditableLine as="h2" value={bottle.title} onChange={(title) => editing.onBottle({ title })} label="The bottle's question" maxLength={BOTTLE_TITLE_MAX} />
+              <EditablePlain value={bottle.message} onChange={(message) => editing.onBottle({ message })} label="The bottle's message" maxLength={BOTTLE_MESSAGE_MAX}>
+                <PlainText text={bottle.message} />
+              </EditablePlain>
+            </>
+          ) : (
+            <>
+              <h2 id="lc-bottle-title">{bottle.title}</h2>
+              <PlainText text={bottle.message} />
+            </>
+          )}
           <div className="lc-row">
             {next >= 0 && (
               <button type="button" className="lc-btn lc-btn-ghost" onClick={() => onNext(next)}>Next bottle</button>

@@ -253,3 +253,86 @@ export async function saveDraft<K extends FeedbackKind>(
   `;
   return saved.length > 0 ? "saved" : "submitted";
 }
+
+/** A sent form for Admin → Forms → Submissions: its session, who sent it and their answers. */
+export type FeedbackSubmission = {
+  sessionId: string;
+  title: string;
+  startsAt: Date;
+  endsAt: Date;
+  /** The session's privacy: "participants" keeps its recordings from admins who didn't come. */
+  privacy: string;
+  name: string | null;
+  email: string | null;
+  submittedAt: Date;
+  host: HostFeedback | null;
+  harvest: Harvest | null;
+  content: SessionContent | null;
+};
+
+/** Who sent a form, by the answers row `a`, for the Submissions pages. */
+function sender(sql: Db) {
+  return sql`nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name, u.email`;
+}
+
+function submissionsFrom(sql: Db, kind: FeedbackKind, editionId: number) {
+  return sql`
+    from ${answersTable(sql, kind)} a
+    join public.sessions s on s.id = a.session_id
+    left join public.profiles p on p.id = a.profile_id
+    left join auth.users u on u.id = p.id
+    where s.edition_id = ${editionId}
+  `;
+}
+
+/** Every form of one kind sent for the edition's sessions, newest first, as admins read them (FRM-5). */
+export async function listSubmissions(sql: Db, kind: FeedbackKind, editionId: number): Promise<FeedbackSubmission[]> {
+  const base = sql`s.id as "sessionId", s.title, s.starts_at as "startsAt", s.ends_at as "endsAt", s.privacy,
+    ${sender(sql)}, a.submitted_at as "submittedAt", a.added_answers as added`;
+  const order = sql`order by a.submitted_at desc, s.title, u.email`;
+  if (kind === "host") {
+    const rows = await sql<(Omit<FeedbackSubmission, "host" | "harvest" | "content"> & HostFeedback & { added: unknown })[]>`
+      select ${base}, a.participant_count as "participantCount", a.experience, a.experience_other as "experienceOther",
+        a.how_it_went as "howItWent", a.organizer_feedback as "organizerFeedback", a.had_tensions as "hadTensions",
+        a.tensions, a.tensions_other as "tensionsOther", a.tensions_description as "tensionsDescription",
+        a.wants_support as "wantsSupport", a.voice_note_key as "voiceNoteKey"
+      ${submissionsFrom(sql, kind, editionId)} ${order}
+    `;
+    return rows.map(({ sessionId, title, startsAt, endsAt, privacy, name, email, submittedAt, ...answers }) => ({
+      sessionId, title, startsAt, endsAt, privacy, name, email, submittedAt,
+      host: { ...answers, added: storedAnswers(answers.added) }, harvest: null, content: null,
+    }));
+  }
+  if (kind === "harvest") {
+    const rows = await sql<(Omit<FeedbackSubmission, "host" | "harvest" | "content"> & Harvest & { added: unknown })[]>`
+      select ${base}, a.takeaway, a.feed_back as "feedBack", a.attracted_repelled as "attractedRepelled", a.one_word as "oneWord",
+        a.voice_note_key as "voiceNoteKey"
+      ${submissionsFrom(sql, kind, editionId)} ${order}
+    `;
+    return rows.map(({ sessionId, title, startsAt, endsAt, privacy, name, email, submittedAt, ...answers }) => ({
+      sessionId, title, startsAt, endsAt, privacy, name, email, submittedAt,
+      host: null, harvest: { ...answers, added: storedAnswers(answers.added) }, content: null,
+    }));
+  }
+  const rows = await sql<(Omit<FeedbackSubmission, "host" | "harvest" | "content"> & SessionContent & { added: unknown })[]>`
+    select ${base}, a.files, a.recording_link as "recordingLink", a.recording_files as "recordingFiles"
+    ${submissionsFrom(sql, kind, editionId)} ${order}
+  `;
+  return rows.map(({ sessionId, title, startsAt, endsAt, privacy, name, email, submittedAt, ...answers }) => ({
+    sessionId, title, startsAt, endsAt, privacy, name, email, submittedAt,
+    host: null, harvest: null, content: { ...answers, added: storedAnswers(answers.added) },
+  }));
+}
+
+/** How many of each form have been sent for the edition's sessions. */
+export async function countSubmissions(sql: Db, editionId: number): Promise<Record<FeedbackKind, number>> {
+  const count = async (kind: FeedbackKind) => {
+    const [row] = await sql<{ n: number }[]>`
+      select count(*)::int as n from ${answersTable(sql, kind)} a join public.sessions s on s.id = a.session_id
+      where s.edition_id = ${editionId}
+    `;
+    return row?.n ?? 0;
+  };
+  const [host, harvest, content] = await Promise.all(FEEDBACK_KIND_LIST.map(count));
+  return { host: host!, harvest: harvest!, content: content! };
+}
