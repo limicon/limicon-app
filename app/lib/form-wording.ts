@@ -3,8 +3,8 @@
  * → Forms): Host a Session, Host Feedback, Session Harvest, Submit your session content and the
  * Incident Report. Each form lists
  * the text of its built-in questions, by a key that never changes, with the wording that ships with
- * the app. Admins reword them and hide the optional ones; what each stores and what the app does
- * with it stay in code. The questions and sections admins add are in app/lib/form-builder.ts.
+ * the app. Admins reword them and hide the optional ones, or in the Incident Report delete them;
+ * what each stores and what the app does with it stay in code. The questions and sections admins add are in app/lib/form-builder.ts.
  * Shared by server and page code.
  */
 import { EXPERIENCE_OPTIONS, FEEDBACK_KINDS, HARVEST_QUESTIONS, HOST_QUESTIONS, TENSION_OPTIONS } from "~/lib/feedback";
@@ -15,6 +15,7 @@ import {
   OTHERS_ROLE_OPTIONS,
   PLACE_OPTIONS,
   PREFERENCE_OPTIONS,
+  ROLE_OPTIONS,
   STOP_OPTIONS,
   TYPE_OPTIONS,
   YES_NO_OPTIONS,
@@ -62,6 +63,11 @@ export type FormInfo = {
    */
   whenShown?: string;
   sections: WordingSection[];
+  /**
+   * The built-in questions admins may delete, each with the hints, choices and paragraphs that go
+   * with it. One listed under several questions goes once they're all deleted.
+   */
+  deletable?: Record<string, string[]>;
 };
 
 export function isFormId(value: unknown): value is FormId {
@@ -92,6 +98,11 @@ const optional = (entry: WordingItem): WordingItem => ({ ...entry, hideable: tru
 /** One item per choice, keyed `prefix.choice`. */
 const choices = (prefix: string, options: readonly Option[]): WordingItem[] =>
   options.map((option) => item(`${prefix}.${option.key}`, "Choice", option.label, option.label.length > 80));
+
+const choiceKeys = (prefix: string, options: readonly Option[]) => options.map((option) => `${prefix}.${option.key}`);
+
+/** Paragraphs about naming and tagging people, which go once no question asks for names. */
+const NAMES_TEXT = ["people.intro", "people.tags"];
 
 export const FORMS: Record<FormId, FormInfo> = {
   "host-session": {
@@ -293,6 +304,30 @@ export const FORMS: Record<FormId, FormInfo> = {
     summary: "Any member fills it in to tell the Organizing Team about something that may go against the Code of Conduct.",
     memberPath: "/members/incident",
     whenShown: "It's on every member's Home all the time, so anyone can send a report whenever they need to.",
+    // Every question but "What happened?", without which there's no report.
+    deletable: {
+      contactBy: [...choiceKeys("contactBy", CONTACT_OPTIONS), "phone"],
+      occurredOn: ["occurredOn.help"],
+      occurredTime: [],
+      place: choiceKeys("place", PLACE_OPTIONS),
+      placeDetails: ["placeDetails.help"],
+      types: ["types.help", ...choiceKeys("types", TYPE_OPTIONS)],
+      affected: choiceKeys("affected", AFFECTED_OPTIONS),
+      affectedNames: NAMES_TEXT,
+      affectedRoles: ["roles.help", ...choiceKeys("role", ROLE_OPTIONS)],
+      othersNames: NAMES_TEXT,
+      othersRoles: ["roles.help", ...choiceKeys("role", OTHERS_ROLE_OPTIONS)],
+      witnesses: NAMES_TEXT,
+      private: ["private.help"],
+      leadUp: [],
+      askedToStop: ["askedToStop.help", ...choiceKeys("askedToStop", STOP_OPTIONS)],
+      actionTaken: ["actionTaken.help"],
+      evidence: [],
+      resolutionAttempted: choiceKeys("yesNo", YES_NO_OPTIONS),
+      resolved: choiceKeys("yesNo", YES_NO_OPTIONS),
+      preferences: ["next.intro", ...choiceKeys("preferences", PREFERENCE_OPTIONS)],
+      comments: [],
+    },
     sections: [
       {
         heading: "Top of the page",
@@ -324,10 +359,10 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("whenWhere.heading", "Section heading", "When and where"),
           item("occurredOn", "Question", INCIDENT_QUESTIONS.occurredOn),
           item("occurredOn.help", "Hint", "If it happened more than once, give the most recent date."),
-          optional(item("occurredTime", "Question", INCIDENT_QUESTIONS.occurredTime)),
+          item("occurredTime", "Question", INCIDENT_QUESTIONS.occurredTime),
           item("place", "Question", INCIDENT_QUESTIONS.place),
           ...choices("place", PLACE_OPTIONS),
-          optional(item("placeDetails", "Question", INCIDENT_QUESTIONS.placeDetails)),
+          item("placeDetails", "Question", INCIDENT_QUESTIONS.placeDetails),
           item("placeDetails.help", "Hint", "Such as a session's title, or a link to a post."),
         ],
       },
@@ -355,13 +390,13 @@ export const FORMS: Record<FormId, FormInfo> = {
           ),
           item("affected", "Question", INCIDENT_QUESTIONS.affected),
           ...choices("affected", AFFECTED_OPTIONS),
-          optional(item("affectedNames", "Question", INCIDENT_QUESTIONS.affectedNames)),
+          item("affectedNames", "Question", INCIDENT_QUESTIONS.affectedNames),
           item("affectedRoles", "Question", INCIDENT_QUESTIONS.affectedRoles),
           item("roles.help", "Hint under both role questions", "Check all that apply. Choose what they were doing when it happened, even if they have other roles at other times.", true),
           ...choices("role", OTHERS_ROLE_OPTIONS),
-          optional(item("othersNames", "Question", INCIDENT_QUESTIONS.othersNames)),
+          item("othersNames", "Question", INCIDENT_QUESTIONS.othersNames),
           item("othersRoles", "Question", INCIDENT_QUESTIONS.othersRoles),
-          optional(item("witnesses", "Question", INCIDENT_QUESTIONS.witnesses)),
+          item("witnesses", "Question", INCIDENT_QUESTIONS.witnesses),
           item("private", "Question", INCIDENT_QUESTIONS.private),
           item(
             "private.help",
@@ -378,8 +413,8 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("happened.heading", "Section heading", "What happened"),
           item("description", "Question", INCIDENT_QUESTIONS.description),
           item("description.help", "Hint", "Share what you saw and heard, and the words people used if you remember them.", true),
-          optional(item("leadUp", "Question", INCIDENT_QUESTIONS.leadUp)),
-          optional(item("askedToStop", "Question", INCIDENT_QUESTIONS.askedToStop)),
+          item("leadUp", "Question", INCIDENT_QUESTIONS.leadUp),
+          item("askedToStop", "Question", INCIDENT_QUESTIONS.askedToStop),
           item(
             "askedToStop.help",
             "Hint",
@@ -387,9 +422,9 @@ export const FORMS: Record<FormId, FormInfo> = {
             true,
           ),
           ...choices("askedToStop", STOP_OPTIONS),
-          optional(item("actionTaken", "Question", INCIDENT_QUESTIONS.actionTaken)),
+          item("actionTaken", "Question", INCIDENT_QUESTIONS.actionTaken),
           item("actionTaken.help", "Hint", "For example, a host stepped in or someone left."),
-          optional(item("evidence", "Question", INCIDENT_QUESTIONS.evidence, true)),
+          item("evidence", "Question", INCIDENT_QUESTIONS.evidence, true),
         ],
       },
       {
@@ -408,7 +443,7 @@ export const FORMS: Record<FormId, FormInfo> = {
           ),
           item("preferences", "Question", INCIDENT_QUESTIONS.preferences),
           ...choices("preferences", PREFERENCE_OPTIONS),
-          optional(item("comments", "Question", INCIDENT_QUESTIONS.comments)),
+          item("comments", "Question", INCIDENT_QUESTIONS.comments),
         ],
       },
     ],
@@ -420,6 +455,25 @@ export type Wording = Record<string, string>;
 
 export function formItems(id: FormId): WordingItem[] {
   return FORMS[id].sections.flatMap((section) => section.items);
+}
+
+/** Whether admins may delete this built-in question of the form. */
+export function isDeletable(id: FormId, key: string) {
+  return Object.hasOwn(FORMS[id].deletable ?? {}, key);
+}
+
+/**
+ * The texts members don't see once admins hid or deleted the questions keyed in `hidden`: those
+ * questions, and the hints, choices and paragraphs that went with every question they belong to.
+ */
+export function goneItems(id: FormId, hidden: readonly string[]): Set<string> {
+  const gone = new Set(hidden);
+  const owners = new Map<string, string[]>();
+  for (const [question, parts] of Object.entries(FORMS[id].deletable ?? {})) {
+    for (const part of parts) owners.set(part, [...(owners.get(part) ?? []), question]);
+  }
+  for (const [part, questions] of owners) if (questions.every((question) => gone.has(question))) gone.add(part);
+  return gone;
 }
 
 /** The form's wording, with `saved` over the original. Saved text for a key the form no longer has is dropped. */

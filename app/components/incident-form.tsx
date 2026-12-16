@@ -27,7 +27,7 @@ import type { RichDoc } from "~/lib/rich-text";
 
 /**
  * The Incident Report form, in the wording admins set (app/lib/form-wording.ts), with the questions
- * and sections they added and without the optional questions they hid (app/lib/form-builder.ts).
+ * and sections they added and without the questions they deleted (app/lib/form-builder.ts).
  * The members' page shows it, and so does the console's preview, where `preview` keeps it from
  * sending.
  */
@@ -59,8 +59,10 @@ export function IncidentForm(props: IncidentFormProps) {
   );
 }
 
-function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today, errors, preview = false }: IncidentFormProps) {
+function IncidentBody({ wording: w, additions, conduct, conductUpdated, email, zone, today, errors, preview = false }: IncidentFormProps) {
   const shown = useShown();
+  // A section's heading goes once admins deleted all its questions and added none.
+  const hasQuestions = (slot: string, keys: string[]) => keys.some(shown) || (additions.slots[slot]?.questions.length ?? 0) > 0;
   const busy = useNavigation().state !== "idle";
   const [contactBy, setContactBy] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
@@ -79,8 +81,14 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
         <p className="whitespace-pre-line">{w.factual}</p>
         <p>
           <strong>Who sees this:</strong> your name, email address and answers go to everyone who holds Limicon's Admin
-          role. If your report is about an admin, tag them with @ under People involved and tick{" "}
-          <q>{w.private}</q>, and they won't see it. Reports are kept as a lasting record, and personal information is
+          role.{" "}
+          {shown("private") && (
+            <>
+              If your report is about an admin, tag them with @ under People involved and tick <q>{w.private}</q>, and
+              they won't see it.{" "}
+            </>
+          )}
+          Reports are kept as a lasting record, and personal information is
           handled under the{" "}
           <a href="/privacy" target="_blank" rel="noopener" className="underline">
             Privacy Policy<span className="sr-only"> (opens in a new tab)</span>
@@ -112,56 +120,70 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
       )}
 
       <Form method="post" className="mt-4 grid gap-6" noValidate onSubmit={preview ? (event) => event.preventDefault() : undefined}>
-        <Heading>{w["followUp.heading"]}</Heading>
-        <Choices
-          name="contactBy"
-          legend={w.contactBy!}
-          help={email ? `Your email address is ${email}.` : undefined}
-          options={relabel(CONTACT_OPTIONS, w, "contactBy")}
-          onChange={setContactBy}
-          errors={errors}
-          required
-        />
-        {contactBy === "phone" && (
+        {hasQuestions("followUp", ["contactBy"]) && <Heading>{w["followUp.heading"]}</Heading>}
+        {shown("contactBy") && (
+          <Choices
+            name="contactBy"
+            legend={w.contactBy!}
+            help={email ? `Your email address is ${email}.` : undefined}
+            options={relabel(CONTACT_OPTIONS, w, "contactBy")}
+            onChange={setContactBy}
+            errors={errors}
+            required
+          />
+        )}
+        {shown("contactBy") && contactBy === "phone" && (
           <ShortText name="phone" label={w.phone!} type="tel" autoComplete="tel" max={50} errors={errors} required />
         )}
         <AddedQuestions slot="followUp" />
         <AddedSections slot="followUp" />
 
-        <Heading>{w["whenWhere.heading"]}</Heading>
-        <ShortText name="occurredOn" label={w.occurredOn!} help={w["occurredOn.help"]} type="date" max={today} errors={errors} required />
+        {hasQuestions("whenWhere", ["occurredOn", "occurredTime", "place", "placeDetails"]) && <Heading>{w["whenWhere.heading"]}</Heading>}
+        {shown("occurredOn") && (
+          <ShortText name="occurredOn" label={w.occurredOn!} help={w["occurredOn.help"]} type="date" max={today} errors={errors} required />
+        )}
         {shown("occurredTime") && (
           <ShortText name="occurredTime" label={w.occurredTime!} help={`If you know it, in your time zone: ${zone}.`} type="time" errors={errors} />
         )}
-        <Choices name="place" legend={w.place!} options={relabel(PLACE_OPTIONS, w, "place")} other onChange={setPlace} errors={errors} required />
+        {shown("place") && (
+          <Choices name="place" legend={w.place!} options={relabel(PLACE_OPTIONS, w, "place")} other onChange={setPlace} errors={errors} required />
+        )}
         {shown("placeDetails") && <ShortText name="placeDetails" label={w.placeDetails!} help={w["placeDetails.help"]} max={SHORT_MAX} errors={errors} />}
         <AddedQuestions slot="whenWhere" />
         <AddedSections slot="whenWhere" />
 
-        <Heading>{w["kind.heading"]}</Heading>
-        <Choices
-          name="types"
-          legend={w.types!}
-          help={w["types.help"]}
-          options={relabel(TYPE_OPTIONS, w, "types")}
-          multiple
-          other
-          errors={errors}
-          required
-        />
+        {hasQuestions("kind", ["types"]) && <Heading>{w["kind.heading"]}</Heading>}
+        {shown("types") && (
+          <Choices
+            name="types"
+            legend={w.types!}
+            help={w["types.help"]}
+            options={relabel(TYPE_OPTIONS, w, "types")}
+            multiple
+            other
+            errors={errors}
+            required
+          />
+        )}
         <AddedQuestions slot="kind" />
         <AddedSections slot="kind" />
 
-        <Heading>{w["people.heading"]}</Heading>
-        <p className="max-w-[68ch] whitespace-pre-line">{w["people.intro"]}</p>
-        <p className="max-w-[68ch] whitespace-pre-line">{w["people.tags"]}</p>
-        <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required />
+        {hasQuestions("people", ["affected", "affectedNames", "affectedRoles", "othersNames", "othersRoles", "witnesses", "private"]) && (
+          <Heading>{w["people.heading"]}</Heading>
+        )}
+        {shown("people.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.intro"]}</p>}
+        {shown("people.tags") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.tags"]}</p>}
+        {shown("affected") && <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required />}
         {shown("affectedNames") && <NamesText name="affectedNames" label={w.affectedNames!} errors={errors} />}
-        <Choices name="affectedRoles" legend={w.affectedRoles!} help={w["roles.help"]} options={relabel(rolesAt(ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
+        {shown("affectedRoles") && (
+          <Choices name="affectedRoles" legend={w.affectedRoles!} help={w["roles.help"]} options={relabel(rolesAt(ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
+        )}
         {shown("othersNames") && <NamesText name="othersNames" label={w.othersNames!} errors={errors} />}
-        <Choices name="othersRoles" legend={w.othersRoles!} help={w["roles.help"]} options={relabel(rolesAt(OTHERS_ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
+        {shown("othersRoles") && (
+          <Choices name="othersRoles" legend={w.othersRoles!} help={w["roles.help"]} options={relabel(rolesAt(OTHERS_ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
+        )}
         {shown("witnesses") && <NamesText name="witnesses" label={w.witnesses!} errors={errors} />}
-        <Checkbox name="private" label={w.private!} help={w["private.help"]} errors={errors} />
+        {shown("private") && <Checkbox name="private" label={w.private!} help={w["private.help"]} errors={errors} />}
         <AddedQuestions slot="people" />
         <AddedSections slot="people" />
 
@@ -196,11 +218,15 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
         <AddedQuestions slot="happened" />
         <AddedSections slot="happened" />
 
-        <Heading>{w["next.heading"]}</Heading>
-        <Choices name="resolutionAttempted" legend={w.resolutionAttempted!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />
-        <Choices name="resolved" legend={w.resolved!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />
-        <p className="max-w-[68ch] whitespace-pre-line">{w["next.intro"]}</p>
-        <Choices name="preferences" legend={w.preferences!} help="Check all that apply." options={relabel(PREFERENCE_OPTIONS, w, "preferences")} multiple errors={errors} required />
+        {hasQuestions("next", ["resolutionAttempted", "resolved", "preferences", "comments"]) && <Heading>{w["next.heading"]}</Heading>}
+        {shown("resolutionAttempted") && (
+          <Choices name="resolutionAttempted" legend={w.resolutionAttempted!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />
+        )}
+        {shown("resolved") && <Choices name="resolved" legend={w.resolved!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />}
+        {shown("next.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["next.intro"]}</p>}
+        {shown("preferences") && (
+          <Choices name="preferences" legend={w.preferences!} help="Check all that apply." options={relabel(PREFERENCE_OPTIONS, w, "preferences")} multiple errors={errors} required />
+        )}
         {shown("comments") && <LongText name="comments" label={w.comments!} errors={errors} />}
         <AddedQuestions slot="next" />
         <AddedSections slot="next" />

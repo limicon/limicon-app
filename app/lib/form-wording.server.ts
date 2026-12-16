@@ -19,6 +19,7 @@ export type FormEdit = {
   added: number;
   sections: number;
   hidden: number;
+  deleted: number;
   shown: boolean;
   updatedAt: Date | null;
   updatedBy: string | null;
@@ -56,12 +57,12 @@ export async function listFormEdits(sql: Db): Promise<FormEdit[]> {
   `;
   return FORM_IDS.map((id) => {
     const row = rows.find((r) => r.id === id);
-    if (!row) return { id, edited: 0, added: 0, sections: 0, hidden: 0, shown: true, updatedAt: null, updatedBy: null };
+    if (!row) return { id, edited: 0, added: 0, sections: 0, hidden: 0, deleted: 0, shown: true, updatedAt: null, updatedBy: null };
     // Counts only texts the form still has.
     const original = wordingFor(id, null);
     const now = wordingFor(id, row.texts);
     const edited = Object.keys(original).filter((key) => now[key] !== original[key]).length;
-    return { id, edited, ...countAdditions(readAdditions(id, row.additions)), shown: row.shown, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+    return { id, edited, ...countAdditions(id, readAdditions(id, row.additions)), shown: row.shown, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
   });
 }
 

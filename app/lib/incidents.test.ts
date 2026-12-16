@@ -97,6 +97,38 @@ describe("parseIncident", () => {
   });
 });
 
+describe("parseIncident without the questions admins deleted", () => {
+  const deletable = [
+    "contactBy", "occurredOn", "occurredTime", "place", "placeDetails", "types", "affected", "affectedNames", "affectedRoles",
+    "othersNames", "othersRoles", "witnesses", "private", "leadUp", "askedToStop", "actionTaken", "evidence",
+    "resolutionAttempted", "resolved", "preferences", "comments",
+  ];
+
+  test("needs only What happened? once every other question is deleted, and keeps nothing for the rest", () => {
+    const form = answers({ phone: "555 0100", placeOther: "Miro", typesOtherOn: "on", typesOther: "Spam", leadUp: "Before", private: "on" });
+    const parsed = parseIncident(form, ZONE, NOW, deletable);
+    expect(parsed).toMatchObject({
+      ok: true,
+      value: {
+        contactBy: null, phone: null, occurredOn: null, occurredTime: null, place: null, placeOther: null, types: [], typesOther: null,
+        affected: null, affectedRoles: [], othersRoles: [], leadUp: null, resolutionAttempted: null, resolved: null, preferences: [],
+        private: false, description: "They shouted at me.",
+      },
+    });
+    const empty = parseIncident(new FormData(), ZONE, NOW, deletable);
+    expect(empty.ok ? [] : Object.keys(empty.errors)).toEqual(["description"]);
+  });
+
+  test("a deleted required question isn't needed, while the rest still are", () => {
+    const parsed = parseIncident(answers({ contactBy: null, preferences: null, resolved: null }), ZONE, NOW, ["contactBy", "preferences"]);
+    expect(parsed.ok ? [] : Object.keys(parsed.errors)).toEqual(["resolved"]);
+  });
+
+  test("roles are offered for any place once Where? is deleted", () => {
+    expect(parseIncident(answers({ place: null, affectedRoles: ["host"] }), ZONE, NOW, ["place"]).ok).toBe(true);
+  });
+});
+
 describe("withTags", () => {
   const value = (changes: Record<string, string | string[] | null> = {}) => {
     const parsed = parseIncident(answers(changes), ZONE, NOW);

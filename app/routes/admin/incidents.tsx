@@ -54,13 +54,18 @@ export async function action({ request, context }: Route.ActionArgs) {
 const stamp = (at: Date | string) =>
   formatWhen(at, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto", timeZoneName: "short" });
 
-/** When it happened, as the reporter gave it: a day, and perhaps a time in their own zone. */
+/**
+ * When it happened, as the reporter gave it: a day, and perhaps a time in their own zone. Null
+ * when the form asked for neither.
+ */
 function occurred(incident: Incident) {
+  if (!incident.occurredOn && !incident.occurredTime) return null;
   // Read and shown as UTC, so the day and time stay exactly as they were entered.
-  const at = new Date(`${incident.occurredOn}T${incident.occurredTime ?? "00:00"}:00Z`);
+  const at = new Date(`${incident.occurredOn ?? "2000-01-01"}T${incident.occurredTime ?? "00:00"}:00Z`);
+  const time = incident.occurredTime && `${formatWhen(at, { timeStyle: "short", timeZone: "UTC" })} (${zoneName(incident.occurredZone)})`;
+  if (!incident.occurredOn) return time;
   const day = formatWhen(at, { dateStyle: "medium", timeZone: "UTC" });
-  if (!incident.occurredTime) return day;
-  return `${day}, ${formatWhen(at, { timeStyle: "short", timeZone: "UTC" })} (${zoneName(incident.occurredZone)})`;
+  return time ? `${day}, ${time}` : day;
 }
 
 /** Incident reports: the ones to address, then the lasting record of them all. */
@@ -177,22 +182,25 @@ function Hidden({ incident: i }: { incident: Incident }) {
   );
 }
 
-/** Every question with its answer, what the reporter wants first. Unanswered ones are left out. */
+/**
+ * Every question with its answer, what the reporter wants first. Unanswered ones are left out, as
+ * are questions the form didn't ask because admins deleted them; answers sent before stay.
+ */
 function Answers({ incident: i }: { incident: Incident }) {
   const list = (options: readonly Option[], keys: string[], other: string | null = null) =>
     [...keys.map((key) => optionLabel(options, key)), ...(other ? [`Other: ${other}`] : [])];
   const one = (options: readonly Option[], key: string | null) => key && optionLabel(options, key);
   const contact =
-    i.contactBy === "phone" ? `Phone: ${i.phone}` : i.contactBy === "email" && i.reporterEmail ? `Email: ${i.reporterEmail}` : optionLabel(CONTACT_OPTIONS, i.contactBy);
+    i.contactBy === "phone" ? `Phone: ${i.phone}` : i.contactBy === "email" && i.reporterEmail ? `Email: ${i.reporterEmail}` : one(CONTACT_OPTIONS, i.contactBy);
   const tagged = (body: string | null, mentions: Incident["affectedMentions"]) => body && <MentionPieces body={body} mentions={mentions} />;
   const rows: [string, ReactNode | string[]][] = [
     [Q.preferences, list(PREFERENCE_OPTIONS, i.preferences)],
-    [Q.contactBy, i.contactBy !== "email" && i.reporterEmail ? [contact, `Account email: ${i.reporterEmail}`] : contact],
+    [Q.contactBy, contact && i.contactBy !== "email" && i.reporterEmail ? [contact, `Account email: ${i.reporterEmail}`] : contact],
     [Q.types, list(TYPE_OPTIONS, i.types, i.typesOther)],
     ["When did it happen?", occurred(i)],
-    [Q.place, i.place === "other" ? `Other: ${i.placeOther}` : optionLabel(PLACE_OPTIONS, i.place)],
+    [Q.place, i.place === "other" ? `Other: ${i.placeOther}` : one(PLACE_OPTIONS, i.place)],
     [Q.placeDetails, i.placeDetails],
-    [Q.affected, optionLabel(AFFECTED_OPTIONS, i.affected)],
+    [Q.affected, one(AFFECTED_OPTIONS, i.affected)],
     [Q.affectedNames, tagged(i.affectedNames, i.affectedMentions)],
     [Q.affectedRoles, list(ROLE_OPTIONS, i.affectedRoles)],
     [Q.othersNames, tagged(i.othersNames, i.othersMentions)],

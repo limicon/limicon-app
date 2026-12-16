@@ -6,7 +6,7 @@ import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
 import { checkCustomFormDetails, customFormAdminPath, customFormPath } from "~/lib/custom-forms";
 import { addCustomForm, listCustomForms } from "~/lib/custom-forms.server";
-import { countAdditions } from "~/lib/form-builder";
+import { countAdditions, CUSTOM } from "~/lib/form-builder";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { listFormEdits } from "~/lib/form-wording.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -32,7 +32,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       title,
       intro,
       shown,
-      ...countAdditions(additions),
+      ...countAdditions(CUSTOM, additions),
       updatedAt,
       updatedBy,
       responses,
@@ -78,7 +78,7 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
       {savedTitle && <Notice>{savedTitle} saved. Members see the changes now.</Notice>}
       {deleted && <Notice>{deleted} deleted.</Notice>}
       <ul className="grid gap-3">
-        {forms.map(({ id, edited, added, sections, hidden, shown, updatedAt, updatedBy }) => {
+        {forms.map(({ id, edited, added, sections, hidden, deleted, shown, updatedAt, updatedBy }) => {
           const form = FORMS[id];
           return (
             <li key={id} className={`${card} flex flex-wrap items-center gap-4`}>
@@ -89,7 +89,7 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
                 </h2>
                 <p className="text-sm">{form.summary}</p>
                 <p className="mt-1 text-sm opacity-80">
-                  {changeSummary({ edited, added, sections, hidden }, updatedAt, updatedBy)}
+                  {changeSummary({ edited, added, sections, hidden, deleted }, updatedAt, updatedBy)}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -142,7 +142,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 /** What admins changed on a form, such as "2 texts reworded, 3 questions added." */
 function changeSummary(
-  changes: { edited: number; added: number; sections: number; hidden: number },
+  changes: { edited: number; added: number; sections: number; hidden: number; deleted?: number },
   updatedAt: Date | string | null,
   updatedBy: string | null,
 ) {
@@ -151,6 +151,7 @@ function changeSummary(
     changes.added && `${count(changes.added, "question", "questions")} added`,
     changes.sections && `${count(changes.sections, "section", "sections")} added`,
     changes.hidden && `${count(changes.hidden, "question", "questions")} hidden`,
+    changes.deleted && `${count(changes.deleted, "question", "questions")} deleted`,
   ].filter(Boolean);
   if (parts.length === 0 || !updatedAt) return "Not edited here yet: the form is as it was built.";
   const list = parts.join(", ");

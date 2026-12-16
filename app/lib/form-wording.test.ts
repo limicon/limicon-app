@@ -7,6 +7,8 @@ import {
   formClosedPath,
   formItems,
   FORMS,
+  goneItems,
+  isDeletable,
   readShown,
   relabel,
   WORDING_MAX,
@@ -79,5 +81,39 @@ describe("showing and hiding a form", () => {
   test("a hidden form's address goes to Home, naming the form", () => {
     expect(formClosedPath("incident")).toBe("/members?closed=incident");
     expect(formClosedPath("sign up")).toBe("/members?closed=sign%20up");
+  });
+});
+
+describe("deleting Incident Report questions", () => {
+  test("every question but What happened? can be deleted, the phone number with how to follow up, and only the Incident Report's", () => {
+    const keys = new Set(formItems("incident").map((item) => item.key));
+    for (const [question, parts] of Object.entries(FORMS.incident.deletable!)) {
+      expect(keys.has(question), question).toBe(true);
+      for (const part of parts) expect(keys.has(part), `${question} ${part}`).toBe(true);
+    }
+    for (const key of Object.keys(INCIDENT_QUESTIONS)) expect(isDeletable("incident", key), key).toBe(key !== "description" && key !== "phone");
+    for (const id of FORM_IDS.filter((id) => id !== "incident")) expect(FORMS[id].deletable, id).toBeUndefined();
+  });
+
+  test("a question takes its hint and choices with it", () => {
+    const gone = goneItems("incident", ["contactBy", "askedToStop"]);
+    expect([...gone].sort()).toEqual(
+      ["askedToStop", "askedToStop.continued", "askedToStop.help", "askedToStop.not_asked", "askedToStop.stopped", "askedToStop.unsure",
+        "contactBy", "contactBy.email", "contactBy.none", "contactBy.phone", "phone"].sort(),
+    );
+  });
+
+  test("a hint or choice shared by several questions goes once they're all deleted", () => {
+    expect(goneItems("incident", ["affectedRoles"]).has("roles.help")).toBe(false);
+    expect(goneItems("incident", ["affectedRoles"]).has("role.host")).toBe(false);
+    const both = goneItems("incident", ["affectedRoles", "othersRoles"]);
+    expect(both.has("roles.help") && both.has("role.host") && both.has("role.nobody")).toBe(true);
+    expect(goneItems("incident", ["affectedNames", "othersNames"]).has("people.tags")).toBe(false);
+    expect(goneItems("incident", ["affectedNames", "othersNames", "witnesses"]).has("people.tags")).toBe(true);
+    expect(goneItems("incident", ["resolved"]).has("yesNo.yes")).toBe(false);
+  });
+
+  test("on other forms only the hidden questions themselves go", () => {
+    expect([...goneItems("harvest", ["takeaway"])]).toEqual(["takeaway"]);
   });
 });

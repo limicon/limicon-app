@@ -7,7 +7,18 @@ import { ShareFormButton } from "~/components/share-form-button";
 import { ShowFormField } from "~/components/show-form-field";
 import { servicesContext } from "~/context";
 import { checkAdditions, conditionSources, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
-import { checkWordingForm, FORMS, isFormId, readShown, WORDING_MAX, wordingFor, type Wording, type WordingItem } from "~/lib/form-wording";
+import {
+  checkWordingForm,
+  FORMS,
+  goneItems,
+  isDeletable,
+  isFormId,
+  readShown,
+  WORDING_MAX,
+  wordingFor,
+  type Wording,
+  type WordingItem,
+} from "~/lib/form-wording";
 import { getMemberForm, saveMemberForm } from "~/lib/form-wording.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/form-edit";
@@ -69,6 +80,11 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
     setAdditions((all) => ({ ...all, slots: { ...all.slots, [slot]: change(all.slots[slot] ?? { questions: [], sections: [] }) } }));
   const setHidden = (key: string, hide: boolean) =>
     setAdditions((all) => ({ ...all, hidden: hide ? [...all.hidden, key] : all.hidden.filter((k) => k !== key) }));
+  // Deleted questions, with the hints and choices that went with them, leave the editor. An
+  // optional question that's only hidden stays, marked Hidden.
+  const gone = goneItems(id, additions.hidden);
+  const removed = (item: WordingItem) => gone.has(item.key) && !item.hideable;
+  const deletes = form.deletable !== undefined;
 
   return (
     <>
@@ -79,10 +95,22 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
         <div className="min-w-0 flex-1 basis-80">
           <PageHeading title={`Edit ${form.title}`}>
             <p>
-              Reword any question, hint or choice, hide optional questions, and add your own questions and sections.
-              An added section can show only after a particular answer, as in Google Forms. Built-in questions stay
-              where they are, because the app acts on their answers. Answers people already gave keep the wording they
-              answered. <Link to={`/admin/forms/${id}/preview`} className="underline">View the form</Link> as members
+              {deletes ? (
+                <>
+                  Reword any question, hint or choice, delete questions, and add your own questions and sections. An
+                  added section can show only after a particular answer, as in Google Forms. Built-in questions stay
+                  where they are, and “{values.description ?? "What happened?"}” can't be deleted, because without it
+                  there's no report. Deleted questions can be brought back. Reports already sent keep every answer and
+                  the wording they answered.
+                </>
+              ) : (
+                <>
+                  Reword any question, hint or choice, hide optional questions, and add your own questions and
+                  sections. An added section can show only after a particular answer, as in Google Forms. Built-in
+                  questions stay where they are, because the app acts on their answers. Answers people already gave
+                  keep the wording they answered.
+                </>
+              )} <Link to={`/admin/forms/${id}/preview`} className="underline">View the form</Link> as members
               see it.
             </p>
           </PageHeading>
@@ -113,17 +141,28 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
             <div key={section.heading} className="grid gap-6">
               <section className={`${card} grid gap-5`}>
                 <h2 className="text-xl font-semibold">{section.heading}</h2>
-                {section.items.map((item) => (
-                  <WordingField
-                    key={item.key}
-                    item={item}
-                    value={values[item.key] ?? item.text}
-                    hidden={additions.hidden.includes(item.key)}
-                    error={errors[item.key]}
-                    onChange={(value) => setValues((all) => ({ ...all, [item.key]: value }))}
-                    onHide={(hide) => setHidden(item.key, hide)}
-                  />
-                ))}
+                {section.items.map((item) =>
+                  removed(item) ? (
+                    // Kept as it was, so bringing the question back brings its wording too.
+                    <input key={item.key} type="hidden" name={item.key} value={values[item.key] ?? item.text} />
+                  ) : (
+                    <WordingField
+                      key={item.key}
+                      item={item}
+                      value={values[item.key] ?? item.text}
+                      hidden={additions.hidden.includes(item.key)}
+                      error={errors[item.key]}
+                      onChange={(value) => setValues((all) => ({ ...all, [item.key]: value }))}
+                      onHide={(hide) => setHidden(item.key, hide)}
+                      onDelete={isDeletable(id, item.key) ? () => setHidden(item.key, true) : undefined}
+                    />
+                  ),
+                )}
+                <DeletedQuestions
+                  items={section.items.filter((item) => isDeletable(id, item.key) && removed(item))}
+                  values={values}
+                  onBringBack={(key) => setHidden(key, false)}
+                />
                 {slot && added && (
                   <QuestionList
                     title="Questions you added to this section"
@@ -169,6 +208,26 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
   );
 }
 
+/** A section's deleted questions, each with Bring back. */
+function DeletedQuestions({ items, values, onBringBack }: { items: WordingItem[]; values: Wording; onBringBack: (key: string) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="rounded border border-dashed border-brand-c9dadc p-3 text-sm dark:border-brand-24363b">
+      <p className="font-medium">Deleted from this section</p>
+      <ul className="mt-2 grid gap-2">
+        {items.map((item) => (
+          <li key={item.key} className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <span className="opacity-80">{values[item.key] ?? item.text}</span>
+            <button type="button" onClick={() => onBringBack(item.key)} aria-label={`Bring back “${values[item.key] ?? item.text}”`} className="font-semibold underline">
+              Bring back
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function WordingField({
   item,
   value,
@@ -176,6 +235,7 @@ function WordingField({
   error,
   onChange,
   onHide,
+  onDelete,
 }: {
   item: WordingItem;
   value: string;
@@ -183,6 +243,8 @@ function WordingField({
   error?: string;
   onChange: (value: string) => void;
   onHide: (hide: boolean) => void;
+  /** For a question admins may delete. */
+  onDelete?: () => void;
 }) {
   const id = `wording-${item.key.replaceAll(".", "-")}`;
   const changed = value.trim() !== item.text;
@@ -201,6 +263,20 @@ function WordingField({
             <input type="checkbox" checked={hidden} onChange={(event) => onHide(event.target.checked)} className="size-4" />
             Hide from members
           </label>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            onClick={() =>
+              confirm(
+                `Delete the question “${value.trim() || item.text}”? Its hints and choices go with it. Members stop seeing it once you save the form. Reports already sent keep their answers to it, and you can bring it back.`,
+              ) && onDelete()
+            }
+            aria-label={`Delete the question “${value.trim() || item.text}”`}
+            className="text-sm font-semibold text-[#B3261E] underline dark:text-[#F2B8B5]"
+          >
+            Delete question
+          </button>
         )}
       </div>
       {item.long ? (

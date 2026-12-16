@@ -121,19 +121,23 @@ export const INCIDENT_QUESTIONS = {
   private: "Hide this report from the people I've tagged",
 } as const;
 
+/**
+ * A report's answers. A question admins deleted from the form (app/lib/form-wording.ts →
+ * `deletable`) is null or empty on the reports sent after.
+ */
 export type IncidentAnswers = {
-  contactBy: "email" | "phone" | "none";
+  contactBy: "email" | "phone" | "none" | null;
   phone: string | null;
   /** "2027-03-21", and "15:30" or null, in `occurredZone`. */
-  occurredOn: string;
+  occurredOn: string | null;
   occurredTime: string | null;
   occurredZone: string;
-  place: string;
+  place: string | null;
   placeOther: string | null;
   placeDetails: string | null;
   types: string[];
   typesOther: string | null;
-  affected: string;
+  affected: string | null;
   affectedNames: string | null;
   affectedRoles: string[];
   othersNames: string | null;
@@ -144,8 +148,8 @@ export type IncidentAnswers = {
   askedToStop: string | null;
   actionTaken: string | null;
   evidence: string | null;
-  resolutionAttempted: string;
-  resolved: string;
+  resolutionAttempted: string | null;
+  resolved: string | null;
   preferences: string[];
   comments: string | null;
   /** The members each names answer tags with "@Name". */
@@ -203,13 +207,18 @@ function isRealDate(value: string) {
 /**
  * Reads and checks the form. `zone` is the reporter's time zone, which the date and time are in.
  * Text that's too long is refused rather than cut, so a report is never saved with part missing.
+ * `removed` holds the questions admins hid or deleted: they aren't asked, so nothing is kept for
+ * them, even if posted.
  */
 export function parseIncident(
   form: FormData,
   zone: string,
   now = new Date(),
+  removed: Iterable<string> = [],
 ): { ok: true; value: IncidentAnswers } | { ok: false; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
+  const gone = new Set(removed);
+  const asked = (name: string) => !gone.has(name);
 
   const text = (name: string, max: number) => {
     // Browsers count a line break as one character but send two.
@@ -230,37 +239,40 @@ export function parseIncident(
     const values = new Set(form.getAll(name).map(String));
     return options.filter((option) => values.has(option.key)).map((option) => option.key);
   };
+  const optional = (name: string, max: number) => (asked(name) ? text(name, max) : null);
   const needMany = (name: string, options: readonly Option[]) => {
     const values = many(name, options);
     if (values.length === 0) errors[name] = "Choose at least one.";
     return values;
   };
 
-  const contactBy = needOne("contactBy", CONTACT_OPTIONS) as IncidentAnswers["contactBy"];
+  const contactBy = asked("contactBy") ? (needOne("contactBy", CONTACT_OPTIONS) as IncidentAnswers["contactBy"]) : null;
   // A number typed and then hidden by another choice isn't kept.
   const phone = contactBy === "phone" ? text("phone", 50) : null;
   if (contactBy === "phone" && !phone) errors.phone = "Enter your phone number, or choose another way to follow up.";
 
-  const occurredOn = String(form.get("occurredOn") ?? "");
-  if (!isRealDate(occurredOn)) errors.occurredOn = "Enter the date. If you're not sure, give your best guess and say so below.";
+  const occurredOn = asked("occurredOn") ? String(form.get("occurredOn") ?? "") : null;
+  if (occurredOn === null) {
+    // Not asked.
+  } else if (!isRealDate(occurredOn)) errors.occurredOn = "Enter the date. If you're not sure, give your best guess and say so below.";
   else if (occurredOn < "2000-01-01") errors.occurredOn = "Check the year.";
   else if (occurredOn > instantToZoned(now, zone).date) errors.occurredOn = "The date can't be in the future.";
-  const occurredTime = String(form.get("occurredTime") ?? "") || null;
+  const occurredTime = (asked("occurredTime") && String(form.get("occurredTime") ?? "")) || null;
   if (occurredTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(occurredTime)) errors.occurredTime = "Enter a time, such as 3:30 PM, or leave it blank.";
 
-  const place = needOne("place", [...PLACE_OPTIONS, { key: "other", label: "Other" }]);
+  const place = asked("place") ? needOne("place", [...PLACE_OPTIONS, { key: "other", label: "Other" }]) : null;
   const placeOther = place === "other" ? text("placeOther", SHORT_MAX) : null;
   if (place === "other" && !placeOther) errors.place = "Say where it happened.";
 
   // "Other" counts only with something written beside it.
-  const typesOther = form.get("typesOtherOn") === "on" ? text("typesOther", SHORT_MAX) : null;
-  const types = many("types", TYPE_OPTIONS);
-  if (types.length === 0 && !typesOther) errors.types = "Choose at least one, or describe it beside Other.";
+  const typesOther = asked("types") && form.get("typesOtherOn") === "on" ? text("typesOther", SHORT_MAX) : null;
+  const types = asked("types") ? many("types", TYPE_OPTIONS) : [];
+  if (asked("types") && types.length === 0 && !typesOther) errors.types = "Choose at least one, or describe it beside Other.";
   // These two sit inside their question, which shows their problem.
   if (errors.placeOther) errors.place = errors.placeOther;
   if (errors.typesOther) errors.types = errors.typesOther;
 
-  const othersRoles = needMany("othersRoles", rolesAt(OTHERS_ROLE_OPTIONS, place));
+  const othersRoles = asked("othersRoles") ? needMany("othersRoles", rolesAt(OTHERS_ROLE_OPTIONS, place)) : [];
   if (othersRoles.length > 1 && othersRoles.includes("nobody")) {
     errors.othersRoles = "Choose “Nobody else was involved” on its own, or untick it.";
   }
@@ -276,29 +288,29 @@ export function parseIncident(
     occurredZone: zone,
     place,
     placeOther,
-    placeDetails: text("placeDetails", SHORT_MAX),
+    placeDetails: optional("placeDetails", SHORT_MAX),
     types,
     typesOther,
-    affected: needOne("affected", AFFECTED_OPTIONS),
-    affectedNames: text("affectedNames", SHORT_MAX),
-    affectedRoles: needMany("affectedRoles", rolesAt(ROLE_OPTIONS, place)),
-    othersNames: text("othersNames", SHORT_MAX),
+    affected: asked("affected") ? needOne("affected", AFFECTED_OPTIONS) : null,
+    affectedNames: optional("affectedNames", SHORT_MAX),
+    affectedRoles: asked("affectedRoles") ? needMany("affectedRoles", rolesAt(ROLE_OPTIONS, place)) : [],
+    othersNames: optional("othersNames", SHORT_MAX),
     othersRoles,
-    witnesses: text("witnesses", SHORT_MAX),
+    witnesses: optional("witnesses", SHORT_MAX),
     description: description ?? "",
-    leadUp: text("leadUp", LONG_MAX),
-    askedToStop: one("askedToStop", STOP_OPTIONS),
-    actionTaken: text("actionTaken", LONG_MAX),
-    evidence: text("evidence", LONG_MAX),
-    resolutionAttempted: needOne("resolutionAttempted", YES_NO_OPTIONS),
-    resolved: needOne("resolved", YES_NO_OPTIONS),
-    preferences: needMany("preferences", PREFERENCE_OPTIONS),
-    comments: text("comments", LONG_MAX),
+    leadUp: optional("leadUp", LONG_MAX),
+    askedToStop: asked("askedToStop") ? one("askedToStop", STOP_OPTIONS) : null,
+    actionTaken: optional("actionTaken", LONG_MAX),
+    evidence: optional("evidence", LONG_MAX),
+    resolutionAttempted: asked("resolutionAttempted") ? needOne("resolutionAttempted", YES_NO_OPTIONS) : null,
+    resolved: asked("resolved") ? needOne("resolved", YES_NO_OPTIONS) : null,
+    preferences: asked("preferences") ? needMany("preferences", PREFERENCE_OPTIONS) : [],
+    comments: optional("comments", LONG_MAX),
     // Who the tags are is checked against the database by the caller, then added with `withTags`.
     affectedMentions: [],
     othersMentions: [],
     witnessMentions: [],
-    private: form.get("private") === "on",
+    private: asked("private") && form.get("private") === "on",
     hiddenFrom: [],
   };
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };

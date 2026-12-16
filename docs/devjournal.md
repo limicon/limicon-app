@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | Admins delete Incident Report questions
+
+In Admin → Forms, any Incident Report question but "What happened?" can be deleted (and brought back), with its hints and choices (`deletable` in `form-wording.ts`). Deleted keys share `additions.hidden` with hidden questions. Its required columns on `incident_reports` now allow null; earlier reports keep their answers.
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | Members choose Simple, Dreamy or Immersive
 
 The Members area takes the mockup's design: a dusk sky with glass panels (Simple), Lauren's day or night photo by the member's own sun (Dreamy), or doorways with a photo per page (Immersive, not on phones). The choice and the home dashboard's widget order are saved on the profile, so they follow the member.

@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   checkAdditions,
   conditionSources,
+  countAdditions,
   readAddedAnswers,
   readAdditions,
   valuesOf,
@@ -51,6 +52,22 @@ describe("reading additions", () => {
     expect(Object.keys(read.slots)).toEqual(["harvest"]);
     expect(read.slots.harvest!.questions.map((q) => q.id)).toEqual(["aaaaaa1"]);
     expect(readAdditions("harvest", "not json")).toEqual({ hidden: [], slots: {} });
+  });
+
+  test("keeps deleted Incident Report questions, but never What happened? or a choice", () => {
+    const read = readAdditions("incident", { hidden: ["contactBy", "description", "contactBy.phone", "leadUp"], slots: {} });
+    expect(read.hidden).toEqual(["contactBy", "leadUp"]);
+    expect(countAdditions("incident", read)).toMatchObject({ hidden: 0, deleted: 2 });
+    expect(countAdditions("harvest", readAdditions("harvest", { hidden: ["takeaway"] }))).toMatchObject({ hidden: 1, deleted: 0 });
+  });
+
+  test("a section can't depend on a deleted question, and a deleted question decides nothing", () => {
+    const section = { id: "ssssss1", heading: "Phone follow-up", intro: "", showIf: { field: "contactBy", values: ["phone"] }, questions: [] };
+    const additions = { hidden: ["contactBy"], slots: { followUp: { questions: [], sections: [section] } } };
+    const wording = wordingFor("incident", null);
+    expect(conditionSources("incident", additions, wording, "followUp", 0).map((s) => s.field)).not.toContain("contactBy");
+    expect(checkAdditions("incident", additions, wording)).toMatchObject({ ok: false, errors: { "ssssss1.showIf": expect.any(String) } });
+    expect(visibility("incident", additions, posted({ contactBy: "phone" })).has("ssssss1")).toBe(false);
   });
 });
 

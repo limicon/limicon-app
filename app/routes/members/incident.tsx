@@ -46,9 +46,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   const userId = services.viewer!.userId;
   const { zone } = await getViewerZone(db, userId, request.headers.get("Cookie"));
   const form = await request.formData();
-  const parsed = parseIncident(form, zone);
+  const { additions } = await getShownForm(db, "incident");
+  // Questions admins hid or deleted aren't asked.
+  const parsed = parseIncident(form, zone, new Date(), additions.hidden);
   const tagged = parsed.ok ? withTags(parsed.value, await readIncidentTags(db, parsed.value, form)) : parsed;
-  const added = readAddedAnswers("incident", (await getShownForm(db, "incident")).additions, form);
+  const added = readAddedAnswers("incident", additions, form);
   if (!tagged.ok || Object.keys(added.errors).length) return { errors: { ...(tagged.ok ? {} : tagged.errors), ...added.errors } };
   await submitIncident(db, userId, { ...tagged.value, added: added.answers });
   throw redirect("/members/incident?sent=1");

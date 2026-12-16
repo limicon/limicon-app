@@ -15,7 +15,7 @@ Members tell the Organizing Team when someone was hurt or felt unsafe, property 
 - The date can't be in the future where the reporter is. The time is optional and kept with their time zone.
 - Text over its limit is refused, not cut. Members can't save a draft, attach files, or see, edit or delete a report they sent. The form asks for screenshots to be emailed to team@limicon.org, and says who can see them there and that admins can't see private chats ([`feature-community.md`](feature-community.md#chats)). The confirmation gives that address again, for screenshots and changes. Emailed screenshots stay in the inbox, apart from the report.
 
-`app/lib/incidents.ts` holds the questions, choices and checks, for both the form and the console. Admins reword the form's questions, hints, choices and introduction in the console's Forms pages (`app/lib/form-wording.ts`), hide its optional questions, and add their own questions and sections (`app/lib/form-builder.ts`); the admin Incident reports page keeps the original wording of built-in questions and lists answers to added ones after them. When a choice is dropped, older reports show its key.
+`app/lib/incidents.ts` holds the questions, choices and checks, for both the form and the console. Admins reword the form's questions, hints, choices and introduction in the console's Forms pages (`app/lib/form-wording.ts`), delete any of its questions but "What happened?" ([`feature-admin-console.md`](feature-admin-console.md#the-members-forms)), and add their own questions and sections (`app/lib/form-builder.ts`); a report sent after a question was deleted has no answer to it, and earlier reports keep theirs; the admin Incident reports page keeps the original wording of built-in questions and lists answers to added ones after them. When a choice is dropped, older reports show its key.
 
 ## Addressing reports
 
@@ -25,7 +25,7 @@ Admins read reports at `/admin/incidents` (**Incident reports**), whose menu ite
 
 ## Who can see a report
 
-Every admin sees every report unless the reporter ticks **Hide this report from the people I've tagged**, at the end of People involved. A private report is then hidden from everyone tagged in it: those admins don't get the bell notification, and don't see it at `/admin/incidents`, in its count, or in the Archive. They can't mark it addressed. Every other admin sees it as usual, with a **Private** badge naming who it's hidden from. The box needs at least one tag, so a reporter can't think a report is hidden when it isn't. The form's "Who sees this" note says so.
+Every admin sees every report unless the reporter ticks **Hide this report from the people I've tagged**, at the end of People involved. A private report is then hidden from everyone tagged in it: those admins don't get the bell notification, and don't see it at `/admin/incidents`, in its count, or in the Archive. They can't mark it addressed. Every other admin sees it as usual, with a **Private** badge naming who it's hidden from. The box needs at least one tag, so a reporter can't think a report is hidden when it isn't. The form's "Who sees this" note says so, unless admins deleted the box, when every admin sees every report.
 
 A report can't become private after it's sent, and nothing stops a reporter from tagging every admin.
 

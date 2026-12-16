@@ -2,7 +2,7 @@
  * What admins add to the members' forms in the console's Forms pages, beyond rewording
  * (docs/feature-admin-console.md → Forms): their own questions at the end of a built-in section,
  * their own sections after one, shown always or only when an earlier answer is chosen, as in
- * Google Forms, and which optional built-in questions to hide. Built-in questions stay where the
+ * Google Forms, and which optional built-in questions to hide or Incident Report questions to delete. Built-in questions stay where the
  * app needs them, because the app acts on their answers. Shared by server and page code.
  *
  * Answers to added questions post as `added.<question id>` and are stored on the response as
@@ -12,7 +12,7 @@
  * questions: it is `CUSTOM`, with one slot, `main`, holding all its questions and sections.
  */
 import { EXPERIENCE_OPTIONS, TENSION_OPTIONS } from "~/lib/feedback";
-import { FORMS, type FormId, type Wording } from "~/lib/form-wording";
+import { FORMS, isDeletable, type FormId, type Wording } from "~/lib/form-wording";
 import {
   AFFECTED_OPTIONS,
   CONTACT_OPTIONS,
@@ -73,7 +73,10 @@ export type AddedSection = {
 export type SlotAdditions = { questions: AddedQuestion[]; sections: AddedSection[] };
 
 export type FormAdditions = {
-  /** Keys of hidden built-in questions (app/lib/form-wording.ts → `optional`). */
+  /**
+   * Keys of the built-in questions members don't see: optional ones admins hid
+   * (app/lib/form-wording.ts → `optional`), and ones they deleted (→ `deletable`).
+   */
   hidden: string[];
   slots: Record<string, SlotAdditions>;
 };
@@ -189,13 +192,14 @@ function builtinChoices(id: BuilderId, slot: string) {
   return id === CUSTOM ? [] : BUILTIN_CHOICES[id].filter((c) => c.slot === slot);
 }
 
-/** The built-in question whose text has this key hides when admins hid it. */
+/** The built-in question whose text has this key goes when admins hide or delete it. */
 const builtinHideKeys: Record<FormId, Record<string, string>> = {
   "host-session": { experience: "experience.label" },
   "host-feedback": {},
   harvest: {},
   "session-content": { recordingKinds: "recording" },
-  incident: { askedToStop: "askedToStop" },
+  // Each of its questions with choices may be deleted, and is keyed by its own field.
+  incident: Object.fromEntries(BUILTIN_CHOICES.incident.map((choice) => [choice.field, choice.field])),
 };
 const builtinHideKey = (id: BuilderId, field: string) => (id === CUSTOM ? undefined : builtinHideKeys[id][field]);
 
@@ -365,8 +369,12 @@ export function readAdditions(id: BuilderId, raw: unknown): FormAdditions {
     });
     if (questions.length || sections.length) slots[slot] = { questions, sections };
   }
-  const hideable = new Set(id === CUSTOM ? [] : FORMS[id].sections.flatMap((section) => section.items.filter((item) => item.hideable).map((item) => item.key)));
-  const hidden = [...new Set(list(form.hidden).filter((key): key is string => typeof key === "string" && hideable.has(key)))];
+  const removable = new Set(
+    id === CUSTOM
+      ? []
+      : [...FORMS[id].sections.flatMap((section) => section.items.filter((item) => item.hideable).map((item) => item.key)), ...Object.keys(FORMS[id].deletable ?? {})],
+  );
+  const hidden = [...new Set(list(form.hidden).filter((key): key is string => typeof key === "string" && removable.has(key)))];
   return { hidden, slots };
 }
 
@@ -377,14 +385,15 @@ export function hasRequired(additions: FormAdditions) {
   );
 }
 
-/** How many questions admins added and hid, for the Forms page. */
-export function countAdditions(additions: FormAdditions) {
+/** How many questions admins added, and hid or deleted, for the Forms page. */
+export function countAdditions(id: BuilderId, additions: FormAdditions) {
   const added = Object.values(additions.slots).reduce(
     (sum, slot) => sum + slot.questions.length + slot.sections.reduce((n, section) => n + section.questions.length, 0),
     0,
   );
   const sections = Object.values(additions.slots).reduce((sum, slot) => sum + slot.sections.length, 0);
-  return { added, sections, hidden: additions.hidden.length };
+  const deleted = id === CUSTOM ? 0 : additions.hidden.filter((key) => isDeletable(id, key)).length;
+  return { added, sections, hidden: additions.hidden.length - deleted, deleted };
 }
 
 // --- Reading a member's answers -----------------------------------------------------------------

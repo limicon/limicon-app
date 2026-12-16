@@ -60,6 +60,31 @@ const VIEWER = crypto.randomUUID();
 const find = async (tx: Db, id: string) => (await listIncidents(tx, VIEWER)).find((incident) => incident.id === id);
 
 describe("incident reports", () => {
+  test("a report sent after admins deleted questions keeps only what was asked", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const alan = await account(tx, "Alan");
+      const without: IncidentAnswers = {
+        ...answers,
+        contactBy: null,
+        phone: null,
+        occurredOn: null,
+        occurredTime: null,
+        place: null,
+        placeOther: null,
+        types: [],
+        typesOther: null,
+        affected: null,
+        affectedRoles: [],
+        othersRoles: [],
+        resolutionAttempted: null,
+        resolved: null,
+        preferences: [],
+      };
+      const id = await submitIncident(tx, alan.id, without);
+      expect(await find(tx, id)).toMatchObject(without);
+    });
+  });
+
   test("a report keeps every answer and notifies only other active admins, without its answers", async () => {
     await inRolledBackTransaction(async (tx) => {
       const alan = await account(tx, "Alan");

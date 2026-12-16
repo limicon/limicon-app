@@ -4,6 +4,7 @@ import { card, inputClass } from "~/components/admin-ui";
 import {
   addedField,
   ADDED_LIMITS,
+  CUSTOM,
   NO_ADDITIONS,
   valuesOf,
   visibility,
@@ -13,6 +14,7 @@ import {
   type BuilderId,
   type FormAdditions,
 } from "~/lib/form-builder";
+import { goneItems } from "~/lib/form-wording";
 
 /**
  * The questions and sections admins added to a members' form (app/lib/form-builder.ts), placed by
@@ -54,11 +56,14 @@ export function AddedFormProvider({
   return <AddedContext.Provider value={value}>{children}</AddedContext.Provider>;
 }
 
-/** Whether admins hid the built-in question whose text has this key. */
+/**
+ * Whether members see the built-in text with this key: not when admins hid or deleted its question,
+ * or every question it goes with (app/lib/form-wording.ts → `goneItems`).
+ */
 export function useShown() {
-  const { additions } = useContext(AddedContext);
-  const hidden = new Set(additions.hidden);
-  return (key: string) => !hidden.has(key);
+  const { formId, additions } = useContext(AddedContext);
+  const gone = formId === CUSTOM ? new Set(additions.hidden) : goneItems(formId, additions.hidden);
+  return (key: string) => !gone.has(key);
 }
 
 /** The questions added at the end of a built-in section. */
