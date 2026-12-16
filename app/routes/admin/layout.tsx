@@ -41,7 +41,7 @@ const groups: MenuItem[][] = [
   ],
   [
     { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
-    { to: "/admin/mailing-list", label: "Contacts", needs: ["admin", "email"] },
+    { to: "/admin/mailing-list", label: "Mailing list", needs: ["admin", "email"] },
     { to: "/admin/team", label: "Team", needs: ["admin"] },
   ],
   [

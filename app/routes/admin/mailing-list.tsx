@@ -12,7 +12,7 @@ import type { Route } from "./+types/mailing-list";
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin", "email")];
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Contacts · Admin · Limicon" }];
+  return [{ title: "Mailing list · Admin · Limicon" }];
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -60,7 +60,7 @@ export default function MailingListPage({ loaderData, actionData }: Route.Compon
 
   return (
     <>
-      <PageHeading title="Contacts">
+      <PageHeading title="Mailing list">
         <p>
           The mailing list: people who joined from the home page's box between Limicons, and anyone you add here. Ticket holders aren't listed: they get the team's email anyway. Newsletters go to ticket
           holders only, not to this list. {total === 1 ? "1 address" : `${total} addresses`} in all.

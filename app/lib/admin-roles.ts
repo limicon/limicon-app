@@ -9,7 +9,7 @@ export const PRIVILEGES = [
   { key: "orders", label: "See orders and money", help: "Orders, revenue, recent buyers and incomplete purchases, and downloading orders." },
   { key: "settings", label: "Edit settings", help: "The event's details, the registration form and the members' forms, comp tickets, ticket tiers, switches and member links." },
   { key: "inbox", label: "View and reply to team@limicon.org emails", help: "The Inbox: reading, replying to, forwarding and assigning the team's email, and its settings." },
-  { key: "email", label: "Send emails from team@limicon.org", help: "The Contacts page (the mailing list), and emails to members and lists once sending is built in the app." },
+  { key: "email", label: "Send emails from team@limicon.org", help: "The Mailing list page, and emails to members and lists once sending is built in the app." },
   { key: "website", label: "Edit website", help: "Website pages on the site and in the console, the FAQ and the policies, and uploading images and files." },
   { key: "updates", label: "Post updates to the website", help: "Posts on the Members area's Updates page, such as the newsletter: adding and editing their own posts and templates but not deleting any, and seeing when members edit comments." },
 ] as const;
