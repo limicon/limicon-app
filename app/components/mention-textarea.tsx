@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Avatar } from "~/components/profile-ui";
+import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
 import { EVERYONE, mentionQuery, mentionsIn, type Mention } from "~/lib/mentions";
 
 export type Suggestion = Mention & { avatarKey: string | null };
@@ -28,6 +29,7 @@ export function MentionTextarea({
   labelClassName = "sr-only",
   describedBy,
   invalid,
+  people,
 }: {
   name: string;
   id: string;
@@ -50,13 +52,15 @@ export function MentionTextarea({
   labelClassName?: string;
   describedBy?: string;
   invalid?: boolean;
+  /** Suggests only these people, such as those with roles in the console, in place of all members. */
+  people?: readonly Mention[];
 }) {
   const [value, setValue] = useState(defaultValue);
   const [mentions, setMentions] = useState<Mention[]>(initialMentions);
   const [typing, setTyping] = useState<{ query: string; start: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
-  const { suggestions, active, setActive } = useMentionSuggestions(typing?.query ?? "", canMentionEveryone);
+  const { suggestions, active, setActive } = useMentionSuggestions(typing?.query ?? "", canMentionEveryone, people);
   const open = typing !== null && suggestions.length > 0;
 
   useEffect(() => {
@@ -143,13 +147,21 @@ export function MentionTextarea({
   );
 }
 
-/** Members whose names match `query`, and "@everyone" for those who may use it. Empty for an empty query. */
-export function useMentionSuggestions(query: string, canMentionEveryone: boolean) {
+/**
+ * Members whose names match `query`, and "@everyone" for those who may use it. Empty for an empty
+ * query. Given `people`, matches among them alone, with no request to the server.
+ */
+export function useMentionSuggestions(query: string, canMentionEveryone: boolean, people?: readonly Mention[]) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [active, setActive] = useState(0);
   useEffect(() => {
     if (!query) {
       setSuggestions([]);
+      return;
+    }
+    if (people) {
+      setSuggestions(matchAdmins(people, query).slice(0, MAX_SUGGESTIONS).map((p) => ({ ...p, avatarKey: null })));
+      setActive(0);
       return;
     }
     const everyone: Suggestion[] =
@@ -171,7 +183,7 @@ export function useMentionSuggestions(query: string, canMentionEveryone: boolean
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, canMentionEveryone]);
+  }, [query, canMentionEveryone, people]);
   return { suggestions, active, setActive };
 }
 

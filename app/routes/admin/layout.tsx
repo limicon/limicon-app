@@ -8,6 +8,8 @@ import type { Privilege } from "~/lib/admin-roles";
 import { countOpenIncidents } from "~/lib/incidents.server";
 import { countUnread } from "~/lib/inbox.server";
 import { countOpenReports } from "~/lib/reports.server";
+import { taskAccess } from "~/lib/tasks";
+import { countMyOpenTasks } from "~/lib/tasks.server";
 import { requireAdmin } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
@@ -17,26 +19,29 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
   const db = services.db();
-  const [openReports, openIncidents, unread] = await Promise.all([
+  const viewer = services.viewer!.userId;
+  const [openReports, openIncidents, unread, tasks] = await Promise.all([
     privileges.has("admin") ? countOpenReports(db) : 0,
-    privileges.has("admin") ? countOpenIncidents(db, services.viewer!.userId) : 0,
-    privileges.has("admin") || privileges.has("inbox") ? countUnread(db, services.viewer!.userId) : 0,
+    privileges.has("admin") ? countOpenIncidents(db, viewer) : 0,
+    privileges.has("admin") || privileges.has("inbox") ? countUnread(db, viewer) : 0,
+    countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
   ]);
   // How many each menu item has to address, shown as a bare number so the item stays on one line.
-  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/inbox": unread };
+  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/inbox": unread, "/admin/tasks": tasks };
   return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
 type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[] };
 
 /**
- * The console's pages in groups, a short line between them: the Overview and Inbox, then people, then what
+ * The console's pages in groups, a short line between them: the Overview, Tasks and Inbox, then people, then what
  * the event and site are made of, then the console's own settings and the past. Each page lists the
  * privileges that open it, any one of them (none for the Overview).
  */
 const groups: MenuItem[][] = [
   [
     { to: "/admin", label: "Overview", end: true },
+    { to: "/admin/tasks", label: "Tasks" },
     { to: "/admin/inbox", label: "Inbox", needs: ["admin", "inbox"] },
   ],
   [
@@ -103,7 +108,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     {(loaderData.toAddress[section.to] ?? 0) > 0 && (
                       <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
                         {loaderData.toAddress[section.to]}
-                        <span className="sr-only"> {section.to === "/admin/inbox" ? "unread" : "to address"}</span>
+                        <span className="sr-only"> {section.to === "/admin/inbox" ? "unread" : section.to === "/admin/tasks" ? "open" : "to address"}</span>
                       </span>
                     )}
                   </NavLink>

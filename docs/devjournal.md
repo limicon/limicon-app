@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | Tasks: a to-do list for everyone with a role
+
+Admin → Tasks lists each person's tasks (Open, In progress, Completed; Admins can view all), with New task, responsible people chosen by name, due dates, and comments that tag people. Completing asks for last comments first. Flagging an email in the inbox makes it a task (`admin_tasks.thread_id`).
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | Required field on built-in questions; Tag admins hides a report
 
 Admins tick Required field on optional built-in questions of every form, and on Incident Report questions either way (`additions.required`, `form-required.ts`), checked only to submit or publish. The Incident Report's new Tag admins question suggests current admins and hides the report from every one tagged.

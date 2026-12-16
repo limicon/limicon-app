@@ -94,6 +94,9 @@ export default [
   ...prefix("admin", [
     layout("routes/admin/layout.tsx", [
       index("routes/admin/overview.tsx"),
+      route("tasks", "routes/admin/tasks.tsx"),
+      route("tasks/new", "routes/admin/tasks-new.tsx"),
+      route("tasks/:taskId", "routes/admin/tasks-task.tsx"),
       route("settings", "routes/admin/settings.tsx"),
       route("users", "routes/admin/users.tsx"),
       route("users/:userId", "routes/admin/user.tsx"),

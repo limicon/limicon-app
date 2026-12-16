@@ -17,6 +17,9 @@ export function AdminTagField({
   describedBy,
   invalid,
   disabled,
+  placeholder = "Start typing an admin's name",
+  noMatch = "No admin by that name.",
+  chosenLabel = "Admins tagged",
 }: {
   id: string;
   name: string;
@@ -25,6 +28,9 @@ export function AdminTagField({
   describedBy?: string;
   invalid?: boolean;
   disabled?: boolean;
+  placeholder?: string;
+  noMatch?: string;
+  chosenLabel?: string;
 }) {
   const [chosen, setChosen] = useState<string[]>(() => initial.filter((tagged) => admins.some((a) => a.id === tagged)));
   const [typed, setTyped] = useState("");
@@ -43,7 +49,7 @@ export function AdminTagField({
   return (
     <div className="grid gap-2">
       {chosen.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Admins tagged">
+        <ul className="flex flex-wrap gap-2" aria-label={chosenLabel}>
           {chosen.map((tagged) => {
             const admin = admins.find((a) => a.id === tagged)!;
             return (
@@ -71,7 +77,7 @@ export function AdminTagField({
           role="combobox"
           autoComplete="off"
           disabled={disabled}
-          placeholder="Start typing an admin's name"
+          placeholder={placeholder}
           value={typed}
           aria-expanded={showList}
           aria-controls={listId}
@@ -130,7 +136,7 @@ export function AdminTagField({
           </ul>
         )}
         {open && typed.trim() && matches.length === 0 && (
-          <p className="mt-1 text-sm opacity-80" aria-live="polite">No admin by that name.</p>
+          <p className="mt-1 text-sm opacity-80" aria-live="polite">{noMatch}</p>
         )}
       </div>
     </div>

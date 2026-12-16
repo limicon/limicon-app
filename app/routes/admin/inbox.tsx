@@ -19,6 +19,8 @@ import {
   setStar,
   type ThreadRow,
 } from "~/lib/inbox.server";
+import { taskAccess } from "~/lib/tasks";
+import { flagEmail, listEmailFlags, unflagEmail, type EmailFlag } from "~/lib/tasks.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/inbox";
 
@@ -46,7 +48,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       all,
       search,
       myTopics: myTopics.map(topicLabel),
-      threads: [] as (ThreadRow & { when: string; preview: string })[],
+      threads: [] as (ThreadRow & { when: string; preview: string; flag: EmailFlag | null })[],
       drafts: drafts.map((d) => ({
         id: d.id,
         href: d.threadId ? `/admin/inbox/${d.threadId}#reply` : `/admin/inbox/compose?draft=${d.id}`,
@@ -58,13 +60,14 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     };
   }
   const threads = await listThreads(db, { viewer, folder, all, search });
+  const flags = await listEmailFlags(db, threads.map((t) => t.id));
   return {
     viewer,
     folder,
     all,
     search,
     myTopics: myTopics.map(topicLabel),
-    threads: threads.map((t) => ({ ...t, when: when(folder === "deleted" ? t.deletedAt! : t.lastMessageAt), preview: snippet(t.snippet) })),
+    threads: threads.map((t) => ({ ...t, when: when(folder === "deleted" ? t.deletedAt! : t.lastMessageAt), preview: snippet(t.snippet), flag: flags[t.id] ?? null })),
     drafts: [],
   };
 }
@@ -79,6 +82,11 @@ export async function action({ context, request }: Route.ActionArgs) {
   switch (form.get("intent")) {
     case "star":
       await setStar(db, threadId, viewer, form.get("on") === "1");
+      break;
+    // A flag means there's a to-do: it makes the email a task on the flagger's Tasks list.
+    case "flag":
+      if (form.get("on") === "1") await flagEmail(db, threadId, viewer);
+      else await unflagEmail(db, threadId, { id: viewer, ...taskAccess(await services.privileges()) });
       break;
     case "replied":
       await setReplied(db, threadId, viewer, form.get("on") === "1");
@@ -218,6 +226,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
                 <tr>
                   <th scope="col" className="w-[4.5rem] py-2 pl-3">Replied</th>
                   <th scope="col" className="w-8 py-2"><span className="sr-only">Star</span></th>
+                  <th scope="col" className="w-8 py-2"><span className="sr-only">Flag</span></th>
                   <th scope="col" className="w-36 py-2 pr-4 xl:w-44">{folder === "sent" ? "To" : "Sender"}</th>
                   <th scope="col" className="py-2 pr-4">Subject</th>
                   <th scope="col" className="w-36 py-2 pr-4">Status</th>
@@ -256,6 +265,11 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
               {menu.thread.assignedTo === viewer && threadStatus(menu.thread) === "unread" && <MenuItem onClick={() => menuAction("read")}>Mark as read</MenuItem>}
               {threadStatus(menu.thread) !== "unread" && <MenuItem onClick={() => menuAction("unread")}>Mark as unread</MenuItem>}
               <MenuItem onClick={() => menuAction("star", { on: menu.thread.starred ? "0" : "1" })}>{menu.thread.starred ? "Remove star" : "Add star"}</MenuItem>
+              {menu.thread.flag?.open ? (
+                <MenuItem onClick={() => window.confirm(unflagMessage) && menuAction("flag", { on: "0" })}>Remove flag</MenuItem>
+              ) : (
+                <MenuItem onClick={() => menuAction("flag", { on: "1" })}>Flag as a to-do</MenuItem>
+              )}
               <MenuItem onClick={() => menuAction("delete")}>Delete</MenuItem>
             </>
           )}
@@ -265,6 +279,8 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
     </>
   );
 }
+
+const unflagMessage = "Remove the flag? Its task, and any comments on it, will be erased.";
 
 function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
@@ -281,7 +297,7 @@ function ThreadRowView({
   folder,
   onMenu,
 }: {
-  thread: ThreadRow & { when: string; preview: string };
+  thread: ThreadRow & { when: string; preview: string; flag: EmailFlag | null };
   folder: string;
   onMenu: (x: number, y: number) => void;
 }) {
@@ -294,6 +310,7 @@ function ThreadRowView({
   // Ticking Replied on an email nobody owns makes it the ticker's.
   const assignedTo = thread.assignedTo ?? (pendingIntent === "replied" && repliedAt ? "me" : null);
   const starred = pendingIntent === "star" ? pending!.get("on") === "1" : thread.starred;
+  const flagged = pendingIntent === "flag" ? pending!.get("on") === "1" : (thread.flag?.open ?? false);
   const status = threadStatus({ assignedTo, readAt, repliedAt });
   const bold = status === "unread" ? "font-bold" : "font-normal";
   const href = `/admin/inbox/${thread.id}`;
@@ -328,6 +345,22 @@ function ThreadRowView({
           className={`relative z-10 text-lg leading-none ${starred ? "text-[#F4B400]" : "opacity-40 hover:opacity-80"}`}
         >
           {starred ? "★" : "☆"}
+        </button>
+      </td>
+      <td className="py-2 align-middle">
+        <button
+          type="button"
+          aria-pressed={flagged}
+          aria-label={flagged ? `Remove flag from ${thread.subject}` : `Flag ${thread.subject} as a to-do`}
+          title={flagged ? "On the Tasks list. Click to remove the flag." : "Flag as a to-do: adds it to your Tasks"}
+          disabled={folder === "deleted"}
+          onClick={() => {
+            if (flagged && !window.confirm(unflagMessage)) return;
+            void fetcher.submit({ intent: "flag", threadId: thread.id, on: flagged ? "0" : "1" }, { method: "post" });
+          }}
+          className={`relative z-10 text-lg leading-none ${flagged ? "text-[#D93025]" : "opacity-40 hover:opacity-80"}`}
+        >
+          {flagged ? "⚑" : "⚐"}
         </button>
       </td>
       <td className={`truncate py-2 pr-4 ${bold}`}>

@@ -1,0 +1,83 @@
+/**
+ * The console's Tasks list (docs/feature-admin-console.md → Tasks): checking what people type, and
+ * how a due date reads. Shared by the pages, the server and their tests.
+ */
+
+export const TASK_TITLE_MAX = 200;
+export const TASK_COMMENT_MAX = 4000;
+
+type FormLike = { get(name: string): unknown; getAll(name: string): unknown[] };
+
+const text = (form: FormLike, name: string) => {
+  const value = form.get(name);
+  return typeof value === "string" ? value.trim() : "";
+};
+
+/** The ids posted under `name` that are among `allowed`, each once. */
+export function chosenPeople(form: FormLike, name: string, allowed: ReadonlySet<string>): string[] {
+  const ids = form.getAll(name).filter((v): v is string => typeof v === "string" && allowed.has(v));
+  return [...new Set(ids)];
+}
+
+/** A YYYY-MM-DD date that exists, or null for an empty box; "bad" for anything else. */
+export function parseDueDate(value: string): string | null | "bad" {
+  if (!value) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return "bad";
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return "bad";
+  return value;
+}
+
+export type TaskInput = { title: string; people: string[]; dueOn: string | null };
+export type TaskErrors = { title?: string; dueOn?: string };
+
+/**
+ * A new or changed task from its form: a name, the people responsible (`person`, only those in
+ * `allowed`) and an optional due date. Nobody chosen makes it the viewer's own task.
+ */
+export function checkTaskForm(form: FormLike, allowed: ReadonlySet<string>, viewer: string):
+  | { ok: true; task: TaskInput }
+  | { ok: false; errors: TaskErrors } {
+  const title = text(form, "title");
+  const due = parseDueDate(text(form, "dueOn"));
+  const errors: TaskErrors = {};
+  if (!title) errors.title = "Give the task a name.";
+  else if ([...title].length > TASK_TITLE_MAX) errors.title = `Keep the name to ${TASK_TITLE_MAX} characters.`;
+  if (due === "bad") errors.dueOn = "Choose a date from the calendar, or leave it empty.";
+  if (errors.title || errors.dueOn) return { ok: false, errors };
+  const people = chosenPeople(form, "person", allowed);
+  return { ok: true, task: { title, people: people.length ? people : [viewer], dueOn: due as string | null } };
+}
+
+/** A comment's words, or an error. Empty is allowed only when `optional`, as on completing. */
+export function checkComment(body: string, optional = false): { ok: true; body: string } | { ok: false; error: string } {
+  const trimmed = body.trim();
+  if (!trimmed && !optional) return { ok: false, error: "Write a comment first." };
+  if ([...trimmed].length > TASK_COMMENT_MAX) return { ok: false, error: `Keep comments to ${TASK_COMMENT_MAX} characters.` };
+  return { ok: true, body: trimmed };
+}
+
+/** How a due date stands against `today` (both YYYY-MM-DD): past, today, or still to come. */
+export function dueState(dueOn: string | null, today: string): "overdue" | "today" | "later" | null {
+  if (!dueOn) return null;
+  if (dueOn < today) return "overdue";
+  return dueOn === today ? "today" : "later";
+}
+
+/** Today's date where the viewer is, as YYYY-MM-DD. */
+export function todayIn(zone: string, now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** A YYYY-MM-DD date as "Dec 16, 2026", the same everywhere. */
+export function formatDay(day: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** What someone's roles let them do with tasks, from their privileges. */
+export function taskAccess(privileges: ReadonlySet<string>): { isAdmin: boolean; canInbox: boolean } {
+  const isAdmin = privileges.has("admin");
+  return { isAdmin, canInbox: isAdmin || privileges.has("inbox") };
+}
