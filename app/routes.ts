@@ -47,6 +47,7 @@ export default [
       route("chats/groups/:chatId", "routes/members/chat-group.tsx"),
       route("chats/:profileId", "routes/members/chat.tsx"),
       route("people", "routes/members/people.tsx"),
+      route("people/matches", "routes/members/people-matches.ts"),
       route("people/:profileId", "routes/members/profile.tsx"),
       route("profile", "routes/members/profile-edit.tsx"),
       route("music/:key?", "routes/members/profile-music.ts"),

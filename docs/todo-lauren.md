@@ -25,6 +25,11 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 - [ ] **Save Supabase's secret key as a Worker secret** for one-click sign-in, once the domain is connected. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
 - [ ] **Have the team update the Privacy Policy** before members join Liminal Calendar: one account works on Limicon and Liminal Calendar, and the Liminal Calendar Manager sees members' names, emails, join dates and roles.
 
+## Members
+
+- [ ] **Make a Cloudflare API token for My matches,** with only **Workers AI: Read** on Limicon's account, and save it as the `WORKERS_AI_TOKEN` Worker secret. Until then View my matches says matching isn't working. Details: [`feature-profiles.md`](feature-profiles.md#my-matches).
+- [ ] **Have the team's Privacy Policy say what AI matching sends where:** profiles of members who allow it go to Anthropic (Claude) and Cloudflare (Workers AI), and Settings turns it off. Details: [`feature-profiles.md`](feature-profiles.md#ai-matching).
+
 ## Community
 
 - [ ] **Decide with the team who handles a Community report about an admin.** For now every admin sees every report, so that admin can see who reported them and mark the report addressed. Details: [`feature-community.md`](feature-community.md#reports).

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { createAccount, giveTicket, newEmail, setName, signIn, withDb } from "./support";
 
-test("All members has one search bar for finding people, with no keyword list", async ({ page, request }) => {
+test("All members has one Filter bar for finding people, with no keyword list", async ({ page, request }) => {
   const ada = newEmail();
   const grace = newEmail();
   await createAccount(grace);
@@ -19,13 +19,47 @@ test("All members has one search bar for finding people, with no keyword list", 
 
   await page.goto("/members/people");
   await expect(page.getByRole("heading", { name: "Skills and interests members share" })).toHaveCount(0);
-  await expect(page.getByRole("search")).toContainText("best match first");
-  await page.getByLabel("Find people").fill(surname);
-  await page.getByRole("button", { name: "Find matches" }).click();
+  await expect(page.getByRole("search")).toContainText("fit best first");
+  await expect(page.getByLabel("Filter:")).toHaveAttribute("placeholder", "AI-assisted search for better connections");
+  await page.getByLabel("Filter:").fill(surname);
+  await page.getByRole("button", { name: "Filter" }).click();
 
   // The e2e Worker has no Claude API key, so the search falls back to matching words.
   await expect(page.getByText("AI matching isn’t switched on yet")).toBeVisible();
   await expect(page.getByRole("link", { name: `Grace ${surname}` })).toBeVisible();
+
+  // Disable AI finds whole words only.
+  await page.getByLabel("Disable AI").check();
+  await page.getByLabel("Filter:").fill("regenerative");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByText("found without AI")).toBeVisible();
+  await expect(page.getByRole("link", { name: `Grace ${surname}` })).toBeVisible();
+  await expect(page.getByLabel("Filter:")).toHaveAttribute("placeholder", "Search by exact words");
+  await page.getByLabel("Filter:").fill(surname.slice(0, -2));
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByText("No members have those words on their profiles.")).toBeVisible();
+
+  // Matching isn't set up on the e2e Worker either.
+  await page.getByText("View my matches").click();
+  await expect(page.getByText("There isn’t enough on your profile to match yet.")).toBeVisible();
+});
+
+test("members can keep AI off their profile in Settings", async ({ page, request }) => {
+  const ada = newEmail();
+  await signIn(page, request, ada);
+  await giveTicket(ada);
+  await page.goto("/members/settings");
+  const box = page.getByLabel("Include me in AI matching and AI search");
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+
+  await page.goto("/members/people");
+  // Members who keep AI off start with no AI in the Filter, and have no matches.
+  await expect(page.getByLabel("Disable AI")).toBeChecked();
+  await page.getByText("View my matches").click();
+  await expect(page.getByText("You’ve turned AI matching off")).toBeVisible();
 });
 
 test("an edited comment keeps its earlier versions, each with its date", async ({ page, request }) => {

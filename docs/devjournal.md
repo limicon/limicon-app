@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-15 | Lauren (with Opus 5.5) | Members choose whether AI reads their profile; My matches
+
+Settings' "Include me in AI matching and AI search" (`profiles.ai_matching`, on by default) keeps a member out of everything that sends profiles to AI; any new AI feature must check it. All members' Filter has an exact-words, no-AI box, and View my matches ranks pgvector similarity of Workers AI embeddings (`WORKERS_AI_TOKEN`).
+
 ## 2026-12-15 | Lauren (with Opus 5.5) | The website editor edits pages in place
 
 The editor draws the page with the visitors' own code (`SiteSections` `editing`, `DockScene` `editing`), words change where they sit (`edit-in-place.tsx`), and its controls float over the page, so nothing moves. Existing pages are edited only on the page. The theme adds text styles and button styles.

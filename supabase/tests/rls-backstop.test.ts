@@ -159,6 +159,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.session_attendance (session_id, profile_id) values (${session!.id}, ${user!.id})`;
       await tx`insert into public.session_series (id, repeat) values (gen_random_uuid(), 'weekly')`;
       await tx`insert into public.contacts (email, source) values ('rls-list@example.org', 'signup')`;
+      await tx`insert into public.profile_matching (profile_id, source_hash, embedding) values (${user!.id}, 'hash', array_fill(0.1, array[1024])::extensions.vector)`;
       await tx`insert into public.liminal_handoffs (code_hash, state_hash, profile_id, expires_at) values ('code', 'state', ${user!.id}, now())`;
       await tx`insert into public.feedback_drafts (kind, session_id, profile_id, answers) values ('harvest', ${session!.id}, ${user!.id}, '{}')`;
       await tx`insert into public.calendar_events (session_id, calendar, profile_id, email, content_hash) values (${session!.id}, 'invites', ${user!.id}, 'rls-test@example.org', 'hash')`;

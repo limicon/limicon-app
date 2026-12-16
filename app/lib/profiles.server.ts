@@ -1,5 +1,8 @@
+import type { Fragment } from "postgres";
+
 import type { Db } from "~/lib/db.server";
 import type { EmailChoice } from "~/lib/email-choices";
+import { wholeWordPatterns } from "~/lib/member-search";
 import { IMAGE_KEY } from "~/lib/media";
 import { backgroundColumns, backgroundFromColumns, type ProfileBackground } from "~/lib/profile-background";
 import type { ProfileEdit, ProfileLink, ProfileProject } from "~/lib/profile-form";
@@ -176,6 +179,8 @@ export type MemberSettings = {
   showActivity: boolean;
   allowMessages: boolean;
   showInDirectory: boolean;
+  /** Whether AI may read their profile, for AI search and matching (docs/feature-profiles.md → AI matching). */
+  aiMatching: boolean;
   /** Whether they want notifications by email at all. */
   emailNotifications: boolean;
   /** Which ones (app/lib/email-choices.ts). */
@@ -186,7 +191,7 @@ export type MemberSettings = {
 export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSettings | null> {
   const [row] = await sql<MemberSettings[]>`
     select show_email as "showEmail", show_rsvps as "showRsvps", show_activity as "showActivity", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
-           email_notifications as "emailNotifications", email_notify as "emailNotify"
+           ai_matching as "aiMatching", email_notifications as "emailNotifications", email_notify as "emailNotify"
     from public.profiles where id = ${userId}
   `;
   return row ?? null;
@@ -196,9 +201,11 @@ export async function saveOwnSettings(sql: Db, userId: string, settings: MemberS
   await sql`
     update public.profiles
     set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, show_activity = ${settings.showActivity}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
-        email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
+        ai_matching = ${settings.aiMatching}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
     where id = ${userId}
   `;
+  // Turning AI matching off deletes the stored vector of their profile at once.
+  if (!settings.aiMatching) await sql`delete from public.profile_matching where profile_id = ${userId}`;
 }
 
 /** Whether this song is on a current member's profile, so other members may play it. */
@@ -281,26 +288,33 @@ export type DirectoryEntry = {
 
 /**
  * Current members who show in the directory, by name. `keyword` keeps those with that skill,
- * interest or project keyword; `query` matches names, headlines and keywords.
+ * interest or project keyword. `words` keeps those whose profile has every word of the search as
+ * a whole word, anywhere in their name, headline, titles, business, location, keywords, projects
+ * or bio (app/lib/member-search.ts), with no AI. `aiMatching` keeps only members who did, or
+ * didn't, let AI read their profile.
  */
-export async function listDirectory(sql: Db, filter: { keyword?: string | null; query?: string | null } = {}): Promise<DirectoryEntry[]> {
+export async function listDirectory(
+  sql: Db,
+  filter: { keyword?: string | null; words?: string | null; aiMatching?: boolean } = {},
+): Promise<DirectoryEntry[]> {
   const key = filter.keyword?.trim().toLowerCase() || null;
-  const like = filter.query?.trim() ? `%${filter.query.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const patterns = filter.words ? wholeWordPatterns(filter.words) : [];
   return sql<DirectoryEntry[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
            p.headline, p.location,
            coalesce((select array_agg(k.keyword order by k.kind desc, k.position) from public.profile_keywords k where k.profile_id = p.id), '{}') as keywords
     from public.profiles p
     where p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
+      and (${filter.aiMatching ?? null}::boolean is null or p.ai_matching = ${filter.aiMatching ?? null}::boolean)
       and (${key}::text is null
            or exists (select 1 from public.profile_keywords k where k.profile_id = p.id and k.key = ${key})
            or exists (select 1 from public.profile_projects pr, unnest(string_to_array(pr.keywords, ',')) w
                       where pr.profile_id = p.id and lower(trim(w)) = ${key}))
-      and (${like}::text is null
-           or ${sql.unsafe(fullName("p"))} ilike ${like}
-           or p.headline ilike ${like}
-           or exists (select 1 from public.profile_keywords k where k.profile_id = p.id and k.keyword ilike ${like})
-           or exists (select 1 from public.profile_projects pr where pr.profile_id = p.id and pr.keywords ilike ${like}))
+      and concat_ws(' ', p.first_name, p.last_name, p.headline, p.business_name, p.location,
+                    array_to_string(p.titles, ' '), p.bio,
+                    (select string_agg(k.keyword, ' ') from public.profile_keywords k where k.profile_id = p.id),
+                    (select string_agg(concat_ws(' ', pr.keywords, pr.description), ' ') from public.profile_projects pr where pr.profile_id = p.id))
+          ~* all(${patterns}::text[])
     -- A to Z by first name, with members who haven't given a name last.
     order by ${sql.unsafe(fullName("p"))} is null, lower(coalesce(p.first_name, '')), lower(coalesce(p.last_name, ''))
   `;
@@ -322,10 +336,29 @@ export type MatchCandidate = {
 };
 
 /**
- * Current members who show in the directory, other than the one searching, for the member matcher
- * (app/lib/member-match.server.ts). Ordered by id so the prompt prefix stays the same between searches.
+ * Current members who show in the directory and let AI read their profile, other than the one
+ * searching, for the member matcher (app/lib/member-match.server.ts). Ordered by id so the prompt
+ * prefix stays the same between searches.
  */
 export async function listMatchCandidates(sql: Db, viewerId: string): Promise<MatchCandidate[]> {
+  return selectMatchCandidates(sql, sql`p.show_in_directory and p.ai_matching and p.id <> ${viewerId}`);
+}
+
+/**
+ * The profiles My matches embeds (app/lib/member-matching.server.ts): every listed current member
+ * who lets AI read their profile, and the viewer themself when they do, listed or not.
+ */
+export async function listMatchingProfiles(sql: Db, viewerId: string): Promise<MatchCandidate[]> {
+  return selectMatchCandidates(sql, sql`p.ai_matching and (p.show_in_directory or p.id = ${viewerId})`);
+}
+
+/** Whether the member lets AI read their profile. */
+export async function allowsAiMatching(sql: Db, userId: string): Promise<boolean> {
+  const [row] = await sql<{ aiMatching: boolean }[]>`select ai_matching as "aiMatching" from public.profiles where id = ${userId}`;
+  return row?.aiMatching ?? false;
+}
+
+async function selectMatchCandidates(sql: Db, where: Fragment): Promise<MatchCandidate[]> {
   return sql<MatchCandidate[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
@@ -334,7 +367,7 @@ export async function listMatchCandidates(sql: Db, viewerId: string): Promise<Ma
            coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description) order by pr.position)
                      from public.profile_projects pr where pr.profile_id = p.id), '[]') as projects
     from public.profiles p
-    where p.show_in_directory and p.id <> ${viewerId} and ${sql.unsafe(isCurrentMember("p"))}
+    where ${where} and ${sql.unsafe(isCurrentMember("p"))}
     order by p.id
   `;
 }

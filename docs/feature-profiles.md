@@ -7,12 +7,13 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | Address | What it is |
 | --- | --- |
 | `/members/people` | All members, A to Z by first name, from Community's **View all members**, under one **Find people** search bar |
-| `/members/people?q=…` | The members who best fit a search, matched by AI ([Finding members](#finding-members)) |
+| `/members/people?q=…` | The members who best fit a search, matched by AI, or with `ai=off` by exact words ([Finding members](#finding-members)) |
+| `/members/people/matches` | The signed-in member's most and least alike members, for View my matches ([My matches](#my-matches)) |
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
 | `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
-| `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, and whether they're listed under All members. **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
+| `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, whether they're listed under All members, and whether AI may read their profile. **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
 
 The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile and Settings. Names on Community and Updates posts and comments link to their profiles.
 
@@ -43,15 +44,34 @@ Songs are uploaded MP3, M4A or WAV files up to 10 MB, types every current browse
 
 ## Finding members
 
-All members opens with one long **Find people** search bar and no list of keywords, which would grow too long to read. Members describe who or what they're looking for in their own words ("someone in the Midwest who is working on regenerative farming") or as a few keywords. The page then lists up to 20 members who fit, best match first, each with their picture, name, headline and location, a percentage match, and a sentence or two on why they fit. Members scoring under 20% are left out.
+All members opens with one long **Filter:** bar and no list of keywords, which would grow too long to read. Members search by name, company, skills, interests, projects or anything else on a profile, in their own words ("someone in the Midwest who is working on regenerative farming") or as a few keywords. The hint in the box reads "AI-assisted search for better connections". Next to the bar, **Disable AI** turns AI off for that search, and the hint becomes "Search by exact words".
 
-`app/lib/member-match.server.ts` sends Claude (Haiku 5.5, the low-cost model, at medium effort with structured output) every listed member's profile except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100.
+With AI, the page lists up to 20 members who fit, best match first, each with their picture, name, headline and location, a percentage match, and a sentence or two on why they fit. Members scoring under 20% are left out. `app/lib/member-match.server.ts` sends Claude (Haiku 5.5, the low-cost model, at medium effort with structured output) the profile of every listed member who allows AI matching ([AI matching](#ai-matching)), except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100. Under the matches, **More members with your exact words** lists members who keep AI off their profile and have every word of the search, so they can still be found.
 
-Members can search as often as they like. Matching needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails or declines a search, the search lists members whose name, headline or keywords contain the words, and says why.
+With AI disabled, the page lists, A to Z, members whose profile has every word of the search as a whole word ("farm" doesn't find "farming"), anywhere in their name, headline, titles, business, location, keywords, projects or bio (`app/lib/member-search.ts`, `listDirectory`). The box starts ticked for members who keep AI off their own profile.
+
+Members can search as often as they like. AI search needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails or declines a search, the search uses exact words, and says why.
+
+## My matches
+
+**View my matches**, a closed section between the Filter and the list, shows the five members whose profiles are most like the member's own and the five least like it, each with a percentage match, a sentence from Claude on what they share or what the other brings, and roughly how far away they live. **Order by** switches between Best match and Closest to me (members whose distance is unknown go last). The least alike come with a few words on Limicon as a chance to break out of your comfort zone and get to know people different from you. Members who keep AI off their profile see a link to Settings instead, and aren't anyone's match.
+
+Matching runs when the section opens, through `/members/people/matches` (`app/lib/member-matching.server.ts`):
+
+- Each profile is a vector from Workers AI's Qwen3 embedding model (`@cf/qwen/qwen3-embedding-0.6b`, 1,024 numbers), made from the headline, titles, business, skills, interests, projects and bio, but not the name or location (`matchingText` in `app/lib/member-matching.ts`). `profile_matching` stores the vectors with pgvector, with a hash of the text, so only changed profiles are embedded again.
+- The percentage is the cosine similarity of the two vectors, times 100.
+- Claude Haiku places each location on a map, once per change, and the distance is the straight line between the two, in miles. Locations it can't place, such as "remote", have no distance.
+- Every opening also deletes the vectors of members who stopped being listed or matched.
+
+Matching needs the Worker secret `WORKERS_AI_TOKEN`, a Cloudflare API token with **Workers AI: Read** on Limicon's account; without it, or when Workers AI fails, the section says matching isn't working. Without `ANTHROPIC_API_KEY` matches have no sentence and no distance.
+
+## AI matching
+
+Settings asks "Include me in AI matching and AI search", on by default. Some members don't want their information put into AI, and some are against AI altogether, so turning it off keeps their profile from ever being sent to an AI service: they're left out of AI search and matching, their stored vector and map place are deleted at once, and other members find them only through exact words and keywords. They can still use the Filter and its exact words themselves. `profiles.ai_matching` holds the choice; every query that feeds AI checks it (`listMatchCandidates`, `listMatchingProfiles`).
 
 ## Privacy choices
 
-Settings holds all five choices: "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
+Settings holds these choices, besides [AI matching](#ai-matching): "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
 
 ## Email notifications
 

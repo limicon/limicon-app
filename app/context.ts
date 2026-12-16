@@ -25,6 +25,8 @@ export type RequestServices = {
     calendarInvites: boolean;
     /** The Claude API key for matching members to a search (app/lib/member-match.server.ts), once set. */
     anthropicApiKey: string | null;
+    /** A Cloudflare API token that runs Workers AI, for My matches' profile vectors (app/lib/member-matching.server.ts), once set. */
+    workersAiToken: string | null;
     /** Stripe's secret key for Checkout (app/lib/stripe.server.ts), once set; ticket sales wait for it. */
     stripeSecretKey: string | null;
     /** Postmark's server token for the app's own email (app/lib/postmark.server.ts), once set. */
