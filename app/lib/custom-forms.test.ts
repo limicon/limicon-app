@@ -56,7 +56,7 @@ describe("a form made from scratch", () => {
   const values = (record: Record<string, string>) => ({ getAll: (name: string) => (record[name] ? [record[name]] : []) });
 
   test("keeps only its one slot, and nothing hidden", () => {
-    expect(readAdditions(CUSTOM, { ...additions, hidden: ["intro"], slots: { ...additions.slots, other: additions.slots[CUSTOM_SLOT] } })).toEqual({ ...additions, deletedSections: [] });
+    expect(readAdditions(CUSTOM, { ...additions, hidden: ["intro"], slots: { ...additions.slots, other: additions.slots[CUSTOM_SLOT] } })).toEqual({ ...additions, deletedSections: [], required: {} });
   });
 
   test("shows a section only after the answer it depends on", () => {

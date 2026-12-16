@@ -6,7 +6,8 @@ import { blankSection, moved, QuestionList, SectionEditor } from "~/components/f
 import { ShareFormButton } from "~/components/share-form-button";
 import { ShowFormField } from "~/components/show-form-field";
 import { servicesContext } from "~/context";
-import { checkAdditions, conditionSources, editorGroups, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
+import { checkAdditions, conditionSources, editorGroups, kindsFor, type FormAdditions, type SlotAdditions } from "~/lib/form-builder";
+import { isRequired, requiredToggles } from "~/lib/form-required";
 import {
   checkWordingForm,
   FORMS,
@@ -85,6 +86,7 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
   const gone = goneItems(id, additions.hidden);
   const removed = (item: WordingItem) => gone.has(item.key) && !item.hideable;
   const deletes = form.deletable !== undefined;
+  const toggles = new Set(requiredToggles(id));
   const deleteSection = (slot: string) => setAdditions((all) => ({ ...all, deletedSections: [...(all.deletedSections ?? []), slot] }));
 
   return (
@@ -175,11 +177,14 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
                           onChange={(value) => setValues((all) => ({ ...all, [item.key]: value }))}
                           onHide={(hide) => setHidden(item.key, hide)}
                           onDelete={isDeletable(id, item.key) ? () => setHidden(item.key, true) : undefined}
+                          needed={toggles.has(item.key) ? isRequired(id, additions, item.key) : undefined}
+                          onNeeded={(needed) => setAdditions((all) => ({ ...all, required: { ...all.required, [item.key]: needed } }))}
                         />
                       ),
                     )}
                     {section.slot && (
                       <QuestionList
+                        kinds={kindsFor(id)}
                         title={group.sections.length > 1 ? "Questions you added here" : "Questions you added to this section"}
                         questions={slotOf(section.slot).questions}
                         errors={errors}
@@ -193,6 +198,7 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
                 added &&
                 added.sections.map((addedSection, index) => (
                   <SectionEditor
+                    kinds={kindsFor(id)}
                     key={addedSection.id}
                     section={addedSection}
                     sources={conditionSources(id, additions, values, lastSlot, index)}
@@ -233,6 +239,8 @@ function WordingField({
   onChange,
   onHide,
   onDelete,
+  needed,
+  onNeeded,
 }: {
   item: WordingItem;
   value: string;
@@ -242,6 +250,9 @@ function WordingField({
   onHide: (hide: boolean) => void;
   /** For a question admins may delete. */
   onDelete?: () => void;
+  /** Whether it needs an answer, for a question where admins choose. */
+  needed?: boolean;
+  onNeeded: (needed: boolean) => void;
 }) {
   const id = `wording-${item.key.replaceAll(".", "-")}`;
   const changed = value.trim() !== item.text;
@@ -255,6 +266,12 @@ function WordingField({
           {changed && <span className="ml-2 rounded-full bg-[#F9DCBD] px-2 py-0.5 text-xs font-semibold text-[#5A3612]">Changed</span>}
           {hidden && <span className="ml-2 rounded-full bg-brand-e2e8e9 px-2 py-0.5 text-xs font-semibold text-brand-24363b">Hidden</span>}
         </label>
+        {needed !== undefined && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={needed} onChange={(event) => onNeeded(event.target.checked)} className="size-4" />
+            Required field
+          </label>
+        )}
         {item.hideable && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={hidden} onChange={(event) => onHide(event.target.checked)} className="size-4" />

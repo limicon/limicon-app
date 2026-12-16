@@ -12,6 +12,7 @@
  * questions: it is `CUSTOM`, with one slot, `main`, holding all its questions and sections.
  */
 import { EXPERIENCE_OPTIONS, TENSION_OPTIONS } from "~/lib/feedback";
+import { neededByDefault, requiredToggles } from "~/lib/form-required";
 import { FORMS, isDeletable, type FormId, type Wording, type WordingSection } from "~/lib/form-wording";
 import {
   AFFECTED_OPTIONS,
@@ -39,8 +40,27 @@ export const ADDED_KINDS = [
   { value: "many", label: "Checkboxes" },
   { value: "dropdown", label: "Dropdown" },
   { value: "text", label: "Text only, no answer" },
+  { value: "admins", label: "Tag admins" },
 ] as const;
 export type AddedKind = (typeof ADDED_KINDS)[number]["value"];
+
+/**
+ * The kinds of question admins can add to a form. Only the Incident Report asks members to tag
+ * admins, because tagging one hides the report from them (app/lib/incidents.ts).
+ */
+export function kindsFor(id: BuilderId) {
+  return ADDED_KINDS.filter((kind) => kind.value !== "admins" || id === "incident");
+}
+
+/** Someone members can tag in a Tag admins question. */
+export type Taggable = { id: string; name: string };
+
+/** Whether the form has a Tag admins question. */
+export function asksForAdmins(id: BuilderId, additions: FormAdditions) {
+  return Object.values(additions.slots).some((slot) =>
+    [...slot.questions, ...slot.sections.flatMap((section) => section.questions)].some((q) => q.kind === "admins"),
+  ) && id === "incident";
+}
 
 export function hasChoices(kind: AddedKind) {
   return kind === "one" || kind === "many" || kind === "dropdown";
@@ -84,6 +104,11 @@ export type FormAdditions = {
    * `memberHeading`). Their questions stay where they are, under the section before.
    */
   deletedSections?: string[];
+  /**
+   * Built-in questions admins made needed (true) or not (false), where that differs from how the
+   * form comes (app/lib/form-required.ts).
+   */
+  required?: Record<string, boolean>;
 };
 
 /** An answer to an added question, as stored on the response. */
@@ -94,9 +119,11 @@ export type AddedAnswer = {
   value: string[];
   /** What it reads as: the text, or the chosen choices' labels. */
   answer: string | string[];
+  /** For a Tag admins question, whose `value` is the tagged admins' ids and `answer` their names. */
+  kind?: "admins";
 };
 
-export const NO_ADDITIONS: FormAdditions = { hidden: [], slots: {}, deletedSections: [] };
+export const NO_ADDITIONS: FormAdditions = { hidden: [], slots: {}, deletedSections: [], required: {} };
 
 export const ADDED_LIMITS = { questions: 100, options: 50, label: 2000, help: 500, option: 300, heading: 200, intro: 2000, short: 500, long: 10000 };
 
@@ -330,7 +357,7 @@ export function readAdditions(id: BuilderId, raw: unknown): FormAdditions {
   const readQuestion = (v: unknown): AddedQuestion[] => {
     const q = object(v);
     const questionId = idOf(q.id);
-    const kind = ADDED_KINDS.find((k) => k.value === q.kind)?.value;
+    const kind = kindsFor(id).find((k) => k.value === q.kind)?.value;
     if (!questionId || !kind) return [];
     return [
       {
@@ -382,7 +409,15 @@ export function readAdditions(id: BuilderId, raw: unknown): FormAdditions {
   const hidden = [...new Set(list(form.hidden).filter((key): key is string => typeof key === "string" && removable.has(key)))];
   const headed = new Set(id === CUSTOM ? [] : FORMS[id].sections.flatMap((section) => (section.memberHeading && section.slot ? [section.slot] : [])));
   const deletedSections = [...new Set(list(form.deletedSections).filter((slot): slot is string => typeof slot === "string" && headed.has(slot)))];
-  return { hidden, slots, deletedSections };
+  const required: Record<string, boolean> = {};
+  if (id !== CUSTOM) {
+    const chosen = object(form.required);
+    for (const key of requiredToggles(id)) {
+      const needed = chosen[key];
+      if (typeof needed === "boolean" && needed !== neededByDefault(id, key)) required[key] = needed;
+    }
+  }
+  return { hidden, slots, deletedSections, required };
 }
 
 /** Whether any added question needs an answer. */
@@ -400,7 +435,14 @@ export function countAdditions(id: BuilderId, additions: FormAdditions) {
   );
   const sections = Object.values(additions.slots).reduce((sum, slot) => sum + slot.sections.length, 0);
   const deleted = id === CUSTOM ? 0 : additions.hidden.filter((key) => isDeletable(id, key)).length;
-  return { added, sections, hidden: additions.hidden.length - deleted, deleted, sectionsDeleted: additions.deletedSections?.length ?? 0 };
+  return {
+    added,
+    sections,
+    hidden: additions.hidden.length - deleted,
+    deleted,
+    sectionsDeleted: additions.deletedSections?.length ?? 0,
+    requiredChanged: Object.keys(additions.required ?? {}).length,
+  };
 }
 
 /** Built-in sections the editor shows in one card, and the card's heading, if it has one. */
@@ -509,7 +551,7 @@ export function readAddedAnswers(
   id: BuilderId,
   additions: FormAdditions,
   values: Values,
-  options: { draft?: boolean } = {},
+  options: { draft?: boolean; admins?: readonly Taggable[] } = {},
 ): { answers: AddedAnswer[]; errors: Record<string, string> } {
   const answers: AddedAnswer[] = [];
   const errors: Record<string, string> = {};
@@ -517,6 +559,17 @@ export function readAddedAnswers(
     if (question.kind === "text") continue;
     const field = addedField(question.id);
     const posted = values.getAll(field).filter((v): v is string => typeof v === "string");
+    if (question.kind === "admins") {
+      // Only people who are admins now count; anyone else posted is left out.
+      const ids = new Set(posted);
+      const tagged = (options.admins ?? []).filter((admin) => ids.has(admin.id));
+      if (tagged.length === 0) {
+        if (question.required && !options.draft) errors[field] = "Choose at least one admin.";
+        continue;
+      }
+      answers.push({ id: question.id, question: question.label, value: tagged.map((a) => a.id), answer: tagged.map((a) => a.name), kind: "admins" });
+      continue;
+    }
     if (hasChoices(question.kind)) {
       const keys = new Set(posted);
       const chosen = question.options.filter((option) => keys.has(option.key)).slice(0, question.kind === "many" ? undefined : 1);
@@ -546,10 +599,10 @@ export function storedAnswers(raw: unknown): AddedAnswer[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry): AddedAnswer[] => {
     if (!entry || typeof entry !== "object") return [];
-    const { id, question, value, answer } = entry as Record<string, unknown>;
+    const { id, question, value, answer, kind } = entry as Record<string, unknown>;
     if (typeof id !== "string" || typeof question !== "string" || !Array.isArray(value)) return [];
     const strings = value.filter((v): v is string => typeof v === "string");
     const read = Array.isArray(answer) ? answer.filter((v): v is string => typeof v === "string") : typeof answer === "string" ? answer : strings.join(", ");
-    return [{ id, question, value: strings, answer: read }];
+    return [{ id, question, value: strings, answer: read, ...(kind === "admins" ? { kind } : {}) }];
   });
 }

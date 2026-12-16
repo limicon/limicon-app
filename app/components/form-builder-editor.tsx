@@ -3,6 +3,8 @@ import { useId, useState } from "react";
 import { card, dangerButton, FieldError, inputClass, secondaryButton } from "~/components/admin-ui";
 import {
   ADDED_KINDS,
+  CUSTOM,
+  kindsFor,
   ADDED_LIMITS,
   conditionSources,
   hasChoices,
@@ -16,6 +18,9 @@ import {
  * The parts of the console's form editors for questions and sections admins add
  * (app/lib/form-builder.ts): used by Edit on a built-in form and on one made from scratch.
  */
+
+type Kinds = readonly (typeof ADDED_KINDS)[number][];
+const DEFAULT_KINDS = kindsFor(CUSTOM);
 
 export const blankQuestion = (kind: AddedKind): AddedQuestion => ({
   id: newId(),
@@ -41,11 +46,14 @@ export function QuestionList({
   questions,
   errors,
   onChange,
+  kinds = DEFAULT_KINDS,
 }: {
   title: string;
   questions: AddedQuestion[];
   errors: Record<string, string>;
   onChange: (questions: AddedQuestion[]) => void;
+  /** The kinds this form offers (app/lib/form-builder.ts → `kindsFor`). */
+  kinds?: Kinds;
 }) {
   const [kind, setKind] = useState<AddedKind>("short");
   const pickerId = useId();
@@ -62,13 +70,14 @@ export function QuestionList({
           onChange={(change) => onChange(questions.map((q) => (q.id === question.id ? { ...q, ...change } : q)))}
           onMove={(by) => onChange(moved(questions, index, by))}
           onRemove={() => onChange(questions.filter((q) => q.id !== question.id))}
+          kinds={kinds}
         />
       ))}
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor={pickerId} className="block text-sm font-medium">New question</label>
           <select id={pickerId} value={kind} onChange={(event) => setKind(event.target.value as AddedKind)} className={`${inputClass} mt-1`}>
-            {ADDED_KINDS.map((k) => (
+            {kinds.map((k) => (
               <option key={k.value} value={k.value}>{k.label}</option>
             ))}
           </select>
@@ -89,6 +98,7 @@ function QuestionEditor({
   onChange,
   onMove,
   onRemove,
+  kinds,
 }: {
   question: AddedQuestion;
   errors: Record<string, string>;
@@ -97,6 +107,7 @@ function QuestionEditor({
   onChange: (change: Partial<AddedQuestion>) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
+  kinds: Kinds;
 }) {
   const id = (part: string) => `q-${question.id}-${part}`;
   const err = (part: string) => errors[`${question.id}.${part}`];
@@ -116,7 +127,7 @@ function QuestionEditor({
         <div>
           <label htmlFor={id("kind")} className="block text-sm font-medium">Kind</label>
           <select id={id("kind")} value={question.kind} onChange={(event) => setKind(event.target.value as AddedKind)} className={`${inputClass} mt-1`}>
-            {ADDED_KINDS.map((k) => (
+            {kinds.map((k) => (
               <option key={k.value} value={k.value}>{k.label}</option>
             ))}
           </select>
@@ -124,7 +135,7 @@ function QuestionEditor({
         {question.kind !== "text" && (
           <label className="flex items-center gap-2 pb-2">
             <input type="checkbox" checked={question.required} onChange={(event) => onChange({ required: event.target.checked })} className="size-4" />
-            Needs an answer
+            Required field
           </label>
         )}
         <div className="ml-auto flex gap-1">
@@ -234,6 +245,7 @@ export function SectionEditor({
   onChange,
   onMove,
   onRemove,
+  kinds = DEFAULT_KINDS,
 }: {
   section: AddedSection;
   sources: ReturnType<typeof conditionSources>;
@@ -243,6 +255,7 @@ export function SectionEditor({
   onChange: (change: Partial<AddedSection>) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
+  kinds?: Kinds;
 }) {
   const id = (part: string) => `s-${section.id}-${part}`;
   const err = (part: string) => errors[`${section.id}.${part}`];
@@ -341,6 +354,7 @@ export function SectionEditor({
         questions={section.questions}
         errors={errors}
         onChange={(questions) => onChange({ questions })}
+        kinds={kinds}
       />
     </section>
   );

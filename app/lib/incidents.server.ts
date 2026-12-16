@@ -1,11 +1,12 @@
 /**
  * Incident reports (docs/feature-incident-reports.md). Any member sends one; only admins read and
- * address them, which callers check. A private report is hidden from everyone it tags, so every
- * read here takes the admin reading it.
+ * address them, which callers check. A private report is hidden from everyone it tags, and any
+ * report from the admins tagged in a Tag admins question, so every read here takes the admin
+ * reading it.
  */
 import { holdsAdminRole, resolveMentions } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
-import { storedAnswers } from "~/lib/form-builder";
+import { storedAnswers, type Taggable } from "~/lib/form-builder";
 import { TAG_FIELDS, type IncidentAnswers, type IncidentTags } from "~/lib/incidents";
 import type { Mention } from "~/lib/mentions";
 
@@ -23,6 +24,22 @@ export async function readIncidentTags(sql: Db, value: IncidentAnswers, form: Fo
   return Object.fromEntries(TAG_FIELDS.map(({ tags: field }, i) => [field, tags[i]!])) as IncidentTags;
 }
 
+
+/**
+ * The admins members can tag in a Tag admins question: everyone with the Admin role now. Members
+ * find them by name, so an admin who hasn't given one isn't listed.
+ */
+export async function listTaggableAdmins(sql: Db): Promise<Taggable[]> {
+  return sql<Taggable[]>`
+    select id, name from (
+      select p.id::text as id, trim(concat_ws(' ', p.first_name, p.last_name)) as name
+      from public.profiles p
+      where p.deactivated_at is null and ${sql.unsafe(holdsAdminRole("p"))}
+    ) admins
+    where name <> ''
+    order by lower(name)
+  `;
+}
 
 /** A person's name for the record, or their email when they haven't given one. */
 const recordName = (profile: string, user: string) =>

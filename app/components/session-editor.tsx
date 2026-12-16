@@ -20,6 +20,7 @@ import {
   type SessionFormInput,
 } from "~/lib/session-form";
 import { headingShown, NO_ADDITIONS, type AddedAnswer, type FormAdditions } from "~/lib/form-builder";
+import { isRequired } from "~/lib/form-required";
 import { dayHeading } from "~/lib/format-time";
 import { relabel, withEdition, wordingFor, type Wording } from "~/lib/form-wording";
 import { plainToRichText, type RichDoc } from "~/lib/rich-text";
@@ -170,6 +171,7 @@ export function SessionEditor({
   const members = `${edition} members`;
   const titleLength = [...title].length;
   const shown = (key: string) => !additions.hidden.includes(key);
+  const optional = (key: string) => !isRequired("host-session", additions, key);
   const heading = (slot: string) => headingShown("host-session", additions, slot);
   const hasErrors = Object.keys(errors).length > 0 || Object.keys(addedErrors).length > 0;
   const builtin = { sessionTypes: initial.sessionTypes, experience: initial.experience, recorded: initial.recorded, aiAllowed: initial.aiAllowed, aiPermissions: initial.aiPermissions };
@@ -200,7 +202,7 @@ export function SessionEditor({
           <input type="hidden" name="imageKey" value={initial.imageKey} />
         ) : (
         <div>
-          <p id="imageKey-label" className="block font-medium">{w["photo.label"]} <span className="font-normal">(optional)</span></p>
+          <p id="imageKey-label" className="block font-medium">{w["photo.label"]}{optional("photo.label") && <span className="font-normal"> (optional)</span>}</p>
           <p id="imageKey-help" className="text-sm whitespace-pre-line">{w["photo.help"]}</p>
           <div className="mt-2">
             {preview ? (
@@ -224,9 +226,14 @@ export function SessionEditor({
         )}
         {shown("intention.label") ? (
           <div>
-            <label htmlFor="intention" className="block font-medium">{w["intention.label"]} <span className="font-normal">(optional)</span></label>
+            <label htmlFor="intention" className="block font-medium">{w["intention.label"]}{optional("intention.label") && <span className="font-normal"> (optional)</span>}</label>
             <p id="intention-help" className="text-sm whitespace-pre-line">{w["intention.help"]}</p>
-            <textarea id="intention" name="intention" defaultValue={initial.intention} rows={3} aria-describedby="intention-help" className={`mt-1 ${input}`} />
+            <textarea
+              id="intention" name="intention" defaultValue={initial.intention} rows={3} className={`mt-1 ${input}`}
+              aria-invalid={errors.intention ? true : undefined}
+              aria-describedby={errors.intention ? "intention-help intention-error" : "intention-help"}
+            />
+            <FieldError id="intention-error" message={errors.intention} />
           </div>
         ) : (
           <input type="hidden" name="intention" value={initial.intention} />
@@ -241,11 +248,12 @@ export function SessionEditor({
         </div>
         {shown("experience.label") ? (
           <div>
-            <p id="experience-label" className="block font-medium">{w["experience.label"]} <span className="font-normal">(optional, choose any)</span></p>
+            <p id="experience-label" className="block font-medium">{w["experience.label"]} <span className="font-normal">({optional("experience.label") ? "optional, choose any" : "choose one or more"})</span></p>
             <MultiSelect
               name="experience" labelledBy="experience-label" options={EXPERIENCE} value={experience} onChange={setExperience}
-              placeholder="None"
+              placeholder="None" invalid={Boolean(errors.experience)} describedBy={errors.experience ? "experience-error" : undefined}
             />
+            <FieldError id="experience-error" message={errors.experience} />
           </div>
         ) : (
           initial.experience.map((flag) => <input key={flag} type="hidden" name="experience" value={flag} />)

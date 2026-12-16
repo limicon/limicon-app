@@ -5,10 +5,11 @@ import { card } from "~/components/admin-ui";
 import { IncidentForm } from "~/components/incident-form";
 import { servicesContext } from "~/context";
 import { zoneName } from "~/lib/format-time";
-import { readAddedAnswers } from "~/lib/form-builder";
+import { asksForAdmins, readAddedAnswers } from "~/lib/form-builder";
+import { isRequired } from "~/lib/form-required";
 import { getShownForm } from "~/lib/form-wording.server";
-import { parseIncident, withTags } from "~/lib/incidents";
-import { readIncidentTags, submitIncident } from "~/lib/incidents.server";
+import { parseIncident, taggedAdmins, withTags } from "~/lib/incidents";
+import { listTaggableAdmins, readIncidentTags, submitIncident } from "~/lib/incidents.server";
 import { getSiteDocument, lastUpdatedLabel } from "~/lib/site-documents.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import { instantToZoned } from "~/lib/zoned-time";
@@ -30,6 +31,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     wording,
     additions,
+    // Only a form with a Tag admins question lists who the admins are.
+    admins: asksForAdmins("incident", additions) ? await listTaggableAdmins(db) : [],
     sent: new URL(request.url).searchParams.has("sent"),
     conduct: conduct?.body ?? null,
     conductUpdated: conduct?.body ? lastUpdatedLabel(conduct.updatedAt) : null,
@@ -48,9 +51,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const { additions } = await getShownForm(db, "incident");
   // Questions admins hid or deleted aren't asked.
-  const parsed = parseIncident(form, zone, new Date(), additions.hidden);
-  const tagged = parsed.ok ? withTags(parsed.value, await readIncidentTags(db, parsed.value, form)) : parsed;
-  const added = readAddedAnswers("incident", additions, form);
+  const parsed = parseIncident(form, zone, new Date(), { removed: additions.hidden, needed: (key) => isRequired("incident", additions, key) });
+  const admins = asksForAdmins("incident", additions) ? await listTaggableAdmins(db) : [];
+  const added = readAddedAnswers("incident", additions, form, { admins });
+  // Admins tagged in a Tag admins question never see the report.
+  const tagged = parsed.ok ? withTags(parsed.value, await readIncidentTags(db, parsed.value, form), taggedAdmins(added.answers)) : parsed;
   if (!tagged.ok || Object.keys(added.errors).length) return { errors: { ...(tagged.ok ? {} : tagged.errors), ...added.errors } };
   await submitIncident(db, userId, { ...tagged.value, added: added.answers });
   throw redirect("/members/incident?sent=1");

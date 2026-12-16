@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
-import { AddedFormProvider, AddedQuestions, AddedSections, useShown } from "~/components/added-questions";
+import { AddedFormProvider, AddedQuestions, AddedSections, useRequired, useShown } from "~/components/added-questions";
 import { card, inputClass, primaryButton } from "~/components/admin-ui";
 import { MentionTextarea } from "~/components/mention-textarea";
 import { RichText } from "~/components/rich-text";
 import { CodeOfConduct } from "~/content/policies";
-import type { FormAdditions } from "~/lib/form-builder";
+import type { FormAdditions, Taggable } from "~/lib/form-builder";
 import { relabel, type Wording } from "~/lib/form-wording";
 import {
   AFFECTED_OPTIONS,
@@ -49,11 +49,13 @@ export type IncidentFormProps = {
   today: string;
   errors: Errors;
   preview?: boolean;
+  /** Who a Tag admins question suggests. */
+  admins?: Taggable[];
 };
 
 export function IncidentForm(props: IncidentFormProps) {
   return (
-    <AddedFormProvider formId="incident" additions={props.additions} errors={props.errors}>
+    <AddedFormProvider formId="incident" additions={props.additions} errors={props.errors} admins={props.admins}>
       <IncidentBody {...props} />
     </AddedFormProvider>
   );
@@ -61,6 +63,7 @@ export function IncidentForm(props: IncidentFormProps) {
 
 function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today, errors, preview = false }: IncidentFormProps) {
   const shown = useShown();
+  const req = useRequired();
   const busy = useNavigation().state !== "idle";
   const [contactBy, setContactBy] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
@@ -126,7 +129,7 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
             options={relabel(CONTACT_OPTIONS, w, "contactBy")}
             onChange={setContactBy}
             errors={errors}
-            required
+            required={req("contactBy")}
           />
         )}
         {shown("contactBy") && contactBy === "phone" && (
@@ -136,15 +139,15 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
         <AddedSections slot="followUp" />
 
         {shown("occurredOn") && (
-          <ShortText name="occurredOn" label={w.occurredOn!} help={w["occurredOn.help"]} type="date" max={today} errors={errors} required />
+          <ShortText name="occurredOn" label={w.occurredOn!} help={w["occurredOn.help"]} type="date" max={today} errors={errors} required={req("occurredOn")} />
         )}
         {shown("occurredTime") && (
-          <ShortText name="occurredTime" label={w.occurredTime!} help={`If you know it, in your time zone: ${zone}.`} type="time" errors={errors} />
+          <ShortText name="occurredTime" label={w.occurredTime!} help={`If you know it, in your time zone: ${zone}.`} type="time" errors={errors} required={req("occurredTime")} />
         )}
         {shown("place") && (
-          <Choices name="place" legend={w.place!} options={relabel(PLACE_OPTIONS, w, "place")} other onChange={setPlace} errors={errors} required />
+          <Choices name="place" legend={w.place!} options={relabel(PLACE_OPTIONS, w, "place")} other onChange={setPlace} errors={errors} required={req("place")} />
         )}
-        {shown("placeDetails") && <ShortText name="placeDetails" label={w.placeDetails!} help={w["placeDetails.help"]} max={SHORT_MAX} errors={errors} />}
+        {shown("placeDetails") && <ShortText name="placeDetails" label={w.placeDetails!} help={w["placeDetails.help"]} max={SHORT_MAX} errors={errors} required={req("placeDetails")} />}
         <AddedQuestions slot="whenWhere" />
         <AddedSections slot="whenWhere" />
 
@@ -157,7 +160,7 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
             multiple
             other
             errors={errors}
-            required
+            required={req("types")}
           />
         )}
         <AddedQuestions slot="kind" />
@@ -165,22 +168,22 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
 
         {shown("people.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.intro"]}</p>}
         {shown("people.tags") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.tags"]}</p>}
-        {shown("affected") && <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required />}
-        {shown("affectedNames") && <NamesText name="affectedNames" label={w.affectedNames!} errors={errors} />}
+        {shown("affected") && <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required={req("affected")} />}
+        {shown("affectedNames") && <NamesText name="affectedNames" label={w.affectedNames!} errors={errors} required={req("affectedNames")} />}
         {shown("affectedRoles") && (
-          <Choices name="affectedRoles" legend={w.affectedRoles!} help={w["roles.help"]} options={relabel(rolesAt(ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
+          <Choices name="affectedRoles" legend={w.affectedRoles!} help={w["roles.help"]} options={relabel(rolesAt(ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required={req("affectedRoles")} />
         )}
-        {shown("othersNames") && <NamesText name="othersNames" label={w.othersNames!} errors={errors} />}
+        {shown("othersNames") && <NamesText name="othersNames" label={w.othersNames!} errors={errors} required={req("othersNames")} />}
         {shown("othersRoles") && (
-          <Choices name="othersRoles" legend={w.othersRoles!} help={w["roles.help"]} options={relabel(rolesAt(OTHERS_ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required />
+          <Choices name="othersRoles" legend={w.othersRoles!} help={w["roles.help"]} options={relabel(rolesAt(OTHERS_ROLE_OPTIONS, place), w, "role")} multiple errors={errors} required={req("othersRoles")} />
         )}
-        {shown("witnesses") && <NamesText name="witnesses" label={w.witnesses!} errors={errors} />}
+        {shown("witnesses") && <NamesText name="witnesses" label={w.witnesses!} errors={errors} required={req("witnesses")} />}
         {shown("private") && <Checkbox name="private" label={w.private!} help={w["private.help"]} errors={errors} />}
         <AddedQuestions slot="people" />
         <AddedSections slot="people" />
 
         <LongText name="description" label={w.description!} help={w["description.help"]} rows={8} errors={errors} required />
-        {shown("leadUp") && <LongText name="leadUp" label={w.leadUp!} errors={errors} />}
+        {shown("leadUp") && <LongText name="leadUp" label={w.leadUp!} errors={errors} required={req("leadUp")} />}
         {shown("askedToStop") && (
           <Choices
             name="askedToStop"
@@ -188,9 +191,10 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
             help={w["askedToStop.help"]}
             options={relabel(STOP_OPTIONS, w, "askedToStop")}
             errors={errors}
+            required={req("askedToStop")}
           />
         )}
-        {shown("actionTaken") && <LongText name="actionTaken" label={w.actionTaken!} help={w["actionTaken.help"]} errors={errors} />}
+        {shown("actionTaken") && <LongText name="actionTaken" label={w.actionTaken!} help={w["actionTaken.help"]} errors={errors} required={req("actionTaken")} />}
         {shown("evidence") && (
           <LongText
             name="evidence"
@@ -204,20 +208,21 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
             }
             rows={3}
             errors={errors}
+            required={req("evidence")}
           />
         )}
         <AddedQuestions slot="happened" />
         <AddedSections slot="happened" />
 
         {shown("resolutionAttempted") && (
-          <Choices name="resolutionAttempted" legend={w.resolutionAttempted!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />
+          <Choices name="resolutionAttempted" legend={w.resolutionAttempted!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required={req("resolutionAttempted")} />
         )}
-        {shown("resolved") && <Choices name="resolved" legend={w.resolved!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required />}
+        {shown("resolved") && <Choices name="resolved" legend={w.resolved!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required={req("resolved")} />}
         {shown("next.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["next.intro"]}</p>}
         {shown("preferences") && (
-          <Choices name="preferences" legend={w.preferences!} help="Check all that apply." options={relabel(PREFERENCE_OPTIONS, w, "preferences")} multiple errors={errors} required />
+          <Choices name="preferences" legend={w.preferences!} help="Check all that apply." options={relabel(PREFERENCE_OPTIONS, w, "preferences")} multiple errors={errors} required={req("preferences")} />
         )}
-        {shown("comments") && <LongText name="comments" label={w.comments!} errors={errors} />}
+        {shown("comments") && <LongText name="comments" label={w.comments!} errors={errors} required={req("comments")} />}
         <AddedQuestions slot="next" />
         <AddedSections slot="next" />
 
@@ -309,13 +314,13 @@ function Choices({ legend, options, multiple = false, other = false, onChange, .
  * tags notify nobody.
  */
 function NamesText({ label, ...question }: Question & { label: string }) {
-  const { name, errors } = question;
+  const { name, errors, required } = question;
   return (
     <div className={`${card} grid gap-2`}>
       <MentionTextarea
         name={name}
         id={name}
-        label={label}
+        label={<>{label}{required && star}</>}
         labelClassName="mb-2 block font-medium"
         mentionName={`${name}Mention`}
         canMentionEveryone={false}

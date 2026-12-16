@@ -6,8 +6,11 @@ import {
   countAdditions,
   editorGroups,
   headingShown,
+  asksForAdmins,
+  kindsFor,
   readAddedAnswers,
   readAdditions,
+  storedAnswers,
   valuesOf,
   visibility,
   type AddedQuestion,
@@ -53,7 +56,7 @@ describe("reading additions", () => {
     expect(read.hidden).toEqual(["takeaway"]);
     expect(Object.keys(read.slots)).toEqual(["harvest"]);
     expect(read.slots.harvest!.questions.map((q) => q.id)).toEqual(["aaaaaa1"]);
-    expect(readAdditions("harvest", "not json")).toEqual({ hidden: [], slots: {}, deletedSections: [] });
+    expect(readAdditions("harvest", "not json")).toEqual({ hidden: [], slots: {}, deletedSections: [], required: {} });
   });
 
   test("keeps deleted Incident Report questions, but never What happened? or a choice", () => {
@@ -209,5 +212,39 @@ describe("deleting built-in sections", () => {
       ["Recording", ["recording"]],
       ["Limicon AI assistant", ["ai"]],
     ]);
+  });
+});
+
+describe("Tag admins questions", () => {
+  const admins = [
+    { id: "11111111-1111-1111-1111-111111111111", name: "Lauren Lyman" },
+    { id: "22222222-2222-2222-2222-222222222222", name: "Mae Lin" },
+  ];
+  const tagQuestion = question("aaaaaa1", { kind: "admins", label: "Is it about an admin?" });
+  const incident: FormAdditions = { hidden: [], slots: { followUp: { questions: [tagQuestion], sections: [] } } };
+
+  test("only the Incident Report offers and keeps them", () => {
+    expect(kindsFor("incident").map((k) => k.value)).toContain("admins");
+    expect(kindsFor("harvest").map((k) => k.value)).not.toContain("admins");
+    expect(asksForAdmins("incident", incident)).toBe(true);
+    const harvest = readAdditions("harvest", { hidden: [], slots: { harvest: { questions: [tagQuestion], sections: [] } } });
+    expect(harvest.slots.harvest?.questions ?? []).toEqual([]);
+  });
+
+  test("keeps only current admins, with their names", () => {
+    const { answers, errors } = readAddedAnswers(
+      "incident",
+      incident,
+      posted({ "added.aaaaaa1": [admins[1]!.id, "33333333-3333-3333-3333-333333333333"] }),
+      { admins },
+    );
+    expect(errors).toEqual({});
+    expect(answers).toEqual([{ id: "aaaaaa1", question: "Is it about an admin?", value: [admins[1]!.id], answer: ["Mae Lin"], kind: "admins" }]);
+    expect(storedAnswers(JSON.parse(JSON.stringify(answers)))).toEqual(answers);
+  });
+
+  test("a required one needs an admin tagged", () => {
+    const required: FormAdditions = { hidden: [], slots: { followUp: { questions: [{ ...tagQuestion, required: true }], sections: [] } } };
+    expect(readAddedAnswers("incident", required, posted({}), { admins }).errors).toEqual({ "added.aaaaaa1": "Choose at least one admin." });
   });
 });

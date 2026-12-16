@@ -31,7 +31,7 @@ export function MentionTextarea({
 }: {
   name: string;
   id: string;
-  label: string;
+  label: React.ReactNode;
   defaultValue?: string;
   initialMentions?: Mention[];
   canMentionEveryone: boolean;

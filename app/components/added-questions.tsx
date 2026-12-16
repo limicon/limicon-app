@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
+import { AdminTagField } from "~/components/admin-tag-field";
 import { card, inputClass } from "~/components/admin-ui";
 import {
   addedField,
@@ -14,7 +15,9 @@ import {
   type AddedSection,
   type BuilderId,
   type FormAdditions,
+  type Taggable,
 } from "~/lib/form-builder";
+import { isRequired } from "~/lib/form-required";
 import { goneItems } from "~/lib/form-wording";
 
 /**
@@ -33,7 +36,11 @@ type Context = {
   initial: Record<string, string | string[] | null | undefined | boolean>;
   /** Each question in its own card, as the feedback and incident forms do, or bare inside one. */
   cards: boolean;
+  /** Who a Tag admins question suggests. */
+  admins: readonly Taggable[];
 };
+
+const NO_ADMINS: readonly Taggable[] = [];
 
 const AddedContext = createContext<Context>({
   formId: "harvest",
@@ -42,6 +49,7 @@ const AddedContext = createContext<Context>({
   errors: {},
   initial: {},
   cards: true,
+  admins: [],
 });
 
 export function AddedFormProvider({
@@ -51,9 +59,13 @@ export function AddedFormProvider({
   errors = {},
   initial = {},
   cards = true,
+  admins = NO_ADMINS,
   children,
 }: Partial<Omit<Context, "formId" | "additions">> & { formId: BuilderId; additions: FormAdditions; children: React.ReactNode }) {
-  const value = useMemo(() => ({ formId, additions, saved, errors, initial, cards }), [formId, additions, saved, errors, initial, cards]);
+  const value = useMemo(
+    () => ({ formId, additions, saved, errors, initial, cards, admins }),
+    [formId, additions, saved, errors, initial, cards, admins],
+  );
   return <AddedContext.Provider value={value}>{children}</AddedContext.Provider>;
 }
 
@@ -65,6 +77,12 @@ export function useShown() {
   const { formId, additions } = useContext(AddedContext);
   const gone = formId === CUSTOM ? new Set(additions.hidden) : goneItems(formId, additions.hidden);
   return (key: string) => !gone.has(key);
+}
+
+/** Whether a built-in question needs an answer, as the form comes or as admins chose. */
+export function useRequired() {
+  const { formId, additions } = useContext(AddedContext);
+  return (key: string) => formId !== CUSTOM && isRequired(formId, additions, key);
 }
 
 /** Whether members see a built-in section's heading: not once admins deleted it. */
@@ -163,7 +181,7 @@ const star = <span aria-hidden="true" className="text-[#B3261E] dark:text-[#F2B8
 const errorText = "block text-sm font-semibold text-[#B3261E] dark:text-[#F2B8B5]";
 
 function Question({ question }: { question: AddedQuestion }) {
-  const { saved, errors, cards } = useContext(AddedContext);
+  const { saved, errors, cards, admins } = useContext(AddedContext);
   const box = cards ? `${card} grid gap-2` : "grid gap-2";
   if (question.kind === "text") return <p className="max-w-[68ch] whitespace-pre-line">{question.label}</p>;
 
@@ -197,6 +215,17 @@ function Question({ question }: { question: AddedQuestion }) {
           {problem}
         </div>
       </fieldset>
+    );
+  }
+
+  if (question.kind === "admins") {
+    return (
+      <div className={box}>
+        <label htmlFor={id} className="block font-medium whitespace-pre-line">{question.label}{required}</label>
+        {help}
+        <AdminTagField id={id} name={name} admins={admins} initial={value} describedBy={describedBy} invalid={Boolean(error)} />
+        {problem}
+      </div>
     );
   }
 

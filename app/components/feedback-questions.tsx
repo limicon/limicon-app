@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { AddedFormProvider, AddedQuestions, AddedSections, useHeadingShown, useShown } from "~/components/added-questions";
+import { AddedFormProvider, AddedQuestions, AddedSections, useHeadingShown, useRequired, useShown } from "~/components/added-questions";
 import { card, inputClass, secondaryButton } from "~/components/admin-ui";
 import { VoiceNoteField } from "~/components/voice-note-field";
 import { EXPERIENCE_OPTIONS, TENSION_OPTIONS, type Harvest, type HostDraft } from "~/lib/feedback";
@@ -34,11 +34,13 @@ type Props<Saved> = {
 };
 
 function VoiceNote({ wording, saved, errors, onBusy, preview }: Props<{ voiceNoteKey: string | null }>) {
-  if (!useShown()("voiceNote")) return null;
+  const shown = useShown();
+  const req = useRequired();
+  if (!shown("voiceNote")) return null;
   if (preview) {
     return (
       <div className={`${card} grid gap-2`}>
-        <span className={question}>{wording.voiceNote}</span>
+        <span className={question}>{wording.voiceNote}{req("voiceNote") && required}</span>
         <span className={help}>{wording.voiceNoteHelp}</span>
         <span>
           <button type="button" disabled className={`${secondaryButton} opacity-60`}>● Record</button>
@@ -49,7 +51,7 @@ function VoiceNote({ wording, saved, errors, onBusy, preview }: Props<{ voiceNot
   return (
     <VoiceNoteField
       name="voiceNote"
-      label={wording.voiceNote!}
+      label={<>{wording.voiceNote}{req("voiceNote") && required}</>}
       help={wording.voiceNoteHelp!}
       initialKey={saved?.voiceNoteKey ?? null}
       error={errors.voiceNote}
@@ -149,11 +151,21 @@ function RadioGroup({
   );
 }
 
-function LongAnswer({ name, label, value, max = 10000 }: { name: string; label: string; value: string | null; max?: number }) {
+function LongAnswer({ name, label, value, max = 10000, error }: { name: string; label: string; value: string | null; max?: number; error?: string }) {
+  const req = useRequired();
   return (
     <label className={`${card} grid gap-2`}>
-      <span className={question}>{label}</span>
-      <textarea name={name} defaultValue={value ?? ""} rows={4} maxLength={max} className={inputClass} />
+      <span className={question}>{label}{req(name) && required}</span>
+      <textarea
+        name={name}
+        defaultValue={value ?? ""}
+        rows={4}
+        maxLength={max}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-error` : undefined}
+        className={inputClass}
+      />
+      <FieldError id={`${name}-error`} message={error} />
     </label>
   );
 }
@@ -172,6 +184,7 @@ export function HostQuestions(props: Props<HostDraft>) {
 function HostBody(props: Props<HostDraft>) {
   const { wording: w, saved, errors } = props;
   const shown = useShown();
+  const req = useRequired();
   const heading = useHeadingShown();
   const [hadTensions, setHadTensions] = useState<string | null>(saved?.hadTensions == null ? null : saved.hadTensions ? "yes" : "no");
   return (
@@ -179,7 +192,7 @@ function HostBody(props: Props<HostDraft>) {
       <VoiceNote {...props} />
       {shown("participantCount") && (
       <label className={`${card} grid gap-2`}>
-        <span className={question}>{w.participantCount}</span>
+        <span className={question}>{w.participantCount}{req("participantCount") && required}</span>
         <input
           type="number"
           name="participantCount"
@@ -204,8 +217,8 @@ function HostBody(props: Props<HostDraft>) {
         other={saved?.experienceOther ?? null}
         error={errors.experience}
       />
-      {shown("howItWent") && <LongAnswer name="howItWent" label={w.howItWent!} value={saved?.howItWent ?? null} />}
-      {shown("organizerFeedback") && <LongAnswer name="organizerFeedback" label={w.organizerFeedback!} value={saved?.organizerFeedback ?? null} />}
+      {shown("howItWent") && <LongAnswer name="howItWent" label={w.howItWent!} value={saved?.howItWent ?? null} error={errors.howItWent} />}
+      {shown("organizerFeedback") && <LongAnswer name="organizerFeedback" label={w.organizerFeedback!} value={saved?.organizerFeedback ?? null} error={errors.organizerFeedback} />}
       <RadioGroup
         name="hadTensions"
         legend={w.hadTensions!}
@@ -229,7 +242,7 @@ function HostBody(props: Props<HostDraft>) {
             other={saved?.tensionsOther ?? null}
             error={errors.tensions}
           />
-          {shown("tensionsDescription") && <LongAnswer name="tensionsDescription" label={w.tensionsDescription!} value={saved?.tensionsDescription ?? null} />}
+          {shown("tensionsDescription") && <LongAnswer name="tensionsDescription" label={w.tensionsDescription!} value={saved?.tensionsDescription ?? null} error={errors.tensionsDescription} />}
           <RadioGroup
             name="wantsSupport"
             legend={w.wantsSupport!}
@@ -254,21 +267,31 @@ export function HarvestQuestions(props: Props<Harvest>) {
 }
 
 function HarvestBody(props: Props<Harvest>) {
-  const { wording: w, saved } = props;
+  const { wording: w, saved, errors } = props;
   const shown = useShown();
+  const req = useRequired();
   const heading = useHeadingShown();
   return (
     <>
       <VoiceNote {...props} />
 
       {heading("harvest") && <h2 className="text-xl font-semibold">Harvest</h2>}
-      {shown("takeaway") && <LongAnswer name="takeaway" label={w.takeaway!} value={saved?.takeaway ?? null} />}
-      {shown("feedBack") && <LongAnswer name="feedBack" label={w.feedBack!} value={saved?.feedBack ?? null} />}
-      {shown("attractedRepelled") && <LongAnswer name="attractedRepelled" label={w.attractedRepelled!} value={saved?.attractedRepelled ?? null} />}
+      {shown("takeaway") && <LongAnswer name="takeaway" label={w.takeaway!} value={saved?.takeaway ?? null} error={errors.takeaway} />}
+      {shown("feedBack") && <LongAnswer name="feedBack" label={w.feedBack!} value={saved?.feedBack ?? null} error={errors.feedBack} />}
+      {shown("attractedRepelled") && <LongAnswer name="attractedRepelled" label={w.attractedRepelled!} value={saved?.attractedRepelled ?? null} error={errors.attractedRepelled} />}
       {shown("oneWord") && (
         <label className={`${card} grid gap-2`}>
-          <span className={question}>{w.oneWord}</span>
-          <input type="text" name="oneWord" defaultValue={saved?.oneWord ?? ""} maxLength={60} className={`${inputClass} max-w-sm`} />
+          <span className={question}>{w.oneWord}{req("oneWord") && required}</span>
+          <input
+            type="text"
+            name="oneWord"
+            defaultValue={saved?.oneWord ?? ""}
+            maxLength={60}
+            aria-invalid={errors.oneWord ? true : undefined}
+            aria-describedby={errors.oneWord ? "oneWord-error" : undefined}
+            className={`${inputClass} max-w-sm`}
+          />
+          <FieldError id="oneWord-error" message={errors.oneWord} />
         </label>
       )}
       <AddedQuestions slot="harvest" />

@@ -158,7 +158,7 @@ export type IncidentAnswers = {
   witnessMentions: Mention[];
   /** The reporter asked that the report be hidden from everyone they tagged. */
   private: boolean;
-  /** Who can't see the report: everyone tagged when it's private, else nobody. */
+  /** Who can't see the report: admins tagged in a Tag admins question, and everyone tagged when it's private. */
   hiddenFrom: string[];
   /** Answers to the questions admins added (app/lib/form-builder.ts). */
   added?: AddedAnswer[];
@@ -174,16 +174,17 @@ export const TAG_FIELDS = [
 export type IncidentTags = Pick<IncidentAnswers, "affectedMentions" | "othersMentions" | "witnessMentions">;
 
 /**
- * Adds the members the answers tag, and whom a private report is hidden from. A private report
- * needs someone tagged, or it would be hidden from nobody while the reporter thinks otherwise.
+ * Adds the members the answers tag, and whom the report is hidden from: the `admins` tagged in a
+ * Tag admins question always, and everyone tagged when it's private. A private report needs
+ * someone tagged, or it would be hidden from nobody while the reporter thinks otherwise.
  */
 export function withTags(
   value: IncidentAnswers,
   tags: IncidentTags,
+  admins: readonly string[] = [],
 ): { ok: true; value: IncidentAnswers } | { ok: false; errors: Record<string, string> } {
-  const hiddenFrom = value.private
-    ? [...new Set([...tags.affectedMentions, ...tags.othersMentions, ...tags.witnessMentions].map((m) => m.id))]
-    : [];
+  const mentioned = value.private ? [...tags.affectedMentions, ...tags.othersMentions, ...tags.witnessMentions].map((m) => m.id) : [];
+  const hiddenFrom = [...new Set([...mentioned, ...admins])];
   if (value.private && hiddenFrom.length === 0) {
     return { ok: false, errors: { private: "Tag the people to hide it from by typing @ and their name above, or untick this box." } };
   }
@@ -204,17 +205,27 @@ function isRealDate(value: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
+/** The admins tagged in the report's Tag admins questions, by id. */
+export function taggedAdmins(added: readonly AddedAnswer[]): string[] {
+  return [...new Set(added.filter((answer) => answer.kind === "admins").flatMap((answer) => answer.value))];
+}
+
+/** The questions a report needs answered, unless admins choose otherwise (app/lib/form-required.ts). */
+export const INCIDENT_NEEDED: readonly string[] = [
+  "contactBy", "occurredOn", "place", "types", "affected", "affectedRoles", "othersRoles", "resolutionAttempted", "resolved", "preferences",
+];
+
 /**
  * Reads and checks the form. `zone` is the reporter's time zone, which the date and time are in.
  * Text that's too long is refused rather than cut, so a report is never saved with part missing.
  * `removed` holds the questions admins hid or deleted: they aren't asked, so nothing is kept for
- * them, even if posted.
+ * them, even if posted. `needed` says which questions need an answer; "What happened?" always does.
  */
 export function parseIncident(
   form: FormData,
   zone: string,
   now = new Date(),
-  removed: Iterable<string> = [],
+  { removed = [], needed = (key: string) => INCIDENT_NEEDED.includes(key) }: { removed?: Iterable<string>; needed?: (key: string) => boolean } = {},
 ): { ok: true; value: IncidentAnswers } | { ok: false; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   const gone = new Set(removed);
@@ -226,53 +237,58 @@ export function parseIncident(
     if (value.length > max) errors[name] = `Keep it to ${max.toLocaleString("en-US")} characters.`;
     return value || null;
   };
+  /** A question's written answer, or null when it isn't asked. */
+  const answer = (name: string, max: number) => {
+    if (!asked(name)) return null;
+    const value = text(name, max);
+    if (!value && needed(name)) errors[name] = "Answer this question.";
+    return value;
+  };
+  /** The one choice made, or null. */
   const one = (name: string, options: readonly Option[]) => {
+    if (!asked(name)) return null;
     const value = String(form.get(name) ?? "");
-    return options.some((option) => option.key === value) ? value : null;
+    const chosen = options.some((option) => option.key === value) ? value : null;
+    if (chosen === null && needed(name)) errors[name] = "Choose one.";
+    return chosen;
   };
-  const needOne = (name: string, options: readonly Option[]) => {
-    const value = one(name, options);
-    if (value === null) errors[name] = "Choose one.";
-    return value ?? "";
-  };
-  const many = (name: string, options: readonly Option[]) => {
+  /** The choices made; none when it isn't asked. */
+  const many = (name: string, options: readonly Option[], other = false) => {
+    if (!asked(name)) return [];
     const values = new Set(form.getAll(name).map(String));
-    return options.filter((option) => values.has(option.key)).map((option) => option.key);
-  };
-  const optional = (name: string, max: number) => (asked(name) ? text(name, max) : null);
-  const needMany = (name: string, options: readonly Option[]) => {
-    const values = many(name, options);
-    if (values.length === 0) errors[name] = "Choose at least one.";
-    return values;
+    const chosen = options.filter((option) => values.has(option.key)).map((option) => option.key);
+    if (chosen.length === 0 && !other && needed(name)) errors[name] = "Choose at least one.";
+    return chosen;
   };
 
-  const contactBy = asked("contactBy") ? (needOne("contactBy", CONTACT_OPTIONS) as IncidentAnswers["contactBy"]) : null;
+  const contactBy = one("contactBy", CONTACT_OPTIONS) as IncidentAnswers["contactBy"];
   // A number typed and then hidden by another choice isn't kept.
   const phone = contactBy === "phone" ? text("phone", 50) : null;
   if (contactBy === "phone" && !phone) errors.phone = "Enter your phone number, or choose another way to follow up.";
 
-  const occurredOn = asked("occurredOn") ? String(form.get("occurredOn") ?? "") : null;
+  const occurredOn = (asked("occurredOn") && String(form.get("occurredOn") ?? "")) || null;
   if (occurredOn === null) {
-    // Not asked.
+    if (asked("occurredOn") && needed("occurredOn")) errors.occurredOn = "Enter the date. If you're not sure, give your best guess and say so below.";
   } else if (!isRealDate(occurredOn)) errors.occurredOn = "Enter the date. If you're not sure, give your best guess and say so below.";
   else if (occurredOn < "2000-01-01") errors.occurredOn = "Check the year.";
   else if (occurredOn > instantToZoned(now, zone).date) errors.occurredOn = "The date can't be in the future.";
   const occurredTime = (asked("occurredTime") && String(form.get("occurredTime") ?? "")) || null;
   if (occurredTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(occurredTime)) errors.occurredTime = "Enter a time, such as 3:30 PM, or leave it blank.";
+  else if (!occurredTime && asked("occurredTime") && needed("occurredTime")) errors.occurredTime = "Enter the time. If you're not sure, give your best guess.";
 
-  const place = asked("place") ? needOne("place", [...PLACE_OPTIONS, { key: "other", label: "Other" }]) : null;
+  const place = one("place", [...PLACE_OPTIONS, { key: "other", label: "Other" }]);
   const placeOther = place === "other" ? text("placeOther", SHORT_MAX) : null;
   if (place === "other" && !placeOther) errors.place = "Say where it happened.";
 
   // "Other" counts only with something written beside it.
   const typesOther = asked("types") && form.get("typesOtherOn") === "on" ? text("typesOther", SHORT_MAX) : null;
-  const types = asked("types") ? many("types", TYPE_OPTIONS) : [];
-  if (asked("types") && types.length === 0 && !typesOther) errors.types = "Choose at least one, or describe it beside Other.";
+  const types = many("types", TYPE_OPTIONS, true);
+  if (asked("types") && needed("types") && types.length === 0 && !typesOther) errors.types = "Choose at least one, or describe it beside Other.";
   // These two sit inside their question, which shows their problem.
   if (errors.placeOther) errors.place = errors.placeOther;
   if (errors.typesOther) errors.types = errors.typesOther;
 
-  const othersRoles = asked("othersRoles") ? needMany("othersRoles", rolesAt(OTHERS_ROLE_OPTIONS, place)) : [];
+  const othersRoles = many("othersRoles", rolesAt(OTHERS_ROLE_OPTIONS, place));
   if (othersRoles.length > 1 && othersRoles.includes("nobody")) {
     errors.othersRoles = "Choose “Nobody else was involved” on its own, or untick it.";
   }
@@ -288,24 +304,24 @@ export function parseIncident(
     occurredZone: zone,
     place,
     placeOther,
-    placeDetails: optional("placeDetails", SHORT_MAX),
+    placeDetails: answer("placeDetails", SHORT_MAX),
     types,
     typesOther,
-    affected: asked("affected") ? needOne("affected", AFFECTED_OPTIONS) : null,
-    affectedNames: optional("affectedNames", SHORT_MAX),
-    affectedRoles: asked("affectedRoles") ? needMany("affectedRoles", rolesAt(ROLE_OPTIONS, place)) : [],
-    othersNames: optional("othersNames", SHORT_MAX),
+    affected: one("affected", AFFECTED_OPTIONS),
+    affectedNames: answer("affectedNames", SHORT_MAX),
+    affectedRoles: many("affectedRoles", rolesAt(ROLE_OPTIONS, place)),
+    othersNames: answer("othersNames", SHORT_MAX),
     othersRoles,
-    witnesses: optional("witnesses", SHORT_MAX),
+    witnesses: answer("witnesses", SHORT_MAX),
     description: description ?? "",
-    leadUp: optional("leadUp", LONG_MAX),
-    askedToStop: asked("askedToStop") ? one("askedToStop", STOP_OPTIONS) : null,
-    actionTaken: optional("actionTaken", LONG_MAX),
-    evidence: optional("evidence", LONG_MAX),
-    resolutionAttempted: asked("resolutionAttempted") ? needOne("resolutionAttempted", YES_NO_OPTIONS) : null,
-    resolved: asked("resolved") ? needOne("resolved", YES_NO_OPTIONS) : null,
-    preferences: asked("preferences") ? needMany("preferences", PREFERENCE_OPTIONS) : [],
-    comments: optional("comments", LONG_MAX),
+    leadUp: answer("leadUp", LONG_MAX),
+    askedToStop: one("askedToStop", STOP_OPTIONS),
+    actionTaken: answer("actionTaken", LONG_MAX),
+    evidence: answer("evidence", LONG_MAX),
+    resolutionAttempted: one("resolutionAttempted", YES_NO_OPTIONS),
+    resolved: one("resolved", YES_NO_OPTIONS),
+    preferences: many("preferences", PREFERENCE_OPTIONS),
+    comments: answer("comments", LONG_MAX),
     // Who the tags are is checked against the database by the caller, then added with `withTags`.
     affectedMentions: [],
     othersMentions: [],

@@ -46,7 +46,7 @@ describe("saving a members' form", () => {
       await saveMemberForm(tx, "harvest", { takeaway: "What stays with you?", oneWord: "One word for it?" }, additions, ada);
       const saved = await getMemberForm(tx, "harvest");
       expect(saved.wording.takeaway).toBe("What stays with you?");
-      expect(saved.additions).toEqual({ ...additions, deletedSections: [] });
+      expect(saved.additions).toEqual({ ...additions, deletedSections: [], required: {} });
       const harvest = (await listFormEdits(tx)).find((f) => f.id === "harvest")!;
       expect(harvest).toMatchObject({ edited: 2, added: 1, sections: 1, hidden: 1, updatedBy: "Ada Lovelace" });
 

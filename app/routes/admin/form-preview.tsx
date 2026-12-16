@@ -10,7 +10,10 @@ import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
 import { zoneName } from "~/lib/format-time";
 import { FORMS, isFormId, type FormId, type Wording } from "~/lib/form-wording";
-import { hasRequired, type FormAdditions } from "~/lib/form-builder";
+import { asksForAdmins, hasRequired, type FormAdditions } from "~/lib/form-builder";
+import { listTaggableAdmins } from "~/lib/incidents.server";
+import { FEEDBACK_FORM_IDS } from "~/lib/feedback";
+import { anyRequired } from "~/lib/form-required";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { BLANK_SESSION } from "~/lib/session-form";
 import { getSiteDocument, lastUpdatedLabel } from "~/lib/site-documents.server";
@@ -49,6 +52,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     email: services.viewer!.email ?? null,
     zone: zoneName(zone),
     today: instantToZoned(new Date(), zone).date,
+    admins: asksForAdmins(id, additions) ? await listTaggableAdmins(db) : [],
   };
 }
 
@@ -126,7 +130,7 @@ function FeedbackPreview({ kind, wording, additions }: { kind: "host" | "harvest
         <span className="block text-sm opacity-80">Members see the session's title and time here.</span>
       </p>
       <p className="mt-4 text-sm">
-        {kind === "host" || hasRequired(additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
+        {kind === "host" || hasRequired(additions) || anyRequired(FEEDBACK_FORM_IDS[kind], additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
       </p>
       <form className="mt-6 grid gap-6" noValidate onSubmit={(event) => event.preventDefault()}>
         {kind === "host" ? <HostQuestions {...props} /> : kind === "content" ? <ContentQuestions {...props} /> : <HarvestQuestions {...props} />}

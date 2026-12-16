@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { LONG_MAX, parseIncident, withTags, type IncidentAnswers } from "./incidents";
+import { LONG_MAX, parseIncident, taggedAdmins, withTags, type IncidentAnswers } from "./incidents";
 
 const NOW = new Date("2027-03-21T02:00:00Z");
 const ZONE = "America/Toronto";
@@ -106,7 +106,7 @@ describe("parseIncident without the questions admins deleted", () => {
 
   test("needs only What happened? once every other question is deleted, and keeps nothing for the rest", () => {
     const form = answers({ phone: "555 0100", placeOther: "Miro", typesOtherOn: "on", typesOther: "Spam", leadUp: "Before", private: "on" });
-    const parsed = parseIncident(form, ZONE, NOW, deletable);
+    const parsed = parseIncident(form, ZONE, NOW, { removed: deletable });
     expect(parsed).toMatchObject({
       ok: true,
       value: {
@@ -115,17 +115,17 @@ describe("parseIncident without the questions admins deleted", () => {
         private: false, description: "They shouted at me.",
       },
     });
-    const empty = parseIncident(new FormData(), ZONE, NOW, deletable);
+    const empty = parseIncident(new FormData(), ZONE, NOW, { removed: deletable });
     expect(empty.ok ? [] : Object.keys(empty.errors)).toEqual(["description"]);
   });
 
   test("a deleted required question isn't needed, while the rest still are", () => {
-    const parsed = parseIncident(answers({ contactBy: null, preferences: null, resolved: null }), ZONE, NOW, ["contactBy", "preferences"]);
+    const parsed = parseIncident(answers({ contactBy: null, preferences: null, resolved: null }), ZONE, NOW, { removed: ["contactBy", "preferences"] });
     expect(parsed.ok ? [] : Object.keys(parsed.errors)).toEqual(["resolved"]);
   });
 
   test("roles are offered for any place once Where? is deleted", () => {
-    expect(parseIncident(answers({ place: null, affectedRoles: ["host"] }), ZONE, NOW, ["place"]).ok).toBe(true);
+    expect(parseIncident(answers({ place: null, affectedRoles: ["host"] }), ZONE, NOW, { removed: ["place"] }).ok).toBe(true);
   });
 });
 
@@ -155,5 +155,35 @@ describe("withTags", () => {
 
   test("a private report needs someone tagged", () => {
     expect(withTags(value({ private: "on" }), tags([]))).toMatchObject({ ok: false, errors: { private: expect.any(String) } });
+  });
+
+  test("admins tagged in a Tag admins question are hidden from it, private or not", () => {
+    const admins = taggedAdmins([
+      { id: "q1", question: "Is it about an admin?", value: [mae.id], answer: ["Mae"], kind: "admins" },
+      { id: "q2", question: "Anything else?", value: [lin.id], answer: lin.id },
+    ]);
+    expect(admins).toEqual([mae.id]);
+    expect(withTags(value(), tags([lin]), admins)).toMatchObject({ ok: true, value: { hiddenFrom: [mae.id] } });
+    expect(withTags(value({ private: "on" }), tags([lin]), admins)).toMatchObject({ ok: true, value: { hiddenFrom: [lin.id, mae.id] } });
+    // Tagging an admin there is enough for the private box.
+    expect(withTags(value({ private: "on" }), tags([]), admins)).toMatchObject({ ok: true, value: { hiddenFrom: [mae.id] } });
+  });
+});
+
+describe("questions admins made required or optional", () => {
+  test("a question needed by default can be left out once optional, and an optional one can be needed", () => {
+    const needed = (key: string) => key === "leadUp";
+    const parsed = parseIncident(answers({ contactBy: null, leadUp: null }), ZONE, NOW, { needed });
+    expect(parsed).toMatchObject({ ok: false, errors: { leadUp: "Answer this question." } });
+    expect(parsed.ok ? {} : parsed.errors).not.toHaveProperty("contactBy");
+    expect(parseIncident(answers({ contactBy: null, leadUp: "We argued." }), ZONE, NOW, { needed })).toMatchObject({ ok: true, value: { contactBy: null } });
+  });
+
+  test("the date and time follow the setting", () => {
+    expect(parseIncident(answers({ occurredOn: null }), ZONE, NOW, { needed: () => false })).toMatchObject({ ok: true, value: { occurredOn: null } });
+    expect(parseIncident(answers({ occurredTime: null }), ZONE, NOW, { needed: (key) => key === "occurredTime" })).toMatchObject({
+      ok: false,
+      errors: { occurredTime: expect.any(String) },
+    });
   });
 });

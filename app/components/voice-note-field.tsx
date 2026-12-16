@@ -30,7 +30,7 @@ export function VoiceNoteField({
   onBusy,
 }: {
   name: string;
-  label: string;
+  label: React.ReactNode;
   help: string;
   initialKey: string | null;
   error?: string;

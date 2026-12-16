@@ -2,6 +2,7 @@ import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
 import { readAddedAnswers, valuesOf } from "~/lib/form-builder";
+import { missingSessionAnswers } from "~/lib/form-required";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { checkSessionForm, readSessionForm, sessionToFormInput, type SessionFormInput } from "~/lib/session-form";
 import { createSession, deleteSession, endSeries, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
@@ -36,7 +37,10 @@ export async function publishDraft(
   });
   if (!result.ok) return { ok: false, problems: [...new Set(Object.values(result.errors).filter((e): e is string => Boolean(e)))] };
   const { additions } = await getMemberForm(db, "host-session");
-  if (Object.keys(readAddedAnswers("host-session", additions, savedValues(input, session.added ?? [])).errors).length) {
+  if (
+    Object.keys(missingSessionAnswers(additions, input)).length ||
+    Object.keys(readAddedAnswers("host-session", additions, savedValues(input, session.added ?? [])).errors).length
+  ) {
     return { ok: false, problems: ["Some questions need an answer to publish. Open Edit to answer them."] };
   }
   if ((await ineligibleCoHosts(db, edition.id, result.values.coHostIds)).length) {
@@ -100,8 +104,9 @@ export async function saveSessionForm(
   const { additions } = await getMemberForm(services.db(), "host-session");
   const added = readAddedAnswers("host-session", additions, form, { draft: !publish });
   const addedErrors = added.errors;
-  if (!result.ok || Object.keys(addedErrors).length) {
-    return data({ input, errors: result.ok ? {} : result.errors, addedErrors }, { status: 400 });
+  const missing = publish ? missingSessionAnswers(additions, input) : {};
+  if (!result.ok || Object.keys(addedErrors).length || Object.keys(missing).length) {
+    return data({ input, errors: { ...missing, ...(result.ok ? {} : result.errors) }, addedErrors }, { status: 400 });
   }
   result.values.added = added.answers;
 

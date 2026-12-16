@@ -21,6 +21,7 @@ export type FormEdit = {
   hidden: number;
   deleted: number;
   sectionsDeleted: number;
+  requiredChanged: number;
   shown: boolean;
   updatedAt: Date | null;
   updatedBy: string | null;
@@ -58,7 +59,7 @@ export async function listFormEdits(sql: Db): Promise<FormEdit[]> {
   `;
   return FORM_IDS.map((id) => {
     const row = rows.find((r) => r.id === id);
-    if (!row) return { id, edited: 0, added: 0, sections: 0, hidden: 0, deleted: 0, sectionsDeleted: 0, shown: true, updatedAt: null, updatedBy: null };
+    if (!row) return { id, edited: 0, added: 0, sections: 0, hidden: 0, deleted: 0, sectionsDeleted: 0, requiredChanged: 0, shown: true, updatedAt: null, updatedBy: null };
     // Counts only texts the form still has.
     const original = wordingFor(id, null);
     const now = wordingFor(id, row.texts);

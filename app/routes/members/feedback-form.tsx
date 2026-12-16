@@ -7,6 +7,7 @@ import { ContentQuestions } from "~/components/session-content-questions";
 import { servicesContext } from "~/context";
 import { FEEDBACK_FORM_IDS, FEEDBACK_KINDS, isFeedbackKind, parseHarvest, parseHostDraft, parseHostFeedback } from "~/lib/feedback";
 import { hasRequired, readAddedAnswers, storedAnswers } from "~/lib/form-builder";
+import { anyRequired, missingAnswers } from "~/lib/form-required";
 import { getShownForm } from "~/lib/form-wording.server";
 import {
   getDraft,
@@ -82,7 +83,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData();
   const asDraft = form.get("intent") === "draft";
   const formId = FEEDBACK_FORM_IDS[kind];
-  const added = readAddedAnswers(formId, (await getShownForm(db, formId)).additions, form, { draft: asDraft });
+  const { additions } = await getShownForm(db, formId);
+  const added = readAddedAnswers(formId, additions, form, { draft: asDraft });
+  /** Built-in questions admins made required, checked only to submit. */
+  const missing = (answered: Record<string, boolean | undefined>) => (asDraft ? {} : missingAnswers(formId, additions, answered));
 
   const fail = (errors: Record<string, string>) => ({ errors });
   /** A new voice note must be one this member uploaded. */
@@ -134,14 +138,38 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       outcome = await saveDraft(db, "host", userId, edition.id, sessionId, { ...parsed.value, added: added.answers });
     } else {
       const parsed = parseHostFeedback(form);
-      if (!parsed.ok || Object.keys(added.errors).length) return fail({ ...(parsed.ok ? {} : parsed.errors), ...added.errors });
+      const v = parsed.ok ? parsed.value : null;
+      const unanswered = v
+        ? missing({
+            voiceNote: Boolean(v.voiceNoteKey),
+            participantCount: v.participantCount !== null,
+            howItWent: Boolean(v.howItWent),
+            organizerFeedback: Boolean(v.organizerFeedback),
+            tensionsDescription: v.hadTensions ? Boolean(v.tensionsDescription) : undefined,
+          })
+        : {};
+      if (!parsed.ok || Object.keys(added.errors).length || Object.keys(unanswered).length) {
+        return fail({ ...(parsed.ok ? {} : parsed.errors), ...unanswered, ...added.errors });
+      }
       const refused = await checkVoiceNote(parsed.value.voiceNoteKey);
       if (refused) return refused;
       outcome = (await saveHostFeedback(db, userId, edition.id, sessionId, { ...parsed.value, added: added.answers })) ? "saved" : "not-found";
     }
   } else {
     const parsed = parseHarvest(form);
-    if (!parsed.ok || Object.keys(added.errors).length) return fail({ ...(parsed.ok ? {} : parsed.errors), ...added.errors });
+    const v = parsed.ok ? parsed.value : null;
+    const unanswered = v
+      ? missing({
+          voiceNote: Boolean(v.voiceNoteKey),
+          takeaway: Boolean(v.takeaway),
+          feedBack: Boolean(v.feedBack),
+          attractedRepelled: Boolean(v.attractedRepelled),
+          oneWord: Boolean(v.oneWord),
+        })
+      : {};
+    if (!parsed.ok || Object.keys(added.errors).length || Object.keys(unanswered).length) {
+      return fail({ ...(parsed.ok ? {} : parsed.errors), ...unanswered, ...added.errors });
+    }
     const refused = await checkVoiceNote(parsed.value.voiceNoteKey);
     if (refused) return refused;
     const answers = { ...parsed.value, added: added.answers };
@@ -181,7 +209,7 @@ export default function FeedbackFormPage({ loaderData, actionData }: Route.Compo
         </p>
       )}
       <p className="mt-4 text-sm">
-        {kind === "host" || hasRequired(additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
+        {kind === "host" || hasRequired(additions) || anyRequired(FEEDBACK_FORM_IDS[kind], additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
       </p>
       <Form method="post" className="mt-6 grid gap-6" noValidate>
         {kind === "content" ? (

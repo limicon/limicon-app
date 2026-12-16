@@ -170,14 +170,21 @@ function Reporter({ incident }: { incident: Incident }) {
   );
 }
 
-/** Who a private report is hidden from, by the names they were tagged with. */
+/** Who a report is hidden from, by the names they were tagged with. */
 function Hidden({ incident: i }: { incident: Incident }) {
-  if (!i.private) return null;
+  if (i.hiddenFrom.length === 0) return null;
   const tagged = [...i.affectedMentions, ...i.othersMentions, ...i.witnessMentions];
-  const names = i.hiddenFrom.map((id) => tagged.find((m) => m.id === id)?.name ?? "A member");
+  const admins = (i.added ?? []).filter((a) => a.kind === "admins");
+  const nameOf = (id: string) => {
+    const member = tagged.find((m) => m.id === id);
+    if (member) return member.name;
+    const answer = admins.find((a) => a.value.includes(id));
+    const names = Array.isArray(answer?.answer) ? answer.answer : [];
+    return answer ? (names[answer.value.indexOf(id)] ?? "An admin") : "A member";
+  };
   return (
     <p className="mt-2 text-sm">
-      <Badge tone="amber">Private</Badge> Hidden from {names.join(", ")}. Don't share it with them.
+      <Badge tone="amber">{i.private ? "Private" : "Hidden"}</Badge> Hidden from {i.hiddenFrom.map(nameOf).join(", ")}. Don't share it with them.
     </p>
   );
 }
