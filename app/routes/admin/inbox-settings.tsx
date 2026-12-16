@@ -1,5 +1,6 @@
 import { data, Form, useNavigation } from "react-router";
 
+import { CheckboxDropdown } from "~/components/checkbox-dropdown";
 import { card, FieldError, inputClass, Notice, primaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { INBOX_LIMITS, INBOX_TOPICS, isTopic } from "~/lib/inbox";
@@ -51,6 +52,9 @@ export async function action({ context, request }: Route.ActionArgs) {
 export default function InboxSettingsPage({ loaderData, actionData }: Route.ComponentProps) {
   const { admins, watchers, signature, viewer } = loaderData;
   const busy = useNavigation().state !== "idle";
+  const adminOptions = admins
+    .map((a) => ({ value: a.id, label: a.id === viewer ? `${a.name} (me)` : a.name }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
 
   return (
     <>
@@ -61,7 +65,7 @@ export default function InboxSettingsPage({ loaderData, actionData }: Route.Comp
       <section className={`${card} mb-6`} aria-labelledby="watchers-heading">
         <h2 id="watchers-heading" className="text-lg font-semibold">Who sees which subjects</h2>
         <p className="mt-1 mb-4 max-w-[68ch] text-sm">
-          Tick the admins who look after each contact form subject. Until someone owns an email, it shows in the inbox of everyone ticked for its subject; the first to reply, save a reply draft or
+          Open each subject&apos;s list and tick the admins who look after it. Until someone owns an email, it shows in the inbox of everyone ticked for its subject; the first to reply, save a reply draft or
           click Assign to me owns it, and from then on it shows only to them and anyone who replied or was forwarded it. A subject with one admin ticked goes straight to them. Anyone can still click
           View all emails. An admin with nothing ticked sees every unassigned email.
         </p>
@@ -69,37 +73,22 @@ export default function InboxSettingsPage({ loaderData, actionData }: Route.Comp
           <p>Nobody can open the inbox yet.</p>
         ) : (
           <Form method="post">
-            <div className="overflow-x-auto">
-              <table className="text-sm">
-                <thead>
-                  <tr className="border-b border-brand-c9dadc dark:border-brand-24363b">
-                    <th scope="col" className="py-2 pr-6 text-left">Subject</th>
-                    {admins.map((a) => (
-                      <th key={a.id} scope="col" className="px-3 py-2 text-center font-semibold">{a.id === viewer ? `${a.name} (me)` : a.name}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {INBOX_TOPICS.map((t) => (
-                    <tr key={t.value} className="border-b border-brand-e2e8e9 last:border-0 dark:border-brand-1c3238">
-                      <th scope="row" className="py-2 pr-6 text-left font-normal">
-                        {t.value === "other" ? (
-                          <>Other emails <span className="block text-xs opacity-75">Not from the contact form</span></>
-                        ) : (
-                          <>Contact Form: {t.label}</>
-                        )}
-                      </th>
-                      {admins.map((a) => (
-                        <td key={a.id} className="px-3 py-2 text-center">
-                          <input type="checkbox" name="watch" value={`${t.value}:${a.id}`} defaultChecked={watchers[t.value]?.includes(a.id) ?? false}
-                            aria-label={`${a.name} sees ${t.label}`} className="size-4 accent-brand-15383f" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="max-w-3xl">
+              {INBOX_TOPICS.map((t) => (
+                <li key={t.value} className="grid gap-2 border-b border-brand-e2e8e9 py-3 last:border-0 sm:grid-cols-[minmax(8rem,1fr)_minmax(14rem,1.5fr)] sm:items-center dark:border-brand-1c3238">
+                  <span className="text-sm">
+                    {t.value === "other" ? (
+                      <>Other emails <span className="block text-xs opacity-75">Not from the contact form</span></>
+                    ) : (
+                      <>Contact Form: {t.label}</>
+                    )}
+                  </span>
+                  <CheckboxDropdown name="watch" label={`Admins who see ${t.label}`} emptyText="No admins ticked"
+                    options={adminOptions.map((a) => ({ value: `${t.value}:${a.value}`, label: a.label }))}
+                    defaultValues={(watchers[t.value] ?? []).map((id) => `${t.value}:${id}`)} />
+                </li>
+              ))}
+            </ul>
             <button type="submit" name="intent" value="watchers" disabled={busy} className={`${primaryButton} mt-4`}>Save</button>
           </Form>
         )}
