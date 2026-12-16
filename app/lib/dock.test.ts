@@ -93,7 +93,7 @@ describe("signPlace", () => {
     const place = signPlace(homeFrame(w, h), "tall", w, h);
     expect(place.left).toBe(8);
     expect(place.width).toBe(359);
-    expect(place.bottom).toBe(58);
+    expect(place.bottom).toBe(76);
     expect(signHeight(place, 1e6)).toBeLessThanOrEqual(h * 0.56);
   });
 

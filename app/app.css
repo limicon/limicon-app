@@ -374,6 +374,17 @@ body {
 }
 .lc-hint.lc-gone { opacity: 0; }
 @media (pointer: coarse) { .lc-hint { display: none; } }
+/* Learn More (the first bottle) and Dive In (register), at the bottom right; on upright screens a row below the sign. */
+.lc-dock-ctas { position: absolute; z-index: 4; right: 24px; bottom: 24px; display: flex; gap: 12px; }
+.lc-cta { flex-direction: column; line-height: 1.15; padding: 0.55em 1.4em; font-family: var(--lc-display); font-size: 1.05rem; }
+.lc-cta small { font-family: var(--lc-body); font-size: 0.72rem; font-weight: 500; opacity: 0.85; letter-spacing: 0.02em; }
+@media (max-aspect-ratio: 115/100) {
+  .lc-dock-ctas { left: 8px; right: 8px; bottom: 10px; }
+  .lc-cta { flex: 1; padding: 0.4em 0.8em; font-size: 0.98rem; }
+}
+/* Above the admins' Edit this page button. */
+body:has(.lc-edit-page) .lc-dock-ctas { bottom: 76px; }
+.lc-dock-diving .lc-dock-ctas { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 
 /*
  * The sign: the photo's own, cut out of it (home-sign.webp) and laid over it, growing downward as far
@@ -387,7 +398,7 @@ body {
   border-style: solid; border-color: transparent; border-image: url(/images/dock/home-sign.webp) 76 76 70 88 fill stretch;
   filter: saturate(0.45) brightness(0.46); transition: filter 0.6s ease;
 }
-.lc-sign:is(:hover, :focus-within) { filter: none; }
+.lc-sign:is(:hover, :focus-within) { filter: brightness(1.14) saturate(1.05); }
 .lc-sign-body { flex: 1; min-height: 0; overflow: auto; padding: 0 0.3em; scrollbar-width: thin; text-align: center; display: flex; flex-direction: column; }
 .lc-sign-body > :first-child { margin-top: auto; }
 .lc-sign-body > :last-child { margin-bottom: auto; }

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "react-router";
 
-import { DIVE_EVENT } from "~/components/dock-scene";
+import { DIVE_EVENT, DIVE_STATE } from "~/components/dock-scene";
+import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
 import { SiteFooter } from "~/components/site-footer";
 import { servicesContext } from "~/context";
@@ -41,8 +42,31 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [menuOpen]);
+  // Every Register link dives in from the dock: here if the dock is on this page, else from the
+  // home page's dock after going back to it. Caught before the link's own navigation.
+  const navigate = useNavigate();
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+    const a = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!a || a.target === "_blank" || !isRegisterLink(a.href, location.origin) || pathname === REGISTER_PATH) return;
+    e.preventDefault();
+    if (document.querySelector(".lc-dock")) dispatchEvent(new Event(DIVE_EVENT));
+    else void navigate("/", { state: { [DIVE_STATE]: true } });
+  };
+  // Back home to dive, but the home page has no dock: go straight to registering.
+  const state = useLocation().state as Record<string, unknown> | null;
+  useEffect(() => {
+    if (!state?.[DIVE_STATE]) return;
+    const t = setTimeout(() => {
+      if (!document.querySelector(".lc-dock")) void navigate(REGISTER_PATH, { replace: true });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [state, navigate]);
   return (
-    <div className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}>
+    <div
+      onClickCapture={onClickCapture}
+      className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}
+    >
       <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
           aria-label="Main"
@@ -60,12 +84,6 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
             <Link
               to="/tickets"
               className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm lg:order-1"
-              // On the dock, Register dives in from there.
-              onClick={(e) => {
-                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !document.querySelector(".lc-dock")) return;
-                e.preventDefault();
-                dispatchEvent(new Event(DIVE_EVENT));
-              }}
             >
               Register
             </Link>

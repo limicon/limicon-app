@@ -70,7 +70,7 @@ export function SitePage({
       {isAdmin && (
         <Link
           to={`${path}?edit=1`}
-          className="fixed right-4 bottom-4 z-30 rounded-full bg-warm-2a1e14 px-5 py-3 font-semibold text-warm-f3e6d7 shadow-lg hover:bg-warm-3d2c1e"
+          className="lc-edit-page fixed right-4 bottom-4 z-30 rounded-full bg-warm-2a1e14 px-5 py-3 font-semibold text-warm-f3e6d7 shadow-lg hover:bg-warm-3d2c1e"
         >
           ✎ Edit this page
         </Link>

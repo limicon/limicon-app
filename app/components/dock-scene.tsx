@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { EditableLine, EditablePlain } from "~/components/edit-in-place";
 import { PlainText } from "~/components/plain-text";
@@ -33,6 +33,7 @@ import {
   type LitSpot,
   type SignPlace,
 } from "~/lib/dock";
+import { REGISTER_PATH as REGISTER } from "~/lib/register-link";
 import { BOTTLE_MESSAGE_MAX, BOTTLE_TITLE_MAX, SIGN_MAX, type DockBottle, type Section } from "~/lib/site-pages";
 
 type DockSection = Extract<Section, { type: "dock" }>;
@@ -43,11 +44,11 @@ export type DockEditing = {
   onBottle: (index: number, patch: Partial<DockBottle>) => void;
 };
 
-/** Where registering starts, in the cave. */
-const REGISTER = "/tickets";
 
 /** Asks the dock on this page, if there is one, to dive in to register: the menu's Register sends it. */
 export const DIVE_EVENT = "lc-dive";
+/** Navigation state that asks the dock to dive in as soon as it's shown: a Register link on another page sends it. */
+export const DIVE_STATE = "diveIn";
 
 /** The dive's two parts: rushing toward the cave, then plunging through its opening. */
 const DIVE_MS = [2000, 500] as const;
@@ -522,6 +523,18 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     };
   }, [dive, editing]);
 
+  // Sent back here by a Register link elsewhere: dive in once the lake is showing. The request is
+  // wiped from this history entry as it dives, so coming Back here later doesn't dive again.
+  const diveRequested = !editing && !!(useLocation().state as Record<string, unknown> | null)?.[DIVE_STATE];
+  useEffect(() => {
+    if (!diveRequested) return;
+    const t = setTimeout(() => {
+      history.replaceState({ ...history.state, usr: null }, "");
+      dive();
+    }, 450);
+    return () => clearTimeout(t);
+  }, [diveRequested, dive]);
+
   const openBottle = async (i: number) => {
     const fr = frameRef.current;
     const box = wrap.current?.getBoundingClientRect();
@@ -575,6 +588,27 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         </button>
       ))}
       <p className={`lc-hint ${hintGone ? "lc-gone" : ""}`} aria-hidden>Move your light to look around</p>
+      <div className="lc-dock-ctas" data-no-light>
+        {section.bottles.length > 0 && (
+          <button type="button" className="lc-btn lc-btn-ghost lc-cta" onClick={() => void openBottle(0)}>
+            <span>Learn More</span>
+            <small>Read a message</small>
+          </button>
+        )}
+        <Link
+          to={REGISTER}
+          className="lc-btn lc-btn-gold lc-cta"
+          onClick={(e) => {
+            if (editing) return e.preventDefault();
+            if (!plainClick(e)) return;
+            e.preventDefault();
+            dive();
+          }}
+        >
+          <span>Dive In</span>
+          <small>Register</small>
+        </Link>
+      </div>
       <div ref={sign} className="lc-sign" data-no-light>
         <div ref={signBody} className="lc-sign-body" onScroll={fitSignEnd(sign)}>
           {editing ? (

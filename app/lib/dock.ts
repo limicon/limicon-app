@@ -137,7 +137,8 @@ export function signPlace(frame: Frame, mode: SignMode, w: number, h: number): S
   }
   // Along the bottom, below the bottles, scrolling if the words need more room.
   const width = w - 16;
-  const bottom = 58;
+  // Room below for the Learn More and Dive In buttons.
+  const bottom = 76;
   const floor = onScreen(frame, 0, TALL_BOTTLES_FOOT)[1];
   return { mode, left: 8, width, top: 0, bottom, maxHeight: Math.min(h * 0.56, h - bottom - floor), k: width / SIGN_CUT[2] };
 }
