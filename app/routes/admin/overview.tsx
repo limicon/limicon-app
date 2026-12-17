@@ -111,7 +111,7 @@ function TotalsRow({ totals, pendingInvitations, showMoney }: { totals: Overview
 /** Checkouts people started and didn't finish, newest first, so an admin can follow up. */
 function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
   return (
-    <section aria-labelledby="incomplete-heading" className={`mt-6 rounded-lg border p-4 ${orders.length ? "border-[#E8B4B0] bg-[#FCEDEC] dark:bg-[#2A1513]" : "border-brand-c9dadc bg-[#EEF6FB] dark:border-brand-24363b dark:bg-brand-12201f"}`}>
+    <section aria-labelledby="incomplete-heading" className={`mt-6 rounded-lg border p-4 ${orders.length ? "border-[#E8B4B0] bg-[#FCEDEC] dark:bg-[#2A1513]" : "border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f"}`}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="incomplete-heading" className="text-xl font-semibold">
           {orders.length ? `⚠ ${orders.length} incomplete ${orders.length === 1 ? "purchase" : "purchases"}` : "Incomplete purchases"}
@@ -125,7 +125,7 @@ function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
       ) : (
         <>
           <p className="mt-1 text-sm">These people started buying a ticket and didn't finish paying. Email them to follow up.</p>
-          <div className="mt-3 overflow-x-auto rounded-lg border border-[#E8B4B0] bg-[#EEF6FB] dark:bg-brand-12201f">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-[#E8B4B0] bg-white dark:bg-brand-12201f">
             <table className="w-full text-left text-sm">
               <thead className="bg-[#FCEDEC] dark:bg-[#2A1513]">
                 <tr>
@@ -161,7 +161,7 @@ function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
 function BuyerList({ buyers }: { buyers: RecentBuyer[] }) {
   if (buyers.length === 0) return <p className="mt-3 text-sm">Nobody has bought a ticket in the last 7 days.</p>;
   return (
-    <div className="mt-3 mb-4 overflow-x-auto rounded-lg border border-brand-c9dadc bg-[#EEF6FB] dark:border-brand-24363b dark:bg-brand-12201f">
+    <div className="mt-3 mb-4 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
       <table className="w-full text-left text-sm">
         <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
           <tr>

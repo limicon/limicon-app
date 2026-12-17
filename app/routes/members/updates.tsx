@@ -392,7 +392,7 @@ function EditedComments({ edits, zone }: { edits: CommentEdit[]; zone: string })
       <p className="text-sm">Only people who can post updates see this.</p>
       <ul className="mt-3 grid gap-3">
         {edits.map((edit) => (
-          <li key={edit.id} className="rounded-lg bg-white/70 p-3 text-sm dark:bg-black/20">
+          <li key={edit.id} className="rounded-lg bg-[#fffaf3]/70 p-3 text-sm dark:bg-black/20">
             <p>
               <span className="font-semibold">{edit.authorName}</span> on "{edit.postTitle}" · {when(edit.editedAt, zone)}
             </p>

@@ -197,7 +197,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
         drafts.length === 0 ? (
           <p className="py-8 text-center opacity-75">No drafts. Emails you save without sending wait here.</p>
         ) : (
-          <ul className="divide-y divide-black/10 overflow-hidden rounded-lg border border-black/10 bg-[#EEF6FB] dark:divide-white/10 dark:border-white/10 dark:bg-transparent">
+          <ul className="divide-y divide-black/10 overflow-hidden rounded-lg border border-black/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-transparent">
             {drafts.map((d) => (
               <li key={d.id}>
                 <Link to={d.href} className="grid grid-cols-[10rem_1fr_auto] items-baseline gap-4 px-4 py-2.5 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)]">
@@ -220,7 +220,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
             <span>Regular, unticked: read</span>
             <span>Ticked: replied</span>
           </p>
-          <div className="overflow-x-auto rounded-lg border border-black/10 bg-[#EEF6FB] dark:border-white/10 dark:bg-transparent">
+          <div className="overflow-x-auto rounded-lg border border-black/10 bg-white dark:border-white/10 dark:bg-transparent">
             <table className="w-full min-w-[46rem] table-fixed text-left text-sm">
               <thead className="border-b border-black/10 text-xs tracking-wide uppercase opacity-80 dark:border-white/10">
                 <tr>

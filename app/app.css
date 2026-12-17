@@ -195,7 +195,7 @@ body {
 .lc-sec-frame:hover > .lc-sec-add, .lc-sec-frame.is-selected > .lc-sec-add { display: block; }
 .lc-sec-error {
   position: absolute; right: 0.5rem; top: 0.5rem; z-index: 60; max-width: 22rem; padding: 0.4rem 0.7rem; border-radius: 0.4rem;
-  background: #fff; color: #b3261e; font: 600 0.85rem/1.3 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  background: #fbf5ec; color: #b3261e; font: 600 0.85rem/1.3 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
 }
 .lc-cv-add {
   position: absolute; top: 0.5rem; left: 0.5rem; z-index: 60; display: none; align-items: center; gap: 0.1rem;
@@ -567,6 +567,8 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
   filter: drop-shadow(0 0 8px rgba(40, 220, 210, 0.6)) drop-shadow(0 2px 3px rgba(0, 20, 40, 0.45));
 }
 .lc-head a.lc-wordmark { text-shadow: none; }
+/* The Members area's and the console's name in glass lettering: bright top, a reflection line across the middle, warm light below. */
+.mem-wordmark { text-transform: uppercase; letter-spacing: 0.16em; background: linear-gradient(180deg, #fffaf0 0%, #fbefd6 30%, #ecd09a 47%, #8a571c 49%, #c8903e 58%, #f4e2bc 78%, #ffd9a6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 8px rgba(232, 176, 96, 0.55)) drop-shadow(0 2px 3px rgba(0, 30, 60, 0.4)); }
 .lc-brand { font-size: 1.15rem; }
 .lc-navlink { border: 1px solid transparent; border-radius: 8px; padding: 0.45em 0.9em; }
 .lc-navlink:hover { border-color: rgba(255, 255, 255, 0.55); }
@@ -682,3 +684,28 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* On the paper, the X is ink like the words, at the flat paper's top right, above the words' right edge. */
 .lc-x-paper { position: absolute; top: 16.5%; right: 25%; background: none; border: 0; box-shadow: none; color: #3b2a14; font-size: 34px; }
 .lc-x-paper:hover { background: rgba(59, 42, 20, 0.1); }
+
+/*
+ * No white backgrounds. In light mode anything drawn white takes its area's soft tint instead, and a
+ * box that answers the pointer turns to the other tint: the console's boxes are soft blue and warm
+ * to soft orange, the Members area's are soft orange and cool to soft blue, Liminal Calendar's are
+ * soft lavender, and the public site's soft cream. Fields take a paler tint of the same color so
+ * they still stand out in their box. `bg-white` in code means "the tint here".
+ */
+@media not (prefers-color-scheme: dark) {
+  :root, .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
+  .adm-sky { --tint-box: #eef6fb; --tint-hover: #fdefe0; --tint-field: #f6fafd; }
+  .mem-sky, .mem-imm { --tint-box: #fdf3e8; --tint-hover: #e6f1f8; --tint-field: #fffaf3; }
+  .lm-root { --tint-box: #f6f0fb; --tint-hover: #eee4f8; --tint-field: #fbf8fd; }
+  .adm-sky .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
+  .bg-white { background-color: var(--tint-box); }
+  :is(input, textarea, select).bg-white, .bg-white.border-brand-9db5b9 { background-color: var(--tint-field); }
+  :is(a, button, summary).bg-white:hover, .bg-white[class*="hover:bg-"]:hover, .hover\:bg-white:hover { background-color: var(--tint-hover); }
+  :is(.adm-sky, .mem-sky, .mem-imm) :is([class*="hover:bg-black/5"], [class*="hover:bg-black/10"], [class*="hover:bg-brand-15383f/5"], [class*="hover:bg-brand-15383f/10"], [class*="hover:bg-brand-e"], [class*="hover:bg-brand-f"], [class*="hover:bg-brand-c9dfe3"]):hover { background-color: var(--tint-hover); }
+}
+/* Fields with no background of their own (the browser draws them white) take the field tint; a class still wins. */
+@layer base {
+  @media not (prefers-color-scheme: dark) {
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { background-color: var(--tint-field); }
+  }
+}

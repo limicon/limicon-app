@@ -54,7 +54,7 @@ export default function AdminWebsitePage({ loaderData, actionData }: Route.Compo
           </>
         )}
       </p>
-      <div className="mt-2 bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+      <div className="site-preview mt-2 bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
         <PageEditor
           key={loaderData.updatedAt}
           meta={meta}

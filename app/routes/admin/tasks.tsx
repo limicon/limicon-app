@@ -69,7 +69,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
 
       <h2 className="mb-2 text-xl font-semibold">Open <span className="text-base font-normal opacity-75">({open.length})</span></h2>
       {open.length === 0 ? (
-        <p className="mb-6 rounded-lg border border-black/10 bg-[#EEF6FB] px-4 py-6 text-center opacity-80 dark:border-white/10 dark:bg-transparent">
+        <p className="mb-6 rounded-lg border border-black/10 bg-white px-4 py-6 text-center opacity-80 dark:border-white/10 dark:bg-transparent">
           {all ? "No open tasks." : "Nothing on your list. Tasks you're made responsible for, and emails you flag in the inbox, show up here."}
         </p>
       ) : (
@@ -147,7 +147,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
           ) : (
             <ul className="grid gap-3">
               {tagged.map((c) => (
-                <li key={c.id} className="rounded-lg border border-black/10 bg-[#EEF6FB] p-4 dark:border-white/10 dark:bg-transparent">
+                <li key={c.id} className="rounded-lg border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-transparent">
                   <p className="text-sm">
                     <span className="font-semibold">{c.authorName}</span> on{" "}
                     <Link to={`/admin/tasks/${c.taskId}`} className="font-semibold underline">{c.taskTitle}</Link>
@@ -167,7 +167,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
 
 function TaskTable({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-black/10 bg-[#EEF6FB] dark:border-white/10 dark:bg-transparent">
+    <div className="overflow-x-auto rounded-lg border border-black/10 bg-white dark:border-white/10 dark:bg-transparent">
       <table className="w-full min-w-[42rem] table-fixed text-left text-sm">{children}</table>
     </div>
   );

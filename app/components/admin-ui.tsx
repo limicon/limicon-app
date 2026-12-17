@@ -1,6 +1,6 @@
 /** Small pieces shared by the admin console's pages. */
 
-export const card = "rounded-lg border border-brand-c9dadc bg-[#EEF6FB] p-5 dark:border-brand-24363b dark:bg-brand-12201f";
+export const card = "rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f";
 
 export const inputClass =
   "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E]";

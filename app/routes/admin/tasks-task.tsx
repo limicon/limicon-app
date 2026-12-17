@@ -163,7 +163,7 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
         ) : (
           <ol className="mb-6 grid gap-3">
             {comments.map((c) => (
-              <li key={c.id} className="rounded-lg border border-black/10 bg-[#EEF6FB] p-4 dark:border-white/10 dark:bg-transparent">
+              <li key={c.id} className="rounded-lg border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-transparent">
                 <p className="text-sm">
                   <span className="font-semibold">{c.authorName}</span>
                   <span className="opacity-75"> · {when(c.createdAt)}</span>

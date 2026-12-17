@@ -74,7 +74,7 @@ export function MailingListSignup() {
               <button
                 type="submit"
                 disabled={fetcher.state !== "idle"}
-                className="rounded-[var(--site-radius)] bg-white px-4 py-2 font-semibold text-gray-900 hover:bg-white/85 disabled:opacity-60"
+                className="rounded-[var(--site-radius)] bg-white px-4 py-2 font-semibold text-gray-900 hover:bg-[#fbf5ec]/85 disabled:opacity-60"
               >
                 Join
               </button>

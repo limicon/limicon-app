@@ -90,7 +90,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
           <Link to="/admin" className="mr-auto md:mr-0">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
-            <span className="block text-xl font-semibold">{name}</span>
+            <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
           </Link>
           <nav aria-label="Admin" className="w-full md:mt-6">
             <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">

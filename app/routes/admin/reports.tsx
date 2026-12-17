@@ -104,7 +104,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
           <p className="mt-3">No reports yet.</p>
         ) : (
           <div
-            className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-[#EEF6FB] dark:border-brand-24363b dark:bg-brand-12201f"
+            className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f"
             role="region"
             aria-labelledby="record-heading"
             tabIndex={0}
