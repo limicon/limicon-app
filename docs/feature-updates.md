@@ -18,10 +18,13 @@ People who can post see **+ Add new post** at the top of the page. A post has a 
 
 ### Emailing a post
 
-Not built yet; it waits on the app's Postmark sending code ([`config-postmark.md`](config-postmark.md)). Every post shows on the website and in members' notifications. An **Email** dropdown on the new post page chooses who also gets it by email:
+Every post shows on the website and in members' notifications. An **Email** dropdown on the new post page chooses who also gets it by email, among the members who can open Updates (this Limicon's ticket holders and role holders), never its author:
 
 - **Email members who chose Updates emails** (the default): members whose Settings choice "A new post on Updates" is on, through Postmark's Updates stream.
 - **Email all members, regardless of their settings**: for notices everyone needs. It goes through the Account and sessions stream, which has no unsubscribe link, and reaches members who turned the choice off or unsubscribed from Updates emails. It shouldn't carry anything promotional.
+- **Don't email it.**
+
+The email is the "A new post on Updates" automation ([`feature-admin-console.md`](feature-admin-console.md#emails-campaigns-and-automations)), whose wording admins edit there: its title and a link to it on Updates. Editing a post afterwards sends nothing.
 
 ## Templates
 

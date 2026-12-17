@@ -4,6 +4,7 @@ import { UpdatePostForm } from "~/components/update-post-form";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
 import { checkPostForm } from "~/lib/updates";
+import { queueUpdatePostEmails } from "~/lib/email-outbox.server";
 import { createPost, listTemplates } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-new";
 
@@ -32,7 +33,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!checked.ok) return data(checked, { status: 400 });
   const chosen = form.get("template");
   const template = isUuid(chosen) ? chosen : null;
-  await createPost(services.db(), { authorId: services.viewer!.userId, title: checked.title, body: checked.body, template });
+  const db = services.db();
+  const authorId = services.viewer!.userId;
+  const postId = await createPost(db, { authorId, title: checked.title, body: checked.body, template });
+  const email = form.get("email");
+  if (email === "chose" || email === "all") {
+    const { edition } = await services.membership();
+    await queueUpdatePostEmails(db, { postId, editionId: edition?.id ?? null, authorId, everyone: email === "all" });
+  }
   throw redirect("/members/updates");
 }
 
@@ -44,7 +52,7 @@ export default function NewUpdate({ loaderData, actionData }: Route.ComponentPro
       </p>
       <h1 className="mt-4 text-3xl font-semibold">New post</h1>
       <p className="mt-2 mb-6 max-w-[68ch]">Write a post from scratch, or start from a template. Every member sees it on Updates once you post it.</p>
-      <UpdatePostForm initial={{ title: "", body: null }} errors={actionData?.errors} submitLabel="Post"
+      <UpdatePostForm initial={{ title: "", body: null }} errors={actionData?.errors} submitLabel="Post" offerEmail
         templates={loaderData.templates} canDeleteTemplates={loaderData.isAdmin} />
     </section>
   );

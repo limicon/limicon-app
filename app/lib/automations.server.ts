@@ -7,7 +7,7 @@ import type { Db } from "./db.server";
 import { emailHtml } from "./email-html";
 import { fillDoc, fillText } from "./email-fields";
 import { TEAM_EMAIL } from "./contact";
-import { sendEmail } from "./postmark.server";
+import { sendEmail, type PostmarkStream } from "./postmark.server";
 import { richTextToPlain, type RichDoc } from "./rich-text";
 
 export type AutomationText = { subject: string; body: RichDoc; edited: boolean; updatedAt: Date | null; updatedBy: string | null };
@@ -57,11 +57,12 @@ export async function resetAutomationText(db: Db, key: string): Promise<void> {
 
 /**
  * Sends one automated email in its current wording, with `values` filled into its fields, and
- * keeps a record for its tracking. For the code that sends each automation once it's built.
+ * keeps a record for its tracking. `stream` replaces the automation's own, for an Updates post sent
+ * to every member. Throws Postmark's error after recording it.
  */
 export async function sendAutomation(
   db: Db,
-  args: { token: string; origin: string; key: string; to: string; profileId: string | null; values: Record<string, string> },
+  args: { token: string; origin: string; key: string; to: string; profileId: string | null; values: Record<string, string>; stream?: PostmarkStream },
 ): Promise<void> {
   const automation = findAutomation(args.key);
   if (!automation) throw new Error(`No automation ${args.key}`);
@@ -69,21 +70,23 @@ export async function sendAutomation(
   const doc = fillDoc(body, args.values);
   let messageId: string | null = null;
   let error: string | null = null;
+  let failure: unknown = null;
   try {
     messageId = await sendEmail(
       args.token,
-      automation.stream,
+      args.stream ?? automation.stream,
       { From: `Limicon <${TEAM_EMAIL}>`, To: args.to, ReplyTo: TEAM_EMAIL, Subject: fillText(subject, args.values), HtmlBody: emailHtml(doc, args.origin), TextBody: richTextToPlain(doc) },
       { track: true, metadata: { automation: automation.key } },
     );
   } catch (cause) {
+    failure = cause;
     error = (cause instanceof Error ? cause.message : String(cause)).slice(0, 500);
   }
   await db`
     insert into public.email_sends (message_id, automation, email, profile_id, error)
     values (${messageId}, ${automation.key}, ${args.to.trim().toLowerCase()}, ${args.profileId}, ${error})
   `;
-  if (error) throw new Error(error);
+  if (failure) throw failure;
 }
 
 /** When each automation last sent, by key. */

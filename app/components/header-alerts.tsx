@@ -5,6 +5,7 @@ import { NewChatDialog, NewGroupDialog } from "~/components/new-chat-dialog";
 import { Avatar, Icon } from "~/components/profile-ui";
 import { usePopover } from "~/components/use-popover";
 import { noteLiveBuild, startLiveBuildPoll } from "~/components/use-stale-tab";
+import { notificationPath } from "~/lib/community";
 import type { Notification } from "~/lib/community.server";
 import type { IconName } from "~/lib/icons";
 
@@ -139,8 +140,7 @@ function where(n: Notification) {
 function href(n: Notification) {
   if (n.incident) return `/admin/incidents#incident-${n.incident.id}`;
   if (n.report) return `/admin/reports#report-${n.report.id}`;
-  const anchor = n.commentId ? `#comment-${n.commentId}` : "";
-  return n.place === "updates" ? `/members/updates${anchor || `#post-${n.postId}`}` : `/members/community?post=${n.postId}${anchor}`;
+  return notificationPath(n);
 }
 
 /** Saves what the member has seen or read. It finishes even when they've already followed a link. */

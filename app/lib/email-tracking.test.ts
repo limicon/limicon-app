@@ -8,6 +8,7 @@ describe("Postmark's tracking posts", () => {
       messageId: "m1",
       event: { kind: "open", at: new Date("2027-01-01T00:00:00Z"), link: null },
       list: null,
+      turnOff: null,
     });
     expect(readTracking({ RecordType: "Click", MessageID: "m1", OriginalLink: "https://limicon.org/x" })?.event).toMatchObject({ kind: "click", link: "https://limicon.org/x" });
     expect(readTracking({ RecordType: "Delivery", MessageID: "m1" })?.event?.kind).toBe("delivery");
@@ -23,6 +24,7 @@ describe("Postmark's tracking posts", () => {
       messageId: "m1",
       event: { kind: "unsubscribe", at: new Date("2027-01-02T00:00:00Z"), link: null },
       list: { action: "remove", email: "ada@example.org", reason: "unsubscribe" },
+      turnOff: null,
     });
   });
 
@@ -39,6 +41,16 @@ describe("Postmark's tracking posts", () => {
       messageId: null,
       event: null,
       list: { action: "restore", email: "a@b.c" },
+      turnOff: null,
     });
+  });
+
+  test("Postmark stopping Updates or notification emails turns off that Settings choice", () => {
+    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "A@b.c", MessageStream: "updates", SuppressSending: true, SuppressionReason: "ManualSuppression" })?.turnOff)
+      .toEqual({ email: "a@b.c", choice: "update_post" });
+    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "notifications", SuppressSending: true, SuppressionReason: "SpamComplaint" })?.turnOff)
+      .toEqual({ email: "a@b.c", choice: "notifications" });
+    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "updates", SuppressSending: false })?.turnOff).toBeNull();
+    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "account-and-sessions", SuppressSending: true, SuppressionReason: "HardBounce" })?.turnOff).toBeNull();
   });
 });

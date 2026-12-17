@@ -4,7 +4,7 @@ import type { TrackingUpdate } from "./email-tracking";
 /**
  * Keeps what one of Postmark's tracking posts reported (app/lib/email-tracking.ts). An event about
  * an email the app has no record of, such as the inbox's, is dropped. A post that arrives twice is
- * kept once.
+ * kept once. Turning off a Settings choice touches only `email_notify` and `email_notifications`.
  */
 export async function recordTracking(db: Db, update: TrackingUpdate): Promise<void> {
   const [send] = update.messageId
@@ -27,5 +27,13 @@ export async function recordTracking(db: Db, update: TrackingUpdate): Promise<vo
     `;
   } else if (update.list?.action === "restore") {
     await db`delete from public.email_unsubscribes where email = ${update.list.email}`;
+  }
+  if (update.turnOff) {
+    await db`
+      update public.profiles p
+      set ${update.turnOff.choice === "notifications" ? db`email_notifications = false` : db`email_notify = array_remove(p.email_notify, 'update_post')`}
+      from auth.users u
+      where u.id = p.id and lower(u.email) = ${update.turnOff.email}
+    `;
   }
 }

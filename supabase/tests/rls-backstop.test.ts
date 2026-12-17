@@ -195,6 +195,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.email_events (send_id, kind, at) values (${send!.id}, 'open', now())`;
       await tx`insert into public.email_unsubscribes (email, reason) values ('rls-unsub@example.org', 'unsubscribe')`;
       await tx`insert into public.email_automation_texts (id, subject, body) values ('ticket_confirmation', 'Hi', '{}') on conflict (id) do nothing`;
+      // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`

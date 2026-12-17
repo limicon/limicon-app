@@ -1,4 +1,5 @@
 import type { Db } from "~/lib/db.server";
+import { queueTensionAlert } from "~/lib/email-outbox.server";
 import { FEEDBACK_KIND_LIST, type FeedbackKind, type Harvest, type HostDraft, type HostFeedback } from "~/lib/feedback";
 import { storedAnswers } from "~/lib/form-builder";
 import { stampAdded, type RecordingFile, type SessionContent } from "~/lib/session-content";
@@ -152,6 +153,7 @@ export async function saveHostFeedback(sql: Db, userId: string, editionId: numbe
       voice_note_key = excluded.voice_note_key, added_answers = excluded.added_answers, updated_at = now()
   `;
   await deleteDraft(sql, "host", userId, sessionId);
+  if (a.hadTensions || a.wantsSupport) await queueTensionAlert(sql, { sessionId, hostId: userId });
   return true;
 }
 

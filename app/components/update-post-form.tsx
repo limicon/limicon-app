@@ -21,6 +21,8 @@ export function UpdatePostForm(props: {
   submitLabel: string;
   templates?: UpdateTemplate[];
   canDeleteTemplates?: boolean;
+  /** For a new post: the Email dropdown, choosing who also gets it by email. */
+  offerEmail?: boolean;
 }) {
   // The editor starts afresh from `body` each time `round` changes.
   const [start, setStart] = useState({ round: 0, body: props.initial.body });
@@ -120,6 +122,19 @@ export function UpdatePostForm(props: {
           </div>
           <FieldError id="body-error" message={props.errors?.body} />
         </div>
+        {props.offerEmail && (
+          <div>
+            <label htmlFor="email" className="block font-semibold">Email</label>
+            <select id="email" name="email" defaultValue="chose" aria-describedby="email-help" className={`${inputClass} mt-1 max-w-md`}>
+              <option value="chose">Email members who chose Updates emails</option>
+              <option value="all">Email all members, regardless of their settings</option>
+              <option value="none">Don't email it</option>
+            </select>
+            <p id="email-help" className="mt-1 text-sm opacity-80">
+              “All members” is for notices everyone needs, never promotion: it reaches members who turned Updates emails off.
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy || saving} className={primaryButton}>{busy ? "Saving…" : props.submitLabel}</button>
           {props.templates && (
