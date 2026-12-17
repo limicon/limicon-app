@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-16 | Lauren (with Opus 5.5) | Inbox becomes Emails, with Campaigns and Automations
+
+The console's Emails has Inbox, Campaigns (an email to a group, from templates, with preview, an are-you-sure count and an unsubscribe footer through Postmark) and Automations (editable wording of the app's automated emails). Postmark's webhook at `/postmark/events` counts deliveries, opens, clicks and unsubscribes.
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | Tasks: a to-do list for everyone with a role
 
 Admin → Tasks lists each person's tasks (Open, In progress, Completed; Admins can view all), with New task, responsible people chosen by name, due dates, and comments that tag people. Completing asks for last comments first. Flagging an email in the inbox makes it a task (`admin_tasks.thread_id`).

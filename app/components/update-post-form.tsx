@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Form, Link, useFetcher, useNavigation } from "react-router";
 
 import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { RichTextEditor } from "~/components/rich-text-editor";
+import { SaveTemplate, TemplateDialog, YesNo } from "~/components/template-dialogs";
 import { readRichText, richTextToPlain, type RichDoc } from "~/lib/rich-text";
-import { POST_TITLE_MAX, TEMPLATE_NAME_MAX, type UpdateTemplate } from "~/lib/updates";
+import { POST_TITLE_MAX, type UpdateTemplate } from "~/lib/updates";
 import type { TemplateOutcome } from "~/routes/members/updates-templates";
 
 /**
@@ -132,7 +133,7 @@ export function UpdatePostForm(props: {
       </Form>
 
       <TemplateDialog open={asking === "save"} onClose={() => setAsking(null)} title="Save as template">
-        <SaveTemplate saving={saving} problem={problem} onSave={(name) => send({ intent: "save", name })} onCancel={() => setAsking(null)} />
+        <SaveTemplate help="This is its name in the Start from list. It saves the title and post you have now, without posting them." saving={saving} problem={problem} onSave={(name) => send({ intent: "save", name })} onCancel={() => setAsking(null)} />
       </TemplateDialog>
       <TemplateDialog open={asking === "update"} onClose={() => setAsking(null)} title="Are you sure you want to update this template?">
         <p className="mt-3">
@@ -158,82 +159,3 @@ const DONE = {
   update: "Template updated.",
   delete: "Template deleted. Admins can restore it from the Archive.",
 };
-
-/** Answers an "are you sure" pop-up, which starts on No. */
-function YesNo({ working, problem, onYes, onNo }: { working: string | null; problem: string | null; onYes: () => void; onNo: () => void }) {
-  return (
-    <>
-      {problem && <Problem>{problem}</Problem>}
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" disabled={working !== null} onClick={onYes} className={primaryButton}>{working ?? "Yes"}</button>
-        <button type="button" data-start-here onClick={onNo} className={secondaryButton}>No</button>
-      </div>
-    </>
-  );
-}
-
-function Problem({ children }: { children: ReactNode }) {
-  return <p role="alert" className="mt-3 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{children}</p>;
-}
-
-/** A pop-up whose contents are made afresh each time it opens. */
-function TemplateDialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const id = useId();
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (open && !el.open) {
-      el.showModal();
-      // A stray Enter shouldn't overwrite or delete a template, so those pop-ups start on No.
-      el.querySelector<HTMLElement>("[data-start-here]")?.focus();
-    } else if (!open && el.open) el.close();
-  }, [open]);
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={id}
-      onClose={onClose}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg p-6 text-brand-15383f backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
-    >
-      <h2 id={id} className="text-lg font-semibold">{title}</h2>
-      {open && children}
-    </dialog>
-  );
-}
-
-/** Asks what to call a new template. */
-function SaveTemplate({ saving, problem, onSave, onCancel }: {
-  saving: boolean;
-  problem: string | null;
-  onSave: (name: string) => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState("");
-  const id = useId();
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!saving) onSave(name);
-      }}
-    >
-      <label htmlFor={id} className="mt-4 block font-medium">Title of the template</label>
-      <input
-        id={id}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        required
-        maxLength={TEMPLATE_NAME_MAX}
-        autoComplete="off"
-        className={`${inputClass} mt-1`}
-      />
-      <p className="mt-2 text-sm opacity-80">This is its name in the Start from list. It saves the title and post you have now, without posting them.</p>
-      {problem && <Problem>{problem}</Problem>}
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button type="submit" disabled={saving || !name.trim()} className={primaryButton}>{saving ? "Saving…" : "Save template"}</button>
-        <button type="button" onClick={onCancel} className={secondaryButton}>Cancel</button>
-      </div>
-    </form>
-  );
-}

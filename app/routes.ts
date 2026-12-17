@@ -125,6 +125,14 @@ export default [
       route("incidents", "routes/admin/incidents.tsx"),
       route("archive", "routes/admin/archive.tsx"),
       route("mailing-list", "routes/admin/mailing-list.tsx"),
+      // Emails: the Inbox, Campaigns and Automations tabs (components/email-tabs.tsx).
+      route("emails", "routes/admin/emails.ts"),
+      route("campaigns", "routes/admin/campaigns.tsx"),
+      route("campaigns/templates", "routes/admin/campaign-templates.ts"),
+      route("campaigns/:campaignId", "routes/admin/campaign.tsx"),
+      route("automations", "routes/admin/automations.tsx"),
+      route("automations/:key", "routes/admin/automation-edit.tsx"),
+      route("automations/:key/tracking", "routes/admin/automation-tracking.tsx"),
       route("inbox", "routes/admin/inbox-layout.tsx", [
         index("routes/admin/inbox.tsx"),
         route("compose", "routes/admin/inbox-compose.tsx"),
@@ -150,4 +158,6 @@ export default [
   route("stripe/webhook", "routes/stripe-webhook.ts"),
   // Postmark posts email sent to the team inbox's reply address here, with its password.
   route("postmark/inbound", "routes/postmark-inbound.ts"),
+  // Postmark posts deliveries, opens, clicks, bounces and unsubscribes here, with its password.
+  route("postmark/events", "routes/postmark-events.ts"),
 ] satisfies RouteConfig;

@@ -36,3 +36,7 @@ POSTMARK_SERVER_TOKEN=
 # replies to the inbox's emails reach team@ in Gmail only.
 POSTMARK_INBOUND_ADDRESS=
 POSTMARK_INBOUND_SECRET=
+
+# The password Postmark's tracking webhooks (deliveries, opens, clicks, bounces, unsubscribes) send
+# to /postmark/events. Without it, the Emails page's campaign and automation tracking stays empty.
+POSTMARK_WEBHOOK_SECRET=

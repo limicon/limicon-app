@@ -68,6 +68,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       postmarkServerToken: (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim() || null,
       postmarkInboundAddress: (env as unknown as Record<string, string | undefined>).POSTMARK_INBOUND_ADDRESS?.trim() || null,
       postmarkInboundSecret: (env as unknown as Record<string, string | undefined>).POSTMARK_INBOUND_SECRET?.trim() || null,
+      postmarkWebhookSecret: (env as unknown as Record<string, string | undefined>).POSTMARK_WEBHOOK_SECRET?.trim() || null,
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
       liminalUrl: liminalHome((env as unknown as Record<string, string | undefined>).LIMINAL_URL, env.APP_URL),
       appUrl: env.APP_URL,

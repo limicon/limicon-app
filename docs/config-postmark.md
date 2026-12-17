@@ -76,6 +76,8 @@ To turn it on: check the Postmark plan includes inbound processing; in the serve
 
 Postmark tracks opens and link clicks on every email the app sends. The app sets `TrackOpens` and `TrackLinks` (`HtmlAndText`) on each message, and the server's own tracking stays off, so Supabase's sign-in links go straight to the app rather than through Postmark's redirect: they're one-time keys, and an extra hop gives link scanners and spam filters more to trip on. Apple Mail opens every message to preload it, so open rates run high. The Privacy Policy has to tell members about tracking.
 
+The admin console's campaigns and automations ([`feature-admin-console.md`](feature-admin-console.md#emails-campaigns-and-automations)) count what Postmark reports through a webhook. To turn it on: make a long random password and `npx wrangler secret put POSTMARK_WEBHOOK_SECRET`; then in the Postmark server, under each of the Newsletters, Account and sessions, Notifications and Updates streams' **Webhooks**, add `https://postmark:<password>@<the app's address>/postmark/events` with Delivery, Bounce, Spam complaint, Open, Click and Subscription change ticked. Campaigns go through Newsletters, whose Subscription change events keep the app's list of addresses campaigns leave out. Each campaign puts Postmark's `{{{ pm:unsubscribe }}}` link in its own footer, in both the HTML and text, so Postmark adds no footer of its own; check that with the first real campaign's test.
+
 ## Limits to watch
 
 Postmark's terms let it suspend or cancel the account, transactional sending included, when:

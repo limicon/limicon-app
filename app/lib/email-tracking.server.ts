@@ -1,0 +1,31 @@
+import type { Db } from "./db.server";
+import type { TrackingUpdate } from "./email-tracking";
+
+/**
+ * Keeps what one of Postmark's tracking posts reported (app/lib/email-tracking.ts). An event about
+ * an email the app has no record of, such as the inbox's, is dropped. A post that arrives twice is
+ * kept once.
+ */
+export async function recordTracking(db: Db, update: TrackingUpdate): Promise<void> {
+  const [send] = update.messageId
+    ? await db<{ id: number; campaignId: string | null }[]>`
+        select id::int as id, campaign_id as "campaignId" from public.email_sends where message_id = ${update.messageId}
+      `
+    : [];
+  if (update.event && send) {
+    await db`
+      insert into public.email_events (send_id, kind, link, at)
+      values (${send.id}, ${update.event.kind}, ${update.event.link}, ${update.event.at})
+      on conflict do nothing
+    `;
+  }
+  if (update.list?.action === "remove") {
+    await db`
+      insert into public.email_unsubscribes (email, reason, campaign_id)
+      values (${update.list.email}, ${update.list.reason}, ${send?.campaignId ?? null})
+      on conflict (email) do update set reason = excluded.reason, campaign_id = coalesce(excluded.campaign_id, public.email_unsubscribes.campaign_id), at = now()
+    `;
+  } else if (update.list?.action === "restore") {
+    await db`delete from public.email_unsubscribes where email = ${update.list.email}`;
+  }
+}

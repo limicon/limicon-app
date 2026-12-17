@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
-import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
+import { Form, Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
 
 import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
+import { firstEmailTab } from "~/components/email-tabs";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
 import { countOpenIncidents } from "~/lib/incidents.server";
@@ -27,14 +28,15 @@ export async function loader({ context }: Route.LoaderArgs) {
     countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
   ]);
   // How many each menu item has to address, shown as a bare number so the item stays on one line.
-  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/inbox": unread, "/admin/tasks": tasks };
-  return { toAddress, editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
+  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks };
+  return { toAddress, emailsTo: firstEmailTab([...privileges]), editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
-type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[] };
+/** `under` lists other addresses whose pages show the item as the current one. */
+type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[]; under?: string[] };
 
 /**
- * The console's pages in groups, a short line between them: the Overview, Tasks and Inbox, then people, then what
+ * The console's pages in groups, a short line between them: the Overview, Tasks and Emails, then people, then what
  * the event and site are made of, then the console's own settings and the past. Each page lists the
  * privileges that open it, any one of them (none for the Overview).
  */
@@ -42,7 +44,8 @@ const groups: MenuItem[][] = [
   [
     { to: "/admin", label: "Overview", end: true },
     { to: "/admin/tasks", label: "Tasks" },
-    { to: "/admin/inbox", label: "Inbox", needs: ["admin", "inbox"] },
+    // Emails has three tabs (components/email-tabs.tsx); /admin/emails opens the first the viewer's role opens.
+    { to: "/admin/emails", label: "Emails", needs: ["admin", "inbox", "email"], under: ["/admin/inbox", "/admin/campaigns", "/admin/automations"] },
   ],
   [
     { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
@@ -69,6 +72,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   // Every page shares one content width so right edges line up; a page that previews the public
   // site edge to edge opts out with `handle = { fullWidth: true }`.
+  const { pathname } = useLocation();
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
   return (
     <div
@@ -96,11 +100,11 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                 .flatMap((group, g) => group.map((section, i) => (
                 <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
                   <NavLink
-                    to={section.to}
+                    to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
                     end={section.end}
                     className={({ isActive }) =>
                       `block rounded px-2 py-1.5 font-medium md:px-3 ${
-                        isActive ? "adm-current" : "hover:bg-white/15"
+                        isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
                       }`
                     }
                   >
@@ -108,7 +112,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     {(loaderData.toAddress[section.to] ?? 0) > 0 && (
                       <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
                         {loaderData.toAddress[section.to]}
-                        <span className="sr-only"> {section.to === "/admin/inbox" ? "unread" : section.to === "/admin/tasks" ? "open" : "to address"}</span>
+                        <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : "to address"}</span>
                       </span>
                     )}
                   </NavLink>

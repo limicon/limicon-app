@@ -38,6 +38,8 @@ export type RequestServices = {
     postmarkInboundAddress: string | null;
     /** The password Postmark's inbound webhook sends to /postmark/inbound, once set. */
     postmarkInboundSecret: string | null;
+    /** The password Postmark's tracking webhooks send to /postmark/events, once set. */
+    postmarkWebhookSecret: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
     stripeWebhookSecret: string | null;
     /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */

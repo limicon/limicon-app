@@ -33,7 +33,7 @@ The repository is public: no secret goes in it, or in `wrangler.jsonc` `vars`.
 | Workers AI token (`WORKERS_AI_TOKEN`) | Worker secrets | Running Workers AI models on Limicon's Cloudflare account, so spending on them. My matches sends it the profiles of listed members who allow AI matching, without names, locations, emails or links (docs/feature-profiles.md → My matches) | Cloudflare's API token settings (**Workers AI: Read** only), then `npx wrangler secret put WORKERS_AI_TOKEN` |
 | Supabase secret API key (`SUPABASE_SECRET_KEY`) | Supabase, Worker secrets once one-click sign-in to Liminal Calendar is set up, and `.dev.vars` (the local Supabase's key only) | Acting as any account, through Supabase Auth's admin API; the Data API is off. The app uses it in one place: `signInAs` in `app/lib/liminal-handoff.server.ts`, after a one-time code checks out | Supabase's API key settings, then `npx wrangler secret put SUPABASE_SECRET_KEY` |
 | Postmark Sign-in stream SMTP token | Supabase's SMTP settings | Sending through that one stream | [`config-postmark.md`](config-postmark.md) |
-| Postmark server token (`POSTMARK_SERVER_TOKEN`), inbound address (`POSTMARK_INBOUND_ADDRESS`) and inbound webhook password (`POSTMARK_INBOUND_SECRET`), webhook password for other events *(planned)* | Worker secrets | Sending from any limicon.org address on every stream; putting email into the team inbox; calling the app's webhooks | Postmark's server API Tokens tab, then `npx wrangler secret put POSTMARK_SERVER_TOKEN` ([`config-postmark.md`](config-postmark.md)) |
+| Postmark server token (`POSTMARK_SERVER_TOKEN`), inbound address (`POSTMARK_INBOUND_ADDRESS`) and inbound webhook password (`POSTMARK_INBOUND_SECRET`), tracking webhook password (`POSTMARK_WEBHOOK_SECRET`) | Worker secrets | Sending from any limicon.org address on every stream; putting email into the team inbox; calling the app's webhooks | Postmark's server API Tokens tab, then `npx wrangler secret put POSTMARK_SERVER_TOKEN` ([`config-postmark.md`](config-postmark.md)) |
 | Stripe secret key (`STRIPE_SECRET_KEY`), webhook signing secret (`STRIPE_WEBHOOK_SECRET`) | Worker secrets, and `.dev.vars` (test mode only) | Opening, reading and closing Checkout pages (the hosted app's key is restricted to Checkout Sessions: Write, since the Stripe account belongs to another business); calling the app's webhook | Stripe's dashboard, then `npx wrangler secret put` ([`feature-tickets.md`](feature-tickets.md)) |
 
 Public by design: the Supabase URL and publishable key, and the calendar ids.
@@ -53,7 +53,7 @@ The services above sit in Limicon's Cloudflare account, Supabase organization, G
 - `/contact`: the footer's contact form, which emails team@ only, from team@, with the sender's address as Reply-To. Anyone can send, so a sender's address isn't checked ([`feature-admin-console.md`](feature-admin-console.md#the-footer)).
 - `/mailing-list`: the home page's Join the Mailing List box. It adds an address and answers the same whether it was new, so it reveals nothing about who is on the list.
 - `/postmark/inbound`: email to the team inbox's reply address. It answers 503 until `POSTMARK_INBOUND_SECRET` is set, then accepts only posts carrying that password, and files each message once ([`config-postmark.md`](config-postmark.md#inbound)). Mail is stored and shown as plain text, never as HTML.
-- *Planned:* the Postmark webhook for other events.
+- `/postmark/events`: Postmark's deliveries, bounces, spam complaints, opens, clicks and subscription changes for campaigns and automations. It answers 503 until `POSTMARK_WEBHOOK_SECRET` is set, then accepts only posts carrying that password, keeps each event once, and drops events about email the app has no record of ([`config-postmark.md`](config-postmark.md#tracking)).
 
 The Cron Trigger has no address; only Cloudflare starts it.
 
@@ -82,7 +82,7 @@ Most pressing first.
 - **The calendar refresh token expires after six months unused.** The sync calls Google only when something is queued, so a quiet off-season could break it until `calendar:connect` runs again.
 - **The contact form and mailing-list box aren't rate limited.** Only a hidden field stops bots, so a determined one could fill team@'s inbox, use up Postmark's monthly emails, or add strangers' addresses to the list, since joining sends no confirming email. Cloudflare Turnstile or a rate limit would stop that.
 - **Member searches aren't rate limited,** by choice. Each one is a Claude API call paid by Limicon, so a member could run up the bill. Searches use a low-cost model, and only a spend limit set in the Claude Console caps the total.
-- **Postmark doesn't sign webhooks.** The plan is a password in the webhook's address, checked by the Worker.
+- **Postmark doesn't sign webhooks.** Each has a password in its address, checked by the Worker; anyone holding it could post made-up opens or unsubscribes.
 
 ## When adding something
 

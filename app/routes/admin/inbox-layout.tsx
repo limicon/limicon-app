@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { EmailTabs } from "~/components/email-tabs";
 import { servicesContext } from "~/context";
 import { parseFolder, type InboxFolder } from "~/lib/inbox";
 import { countDrafts, countUnread } from "~/lib/inbox.server";
@@ -16,8 +17,8 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const viewer = services.viewer!.userId;
-  const [unread, drafts] = await Promise.all([countUnread(db, viewer), countDrafts(db, viewer)]);
-  return { unread, drafts, replies: services.settings.postmarkInboundAddress !== null };
+  const [unread, drafts, privileges] = await Promise.all([countUnread(db, viewer), countDrafts(db, viewer), services.privileges()]);
+  return { unread, drafts, replies: services.settings.postmarkInboundAddress !== null, privileges: [...privileges] };
 }
 
 const folders: { folder: InboxFolder; label: string }[] = [
@@ -29,7 +30,7 @@ const folders: { folder: InboxFolder; label: string }[] = [
 ];
 
 /**
- * The team inbox (docs/feature-admin-console.md → The team inbox): team@limicon.org's mail, laid
+ * Emails → Inbox, the team inbox (docs/feature-admin-console.md → The team inbox): team@limicon.org's mail, laid
  * out like Gmail, with Compose and the folders down the left.
  */
 export default function InboxLayout({ loaderData }: Route.ComponentProps) {
@@ -37,6 +38,8 @@ export default function InboxLayout({ loaderData }: Route.ComponentProps) {
   const onList = location.pathname === "/admin/inbox";
   const current = onList ? parseFolder(new URLSearchParams(location.search).get("folder")) : null;
   return (
+    <>
+    <EmailTabs privileges={loaderData.privileges} headingLevel={null} />
     <div className="grid gap-6 lg:grid-cols-[11rem_1fr]">
       <nav aria-label="Mail folders" className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
         <Link to="/admin/inbox/compose" className="mb-2 inline-flex items-center gap-2 rounded-2xl bg-[#C2E7FF] px-5 py-3 font-semibold text-[#001D35] shadow-sm hover:shadow-md lg:mb-3">
@@ -78,5 +81,6 @@ export default function InboxLayout({ loaderData }: Route.ComponentProps) {
         <Outlet />
       </div>
     </div>
+    </>
   );
 }

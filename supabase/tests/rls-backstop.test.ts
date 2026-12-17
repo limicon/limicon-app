@@ -185,6 +185,16 @@ describe("row-level security backstop", () => {
         insert into public.admin_task_comments (task_id, author_id, body) values (${task!.id}, ${user!.id}, 'On it') returning id
       `;
       await tx`insert into public.admin_task_comment_tags (comment_id, profile_id) values (${taskComment!.id}, ${user!.id})`;
+      // campaign_templates has its starting Newsletter template.
+      const [campaign] = await tx<{ id: string }[]>`
+        insert into public.email_campaigns (audience, audience_label, subject, body) values ('team', 'Team', 'Hi', '{}') returning id
+      `;
+      const [send] = await tx<{ id: number }[]>`
+        insert into public.email_sends (message_id, campaign_id, email) values ('rls-msg', ${campaign!.id}, 'rls-send@example.org') returning id
+      `;
+      await tx`insert into public.email_events (send_id, kind, at) values (${send!.id}, 'open', now())`;
+      await tx`insert into public.email_unsubscribes (email, reason) values ('rls-unsub@example.org', 'unsubscribe')`;
+      await tx`insert into public.email_automation_texts (id, subject, body) values ('ticket_confirmation', 'Hi', '{}') on conflict (id) do nothing`;
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`

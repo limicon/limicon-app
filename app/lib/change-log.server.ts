@@ -5,6 +5,7 @@
  * and form answers, in full. Admins only; callers check.
  */
 import type { Db } from "~/lib/db.server";
+import { findAutomation } from "~/lib/automations";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { cleanRichText, type RichDoc } from "~/lib/rich-text";
 
@@ -34,6 +35,8 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   session_hosts: { one: "session host", many: "session hosts", label: (r, p) => person(r.profile_id, p) },
   update_posts: { one: "Updates post", many: "Updates posts", label: (r) => text(r.title) },
   update_templates: { one: "Updates template", many: "Updates templates", label: (r) => text(r.name) },
+  campaign_templates: { one: "email campaign template", many: "email campaign templates", label: (r) => text(r.name) },
+  email_automation_texts: { one: "automated email's wording", many: "automated emails' wording", label: (r) => (typeof r.id === "string" ? (findAutomation(r.id)?.name ?? r.id) : null) },
   community_reports: { one: "Code of Conduct report", many: "Code of Conduct reports", label: (r) => text(r.subject_name) && `about ${text(r.subject_name)}` },
   incident_reports: { one: "incident report", many: "incident reports", label: (r) => text(r.reporter_name) && `from ${text(r.reporter_name)}` },
   profiles: { one: "account", many: "accounts", label: (r, p) => person(r.id, p) },
