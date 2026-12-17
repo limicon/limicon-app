@@ -177,6 +177,14 @@ describe("row-level security backstop", () => {
       await tx`insert into public.inbox_signatures (profile_id, body) values (${user!.id}, 'Ada')`;
       await tx`insert into public.inbox_drafts (profile_id) values (${user!.id})`;
       await tx`insert into public.inbox_forwards (thread_id, forwarded_by, to_email) values (${thread!.id}, ${user!.id}, 'rls-fwd@example.org')`;
+      const [task] = await tx<{ id: string }[]>`
+        insert into public.admin_tasks (title, thread_id, created_by) values ('Answer Hello', ${thread!.id}, ${user!.id}) returning id
+      `;
+      await tx`insert into public.admin_task_people (task_id, profile_id) values (${task!.id}, ${user!.id})`;
+      const [taskComment] = await tx<{ id: string }[]>`
+        insert into public.admin_task_comments (task_id, author_id, body) values (${task!.id}, ${user!.id}, 'On it') returning id
+      `;
+      await tx`insert into public.admin_task_comment_tags (comment_id, profile_id) values (${taskComment!.id}, ${user!.id})`;
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`
