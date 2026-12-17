@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { BLANK_SESSION, checkSessionForm } from "./session-form";
-import { mergeLiminalEdit, newLiminalEvent, canRsvpTo, canSetRole, readMemberQuery, roleName, liminalAccess, liminalHome, liminalHostRedirect, liminalReturnPath, limiconInSession, readReturnCookie, RETURN_COOKIE } from "./liminal";
+import { mergeLiminalEdit, newLiminalEvent, canRsvpTo, canSetRole, readMemberQuery, roleName, liminalAccess, liminalHome, liminalHostRedirect, liminalReturnPath, limiconInSession, readReturnCookie, RETURN_COOKIE, isLiminalPath, tabIcons } from "./liminal";
 
 test("Limicon is in session from its first day to its last, inclusive", () => {
   const edition = { firstDay: "2027-03-07", lastDay: "2027-04-03" };
@@ -111,4 +111,20 @@ test("A new Liminal event takes only the form's fields, and never Limicon's", ()
   const made = newLiminalEvent(posted, true);
   expect(made).toMatchObject({ title: "Circle", date: "2027-05-06", sessionTypes: ["in_person"], intention: "", recorded: "no", aiAllowed: "no", yearRound: true, repeat: "weekly", repeatNoEnd: true, sameDetails: true });
   expect(checkSessionForm({ ...made, lengthMinutes: "60", timeZone: "America/Chicago", city: "Austin" }, { publish: true, liminal: true, today: "2027-01-01" }).ok).toBe(true);
+});
+
+describe("tabIcons", () => {
+  test("Liminal Calendar's pages get its own icon", () => {
+    for (const path of ["/liminal", "/liminal/", "/liminal/about", "/liminal.data"]) {
+      expect(tabIcons(path).ico).toBe("/favicon-liminal.ico");
+    }
+    expect(isLiminalPath("/liminal/host/new")).toBe(true);
+  });
+
+  test("everywhere else gets Limicon's knot", () => {
+    for (const path of ["/", "/members", "/admin/inbox", "/liminalish", "/tickets"]) {
+      expect(tabIcons(path)).toEqual({ ico: "/favicon.ico", png: "/favicon-32.png", apple: "/apple-touch-icon.png" });
+    }
+    expect(isLiminalPath("/liminal-old")).toBe(false);
+  });
 });

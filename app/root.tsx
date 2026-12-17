@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
   useRouteLoaderData,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
@@ -14,6 +15,7 @@ import { NewVersionBanner } from "~/components/new-version-banner";
 import { checkLiveBuild, useTabIsStale, useStaleTabCheck } from "~/components/use-stale-tab";
 import type { Route } from "./+types/root";
 import { servicesContext } from "./context";
+import { isLiminalPath, tabIcons } from "./lib/liminal";
 import { DEFAULT_THEME, themeCss } from "./lib/site-theme";
 import { getTheme } from "./lib/site-theme.server";
 import { servicesMiddleware } from "./middleware/services.server";
@@ -24,7 +26,7 @@ export const middleware: Route.MiddlewareFunction[] = [servicesMiddleware];
 
 /** The site's theme (app/lib/site-theme.ts), for every page. Liminal Calendar keeps its own look. */
 export async function loader({ context, request }: Route.LoaderArgs) {
-  if (new URL(request.url).pathname.startsWith("/liminal")) return { theme: DEFAULT_THEME };
+  if (isLiminalPath(new URL(request.url).pathname)) return { theme: DEFAULT_THEME };
   return { theme: await getTheme(context.get(servicesContext).db()) };
 }
 
@@ -36,15 +38,15 @@ export function shouldRevalidate({ formData }: ShouldRevalidateFunctionArgs) {
 export function Layout({ children }: { children: React.ReactNode }) {
   // Error pages may have no loader data; they keep the starting theme.
   const theme = useRouteLoaderData<typeof loader>("root")?.theme ?? DEFAULT_THEME;
+  const icons = tabIcons(useLocation().pathname);
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* The knot, without the wordmark, on a see-through background. */}
-        <link rel="icon" href="/favicon.ico" sizes="32x32 48x48" />
-        <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="icon" href={icons.ico} sizes="32x32 48x48" />
+        <link rel="icon" href={icons.png} type="image/png" sizes="32x32" />
+        <link rel="apple-touch-icon" href={icons.apple} />
         <Meta />
         <Links />
         <style>{themeCss(theme)}</style>

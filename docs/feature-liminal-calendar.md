@@ -81,6 +81,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 - **The domain.** When liminalcalendar.com, or the host `LIMINAL_URL` names, points at the Worker, `workers/app.ts` sends its home page to `/liminal` on that host, serves Liminal's pages, sign-in and pictures there, and redirects anything else to Limicon's address (`liminalHostRedirect`).
 - **The address setting.** `LIMINAL_URL` is Liminal Calendar's home page, defaulting to `APP_URL` + `/liminal`. Limicon's home page note and the Liminal Google calendar's event links use it.
 - **The label.** `SeriesBadge` sits beside `YearRoundBadge` (`app/components/series-badge.tsx`), in violet: `#F1EAF8` background with `#3E2A57` text, and `#33263F` with `#E4D6F3` in dark mode. Neither is a session type's color, so it won't be read as a type. Liminal's pages use the same violet.
+- **Tab icon.** Liminal's pages show their own browser tab icon, a violet calendar page with a lit doorway (`design/liminal-icon.svg`, rendered to `public/favicon-liminal*`), and the rest of the app shows Limicon's knot; `tabIcons` in `app/lib/liminal.ts` picks by path. The knot is Limicon's logo, and Limicon owns Liminal Calendar, but each keeps its own mark.
 
 ### Setup outside the code
 

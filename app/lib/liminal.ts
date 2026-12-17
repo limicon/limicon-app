@@ -139,6 +139,21 @@ export function liminalHostRedirect(url: URL, appUrl: string, liminalUrl?: strin
   return `${appUrl}${url.pathname}${url.search}`;
 }
 
+/** Whether a path is one of Liminal Calendar's pages, which keep their own look. */
+export function isLiminalPath(pathname: string): boolean {
+  return /^\/liminal(\/|\.data$|$)/.test(pathname);
+}
+
+/**
+ * The browser tab icons for a page: Liminal Calendar's calendar with a lit doorway
+ * (`design/liminal-icon.svg`) on its pages, and Limicon's knot, without the wordmark, everywhere else.
+ */
+export function tabIcons(pathname: string) {
+  return isLiminalPath(pathname)
+    ? { ico: "/favicon-liminal.ico", png: "/favicon-liminal-32.png", apple: "/favicon-liminal-180.png" }
+    : { ico: "/favicon.ico", png: "/favicon-32.png", apple: "/apple-touch-icon.png" };
+}
+
 /** How View members sorts its chart. */
 export const MEMBER_SORTS = [
   { value: "name", label: "Name, A to Z" },
