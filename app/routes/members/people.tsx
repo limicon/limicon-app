@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { Form, Link, useFetcher, useNavigation } from "react-router";
+import { Form, Link, useNavigation } from "react-router";
 
-import { card, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { card, inputClass, primaryButton } from "~/components/admin-ui";
+import { matchBadge } from "~/components/member-match-ui";
+import { PeopleHeader } from "~/components/people-tabs";
 import { AdminTag, Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { searchesWithAi } from "~/lib/ai-integration";
 import { MATCH_QUERY_MAX } from "~/lib/member-match";
 import { matchMembers, MatchUnavailable, type MemberMatch } from "~/lib/member-match.server";
-import { distanceLabel, orderMatches, type MatchOrder, type MyMatch, type MyMatches } from "~/lib/member-matching";
 import { aiLevelOf, listDirectory, listMatchCandidates, type DirectoryEntry } from "~/lib/profiles.server";
 import type { Route } from "./+types/people";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "All members · Community · Members · Limicon" }];
+  return [{ title: "Directory · Members · Limicon" }];
 }
 
 type Search =
@@ -71,18 +71,9 @@ export default function People({ loaderData }: Route.ComponentProps) {
 
   return (
     <div>
-      <Link to="/members/community" className="text-sm underline">← Back to Community</Link>
-      <header className="mt-3 mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold">All members</h1>
-          <p className="mt-2 max-w-[68ch]">Everyone in Limicon, A to Z, or the people who best fit what you’re looking for.</p>
-        </div>
-        <Link to={`/members/people/${userId}`} className={secondaryButton}>Your profile</Link>
-      </header>
+      <PeopleHeader userId={userId} intro="Everyone in Limicon, A to Z, or the people who best fit what you’re looking for." />
 
       <FilterBar key={query ?? ""} query={query} noAi={noAi} searching={searching} searchingWithAi={searchingWithAi} />
-
-      <MyMatchesSection />
 
       <section aria-labelledby="members-heading" className="mt-8" aria-busy={searching}>
         {searchingWithAi ? (
@@ -152,8 +143,6 @@ function FilterBar({ query, noAi, searching, searchingWithAi }: { query: string 
   );
 }
 
-const matchBadge = "rounded-full bg-brand-15383f px-3 py-0.5 text-sm font-semibold text-white dark:bg-brand-e3eef0 dark:text-brand-15383f";
-
 function Matches({ matches, withoutAi, query }: { matches: MemberMatch[]; withoutAi: DirectoryEntry[]; query: string }) {
   return (
     <>
@@ -196,105 +185,6 @@ function Matches({ matches, withoutAi, query }: { matches: MemberMatch[]; withou
         </div>
       )}
     </>
-  );
-}
-
-/**
- * View my matches: the five members most like the viewer and the five least like them. Matching
- * takes a few seconds, so it loads only when opened.
- */
-function MyMatchesSection() {
-  const fetcher = useFetcher<MyMatches>();
-  const [order, setOrder] = useState<MatchOrder>("match");
-  const result = fetcher.data;
-
-  return (
-    <details
-      className={`${card} mt-8`}
-      onToggle={(event) => {
-        if (event.currentTarget.open && fetcher.state === "idle" && !fetcher.data) fetcher.load("/members/people/matches");
-      }}
-    >
-      <summary className="cursor-pointer text-xl font-semibold">View my matches</summary>
-      <div className="mt-4" aria-live="polite" aria-busy={fetcher.state !== "idle"}>
-        {fetcher.state !== "idle" || !result ? (
-          <p role="status">Comparing your profile with everyone else’s. This takes a few seconds…</p>
-        ) : result.status === "opted-out" ? (
-          <p>
-            Your AI setting keeps AI away from your profile, so it isn’t compared with anyone’s. Choose Full integration in{" "}
-            <Link to="/members/settings" className="underline">Settings</Link> to see your matches.
-          </p>
-        ) : result.status === "empty-profile" ? (
-          <p>
-            There isn’t enough on your profile to match yet. Add a headline, skills, interests, projects or a bio on{" "}
-            <Link to="/members/profile" className="underline">Edit profile</Link>, then come back.
-          </p>
-        ) : result.status === "unavailable" ? (
-          <p>Matching isn’t working right now. Please try again later.</p>
-        ) : (
-          <>
-            <p className="max-w-[75ch] text-sm opacity-80">
-              AI compares what’s on your profile with everyone else’s who lets it, and gives each person a percent match.
-              Members who chose less than full AI integration in Settings aren’t included.
-            </p>
-            <fieldset className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <legend className="sr-only">Order matches by</legend>
-              <span className="font-medium" aria-hidden>Order by</span>
-              {(["match", "distance"] as const).map((value) => (
-                <label key={value} className="flex items-center gap-2">
-                  <input type="radio" name="match-order" value={value} checked={order === value} onChange={() => setOrder(value)} className="size-4" />
-                  {value === "match" ? "Best match" : "Closest to me"}
-                </label>
-              ))}
-            </fieldset>
-            {order === "distance" && !result.placed && (
-              <p className="mt-2 text-sm opacity-80">
-                Add where you live on <Link to="/members/profile" className="underline">Edit profile</Link> to sort by distance.
-              </p>
-            )}
-            <h3 className="mt-6 text-lg font-semibold">Most alike</h3>
-            <MatchList matches={orderMatches(result.most, order)} empty="Nobody else has a profile to compare with yet." />
-            <h3 className="mt-8 text-lg font-semibold">Least alike</h3>
-            <p className="mt-1 max-w-[75ch]">
-              Limicon is a great chance to break out of your comfort zone and get to know people who are different from
-              you. These members’ profiles are the least like yours, so say hello and see what you can learn from each other.
-            </p>
-            <MatchList matches={orderMatches(result.least, order, true)} empty="Not enough members to compare with yet." />
-          </>
-        )}
-      </div>
-    </details>
-  );
-}
-
-function MatchList({ matches, empty }: { matches: MyMatch[]; empty: string }) {
-  if (matches.length === 0) return <p className="mt-3">{empty}</p>;
-  return (
-    <ol className="mt-3 grid gap-3">
-      {matches.map((match) => {
-        const distance = distanceLabel(match.miles);
-        return (
-          <li key={match.id} className="flex gap-4 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b">
-            <Avatar name={match.name} avatarKey={match.avatarKey} className="size-14 shrink-0 text-lg" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <span>
-                  <Link to={`/members/people/${match.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
-                  {match.name}
-                </Link>
-                  {match.isAdmin && <AdminTag />}
-                </span>
-                <span className={matchBadge}>{match.percent}% match</span>
-              </div>
-              {(match.headline || match.location || distance) && (
-                <p className="text-sm opacity-75">{[match.headline, match.location, distance].filter(Boolean).join(" · ")}</p>
-              )}
-              {match.reason && <p className="mt-2">{match.reason}</p>}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

@@ -49,7 +49,10 @@ export default [
       route("chats/groups/:chatId", "routes/members/chat-group.tsx"),
       route("chats/:profileId", "routes/members/chat.tsx"),
       route("people", "routes/members/people.tsx"),
-      route("people/matches", "routes/members/people-matches.ts"),
+      // The Members page's three tabs: Directory (people), Matches and Network map.
+      route("people/matches", "routes/members/people-matches.tsx"),
+      route("people/matches/data", "routes/members/people-matches-data.ts"),
+      route("people/map", "routes/members/people-map.tsx"),
       route("people/:profileId", "routes/members/profile.tsx"),
       route("profile", "routes/members/profile-edit.tsx"),
       route("music/:key?", "routes/members/profile-music.ts"),

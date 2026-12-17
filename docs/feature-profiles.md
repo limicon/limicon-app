@@ -6,9 +6,10 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 
 | Address | What it is |
 | --- | --- |
-| `/members/people` | All members, A to Z by first name, from Community's **View all members**, under one **Find people** search bar |
+| `/members/people` | The Members page's **Directory** tab: all members, A to Z by first name, from Community's **View all members**, under the Filter bar |
 | `/members/people?q=…` | The members who best fit a search, matched by AI, or by exact words for members who chose no AI ([Finding members](#finding-members)) |
-| `/members/people/matches` | The signed-in member's most and least alike members, for View my matches ([My matches](#my-matches)) |
+| `/members/people/matches` | The **Matches** tab: the signed-in member's most and least alike members ([My matches](#my-matches)). It loads them from `/members/people/matches/data` |
+| `/members/people/map` | The **Network map** tab ([`feature-network-map.md`](feature-network-map.md)) |
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
@@ -54,9 +55,9 @@ Members can search as often as they like. AI search needs the Worker secret `ANT
 
 ## My matches
 
-**View my matches**, a closed section between the Filter and the list, shows the five members whose profiles are most like the member's own and the five least like it, each with a percentage match, a sentence from Claude on what they share or what the other brings, and roughly how far away they live. **Order by** switches between Best match and Closest to me (members whose distance is unknown go last). The least alike come with a few words on Limicon as a chance to break out of your comfort zone and get to know people different from you. Members who keep AI off their profile see a link to Settings instead, and aren't anyone's match.
+The Members page has three tabs under its heading: Directory, Matches and Network map. Each is a page of its own (`app/components/people-tabs.tsx`). The **Matches** tab shows the five members whose profiles are most like the member's own and the five least like it, each with a percentage match, a sentence from Claude on what they share or what the other brings, and roughly how far away they live. **Order by** switches between Best match and Closest to me (members whose distance is unknown go last). The least alike come with a few words on Limicon as a chance to break out of your comfort zone and get to know people different from you. Members below Full integration see a link to Settings instead, and aren't anyone's match.
 
-Matching runs when the section opens, through `/members/people/matches` (`app/lib/member-matching.server.ts`):
+The tab opens at once and then runs matching through `/members/people/matches/data` (`app/lib/member-matching.server.ts`):
 
 - Each profile is a vector from Workers AI's Qwen3 embedding model (`@cf/qwen/qwen3-embedding-0.6b`, 1,024 numbers), made from the headline, titles, business, skills, interests, projects and bio, but not the name or location (`matchingText` in `app/lib/member-matching.ts`). `profile_matching` stores the vectors with pgvector, with a hash of the text, so only changed profiles are embedded again.
 - The percentage is the cosine similarity of the two vectors, times 100.
@@ -73,7 +74,7 @@ Settings asks "How much do you want to integrate AI into your Limicon experience
 | --- | --- | --- | --- |
 | Search All members by meaning (only what the member types is sent) | | ✓ | ✓ |
 | Being found by others' AI searches (AI reads their profile) | | | ✓ |
-| View my matches | | | ✓ |
+| The Matches tab | | | ✓ |
 | Why each match fits, and matches by distance | | | ✓ |
 
 Only Full integration lets AI read a member's profile. Below it, their stored vector and map place are deleted at once, and other members find them only through exact words and keywords. `profiles.ai_integration` holds the choice (`none`, `private`, `full`), and `app/lib/ai-integration.ts` lists the levels and features; every query and feature that feeds AI asks it (`readsProfile`, `searchesWithAi`, `listMatchCandidates`, `listMatchingProfiles`). A new AI feature joins the list there with the lowest level that includes it, so the slider shows it.
