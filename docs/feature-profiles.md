@@ -7,13 +7,13 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | Address | What it is |
 | --- | --- |
 | `/members/people` | All members, A to Z by first name, from Community's **View all members**, under one **Find people** search bar |
-| `/members/people?q=…` | The members who best fit a search, matched by AI, or with `ai=off` by exact words ([Finding members](#finding-members)) |
+| `/members/people?q=…` | The members who best fit a search, matched by AI, or by exact words for members who chose no AI ([Finding members](#finding-members)) |
 | `/members/people/matches` | The signed-in member's most and least alike members, for View my matches ([My matches](#my-matches)) |
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
 | `/members/profile` | The signed-in member's profile editor |
 | `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
-| `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, whether they're listed under All members, and whether AI may read their profile. **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
+| `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, whether they're listed under All members, and how much AI they want ([AI integration](#ai-integration)). **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
 
 The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile, Settings, Take the tour, Change my experience ([Experience](#experience)), the Incident Report and, last, Sign out. The knot beside the bell (in the drawer on phones) goes to the public website. Names on Community and Updates posts and comments link to their profiles.
 
@@ -44,11 +44,11 @@ Songs are uploaded MP3, M4A or WAV files up to 10 MB, types every current browse
 
 ## Finding members
 
-All members opens with one long **Filter:** bar and no list of keywords, which would grow too long to read. Members search by name, company, skills, interests, projects or anything else on a profile, in their own words ("someone in the Midwest who is working on regenerative farming") or as a few keywords. The hint in the box reads "AI-assisted search for better connections". Next to the bar, **Disable AI** turns AI off for that search, and the hint becomes "Search by exact words".
+All members opens with one long **Filter:** bar and no list of keywords, which would grow too long to read. Members search by name, company, skills, interests, projects or anything else on a profile, in their own words ("someone in the Midwest who is working on regenerative farming") or as a few keywords. The member's [AI integration](#ai-integration) setting decides whether the Filter uses AI: the hint in the box reads "AI-assisted search for better connections", or "Search by exact words" for members who chose No integration. Under the bar, a line links to Settings to change it.
 
-With AI, the page lists up to 20 members who fit, best match first, each with their picture, name, headline and location, a percentage match, and a sentence or two on why they fit. Members scoring under 20% are left out. `app/lib/member-match.server.ts` sends Claude (Haiku 5.5, the low-cost model, at medium effort with structured output) the profile of every listed member who allows AI matching ([AI matching](#ai-matching)), except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100. Under the matches, **More members with your exact words** lists members who keep AI off their profile and have every word of the search, so they can still be found.
+With AI, the page lists up to 20 members who fit, best match first, each with their picture, name, headline and location, a percentage match, and a sentence or two on why they fit. Members scoring under 20% are left out. `app/lib/member-match.server.ts` sends Claude (Haiku 5.5, the low-cost model, at medium effort with structured output) the profile of every listed member at Full integration ([AI integration](#ai-integration)), except the searcher's: name, headline, titles, business, location, skills, interests, projects and bio. Emails, links and members who chose not to be listed never go. The profiles block is cached for five minutes, so searches in a row cost less. The answer is checked: only members who were sent, each once, scores held to 0–100. Under the matches, **More members with your exact words** lists members below Full integration who have every word of the search, so they can still be found.
 
-With AI disabled, the page lists, A to Z, members whose profile has every word of the search as a whole word ("farm" doesn't find "farming"), anywhere in their name, headline, titles, business, location, keywords, projects or bio (`app/lib/member-search.ts`, `listDirectory`). The box starts ticked for members who keep AI off their own profile.
+Without AI, the page lists, A to Z, members whose profile has every word of the search as a whole word ("farm" doesn't find "farming"), anywhere in their name, headline, titles, business, location, keywords, projects or bio (`app/lib/member-search.ts`, `listDirectory`).
 
 Members can search as often as they like. AI search needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails or declines a search, the search uses exact words, and says why.
 
@@ -65,13 +65,22 @@ Matching runs when the section opens, through `/members/people/matches` (`app/li
 
 Matching needs the Worker secret `WORKERS_AI_TOKEN`, a Cloudflare API token with **Workers AI: Read** on Limicon's account; without it, or when Workers AI fails, the section says matching isn't working. Without `ANTHROPIC_API_KEY` matches have no sentence and no distance.
 
-## AI matching
+## AI integration
 
-Settings asks "Include me in AI matching and AI search", on by default. Some members don't want their information put into AI, and some are against AI altogether, so turning it off keeps their profile from ever being sent to an AI service: they're left out of AI search and matching, their stored vector and map place are deleted at once, and other members find them only through exact words and keywords. They can still use the Filter and its exact words themselves. `profiles.ai_matching` holds the choice; every query that feeds AI checks it (`listMatchCandidates`, `listMatchingProfiles`).
+Settings asks "How much do you want to integrate AI into your Limicon experience?" on a slider (`app/components/ai-integration-field.tsx`), with three stops: **No integration**, **Privacy protected** and **Full integration**, which is where it starts. Some members are against AI altogether, and some don't want their information sent to an AI service but don't mind AI helping otherwise, so each step shows what it means: every AI feature is listed under the slider, one a line, with a tick for what the chosen level includes and the rest crossed off.
+
+| Feature | No integration | Privacy protected | Full integration |
+| --- | --- | --- | --- |
+| Search All members by meaning (only what the member types is sent) | | ✓ | ✓ |
+| Being found by others' AI searches (AI reads their profile) | | | ✓ |
+| View my matches | | | ✓ |
+| Why each match fits, and matches by distance | | | ✓ |
+
+Only Full integration lets AI read a member's profile. Below it, their stored vector and map place are deleted at once, and other members find them only through exact words and keywords. `profiles.ai_integration` holds the choice (`none`, `private`, `full`), and `app/lib/ai-integration.ts` lists the levels and features; every query and feature that feeds AI asks it (`readsProfile`, `searchesWithAi`, `listMatchCandidates`, `listMatchingProfiles`). A new AI feature joins the list there with the lowest level that includes it, so the slider shows it.
 
 ## Privacy choices
 
-Settings holds these choices, besides [AI matching](#ai-matching): "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
+Settings holds these choices, besides [AI integration](#ai-integration): "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
 
 ## Experience
 

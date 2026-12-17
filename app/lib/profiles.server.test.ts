@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Db } from "./db.server";
 import type { ProfileBackground } from "./profile-background";
 import type { ProfileEdit } from "./profile-form";
-import { allowsAiMatching, getOwnProfile, getOwnSettings, getProfileForEdit, getProfileView, isProfileMusic, listDirectory, listMatchCandidates, listMatchingProfiles, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile, setOwnExperience } from "./profiles.server";
+import { aiLevelOf, getOwnProfile, getOwnSettings, getProfileForEdit, getProfileView, isProfileMusic, listDirectory, listMatchCandidates, listMatchingProfiles, listProfileRsvps, listRecentActivity, saveOwnSettings, saveProfile, setOwnExperience } from "./profiles.server";
 import { plainToRichText } from "./rich-text";
 import { addComment, createPost } from "./updates.server";
 import { connectTestDb } from "./test-db";
@@ -83,7 +83,7 @@ describe("profiles", () => {
       await saveProfile(tx, ada.id, edit());
       await saveProfile(tx, grace.id, edit({ firstName: "Grace", lastName: "Hopper", skills: ["maths"], interests: [], projects: [] }));
       await saveProfile(tx, hidden.id, edit({ firstName: "Hidden" }));
-      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: false, aiMatching: true, emailNotifications: true, emailNotify: ["update_post"] });
+      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: false, aiIntegration: "full", emailNotifications: true, emailNotify: ["update_post"] });
 
       const ids = (entries: { id: string }[]) => entries.map((e) => e.id).filter((id) => [ada.id, grace.id, hidden.id].includes(id));
       expect(ids(await listDirectory(tx, { keyword: "MATHS" }))).toEqual([ada.id, grace.id]);
@@ -99,18 +99,19 @@ describe("profiles", () => {
       expect(candidates.some((c) => c.id === ada.id || c.id === hidden.id)).toBe(false);
       expect(candidates.find((c) => c.id === grace.id)).toMatchObject({ name: "Grace Hopper", skills: ["maths"], interests: [], projects: [] });
 
-      // Turning AI matching off keeps a member out of AI search and matching, but not out of exact words.
+      // Below full AI integration, a member is out of AI search and matching, but not out of exact words.
       await tx`insert into public.profile_matching (profile_id, source_hash, embedding) values (${grace.id}, 'x', array_fill(0.1, array[1024])::extensions.vector)`;
       const settings = (await getOwnSettings(tx, grace.id))!;
-      expect(settings.aiMatching).toBe(true);
-      await saveOwnSettings(tx, grace.id, { ...settings, aiMatching: false });
-      expect((await getOwnSettings(tx, grace.id))?.aiMatching).toBe(false);
+      expect(settings.aiIntegration).toBe("full");
+      await saveOwnSettings(tx, grace.id, { ...settings, aiIntegration: "private" });
+      expect(await aiLevelOf(tx, grace.id)).toBe("private");
       expect(await tx`select 1 from public.profile_matching where profile_id = ${grace.id}`).toHaveLength(0);
       expect((await listMatchCandidates(tx, ada.id)).some((c) => c.id === grace.id)).toBe(false);
       expect((await listMatchingProfiles(tx, grace.id)).some((c) => c.id === grace.id)).toBe(false);
-      expect(await allowsAiMatching(tx, grace.id)).toBe(false);
-      expect(ids(await listDirectory(tx, { words: "Hopper", aiMatching: false }))).toEqual([grace.id]);
-      expect(ids(await listDirectory(tx, { words: "Hopper", aiMatching: true }))).toEqual([]);
+      expect(ids(await listDirectory(tx, { words: "Hopper", readByAi: false }))).toEqual([grace.id]);
+      expect(ids(await listDirectory(tx, { words: "Hopper", readByAi: true }))).toEqual([]);
+      await saveOwnSettings(tx, grace.id, { ...settings, aiIntegration: "none" });
+      expect((await getOwnSettings(tx, grace.id))?.aiIntegration).toBe("none");
     });
   });
 
@@ -148,7 +149,7 @@ describe("profiles", () => {
         ["Soon", false], ["Later", false], ["Yesterday", true], ["Long ago", true],
       ]);
 
-      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: true, aiMatching: true, emailNotifications: true, emailNotify: [] });
+      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: true, aiIntegration: "full", emailNotifications: true, emailNotify: [] });
       expect(await listProfileRsvps(tx, ada.id)).toEqual([]);
     });
   });

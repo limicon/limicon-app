@@ -28,38 +28,57 @@ test("All members has one Filter bar for finding people, with no keyword list", 
   await expect(page.getByText("AI matching isn’t switched on yet")).toBeVisible();
   await expect(page.getByRole("link", { name: `Grace ${surname}` })).toBeVisible();
 
-  // Disable AI finds whole words only.
-  await page.getByLabel("Disable AI").check();
-  await page.getByLabel("Filter:").fill("regenerative");
-  await page.getByRole("button", { name: "Filter" }).click();
-  await expect(page.getByText("found without AI")).toBeVisible();
-  await expect(page.getByRole("link", { name: `Grace ${surname}` })).toBeVisible();
-  await expect(page.getByLabel("Filter:")).toHaveAttribute("placeholder", "Search by exact words");
-  await page.getByLabel("Filter:").fill(surname.slice(0, -2));
-  await page.getByRole("button", { name: "Filter" }).click();
-  await expect(page.getByText("No members have those words on their profiles.")).toBeVisible();
 
   // Matching isn't set up on the e2e Worker either.
   await page.getByText("View my matches").click();
   await expect(page.getByText("There isn’t enough on your profile to match yet.")).toBeVisible();
 });
 
-test("members can keep AI off their profile in Settings", async ({ page, request }) => {
+test("members choose how much AI they want on a slider in Settings, and see what each level leaves out", async ({ page, request }) => {
   const ada = newEmail();
+  const grace = newEmail();
+  await createAccount(grace);
+  await giveTicket(grace);
+  const surname = `Zq${crypto.randomUUID().slice(0, 8)}`;
+  await setName(grace, "Grace", surname);
+  await withDb((sql) => sql`
+    insert into public.profile_keywords (profile_id, kind, keyword, key, position)
+    select id, 'skill', 'Regenerative farming', 'regenerative farming', 0 from auth.users where email = ${grace}
+  `);
   await signIn(page, request, ada);
   await giveTicket(ada);
   await page.goto("/members/settings");
-  const box = page.getByLabel("Include me in AI matching and AI search");
-  await expect(box).toBeChecked();
-  await box.uncheck();
+  const slider = page.getByLabel("How much do you want to integrate AI into your Limicon experience?");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Full integration");
+  const features = page.getByRole("list", { name: /What .* includes/ });
+  await expect(features.locator("s")).toHaveCount(0);
+
+  // The middle keeps AI search but crosses off everything that reads your profile.
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Privacy protected");
+  await expect(features.locator("s")).toHaveCount(3);
+  await expect(features.locator("s").first()).toContainText("can find you");
+
+  // All the way left crosses off everything.
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", "No integration");
+  await expect(features.locator("s")).toHaveCount(4);
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved.");
 
+  // With no AI, the Filter finds whole words only, and there are no matches.
   await page.goto("/members/people");
-  // Members who keep AI off start with no AI in the Filter, and have no matches.
-  await expect(page.getByLabel("Disable AI")).toBeChecked();
+  await expect(page.getByLabel("Disable AI")).toHaveCount(0);
+  await expect(page.getByLabel("Filter:")).toHaveAttribute("placeholder", "Search by exact words");
+  await page.getByLabel("Filter:").fill("regenerative");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByText("found without AI")).toBeVisible();
+  await expect(page.getByRole("link", { name: `Grace ${surname}` })).toBeVisible();
+  await page.getByLabel("Filter:").fill(surname.slice(0, -2));
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByText("No members have those words on their profiles.")).toBeVisible();
   await page.getByText("View my matches").click();
-  await expect(page.getByText("You’ve turned AI matching off")).toBeVisible();
+  await expect(page.getByText("Your AI setting keeps AI away from your profile")).toBeVisible();
 });
 
 test("an edited comment keeps its earlier versions, each with its date", async ({ page, request }) => {

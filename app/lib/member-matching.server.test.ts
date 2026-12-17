@@ -57,7 +57,7 @@ describe("My matches", () => {
       const soil = await member(tx, { headline: "Zqsoil health and zqfarming" });
       const coder = await member(tx, { headline: "Zqsoftware for cooperatives" });
       const private_ = await member(tx, { headline: "Private zqfarming person" });
-      await saveOwnSettings(tx, private_, { ...(await getOwnSettings(tx, private_))!, aiMatching: false });
+      await saveOwnSettings(tx, private_, { ...(await getOwnSettings(tx, private_))!, aiIntegration: "private" });
 
       const result = await findMyMatches(tx, me, keys);
       if (result.status !== "ok") throw new Error(result.status);
@@ -74,8 +74,8 @@ describe("My matches", () => {
       await findMyMatches(tx, me, keys);
       expect(sent).toEqual(["Zqsoftware and zqfarming"]);
 
-      // Turning it off deletes the member's vector and stops their own matches.
-      await saveOwnSettings(tx, me, { ...(await getOwnSettings(tx, me))!, aiMatching: false });
+      // Choosing no AI deletes the member's vector and stops their own matches.
+      await saveOwnSettings(tx, me, { ...(await getOwnSettings(tx, me))!, aiIntegration: "none" });
       expect(await tx`select 1 from public.profile_matching where profile_id = ${me}`).toHaveLength(0);
       expect(await findMyMatches(tx, me, keys)).toEqual({ status: "opted-out" });
     });

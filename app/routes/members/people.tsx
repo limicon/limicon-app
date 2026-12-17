@@ -4,10 +4,11 @@ import { Form, Link, useFetcher, useNavigation } from "react-router";
 import { card, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
+import { searchesWithAi } from "~/lib/ai-integration";
 import { MATCH_QUERY_MAX } from "~/lib/member-match";
 import { matchMembers, MatchUnavailable, type MemberMatch } from "~/lib/member-match.server";
 import { distanceLabel, orderMatches, type MatchOrder, type MyMatch, type MyMatches } from "~/lib/member-matching";
-import { allowsAiMatching, listDirectory, listMatchCandidates, type DirectoryEntry } from "~/lib/profiles.server";
+import { aiLevelOf, listDirectory, listMatchCandidates, type DirectoryEntry } from "~/lib/profiles.server";
 import type { Route } from "./+types/people";
 
 export function meta({}: Route.MetaArgs) {
@@ -17,14 +18,15 @@ export function meta({}: Route.MetaArgs) {
 type Search =
   /** AI's matches, then members who keep AI off their profile and have the search's exact words. */
   | { kind: "matches"; matches: MemberMatch[]; withoutAi: DirectoryEntry[] }
-  /** Exact words, because the member asked for no AI, or AI matching is off or failed. */
+  /** Exact words, because the member chose no AI, or AI matching is off or failed. */
   | { kind: "words"; members: DirectoryEntry[]; why: "exact" | "unset" | "failed" };
 
 /**
  * Members who list themselves, A to Z. The Filter (`?q=`) asks Claude which members fit it best
- * (app/lib/member-match.server.ts), or with `ai=off` lists members whose profiles have its exact
- * words; a keyword from a profile (`?keyword=`) lists who shares it. Members who turned AI
- * matching off are never sent to Claude. Emails never appear here (PRD PRO-2).
+ * (app/lib/member-match.server.ts), or, for members whose AI setting is No integration, lists
+ * members whose profiles have its exact words; a keyword from a profile (`?keyword=`) lists who
+ * shares it. Only profiles at full AI integration are sent to Claude. Emails never appear here
+ * (PRD PRO-2).
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
@@ -33,9 +35,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const keyword = url.searchParams.get("keyword")?.trim().slice(0, 150) || null;
   const query = url.searchParams.get("q")?.trim().slice(0, MATCH_QUERY_MAX) || null;
-  const aiMatching = await allowsAiMatching(db, userId);
-  // Before a search, the no-AI box starts ticked for members who keep AI off their own profile.
-  const noAi = query ? url.searchParams.get("ai") === "off" : !aiMatching;
+  // The member's AI setting decides whether the Filter uses AI (app/lib/ai-integration.ts).
+  const noAi = !searchesWithAi(await aiLevelOf(db, userId));
 
   let search: Search | null = null;
   if (query && noAi) {
@@ -46,7 +47,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       try {
         const [matches, withoutAi] = await Promise.all([
           listMatchCandidates(db, userId).then((candidates) => matchMembers(apiKey, query, candidates)),
-          listDirectory(db, { words: query, aiMatching: false }),
+          listDirectory(db, { words: query, readByAi: false }),
         ]);
         search = { kind: "matches", matches, withoutAi: withoutAi.filter((m) => m.id !== userId) };
       } catch (error) {
@@ -66,7 +67,7 @@ export default function People({ loaderData }: Route.ComponentProps) {
   const { members, search, keyword, query, noAi, userId } = loaderData;
   const navigation = useNavigation();
   const searching = navigation.state === "loading" && navigation.location.pathname === "/members/people" && new URLSearchParams(navigation.location.search).has("q");
-  const searchingWithAi = searching && new URLSearchParams(navigation.location.search).get("ai") !== "off";
+  const searchingWithAi = searching && !noAi;
 
   return (
     <div>
@@ -79,7 +80,7 @@ export default function People({ loaderData }: Route.ComponentProps) {
         <Link to={`/members/people/${userId}`} className={secondaryButton}>Your profile</Link>
       </header>
 
-      <FilterBar key={`${query ?? ""}|${noAi}`} query={query} noAi={noAi} searching={searching} searchingWithAi={searchingWithAi} />
+      <FilterBar key={query ?? ""} query={query} noAi={noAi} searching={searching} searchingWithAi={searchingWithAi} />
 
       <MyMatchesSection />
 
@@ -95,7 +96,7 @@ export default function People({ loaderData }: Route.ComponentProps) {
             </h2>
             <p className="mt-1 text-sm opacity-80">
               {search.why === "exact"
-                ? "Members whose profiles have every word you typed, found without AI."
+                ? "Members whose profiles have every word you typed, found without AI, as your AI setting asks."
                 : `${search.why === "failed" ? "AI matching isn’t working right now" : "AI matching isn’t switched on yet"}, so these are members whose profiles have every word you typed.`}
             </p>
             <Link to="/members/people" className="mt-1 inline-block underline">Show everyone</Link>
@@ -117,11 +118,11 @@ export default function People({ loaderData }: Route.ComponentProps) {
 }
 
 /**
- * The Filter: one search bar, with Disable AI beside it. The hint in the box says which kind of
- * search it will run. Keyed by the search, so it starts fresh after each one.
+ * The Filter: one search bar. The member's AI setting in Settings decides whether it uses AI, and
+ * the hint in the box says which kind of search it will run. Keyed by the search, so it starts
+ * fresh after each one.
  */
 function FilterBar({ query, noAi, searching, searchingWithAi }: { query: string | null; noAi: boolean; searching: boolean; searchingWithAi: boolean }) {
-  const [aiOff, setAiOff] = useState(noAi);
   return (
     <Form method="get" role="search" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -133,21 +134,19 @@ function FilterBar({ query, noAi, searching, searchingWithAi }: { query: string 
           defaultValue={query ?? ""}
           maxLength={MATCH_QUERY_MAX}
           aria-describedby="q-help"
-          placeholder={aiOff ? "Search by exact words" : "AI-assisted search for better connections"}
+          placeholder={noAi ? "Search by exact words" : "AI-assisted search for better connections"}
           className={`${inputClass} min-w-0 flex-1 basis-72`}
         />
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="ai" value="off" checked={aiOff} onChange={(event) => setAiOff(event.target.checked)} className="size-4" />
-          <span>Disable AI</span>
-        </label>
         <button type="submit" className={primaryButton} disabled={searching}>
           {searchingWithAi ? "Matching…" : searching ? "Filtering…" : "Filter"}
         </button>
       </div>
       <p id="q-help" className="max-w-[75ch] text-sm opacity-80">
-        Search members by name, company, skills, interests, projects or anything else on their profiles. AI finds close
-        meanings too and lists the people who fit best first, with how well each one matches and why. Tick “Disable AI” to
-        find just the words you type.
+        Search members by name, company, skills, interests, projects or anything else on their profiles.{" "}
+        {noAi
+          ? "Your AI setting is No integration, so this finds just the words you type."
+          : "AI finds close meanings too and lists the people who fit best first, with how well each one matches and why."}{" "}
+        You choose how much AI helps you in <Link to="/members/settings" className="underline">Settings</Link>.
       </p>
     </Form>
   );
@@ -219,8 +218,8 @@ function MyMatchesSection() {
           <p role="status">Comparing your profile with everyone else’s. This takes a few seconds…</p>
         ) : result.status === "opted-out" ? (
           <p>
-            You’ve turned AI matching off, so your profile isn’t compared with anyone’s. You can turn it back on in{" "}
-            <Link to="/members/settings" className="underline">Settings</Link>.
+            Your AI setting keeps AI away from your profile, so it isn’t compared with anyone’s. Choose Full integration in{" "}
+            <Link to="/members/settings" className="underline">Settings</Link> to see your matches.
           </p>
         ) : result.status === "empty-profile" ? (
           <p>
@@ -233,7 +232,7 @@ function MyMatchesSection() {
           <>
             <p className="max-w-[75ch] text-sm opacity-80">
               AI compares what’s on your profile with everyone else’s who lets it, and gives each person a percent match.
-              Members who turned AI matching off in Settings aren’t included.
+              Members who chose less than full AI integration in Settings aren’t included.
             </p>
             <fieldset className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <legend className="sr-only">Order matches by</legend>

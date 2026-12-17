@@ -2,8 +2,10 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, primaryButton } from "~/components/admin-ui";
+import { AiIntegrationField } from "~/components/ai-integration-field";
 import { DeactivateAccount } from "~/components/deactivate-account";
 import { servicesContext } from "~/context";
+import { DEFAULT_AI_LEVEL, isAiLevel, type AiLevel } from "~/lib/ai-integration";
 import { deactivateAccount, isOnlyAdmin } from "~/lib/deactivation.server";
 import { EMAIL_CHOICES, readEmailChoices } from "~/lib/email-choices";
 import { zoneName } from "~/lib/format-time";
@@ -55,7 +57,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     showActivity: form.get("showActivity") === "on",
     allowMessages: form.get("allowMessages") === "on",
     showInDirectory: form.get("showInDirectory") === "on",
-    aiMatching: form.get("aiMatching") === "on",
+    aiIntegration: isAiLevel(form.get("aiIntegration")) ? (form.get("aiIntegration") as AiLevel) : DEFAULT_AI_LEVEL,
     emailNotifications,
     emailNotify,
   });
@@ -141,18 +143,15 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             <span className={help}>When this is off, members can still open your profile from your name, such as beside a post.</span>
           </span>
         </label>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" name="aiMatching" defaultChecked={settings.aiMatching} className="mt-1 size-4" />
-          <span>
-            <span className={label}>Include me in AI matching and AI search</span>
-            <span className={help}>
-              When this is on, AI reads what your profile shows other members (never your email or links) to match you with
-              members like you, and to find you when someone uses the Filter on All members. When it's off, your profile is
-              never sent to an AI service, anything already made from it is deleted, and members find you only by the exact
-              words on your profile.
-            </span>
-          </span>
-        </label>
+      </section>
+
+      <section className={`${card} grid gap-4`} aria-labelledby="ai-heading">
+        <h2 id="ai-heading" className="text-xl font-semibold">AI</h2>
+        <p className={help}>
+          AI never reads your email or links. Below full integration, nothing made from your profile is kept, and members
+          find you only by the exact words on it.
+        </p>
+        <AiIntegrationField initial={settings.aiIntegration} />
       </section>
 
       <section className={`${card} grid gap-4`} aria-labelledby="email-heading">

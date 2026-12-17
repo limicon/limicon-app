@@ -1,5 +1,6 @@
 import type { Fragment } from "postgres";
 
+import { isAiLevel, readsProfile, type AiLevel } from "~/lib/ai-integration";
 import type { Db } from "~/lib/db.server";
 import type { EmailChoice } from "~/lib/email-choices";
 import { wholeWordPatterns } from "~/lib/member-search";
@@ -187,8 +188,8 @@ export type MemberSettings = {
   showActivity: boolean;
   allowMessages: boolean;
   showInDirectory: boolean;
-  /** Whether AI may read their profile, for AI search and matching (docs/feature-profiles.md → AI matching). */
-  aiMatching: boolean;
+  /** How much AI they want (app/lib/ai-integration.ts, docs/feature-profiles.md → AI integration). */
+  aiIntegration: AiLevel;
   /** Whether they want notifications by email at all. */
   emailNotifications: boolean;
   /** Which ones (app/lib/email-choices.ts). */
@@ -199,7 +200,7 @@ export type MemberSettings = {
 export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSettings | null> {
   const [row] = await sql<MemberSettings[]>`
     select show_email as "showEmail", show_rsvps as "showRsvps", show_activity as "showActivity", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
-           ai_matching as "aiMatching", email_notifications as "emailNotifications", email_notify as "emailNotify"
+           ai_integration as "aiIntegration", email_notifications as "emailNotifications", email_notify as "emailNotify"
     from public.profiles where id = ${userId}
   `;
   return row ?? null;
@@ -209,11 +210,11 @@ export async function saveOwnSettings(sql: Db, userId: string, settings: MemberS
   await sql`
     update public.profiles
     set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, show_activity = ${settings.showActivity}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
-        ai_matching = ${settings.aiMatching}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
+        ai_integration = ${settings.aiIntegration}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
     where id = ${userId}
   `;
-  // Turning AI matching off deletes the stored vector of their profile at once.
-  if (!settings.aiMatching) await sql`delete from public.profile_matching where profile_id = ${userId}`;
+  // Below full integration, AI may not read their profile, so its stored vector goes at once.
+  if (!readsProfile(settings.aiIntegration)) await sql`delete from public.profile_matching where profile_id = ${userId}`;
 }
 
 /** Whether this song is on a current member's profile, so other members may play it. */
@@ -298,12 +299,12 @@ export type DirectoryEntry = {
  * Current members who show in the directory, by name. `keyword` keeps those with that skill,
  * interest or project keyword. `words` keeps those whose profile has every word of the search as
  * a whole word, anywhere in their name, headline, titles, business, location, keywords, projects
- * or bio (app/lib/member-search.ts), with no AI. `aiMatching` keeps only members who did, or
- * didn't, let AI read their profile.
+ * or bio (app/lib/member-search.ts), with no AI. `readByAi` keeps only members who do, or don't,
+ * let AI read their profile (full integration).
  */
 export async function listDirectory(
   sql: Db,
-  filter: { keyword?: string | null; words?: string | null; aiMatching?: boolean } = {},
+  filter: { keyword?: string | null; words?: string | null; readByAi?: boolean } = {},
 ): Promise<DirectoryEntry[]> {
   const key = filter.keyword?.trim().toLowerCase() || null;
   const patterns = filter.words ? wholeWordPatterns(filter.words) : [];
@@ -313,7 +314,7 @@ export async function listDirectory(
            coalesce((select array_agg(k.keyword order by k.kind desc, k.position) from public.profile_keywords k where k.profile_id = p.id), '{}') as keywords
     from public.profiles p
     where p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
-      and (${filter.aiMatching ?? null}::boolean is null or p.ai_matching = ${filter.aiMatching ?? null}::boolean)
+      and (${filter.readByAi ?? null}::boolean is null or (p.ai_integration = 'full') = ${filter.readByAi ?? null}::boolean)
       and (${key}::text is null
            or exists (select 1 from public.profile_keywords k where k.profile_id = p.id and k.key = ${key})
            or exists (select 1 from public.profile_projects pr, unnest(string_to_array(pr.keywords, ',')) w
@@ -349,7 +350,7 @@ export type MatchCandidate = {
  * prefix stays the same between searches.
  */
 export async function listMatchCandidates(sql: Db, viewerId: string): Promise<MatchCandidate[]> {
-  return selectMatchCandidates(sql, sql`p.show_in_directory and p.ai_matching and p.id <> ${viewerId}`);
+  return selectMatchCandidates(sql, sql`p.show_in_directory and p.ai_integration = 'full' and p.id <> ${viewerId}`);
 }
 
 /**
@@ -357,13 +358,13 @@ export async function listMatchCandidates(sql: Db, viewerId: string): Promise<Ma
  * who lets AI read their profile, and the viewer themself when they do, listed or not.
  */
 export async function listMatchingProfiles(sql: Db, viewerId: string): Promise<MatchCandidate[]> {
-  return selectMatchCandidates(sql, sql`p.ai_matching and (p.show_in_directory or p.id = ${viewerId})`);
+  return selectMatchCandidates(sql, sql`p.ai_integration = 'full' and (p.show_in_directory or p.id = ${viewerId})`);
 }
 
-/** Whether the member lets AI read their profile. */
-export async function allowsAiMatching(sql: Db, userId: string): Promise<boolean> {
-  const [row] = await sql<{ aiMatching: boolean }[]>`select ai_matching as "aiMatching" from public.profiles where id = ${userId}`;
-  return row?.aiMatching ?? false;
+/** How much AI the member wants (app/lib/ai-integration.ts). */
+export async function aiLevelOf(sql: Db, userId: string): Promise<AiLevel> {
+  const [row] = await sql<{ level: string }[]>`select ai_integration as level from public.profiles where id = ${userId}`;
+  return isAiLevel(row?.level) ? row.level : "none";
 }
 
 async function selectMatchCandidates(sql: Db, where: Fragment): Promise<MatchCandidate[]> {

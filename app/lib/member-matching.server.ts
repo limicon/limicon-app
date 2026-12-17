@@ -9,10 +9,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
+import { readsProfile } from "~/lib/ai-integration";
 import type { Db } from "~/lib/db.server";
 import { describeCandidate } from "~/lib/member-match.server";
 import { matchingText, milesBetween, pickMatches, similarityPercent, textHash, type MyMatch, type MyMatches } from "~/lib/member-matching";
-import { allowsAiMatching, listMatchingProfiles, type MatchCandidate } from "~/lib/profiles.server";
+import { aiLevelOf, listMatchingProfiles, type MatchCandidate } from "~/lib/profiles.server";
 
 /** Limicon's Cloudflare account, which runs Workers AI (as in wrangler.jsonc). */
 const CLOUDFLARE_ACCOUNT_ID = "6db426201c07f3bf300a732d251ebbc8";
@@ -30,7 +31,7 @@ class EmbeddingFailed extends Error {}
 
 /** The signed-in member's most and least alike members. Callers pass the signed-in member's id. */
 export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys): Promise<MyMatches> {
-  if (!(await allowsAiMatching(sql, viewerId))) return { status: "opted-out" };
+  if (!readsProfile(await aiLevelOf(sql, viewerId))) return { status: "opted-out" };
   const profiles = await listMatchingProfiles(sql, viewerId);
   const viewer = profiles.find((p) => p.id === viewerId);
   if (!viewer || !matchingText(viewer)) return { status: "empty-profile" };

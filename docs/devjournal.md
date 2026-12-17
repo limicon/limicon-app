@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-17 | Lauren (with Opus 5.5) | An AI integration slider replaces the AI on/off
+
+Settings' slider (No integration, Privacy protected, Full integration by default) replaces the AI checkbox and the Filter's Disable AI, listing every AI feature with the left-out ones crossed off. Only Full lets AI read a profile (`profiles.ai_integration`); new AI features join `AI_FEATURES`.
+
 ## 2026-12-16 | Lauren (with Opus 5.5) | Inbox becomes Emails, with Campaigns and Automations
 
 The console's Emails has Inbox, Campaigns (an email to a group, from templates, with preview, an are-you-sure count and an unsubscribe footer through Postmark) and Automations (editable wording of the app's automated emails). Postmark's webhook at `/postmark/events` counts deliveries, opens, clicks and unsubscribes.
