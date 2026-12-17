@@ -315,7 +315,7 @@ export function BuiltInQuestionBox({
               ) && onDelete()
             }
             aria-label={`Delete the question “${label.trim() || block.question.text}”`}
-            className="rounded px-3 py-1.5 text-sm font-semibold text-[#B3261E] hover:bg-[#B3261E]/10 dark:text-[#F2B8B5]"
+            className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[#B3261E] hover:bg-[#B3261E]/10 dark:text-[#F2B8B5]"
           >
             Delete question
           </button>

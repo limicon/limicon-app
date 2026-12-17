@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 
-import { cleanBackground, cleanStoredSections, newSection, pageLook, paperRuns, plainBlocks, readPageForm, slugFromTitle } from "./site-pages";
+import { cleanBackground, cleanStoredSections, CORNER, newSection, pageLook, paperRuns, plainBlocks, readPageForm, slugFromTitle } from "./site-pages";
 
 const key = "3f2a9c1e-1111-4222-8333-444455556666.png";
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -117,6 +117,24 @@ describe("cleanStoredSections", () => {
       ],
     });
     expect(section?.type === "canvas" && section.elements).toHaveLength(2);
+  });
+
+  test("rounds every box: square or tiny corners become the standard, and buttons keep no corners of their own", () => {
+    const at = { desktop: { x: 0, y: 0, w: 100, h: 40 } };
+    const [section] = cleanStoredSections([
+      {
+        id: "c",
+        type: "canvas",
+        elements: [
+          { id: "t", kind: "text", doc: doc("Hi"), at, radius: 0 },
+          { id: "i", kind: "image", imageKey: key, at, radius: 2 },
+          { id: "s", kind: "shape", at, radius: 20 },
+          { id: "b", kind: "button", label: "Go", href: "/tickets", at, radius: 0 },
+        ],
+      },
+    ]);
+    const elements = section?.type === "canvas" ? section.elements : [];
+    expect(elements.map((e) => ("radius" in e ? e.radius : "none"))).toEqual([CORNER, CORNER, 20, "none"]);
   });
 });
 

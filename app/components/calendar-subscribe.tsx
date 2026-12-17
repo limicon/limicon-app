@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { subscribeLinks } from "~/lib/google-calendar";
 
 const primary =
-  "inline-block rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
-const secondary = "inline-block rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3";
+  "inline-block rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+const secondary = "inline-block rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3";
 
 /**
  * The note at the top of the schedule: members get a calendar invitation for each session they
@@ -60,7 +60,7 @@ function CalendarSubscribe({ calendarId, invites }: { calendarId: string; invite
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">
             <h2 id="calendar-subscribe-title" className="text-xl font-semibold">Get Limicon on your calendar</h2>
-            <button type="button" onClick={() => dialog.current?.close()} className="rounded px-2 text-2xl leading-none" aria-label="Close">
+            <button type="button" onClick={() => dialog.current?.close()} className="rounded-lg px-2 text-2xl leading-none" aria-label="Close">
               ×
             </button>
           </div>

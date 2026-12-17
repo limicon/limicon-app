@@ -17,9 +17,9 @@ const STEPS = [
 export type StepId = (typeof STEPS)[number]["id"];
 
 const price = (cents: number) => (cents === 0 ? "Free" : formatDollars(cents));
-const primary = "rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white disabled:opacity-60";
-const problem = "rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]";
-const note = "rounded border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]";
+const primary = "rounded-lg bg-brand-1f5f68 px-4 py-2 font-medium text-white disabled:opacity-60";
+const problem = "rounded-lg border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]";
+const note = "rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]";
 
 /**
  * Where the registrant is. `reached` is the first step left to do: the ticket steps up to it
@@ -181,11 +181,11 @@ export function Payment({
                     spellCheck={false}
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
-                    className="w-full min-w-0 rounded border border-brand-9db5b9 bg-white px-3 py-2 uppercase aria-[invalid=true]:border-[#B3261E] dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
+                    className="w-full min-w-0 rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 uppercase aria-[invalid=true]:border-[#B3261E] dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
                     {...(couponError ? { "aria-invalid": true, "aria-describedby": "coupon-error" } : {})}
                   />
                   {/* First in the form, so pressing Enter in the box applies the code rather than checking out. */}
-                  <button type="submit" name="intent" value="coupon" disabled={busy} className="rounded border border-brand-1f5f68 px-4 py-2 font-medium disabled:opacity-60 dark:border-brand-8cc7d3">
+                  <button type="submit" name="intent" value="coupon" disabled={busy} className="rounded-lg border border-brand-1f5f68 px-4 py-2 font-medium disabled:opacity-60 dark:border-brand-8cc7d3">
                     Apply
                   </button>
                 </div>

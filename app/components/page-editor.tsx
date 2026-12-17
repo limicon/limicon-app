@@ -653,7 +653,7 @@ function SidePanel({ title, onClose, children }: { title: string; onClose: () =>
     <aside aria-label={title} data-chrome className="fixed top-0 right-0 bottom-0 z-[96] flex w-80 flex-col border-l border-brand-9db5b9 bg-white font-sans text-brand-15383f shadow-2xl">
       <div className="flex items-center justify-between border-b border-brand-c9dadc px-4 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <button type="button" onClick={onClose} className="rounded px-2 py-1 text-sm underline">Done</button>
+        <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm underline">Done</button>
       </div>
       <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4">{children}</div>
     </aside>
@@ -736,7 +736,7 @@ function SectionPanel({ section, canJoin, onChange, onTyped, onClose }: {
               </li>
             ))}
           </ul>
-          <button type="button" disabled={section.steps.length >= STEPS_MAX} onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: [...s.steps, { title: "", text: "" }] } : s))} className="justify-self-start rounded border border-brand-9db5b9 px-2 py-1 text-sm disabled:opacity-50">+ Add step</button>
+          <button type="button" disabled={section.steps.length >= STEPS_MAX} onClick={() => onChange((s) => (s.type === "steps" ? { ...s, steps: [...s.steps, { title: "", text: "" }] } : s))} className="justify-self-start rounded-lg border border-brand-9db5b9 px-2 py-1 text-sm disabled:opacity-50">+ Add step</button>
           <p className="text-xs">Click a step's title or words on the page to change them.</p>
         </Group>
       )}
@@ -748,7 +748,7 @@ function SectionPanel({ section, canJoin, onChange, onTyped, onClose }: {
             const set = (patch: Partial<typeof b>, gradual = false) =>
               (gradual ? onTyped : onChange)((s) => (s.type === "buttons" ? { ...s, buttons: s.buttons.map((x, j) => (j === i ? { ...x, ...patch } : x)) } : s));
             return (
-              <div key={i} className="grid gap-2 rounded border border-brand-e2e8e9 p-2">
+              <div key={i} className="grid gap-2 rounded-lg border border-brand-e2e8e9 p-2">
                 <p className="text-sm font-semibold">{b.label || `Button ${i + 1}`}</p>
                 <TextField label="Links to" value={b.href} placeholder="/tickets or https://…" onChange={(href) => set({ href }, true)} />
                 <SelectField label="Style" value={b.style} options={[{ value: "primary", label: "Main button" }, { value: "secondary", label: "Second button" }] as const} onChange={(style) => set({ style })} />
@@ -760,7 +760,7 @@ function SectionPanel({ section, canJoin, onChange, onTyped, onClose }: {
             type="button"
             disabled={section.buttons.length >= BUTTONS_MAX}
             onClick={() => onChange((s) => (s.type === "buttons" ? { ...s, buttons: [...s.buttons, { label: "Button", href: "", style: "primary" }] } : s))}
-            className="justify-self-start rounded border border-brand-9db5b9 px-2 py-1 text-sm disabled:opacity-50"
+            className="justify-self-start rounded-lg border border-brand-9db5b9 px-2 py-1 text-sm disabled:opacity-50"
           >
             + Add button
           </button>
@@ -865,7 +865,7 @@ function AddSection({ onAdd, onClose }: { onAdd: (type: SectionType) => void; on
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {SECTION_KINDS.map((k) => (
-            <button key={k.type} type="button" onClick={() => onAdd(k.type)} className="rounded border border-brand-c9dadc p-3 text-left hover:border-brand-15383f">
+            <button key={k.type} type="button" onClick={() => onAdd(k.type)} className="rounded-lg border border-brand-c9dadc p-3 text-left hover:border-brand-15383f">
               <span className="block font-semibold">{k.label}</span>
               <span className="block text-sm opacity-80">{k.help}</span>
             </button>

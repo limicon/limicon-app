@@ -123,7 +123,7 @@ export default function AutomationEdit({ loaderData, actionData }: Route.Compone
           <ul className="mt-1 grid gap-0.5">
             {automation.fields.map((f) => (
               <li key={f.name}>
-                <code className="rounded bg-black/5 px-1 dark:bg-white/10">{`{${f.name}}`}</code> {f.help}
+                <code className="rounded-lg bg-black/5 px-1 dark:bg-white/10">{`{${f.name}}`}</code> {f.help}
               </li>
             ))}
           </ul>
@@ -148,7 +148,7 @@ export default function AutomationEdit({ loaderData, actionData }: Route.Compone
               name="intent"
               value="reset"
               message="Put back the original wording now? The edited version is kept in the Archive."
-              className="ml-auto rounded px-3 py-1.5 text-sm font-semibold text-[#B3261E] hover:bg-[#B3261E]/10 dark:text-[#F2B8B5]"
+              className="ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold text-[#B3261E] hover:bg-[#B3261E]/10 dark:text-[#F2B8B5]"
             >
               Reset to original
             </ConfirmButton>

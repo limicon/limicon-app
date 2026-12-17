@@ -16,7 +16,8 @@
   --warm-chroma: 0.0245;
   --font-body: ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-body);
-  --site-radius: 0.25rem;
+  /* Every button on the site has these corners, and no box is square: see feature-admin-console.md. */
+  --site-radius: 0.5rem;
 }
 
 @theme inline {
@@ -128,9 +129,9 @@ body {
   & .site-title { font-family: var(--tx-title-font); font-size: var(--tx-title-size); font-weight: var(--tx-title-weight); line-height: var(--tx-title-lh); letter-spacing: var(--tx-title-ls); text-transform: var(--tx-title-case); font-style: var(--tx-title-style); color: var(--tx-title-color); }
 }
 .site-btn { display: inline-block; text-align: center; text-decoration: none; transition: background-color 0.2s; }
-.site-btn-1:not(.lc-night .site-btn) { background: var(--btn-primary-fill); color: var(--btn-primary-text); border: var(--btn-primary-border); border-radius: var(--btn-primary-radius); padding: var(--btn-primary-pad); font-size: var(--btn-primary-size); font-weight: var(--btn-primary-weight); letter-spacing: var(--btn-primary-ls); text-transform: var(--btn-primary-case); box-shadow: var(--btn-primary-shadow); }
+.site-btn-1:not(.lc-night .site-btn) { background: var(--btn-primary-fill); color: var(--btn-primary-text); border: var(--btn-primary-border); border-radius: var(--site-radius); padding: var(--btn-primary-pad); font-size: var(--btn-primary-size); font-weight: var(--btn-primary-weight); letter-spacing: var(--btn-primary-ls); text-transform: var(--btn-primary-case); box-shadow: var(--btn-primary-shadow); }
 .site-btn-1:not(.lc-night .site-btn):hover { background: var(--btn-primary-hover); }
-.site-btn-2:not(.lc-night .site-btn) { background: var(--btn-secondary-fill); color: var(--btn-secondary-text); border: var(--btn-secondary-border); border-radius: var(--btn-secondary-radius); padding: var(--btn-secondary-pad); font-size: var(--btn-secondary-size); font-weight: var(--btn-secondary-weight); letter-spacing: var(--btn-secondary-ls); text-transform: var(--btn-secondary-case); box-shadow: var(--btn-secondary-shadow); }
+.site-btn-2:not(.lc-night .site-btn) { background: var(--btn-secondary-fill); color: var(--btn-secondary-text); border: var(--btn-secondary-border); border-radius: var(--site-radius); padding: var(--btn-secondary-pad); font-size: var(--btn-secondary-size); font-weight: var(--btn-secondary-weight); letter-spacing: var(--btn-secondary-ls); text-transform: var(--btn-secondary-case); box-shadow: var(--btn-secondary-shadow); }
 .site-btn-2:not(.lc-night .site-btn):hover { background: var(--btn-secondary-hover); }
 
 /* Words the page editor lets admins change in place (components/edit-in-place.tsx). */
@@ -155,7 +156,7 @@ body {
 .lc-ed-bar-side { left: calc((100% - 20rem) / 2); max-width: calc(100% - 21rem); }
 .lc-ed-sep { width: 1px; align-self: stretch; margin: 0.2rem 0.25rem; background: rgb(255 255 255 / 0.25); }
 .lc-ed-btn {
-  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.3rem 0.6rem; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.3rem 0.6rem; border-radius: 8px;
   color: inherit; text-decoration: none; cursor: pointer;
   &:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
   &[aria-pressed="true"] { background: rgb(255 255 255 / 0.22); }
@@ -163,7 +164,7 @@ body {
 }
 .lc-ed-primary { background: #3aa6b9; color: #06262c; font-weight: 700; &:hover:not(:disabled) { background: #5cc0d1; } }
 .lc-ed-pill {
-  padding: 0.35rem 0.9rem; border-radius: 999px; background: #3aa6b9; color: #06262c;
+  padding: 0.35rem 0.9rem; border-radius: 8px; background: #3aa6b9; color: #06262c;
   font: 600 0.8rem/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: normal; text-transform: none;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); cursor: pointer;
   &:hover:not(:disabled) { background: #5cc0d1; }
@@ -472,7 +473,7 @@ dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
 .lc-letter .lc-btn:disabled { opacity: 0.6; }
 .lc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 0.8em; }
 
-.lc-btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0.7em 1.3em; font-weight: 600; min-height: 44px; text-decoration: none; transition: transform 0.2s, box-shadow 0.3s; }
+.lc-btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 0.7em 1.3em; font-weight: 600; min-height: 44px; text-decoration: none; transition: transform 0.2s, box-shadow 0.3s; }
 .lc-btn:hover { transform: translateY(-1px); }
 .lc-btn-gold { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
 .lc-btn-ghost { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; }
@@ -499,8 +500,8 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
   font-family: var(--lc-display); font-weight: 400; font-size: clamp(1.9rem, 4.4vw, 3rem); line-height: 1.15;
   color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8); text-align: center;
 }
-.lc-night .lc-site-btn-primary { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border: 0; border-radius: 999px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
-.lc-night .lc-site-btn-secondary { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; border-radius: 999px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; }
+.lc-night .lc-site-btn-primary { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border: 0; border-radius: 8px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
+.lc-night .lc-site-btn-secondary { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; border-radius: 8px; padding: 0.7em 1.6em; min-width: 11rem; text-align: center; }
 .lc-night .site-btn { font-weight: 600; }
 .lc-night .lc-site-btn-secondary:hover { background: rgba(40, 28, 70, 0.75); }
 
@@ -567,7 +568,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 }
 .lc-head a.lc-wordmark { text-shadow: none; }
 .lc-brand { font-size: 1.15rem; }
-.lc-navlink { border: 1px solid transparent; border-radius: 999px; padding: 0.45em 0.9em; }
+.lc-navlink { border: 1px solid transparent; border-radius: 8px; padding: 0.45em 0.9em; }
 .lc-navlink:hover { border-color: rgba(255, 255, 255, 0.55); }
 .lc-navlink[aria-current="page"] { border-color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.12); }
 
@@ -640,7 +641,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-reg [class*="border-[#C9A227]"] { border-color: rgba(255, 210, 122, 0.7); }
 .lc-reg [class*="border-[#4C8C5A]"] { border-color: rgba(150, 220, 170, 0.7); }
 .lc-reg label:has(input:checked) { border-color: rgba(255, 215, 140, 0.85); background-color: rgba(255, 215, 140, 0.12); --tw-ring-color: rgba(255, 215, 140, 0.6); }
-.lc-reg .bg-brand-1f5f68 { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 999px; padding-inline: 1.3em; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.35); }
+.lc-reg .bg-brand-1f5f68 { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 8px; padding-inline: 1.3em; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.35); }
 .lc-reg a.bg-brand-1f5f68 { display: inline-block; }
 
 /* The steps: pearls along the bottom, gold once done, bright where you are. */
@@ -671,7 +672,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* Anything else pinned over the dock, such as the mailing list box, steps aside for the dive too. */
 .lc-diving .fixed:not(canvas) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 /* The sign-in form's dark button and red errors, turned for the glass like the rest. */
-.lc-reg [class*="bg-gray-900"] { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 999px; font-weight: 600; }
+.lc-reg [class*="bg-gray-900"] { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; border-radius: 8px; font-weight: 600; }
 .lc-reg [class*="text-red-"] { color: #ffb4ab; }
 /* The X that closes a bottle's message, or leaves registration for the home page. */
 .lc-x { position: absolute; top: 14px; right: 14px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 30px; line-height: 1; color: #fff4e2; text-decoration: none; background: rgba(2, 8, 16, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); box-shadow: 0 4px 16px rgba(0, 6, 16, 0.4); transition: background 0.2s, transform 0.2s; }

@@ -94,7 +94,7 @@ export function RecipientInput({ id, name, defaultValue = "", invalid, described
                 choose(r);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`mx-1 flex cursor-pointer items-baseline gap-2 rounded-md px-3 py-1.5 ${i === active ? "bg-[#C2E7FF] text-[#001D35]" : ""}`}
+              className={`mx-1 flex cursor-pointer items-baseline gap-2 rounded-lg px-3 py-1.5 ${i === active ? "bg-[#C2E7FF] text-[#001D35]" : ""}`}
             >
               <span className="min-w-0 flex-1 truncate">
                 {r.name ? <><span className="font-medium">{r.name}</span> <span className="opacity-75">&lt;{r.email}&gt;</span></> : r.email}

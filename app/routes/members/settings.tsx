@@ -96,7 +96,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           name="timeZone"
           defaultValue={timeZone ?? ""}
           aria-describedby="time-zone-help"
-          className="mt-1 w-full max-w-md rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
+          className="mt-1 w-full max-w-md rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
         >
           <option value="">Automatic (my device's time zone)</option>
           {timeZones.map((name) => <option key={name} value={name}>{zoneName(name)}</option>)}

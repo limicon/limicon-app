@@ -72,7 +72,7 @@ function useChanged(form: React.RefObject<HTMLFormElement | null>, startChanged:
 }
 
 const input =
-  "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E]";
+  "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E]";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -206,7 +206,7 @@ export function SessionEditor({
           <p id="imageKey-help" className="text-sm whitespace-pre-line">{w["photo.help"]}</p>
           <div className="mt-2">
             {preview ? (
-              <button type="button" disabled className="rounded border border-brand-15383f px-3 py-1.5 text-sm font-semibold opacity-60 dark:border-brand-8cc7d3">Upload a photo</button>
+              <button type="button" disabled className="rounded-lg border border-brand-15383f px-3 py-1.5 text-sm font-semibold opacity-60 dark:border-brand-8cc7d3">Upload a photo</button>
             ) : (
             <ImageUploadField
               name="imageKey"
@@ -417,10 +417,10 @@ export function SessionEditor({
 
       {preview ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
+          <button type="button" disabled className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
             Publish to the calendar
           </button>
-          <button type="button" disabled className="rounded border border-brand-15383f px-5 py-2.5 font-semibold opacity-60 dark:border-brand-8cc7d3">Save draft</button>
+          <button type="button" disabled className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold opacity-60 dark:border-brand-8cc7d3">Save draft</button>
           <p className="text-sm">This is a preview, so nothing here is saved.</p>
         </div>
       ) : (
@@ -429,13 +429,13 @@ export function SessionEditor({
           <>
             <button
               type="submit" name="intent" value="publish" disabled={busy || !changed}
-              className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:cursor-not-allowed disabled:bg-brand-9db5b9 disabled:text-brand-f4f7f7 dark:bg-warm-f3e6d7 dark:text-brand-15383f dark:disabled:bg-brand-3a5359 dark:disabled:text-brand-9db5b9"
+              className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:cursor-not-allowed disabled:bg-brand-9db5b9 disabled:text-brand-f4f7f7 dark:bg-warm-f3e6d7 dark:text-brand-15383f dark:disabled:bg-brand-3a5359 dark:disabled:text-brand-9db5b9"
             >
               {changed ? "Save changes" : <><span aria-hidden="true">✓ </span>Saved</>}
             </button>
             <button
               type="button" onClick={() => setConfirmTakeOff(true)} disabled={busy} aria-haspopup="dialog"
-              className="rounded border border-brand-15383f px-5 py-2.5 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3"
+              className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3"
             >
               Take off the calendar
             </button>
@@ -443,12 +443,12 @@ export function SessionEditor({
           </>
         ) : (
           <>
-            <button type="submit" name="intent" value="publish" disabled={busy} className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
+            <button type="submit" name="intent" value="publish" disabled={busy} className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
               Publish to the calendar
             </button>
             <button
               type="submit" name="intent" value="draft" disabled={busy || !changed}
-              className="rounded border border-brand-15383f px-5 py-2.5 font-semibold disabled:cursor-not-allowed disabled:border-brand-c9dadc disabled:bg-brand-eef3f3 disabled:text-brand-5e7377 dark:border-brand-8cc7d3 dark:disabled:border-brand-24363b dark:disabled:bg-brand-0f1c1e dark:disabled:text-brand-7f9599"
+              className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold disabled:cursor-not-allowed disabled:border-brand-c9dadc disabled:bg-brand-eef3f3 disabled:text-brand-5e7377 dark:border-brand-8cc7d3 dark:disabled:border-brand-24363b dark:disabled:bg-brand-0f1c1e dark:disabled:text-brand-7f9599"
             >
               {status === "draft" && !changed ? <><span aria-hidden="true">✓ </span>Draft saved</> : "Save draft"}
             </button>
@@ -458,7 +458,7 @@ export function SessionEditor({
           <>
             <button
               type="button" onClick={() => setConfirmDelete(true)} disabled={busy} aria-haspopup="dialog"
-              className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+              className="rounded-lg bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
             >
               Delete
             </button>
@@ -627,7 +627,7 @@ function RepeatFields({
           </ul>
           <button
             type="button" onClick={() => setRows([...rows, { key: nextKey, date: "", start: rows.at(-1)?.start ?? "" }])}
-            className="mt-3 rounded border border-brand-15383f px-4 py-2 text-sm font-semibold dark:border-brand-8cc7d3"
+            className="mt-3 rounded-lg border border-brand-15383f px-4 py-2 text-sm font-semibold dark:border-brand-8cc7d3"
           >
             + Add another date
           </button>
@@ -650,7 +650,7 @@ function RepeatFields({
             ) : (
               <ol className="grid gap-4" aria-label="Each session's title and description">
                 {planned.map((row, i) => (
-                  <li key={i} className="grid gap-2 rounded border border-brand-dce6e7 p-3 dark:border-brand-24363b">
+                  <li key={i} className="grid gap-2 rounded-lg border border-brand-dce6e7 p-3 dark:border-brand-24363b">
                     <p className="font-medium">
                       Session {i + 2}
                       {/^\d{4}-\d{2}-\d{2}$/.test(row.date) && <span className="font-normal">: {dayHeading(row.date)}</span>}
@@ -751,10 +751,10 @@ function MultiSelect({
       </button>
       <div
         id={listId} role="group" aria-labelledby={labelledBy} hidden={!open}
-        className="absolute inset-x-0 z-20 mt-1 grid gap-1 rounded border border-brand-9db5b9 bg-white p-2 shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
+        className="absolute inset-x-0 z-20 mt-1 grid gap-1 rounded-lg border border-brand-9db5b9 bg-white p-2 shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
       >
         {options.map((option) => (
-          <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 hover:bg-brand-eef3f3 dark:hover:bg-brand-1c3a40">
+          <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-brand-eef3f3 dark:hover:bg-brand-1c3a40">
             <input
               type="checkbox" name={name} value={option.value} checked={value.includes(option.value)}
               onChange={(e) => onChange(e.target.checked ? [...value, option.value] : value.filter((v) => v !== option.value))}
@@ -811,11 +811,11 @@ function DeleteDialog({ open, onClose, by, published, impact, busy }: { open: bo
       <div className="mt-5 flex flex-wrap gap-3">
         <button
           type="submit" name="intent" value="delete" formNoValidate disabled={busy}
-          className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+          className="rounded-lg bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
         >
           Delete
         </button>
-        <button type="button" onClick={onClose} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
+        <button type="button" onClick={onClose} className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
           Cancel
         </button>
       </div>
@@ -852,10 +852,10 @@ function YearRoundDialog({ open, onAnswer }: { open: boolean; onAnswer: (yes: bo
         Your event will only be listed on the Limicon calendar for the duration of Limicon. Would you like to add it to the year-round Liminal Calendar too, so it keeps going after Limicon?
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={() => onAnswer(true)} className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
+        <button type="button" onClick={() => onAnswer(true)} className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
           Yes, add it
         </button>
-        <button type="button" onClick={() => onAnswer(false)} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
+        <button type="button" onClick={() => onAnswer(false)} className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
           No, end it with Limicon
         </button>
       </div>
@@ -897,11 +897,11 @@ function TakeOffDialog({ open, onClose, impact, busy }: { open: boolean; onClose
       <div className="mt-5 flex flex-wrap gap-3">
         <button
           type="submit" name="intent" value="draft" disabled={busy}
-          className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+          className="rounded-lg bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
         >
           Take it off
         </button>
-        <button type="button" onClick={onClose} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
+        <button type="button" onClick={onClose} className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
           Keep it on the calendar
         </button>
       </div>

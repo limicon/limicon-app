@@ -88,7 +88,7 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
             key={filter.value}
             to={`?show=${filter.value}`}
             aria-current={show === filter.value ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 text-sm font-medium ${
+            className={`rounded-lg border px-3 py-1 text-sm font-medium ${
               show === filter.value
                 ? "border-brand-15383f bg-brand-15383f text-warm-f3e6d7 dark:border-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
                 : "border-brand-9db5b9 hover:border-brand-15383f dark:border-brand-3a5359"

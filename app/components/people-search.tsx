@@ -64,7 +64,7 @@ export function PeopleSearch({ label, children }: { label: string; children: (pe
   );
 }
 
-export const personRow = "flex w-full items-center gap-3 rounded px-2 py-2 text-left hover:bg-brand-e1eef0 dark:hover:bg-brand-1c3238";
+export const personRow = "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-brand-e1eef0 dark:hover:bg-brand-1c3238";
 
 /** Chooses several members, each posted as `person`. `except` are already in the group. */
 export function PeoplePicker({ label, except = [] }: { label: string; except?: string[] }) {

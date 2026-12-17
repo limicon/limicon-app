@@ -39,7 +39,7 @@ export default function LiminalHost({ loaderData }: Route.ComponentProps) {
       ) : (
         <>
           <p className="mt-4">
-            <Link to="/liminal/host/new" className="inline-block rounded bg-[#3E2A57] px-4 py-2 font-semibold text-white dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
+            <Link to="/liminal/host/new" className="inline-block rounded-lg bg-[#3E2A57] px-4 py-2 font-semibold text-white dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
               Add an event
             </Link>
           </p>

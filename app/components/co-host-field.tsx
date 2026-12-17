@@ -92,7 +92,7 @@ export function CoHostField({
         <input key={person.id} type="hidden" name="coHosts" value={JSON.stringify(person)} />
       ))}
       <div
-        className={`flex min-h-11 flex-wrap items-center gap-2 rounded border bg-white px-2 py-1.5 focus-within:outline-2 focus-within:outline-brand-15383f dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3 ${
+        className={`flex min-h-11 flex-wrap items-center gap-2 rounded-lg border bg-white px-2 py-1.5 focus-within:outline-2 focus-within:outline-brand-15383f dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3 ${
           error ? "border-[#B3261E]" : "border-brand-9db5b9 dark:border-brand-3a5359"
         }`}
         onClick={() => input.current?.focus()}
@@ -172,7 +172,7 @@ export function CoHostField({
           id={listId}
           role="listbox"
           aria-label="Matching members"
-          className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded border border-brand-9db5b9 bg-white shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
+          className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-brand-9db5b9 bg-white shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
         >
           {shown.length === 0 ? (
             <li className="px-3 py-2 text-sm">No registered member matches “{query}”.</li>

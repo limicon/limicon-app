@@ -23,7 +23,7 @@ export function EmailTabs({ privileges, headingLevel = 1 }: { privileges: readon
   const Heading = headingLevel === 1 ? "h1" : "p";
   const tabs = EMAIL_TABS.filter((tab) => tab.needs.some((p) => privileges.includes(p)));
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-lg px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <Heading className="text-3xl font-semibold">Emails</Heading>

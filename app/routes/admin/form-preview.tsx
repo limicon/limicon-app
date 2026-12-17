@@ -75,7 +75,7 @@ export default function AdminFormPreview({ loaderData }: Route.ComponentProps) {
           <ShareFormButton title={form.title} path={form.memberPath} />
         </div>
       </div>
-      <p className="mt-3 max-w-[68ch] rounded bg-brand-e3eef0 px-4 py-3 text-sm font-medium dark:bg-brand-24363b">
+      <p className="mt-3 max-w-[68ch] rounded-lg bg-brand-e3eef0 px-4 py-3 text-sm font-medium dark:bg-brand-24363b">
         A preview of what members see. Try any answer: nothing is sent or saved.
       </p>
       <div className="mt-6 max-w-3xl">

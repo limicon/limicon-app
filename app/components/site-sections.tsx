@@ -411,7 +411,7 @@ export function ElementContent({ element, children }: { element: CanvasElement; 
         background: filled ? colorCss(element.color) : "transparent",
         color: filled ? colorCss(element.textColor) : colorCss(element.color),
         border: element.variant === "outline" ? `2px solid ${colorCss(element.color)}` : undefined,
-        borderRadius: element.radius === null ? "var(--site-radius)" : `${element.radius}px`,
+        borderRadius: "var(--site-radius)",
         textDecoration: element.variant === "text" ? "underline" : undefined,
       };
       inner = children ? (

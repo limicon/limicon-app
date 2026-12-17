@@ -197,7 +197,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
 }
 
 const card = "rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f";
-const small = "rounded px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-60";
+const small = "rounded-lg px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-60";
 const problemText = "text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]";
 
 type Me = { name: string; avatarKey: string | null };
@@ -291,7 +291,7 @@ export default function Community({ loaderData }: Route.ComponentProps) {
 /** Posts and Photos, as on a Facebook group. */
 function CommunityTabs({ tab }: { tab: CommunityTab }) {
   const tabClass = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-4 py-2 text-center font-semibold ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-lg px-4 py-2 text-center font-semibold ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   const tabs = [
     { value: "posts", label: "Posts", to: "/members/community" },
     { value: "photos", label: "Photos", to: "/members/community?tab=photos" },
@@ -484,7 +484,7 @@ function Post({ post, viewer, startOpen }: { post: CommunityPost; viewer: Viewer
         <PostText body={post.body} doc={post.doc} mentions={post.mentions} background={post.background} />
       )}
       {post.imageKey && (
-        <img src={mediaUrl(post.imageKey)} alt="" loading="lazy" className="mt-3 max-h-[28rem] w-full rounded border border-brand-c9dadc object-contain dark:border-brand-24363b" />
+        <img src={mediaUrl(post.imageKey)} alt="" loading="lazy" className="mt-3 max-h-[28rem] w-full rounded-lg border border-brand-c9dadc object-contain dark:border-brand-24363b" />
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-brand-c9dadc pt-3 dark:border-brand-24363b">
@@ -597,7 +597,7 @@ function Comment({ comment, viewer, onReply }: { comment: CommunityComment; view
     <div id={`comment-${comment.id}`} className="flex gap-2">
       <Avatar name={comment.authorName} avatarKey={comment.authorAvatarKey} className="size-8 text-xs" />
       <div className="min-w-0 flex-1">
-        <div className="rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
+        <div className="rounded-lg bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
           <p className="text-sm">
             <Link to={`/members/people/${comment.authorId}`} className="font-semibold hover:underline">{comment.authorName}</Link>
             {comment.authorIsAdmin && <AdminTag />}
@@ -708,10 +708,10 @@ function Report({ kind, item }: {
         className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-brand-12201f dark:text-brand-e3eef0"
       >
         <h2 id={titleId} className="text-lg font-semibold">Does this {kind} violate the Code of Conduct?</h2>
-        <blockquote className="mt-3 max-h-48 overflow-y-auto rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
+        <blockquote className="mt-3 max-h-48 overflow-y-auto rounded-lg bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
           <p className="text-sm font-semibold">{item.authorName}</p>
           <p className="break-words whitespace-pre-line">{item.body}</p>
-          {item.imageKey && <img src={mediaUrl(item.imageKey)} alt={`The ${kind}'s picture`} loading="lazy" className="mt-2 max-h-28 rounded" />}
+          {item.imageKey && <img src={mediaUrl(item.imageKey)} alt={`The ${kind}'s picture`} loading="lazy" className="mt-2 max-h-28 rounded-lg" />}
         </blockquote>
         <p className="mt-3 text-sm">
           If it does, submit a report. Limicon's admins will see the {kind} and that you reported it.{" "}

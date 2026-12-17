@@ -52,7 +52,7 @@ export default function CustomFormPage({ loaderData, actionData }: Route.Compone
         // A new key after a failed send puts back what was answered, with the problems marked.
         <Form method="post" noValidate className="mt-6 grid max-w-3xl gap-6" key={actionData ? "retry" : "first"}>
           {actionData && (
-            <p role="alert" className="rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
+            <p role="alert" className="rounded-lg border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
               The form isn't sent yet. Answer the questions marked below.
             </p>
           )}

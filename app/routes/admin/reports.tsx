@@ -70,7 +70,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
                   <span className="font-semibold">{report.reporterName}</span> reported a {report.kind} by{" "}
                   <Subject report={report} /> <span className="text-sm opacity-80">on {stamp(report.createdAt)}</span>
                 </p>
-                <blockquote className="mt-3 rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
+                <blockquote className="mt-3 rounded-lg bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
                   <Details report={report} />
                 </blockquote>
                 <p className="mt-1 text-sm opacity-80">{report.kind === "post" ? "Post" : "Comment"} written {stamp(report.writtenAt)}</p>
@@ -165,7 +165,7 @@ function Details({ report }: { report: Report }) {
       <p className="break-words whitespace-pre-line">{report.body}</p>
       {report.imageKey && (
         <a href={mediaUrl(report.imageKey)} target="_blank" rel="noopener" className="mt-2 block w-fit">
-          <img src={mediaUrl(report.imageKey)} alt={`The ${report.kind}'s picture (opens in a new tab)`} loading="lazy" className="max-h-40 rounded" />
+          <img src={mediaUrl(report.imageKey)} alt={`The ${report.kind}'s picture (opens in a new tab)`} loading="lazy" className="max-h-40 rounded-lg" />
         </a>
       )}
       {report.earlierVersions.length > 0 && (

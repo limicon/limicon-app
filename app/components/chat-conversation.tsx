@@ -54,7 +54,7 @@ export function ChatConversation({ chatKey, path, name, header, messages, more, 
   return (
     <section aria-labelledby="chat-with" className="flex h-[calc(100dvh-20rem)] min-h-96 flex-col overflow-hidden rounded-lg border border-brand-c9dadc bg-white md:h-[calc(100dvh-7rem)] dark:border-brand-24363b dark:bg-brand-12201f">
       <header className="flex items-center gap-3 border-b border-brand-c9dadc p-4 dark:border-brand-24363b">
-        <Link to="/members/chats" className="rounded px-2 py-1 font-semibold hover:bg-brand-15383f/10 dark:hover:bg-white/10">
+        <Link to="/members/chats" className="rounded-lg px-2 py-1 font-semibold hover:bg-brand-15383f/10 dark:hover:bg-white/10">
           <span aria-hidden="true">←</span><span className="sr-only">All chats</span>
         </Link>
         {header}

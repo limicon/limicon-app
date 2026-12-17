@@ -55,7 +55,7 @@ export function LiminalEventForm({
   return (
     <Form method="post" className="mt-6 grid gap-6" noValidate>
       {listed.length > 0 && (
-        <div role="alert" className="rounded border border-[#B3261E] bg-[#FCEEEE] p-4 text-[#5C1410] dark:bg-[#3A1513] dark:text-[#F2B8B5]">
+        <div role="alert" className="rounded-lg border border-[#B3261E] bg-[#FCEEEE] p-4 text-[#5C1410] dark:bg-[#3A1513] dark:text-[#F2B8B5]">
           <p className="font-semibold">Fix {listed.length === 1 ? "this" : "these"} to save:</p>
           <ul className="mt-1 list-disc pl-5">
             {listed.map(([name, message]) => (
@@ -231,7 +231,7 @@ export function LiminalEventForm({
       </div>
 
       {laterDates > 0 && (
-        <label className="flex items-start gap-2 rounded border border-[#CBB9DD] bg-white p-3 dark:border-[#4A3A58] dark:bg-[#211829]">
+        <label className="flex items-start gap-2 rounded-lg border border-[#CBB9DD] bg-white p-3 dark:border-[#4A3A58] dark:bg-[#211829]">
           <input type="checkbox" name="applyToLater" defaultChecked className="mt-1" />
           <span>
             <span className="block font-medium">Also change the {laterDates} later date{laterDates === 1 ? "" : "s"} of this event</span>
@@ -243,7 +243,7 @@ export function LiminalEventForm({
       )}
 
       <div className="flex flex-wrap gap-3">
-        <button type="submit" name="intent" value="save" disabled={busy} className="rounded bg-[#3E2A57] px-5 py-2.5 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
+        <button type="submit" name="intent" value="save" disabled={busy} className="rounded-lg bg-[#3E2A57] px-5 py-2.5 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
           {isNew ? "Publish" : "Save"}
         </button>
         {!isNew && (
@@ -251,7 +251,7 @@ export function LiminalEventForm({
             name="intent"
             value="delete"
             message="Delete this date of the event? People who RSVPed lose their place."
-            className="rounded border border-[#B3261E] px-5 py-2.5 font-semibold text-[#B3261E] dark:border-[#F2B8B5] dark:text-[#F2B8B5]"
+            className="rounded-lg border border-[#B3261E] px-5 py-2.5 font-semibold text-[#B3261E] dark:border-[#F2B8B5] dark:text-[#F2B8B5]"
           >
             Delete this date
           </ConfirmButton>

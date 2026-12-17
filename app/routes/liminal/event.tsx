@@ -77,8 +77,8 @@ export default function LiminalEventPage({ loaderData, actionData }: Route.Compo
   const navigation = useNavigation();
   const busy = navigation.state !== "idle" && navigation.formMethod === "POST";
   const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
-  const button = "rounded bg-[#3E2A57] px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]";
-  const secondary = "rounded border border-[#3E2A57] px-4 py-2 font-semibold disabled:opacity-60 dark:border-[#CBB9DD]";
+  const button = "rounded-lg bg-[#3E2A57] px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]";
+  const secondary = "rounded-lg border border-[#3E2A57] px-4 py-2 font-semibold disabled:opacity-60 dark:border-[#CBB9DD]";
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <p>

@@ -52,7 +52,7 @@ function render(node: RichNode, key: number, text: { mentions: Mention[]; inheri
     case "horizontalRule":
       return <hr key={key} className="my-2 border-current/20" />;
     case "image":
-      return <img key={key} src={node.attrs.src} alt={node.attrs.alt ?? ""} className="max-w-full rounded" loading="lazy" />;
+      return <img key={key} src={node.attrs.src} alt={node.attrs.alt ?? ""} className="max-w-full rounded-lg" loading="lazy" />;
     case "text": {
       // A link can't hold another, so a name inside one isn't linked.
       const linked = node.marks?.some((mark) => mark.type === "link");

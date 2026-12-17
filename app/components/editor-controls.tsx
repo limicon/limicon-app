@@ -9,7 +9,7 @@ import { usePopover } from "~/components/use-popover";
 import { BACKGROUND_KINDS, EFFECTS, type Background, type BackgroundKind, type Effect } from "~/lib/site-pages";
 import { colorCss, THEME_COLORS, type ColorRef } from "~/lib/site-theme";
 
-export const fieldClass = "w-full rounded border border-brand-9db5b9 bg-white px-2 py-1 text-sm text-brand-15383f";
+export const fieldClass = "w-full rounded-lg border border-brand-9db5b9 bg-white px-2 py-1 text-sm text-brand-15383f";
 const labelClass = "block text-xs font-semibold tracking-wide text-brand-3a5359 uppercase";
 
 export function Field({ label, children, htmlFor }: { label: string; children: ReactNode; htmlFor?: string }) {
@@ -133,7 +133,7 @@ export function ColorField({ label, value, onChange, allowNone = false }: {
           <span className="truncate">{name}</span>
         </button>
         {open && (
-          <div className="absolute top-full left-0 z-50 mt-1 w-60 rounded border border-brand-9db5b9 bg-white p-3 text-brand-15383f shadow-lg">
+          <div className="absolute top-full left-0 z-50 mt-1 w-60 rounded-lg border border-brand-9db5b9 bg-white p-3 text-brand-15383f shadow-lg">
             <p className={labelClass}>Theme colors</p>
             <p className="mb-2 text-xs text-brand-3a5359">These change when the theme does.</p>
             <div className="grid grid-cols-5 gap-1.5">
@@ -148,7 +148,7 @@ export function ColorField({ label, value, onChange, allowNone = false }: {
                     onChange(`theme:${c.key}`);
                     setOpen(false);
                   }}
-                  className={`size-9 rounded border ${value === `theme:${c.key}` ? "ring-2 ring-brand-2e6b78 ring-offset-1" : "border-brand-c9dadc"}`}
+                  className={`size-9 rounded-lg border ${value === `theme:${c.key}` ? "ring-2 ring-brand-2e6b78 ring-offset-1" : "border-brand-c9dadc"}`}
                   style={{ background: colorCss(`theme:${c.key}`) }}
                 />
               ))}
@@ -173,7 +173,7 @@ export function Swatch({ color }: { color: ColorRef | null }) {
   return (
     <span
       aria-hidden
-      className="inline-block size-5 shrink-0 rounded border border-black/20"
+      className="inline-block size-5 shrink-0 rounded-lg border border-black/20"
       style={color ? { background: colorCss(color) } : { background: "repeating-linear-gradient(45deg, #fff 0 4px, #e2e8e9 4px 8px)" }}
     />
   );
@@ -212,7 +212,7 @@ export function BackgroundFields({ value, onChange, idPrefix }: { value: Backgro
             type="button"
             aria-pressed={value.kind === k.value}
             onClick={() => onChange(backgroundOfKind(k.value, value))}
-            className={`rounded border px-2 py-1 text-sm ${value.kind === k.value ? "border-brand-15383f bg-brand-15383f text-white" : "border-brand-9db5b9 bg-white"}`}
+            className={`rounded-lg border px-2 py-1 text-sm ${value.kind === k.value ? "border-brand-15383f bg-brand-15383f text-white" : "border-brand-9db5b9 bg-white"}`}
           >
             {k.label}
           </button>

@@ -301,7 +301,7 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
     <TunnelPage step={form.step} progress={<RegistrationProgressBar current={form.step} reached={form.next} comp={state.comp} />}>
       <h1>Register for {name}</h1>
       {!state.open && !state.comp && (
-        <p className="mt-4 rounded border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]">
+        <p className="mt-4 rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A3214]">
           Registration is closed to the public. You can see this form because you're an admin.
         </p>
       )}
@@ -360,11 +360,11 @@ function AnswersForm({
   return (
     <Form method="post" className="mt-6 grid gap-6" noValidate>
       {Object.keys(errors).length > 0 ? (
-        <p role="alert" className="rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
+        <p role="alert" className="rounded-lg border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
           Some answers need fixing. They're marked below.
         </p>
       ) : prefilled ? (
-        <p role="status" className="rounded border border-[#4C8C5A] bg-[#EAF5EC] p-3 dark:bg-[#17301C]">
+        <p role="status" className="rounded-lg border border-[#4C8C5A] bg-[#EAF5EC] p-3 dark:bg-[#17301C]">
           <strong>Welcome back!</strong> We've filled in your details from last time. Is anything out of date? Update it
           here. If not, {comp ? "just continue. Your ticket is free, so there's nothing to pay." : "just choose your ticket and continue."}
         </p>
@@ -387,7 +387,7 @@ function AnswersForm({
           name="intent"
           value={step}
           disabled={saving}
-          className="rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white disabled:opacity-60"
+          className="rounded-lg bg-brand-1f5f68 px-4 py-2 font-medium text-white disabled:opacity-60"
         >
           {saving ? "Saving…" : "Save and continue"}
         </button>
@@ -403,7 +403,7 @@ function AnswersForm({
  */
 function AlreadyRegistered({ name, paidAgain }: { name: string; paidAgain: boolean }) {
   return (
-    <div role="status" className="mt-6 grid gap-3 rounded border border-[#4C8C5A] bg-[#EAF5EC] p-4 dark:bg-[#17301C]">
+    <div role="status" className="mt-6 grid gap-3 rounded-lg border border-[#4C8C5A] bg-[#EAF5EC] p-4 dark:bg-[#17301C]">
       <p className="font-semibold">You already have a ticket for {name}.</p>
       {paidAgain ? (
         <p>
@@ -414,7 +414,7 @@ function AlreadyRegistered({ name, paidAgain }: { name: string; paidAgain: boole
         <p>There's nothing more to buy. Everything is in the Members area.</p>
       )}
       <p>
-        <Link to="/members" className="inline-block rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white">Go to the Members area</Link>
+        <Link to="/members" className="inline-block rounded-lg bg-brand-1f5f68 px-4 py-2 font-medium text-white">Go to the Members area</Link>
       </p>
     </div>
   );
@@ -442,7 +442,7 @@ function ThankYou({ name, free }: { name: string; free: boolean }) {
         <p>Next, set up your profile. We'll take you there in a few seconds.</p>
       </div>
       <p className="mt-6">
-        <Link to="/members" className="rounded bg-brand-1f5f68 px-4 py-2 font-medium text-white">Continue now</Link>
+        <Link to="/members" className="rounded-lg bg-brand-1f5f68 px-4 py-2 font-medium text-white">Continue now</Link>
       </p>
     </TunnelPage>
   );

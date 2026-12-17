@@ -27,7 +27,7 @@ export function MailingListSignup() {
         aria-expanded={false}
         data-no-light
         onClick={() => setOpen(true)}
-        className="fixed top-16 left-3 z-20 rounded-full border border-white/40 bg-black/55 px-3.5 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-sm lg:hidden"
+        className="fixed top-16 left-3 z-20 rounded-lg border border-white/40 bg-black/55 px-3.5 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-sm lg:hidden"
       >
         <span aria-hidden="true">✉ </span>Mailing list
       </button>

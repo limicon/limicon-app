@@ -93,7 +93,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
             aria-expanded={menuOpen}
             aria-controls={menuId}
             onClick={() => setMenuOpen((o) => !o)}
-            className={`ml-1 inline-flex min-h-9 items-center gap-2 lg:hidden ${night ? "lc-navlink border-white/55" : "rounded border border-gray-400 px-3 py-1.5 font-medium dark:border-gray-600"}`}
+            className={`ml-1 inline-flex min-h-9 items-center gap-2 lg:hidden ${night ? "lc-navlink border-white/55" : "rounded-lg border border-gray-400 px-3 py-1.5 font-medium dark:border-gray-600"}`}
           >
             <span aria-hidden="true" className="text-lg leading-none">{menuOpen ? "✕" : "☰"}</span>
             Menu
@@ -134,7 +134,7 @@ function AdminButton() {
   return (
     <Link
       to="/admin"
-      className="rounded bg-warm-2a1e14 px-3 py-1.5 text-center text-sm lg:order-2 font-semibold text-warm-f3e6d7 hover:bg-warm-3d2c1e dark:bg-warm-f3e6d7 dark:text-warm-2a1e14"
+      className="rounded-lg bg-warm-2a1e14 px-3 py-1.5 text-center text-sm lg:order-2 font-semibold text-warm-f3e6d7 hover:bg-warm-3d2c1e dark:bg-warm-f3e6d7 dark:text-warm-2a1e14"
     >
       Admin
     </Link>
@@ -186,7 +186,7 @@ function MembersLink({ membership, className }: { membership: Route.ComponentPro
           headingId="members-dialog-title"
         />
         <form method="dialog" className="mt-6 text-right">
-          <button type="submit" className="rounded border border-gray-400 px-4 py-2">
+          <button type="submit" className="rounded-lg border border-gray-400 px-4 py-2">
             Close
           </button>
         </form>

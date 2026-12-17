@@ -51,18 +51,18 @@ export function CheckboxDropdown({ name, label, options, defaultValues, emptyTex
 
   return (
     <details ref={ref} className="group relative">
-      <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-2 rounded border border-brand-c9dadc bg-white px-3 py-1.5 text-left text-sm dark:border-brand-24363b dark:bg-brand-12201f [&::-webkit-details-marker]:hidden">
+      <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-brand-c9dadc bg-white px-3 py-1.5 text-left text-sm dark:border-brand-24363b dark:bg-brand-12201f [&::-webkit-details-marker]:hidden">
         <span className={picked.length === 0 ? "opacity-70" : undefined}>{picked.length === 0 ? emptyText : picked.join(", ")}</span>
         <span aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180">▾</span>
       </summary>
-      <fieldset className="absolute right-0 z-20 mt-1 w-max min-w-full max-w-[min(24rem,90vw)] max-h-72 [overflow-wrap:anywhere] overflow-y-auto rounded border border-brand-c9dadc bg-white p-2 shadow-lg dark:border-brand-24363b dark:bg-brand-12201f">
+      <fieldset className="absolute right-0 z-20 mt-1 w-max min-w-full max-w-[min(24rem,90vw)] max-h-72 [overflow-wrap:anywhere] overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-2 shadow-lg dark:border-brand-24363b dark:bg-brand-12201f">
         <legend className="sr-only">{label}</legend>
-        <label className="flex cursor-pointer items-center gap-2 rounded border-b border-brand-e2e8e9 px-2 py-1.5 text-sm font-semibold hover:bg-brand-e2e8e9/50 dark:border-brand-1c3238 dark:hover:bg-brand-1c3238">
+        <label className="flex cursor-pointer items-center gap-2 rounded-lg border-b border-brand-e2e8e9 px-2 py-1.5 text-sm font-semibold hover:bg-brand-e2e8e9/50 dark:border-brand-1c3238 dark:hover:bg-brand-1c3238">
           <input type="checkbox" checked={allOn} onChange={(e) => setChecked(e.target.checked ? new Set(options.map((o) => o.value)) : new Set())} className="size-4 accent-brand-15383f" />
           Select all
         </label>
         {options.map((o) => (
-          <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-brand-e2e8e9/50 dark:hover:bg-brand-1c3238">
+          <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-brand-e2e8e9/50 dark:hover:bg-brand-1c3238">
             <input type="checkbox" name={name} value={o.value} checked={checked.has(o.value)} onChange={(e) => toggle(o.value, e.target.checked)} className="size-4 accent-brand-15383f" />
             {o.label}
           </label>

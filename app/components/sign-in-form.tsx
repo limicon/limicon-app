@@ -27,7 +27,7 @@ export function SignInForm({
           autoComplete="email"
           required
           aria-describedby={error ? "sign-in-error" : undefined}
-          className="w-full rounded border border-gray-400 px-3 py-2"
+          className="w-full rounded-lg border border-gray-400 px-3 py-2"
         />
         {error && (
           <p id="sign-in-error" role="alert" className="text-red-700 dark:text-red-400">
@@ -39,7 +39,7 @@ export function SignInForm({
           name="intent"
           value="email"
           disabled={busy}
-          className="w-full rounded bg-gray-900 px-3 py-2 text-white disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900"
+          className="w-full rounded-lg bg-gray-900 px-3 py-2 text-white disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900"
         >
           {submitLabel}
         </button>
@@ -52,7 +52,7 @@ export function SignInForm({
             name="intent"
             value="google"
             disabled={busy}
-            className="w-full rounded border border-gray-400 px-3 py-2 disabled:opacity-60"
+            className="w-full rounded-lg border border-gray-400 px-3 py-2 disabled:opacity-60"
           >
             Continue with Google
           </button>

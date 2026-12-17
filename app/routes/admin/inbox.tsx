@@ -165,7 +165,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
             {folder !== "inbox" && <input type="hidden" name="folder" value={folder} />}
             {all && <input type="hidden" name="all" value="1" />}
             <label htmlFor="inbox-search" className="sr-only">Search mail</label>
-            <input id="inbox-search" name="q" type="search" defaultValue={search} placeholder="Search mail" className={`${inputClass} rounded-full`} />
+            <input id="inbox-search" name="q" type="search" defaultValue={search} placeholder="Search mail" className={inputClass} />
             <button type="submit" className={secondaryButton}>Search</button>
           </Form>
         )}

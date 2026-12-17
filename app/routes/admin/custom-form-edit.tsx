@@ -105,7 +105,7 @@ export default function AdminCustomFormEdit({ loaderData, actionData }: Route.Co
         </div>
       </div>
       {Object.keys(errors).length > 0 && (
-        <p role="alert" className="mb-4 rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
+        <p role="alert" className="mb-4 rounded-lg border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
           {errors.form ?? "The form isn't saved yet. Fix what's marked below."}
         </p>
       )}

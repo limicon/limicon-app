@@ -21,7 +21,7 @@ import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
 import { getOwnProfile } from "~/lib/profiles.server";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
-import { PageImagePeek } from "~/components/page-image-peek";
+import { PageImageLink, usePageImagePeek } from "~/components/page-image-peek";
 import { RegistrationProgressBar } from "~/components/registration-steps";
 import { TunnelPage } from "~/components/tunnel-scene";
 import { getWelcome, holdsComp } from "~/lib/welcome.server";
@@ -181,6 +181,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   const { counts, clearNotifications } = useAlertCounts(loaderData.alerts);
   const experience = useExperienceControls(loaderData.experience);
+  const peek = usePageImagePeek();
   const dreamyPhoto = useDreamyPhoto();
   // Members home's widgets sit straight on the sky; every other page sits on the glass sheet.
   const bare = useMatches().some((match) => (match.handle as { bare?: boolean } | undefined)?.bare);
@@ -194,7 +195,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           <li key={section.to} data-tour={section.to.split("/")[2]}>
             {(section.to === "/members/host" && !loaderData.canHost) || (section.to === "/members/schedule" && loaderData.scheduleClosed) ? (
               <HostClosed
-                className="block rounded px-2 py-1.5 font-medium md:px-3"
+                className="block rounded-lg px-2 py-1.5 font-medium md:px-3"
                 reason={loaderData.scheduleClosed ? LIMICON_ENDED : undefined}
               >
                 {section.label}
@@ -204,7 +205,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
                 to={section.to}
                 end={section.end}
                 className={({ isActive }) =>
-                  `block rounded px-2 py-1.5 font-medium md:px-3 ${
+                  `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${
                     isActive ? "mem-current" : "hover:bg-white/15"
                   }`
                 }
@@ -219,7 +220,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           <li key={form.to} data-tour={form.to === "/members/incident" ? "incident" : undefined} className={i === 0 ? "md:mt-3 md:border-t md:border-white/15 md:pt-3" : undefined}>
             <NavLink
               to={form.to}
-              className={({ isActive }) => `block rounded px-2 py-1.5 font-medium md:px-3 ${isActive ? "mem-current" : "hover:bg-white/15"}`}
+              className={({ isActive }) => `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${isActive ? "mem-current" : "hover:bg-white/15"}`}
             >
               {form.label}
               <ToShareCount count={form.pending} />
@@ -230,7 +231,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           <li className="md:mt-3">
             <Link
               to="/admin"
-              className="block rounded border border-white/60 px-2 py-1.5 font-semibold hover:bg-white/10 md:px-3"
+              className="block rounded-lg border border-white/60 px-2 py-1.5 font-semibold hover:bg-white/10 md:px-3"
             >
               Admin
             </Link>
@@ -311,7 +312,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
               <Outlet />
             </div>
           </main>
-          {place && <PageImagePeek />}
+          {place && (peek.exit ?? <PageImageLink className="mem-peek-open" onClick={peek.show} />)}
           {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
         </div>
       </ExperienceContext.Provider>
@@ -341,15 +342,16 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
             <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
           </Link>
           {menu}
-          <Link to="/" className="mt-3 block rounded border-t border-white/15 px-2 pt-3 pb-1.5 font-medium hover:bg-white/15">
+          <Link to="/" className="mt-3 block rounded-lg border-t border-white/15 px-2 pt-3 pb-1.5 font-medium hover:bg-white/15">
             Limicon home page
           </Link>
           <div className="mt-3">{account}</div>
+          {photoOpacity > 0 && <PageImageLink className="mem-peek-menu mt-3" onClick={peek.show} />}
         </DropMenu>
         <div className="ml-auto flex items-center gap-2">{people}</div>
       </header>
       <aside className="mem-side hidden text-white md:sticky md:top-0 md:block md:h-screen md:overflow-y-auto">
-        <div className="relative flex flex-col items-stretch gap-y-3 px-5 py-6">
+        <div className="relative flex min-h-full flex-col items-stretch gap-y-3 px-5 py-6">
           <Link to="/members">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">
               Members
@@ -358,6 +360,8 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           </Link>
           {menu}
           {account}
+          {/* Dreamy's photo is the same on every page, so its link sits quietly at the foot of the menu. */}
+          {photoOpacity > 0 && <PageImageLink className="mem-peek-menu mt-auto" onClick={peek.show} />}
         </div>
       </aside>
       {/* One content width for every page, so edges line up page to page, centered so the gaps beside it match. */}
@@ -369,7 +373,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </main>
-      {photoOpacity > 0 && <PageImagePeek />}
+      {peek.exit}
       {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
     </div>
     </ExperienceContext.Provider>

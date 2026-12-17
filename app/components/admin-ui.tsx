@@ -3,15 +3,15 @@
 export const card = "rounded-lg border border-brand-c9dadc bg-[#EEF6FB] p-5 dark:border-brand-24363b dark:bg-brand-12201f";
 
 export const inputClass =
-  "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E]";
+  "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E]";
 
 export const primaryButton =
-  "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-50 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+  "rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-50 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
 
 export const secondaryButton =
-  "rounded border border-brand-15383f px-3 py-1.5 text-sm font-semibold hover:bg-brand-15383f/5 dark:border-brand-8cc7d3 dark:hover:bg-white/5";
+  "rounded-lg border border-brand-15383f px-3 py-1.5 text-sm font-semibold hover:bg-brand-15383f/5 dark:border-brand-8cc7d3 dark:hover:bg-white/5";
 
-export const dangerButton = "rounded px-3 py-1.5 text-sm font-semibold text-[#B3261E] hover:bg-[#B3261E]/10 dark:text-[#F2B8B5]";
+export const dangerButton = "rounded-lg px-3 py-1.5 text-sm font-semibold text-[#B3261E] hover:bg-[#B3261E]/10 dark:text-[#F2B8B5]";
 
 export function PageHeading({ title, children }: { title: string; children?: React.ReactNode }) {
   return (

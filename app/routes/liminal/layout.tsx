@@ -26,7 +26,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
   const { signedIn, canHost, canManage, limicon } = loaderData;
   const link = ({ isActive }: { isActive: boolean }) =>
-    `rounded px-2 py-1 hover:underline ${isActive ? "font-semibold underline underline-offset-4" : ""}`;
+    `rounded-lg px-2 py-1 hover:underline ${isActive ? "font-semibold underline underline-offset-4" : ""}`;
   return (
     <div className="min-h-screen bg-[#FAF7FC] text-[#2B1F3A] dark:bg-[#17111D] dark:text-[#EDE4F5]">
       <header className="bg-[#3E2A57] text-[#F6EFFC]">
@@ -46,13 +46,13 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
             </NavLink>
           )}
           {canManage && (
-            <NavLink to="/liminal/members" className="rounded bg-[#F6EFFC] px-3 py-1 font-semibold text-[#3E2A57] hover:bg-white">
+            <NavLink to="/liminal/members" className="rounded-lg bg-[#F6EFFC] px-3 py-1 font-semibold text-[#3E2A57] hover:bg-white">
               View members
             </NavLink>
           )}
           {signedIn ? (
             <Form method="post" action="/sign-out">
-              <button type="submit" className="rounded px-2 py-1 hover:underline">
+              <button type="submit" className="rounded-lg px-2 py-1 hover:underline">
                 Sign out
               </button>
             </Form>
@@ -72,7 +72,7 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
                 Limicon is a month of open-space sessions. Some of them are on this calendar too, and you'll need a Limicon ticket to join those dates.
               </p>
             </div>
-            <a href={limicon.registerUrl} className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 hover:bg-brand-0f2a30 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
+            <a href={limicon.registerUrl} className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 hover:bg-brand-0f2a30 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
               Register for Limicon
             </a>
           </div>

@@ -9,7 +9,7 @@ import { LIKE, QUICK_REACTIONS, reactionLabel, withMine, type Reactions } from "
 
 const EmojiPicker = lazy(() => import("./emoji-picker"));
 
-const small = "rounded px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline";
+const small = "rounded-lg px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline";
 
 /** Room the pop-up needs across and down, with every emoji showing, and from the window's edge. */
 const MENU = { width: 320, height: 440, edge: 12 };
@@ -127,7 +127,7 @@ export function ReactionBar({ action, fields, who, about, reactions, compact = f
           aria-controls={menuId}
           onClick={() => show(!open)}
           title={compact ? "React" : undefined}
-          className="rounded px-1.5 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10"
+          className="rounded-lg px-1.5 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10"
         >
           <span aria-hidden="true">{compact ? "🙂+" : "▾"}</span>
         </button>

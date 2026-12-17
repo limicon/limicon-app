@@ -50,7 +50,7 @@ export function MembersMessage({
       <div className="flex flex-wrap items-center gap-4">
         <Link
           to="/tickets"
-          className="rounded bg-gray-900 px-4 py-2 font-medium text-white dark:bg-gray-100 dark:text-gray-900"
+          className="rounded-lg bg-gray-900 px-4 py-2 font-medium text-white dark:bg-gray-100 dark:text-gray-900"
         >
           Get a ticket
         </Link>

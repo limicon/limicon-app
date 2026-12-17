@@ -47,7 +47,7 @@ function keptHref(params: URLSearchParams, change: (next: URLSearchParams) => vo
   return `/members/schedule${query ? `?${query}` : ""}`;
 }
 
-const primaryButton = "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+const primaryButton = "rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
@@ -234,7 +234,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
                 </div>
                 <Link
                   to={`/members/host/${draft.id}`}
-                  className="rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
+                  className="rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
                   aria-label={`Edit ${draft.title}`}
                 >
                   Edit
@@ -247,7 +247,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
                 </Form>
               </div>
               {missing && (
-                <div role="alert" className="mt-3 rounded-md bg-[#FBEAE8] p-3 text-sm text-[#7A1C14] dark:bg-[#3A1714] dark:text-[#F2B8B5]">
+                <div role="alert" className="mt-3 rounded-lg bg-[#FBEAE8] p-3 text-sm text-[#7A1C14] dark:bg-[#3A1714] dark:text-[#F2B8B5]">
                   <p className="font-semibold">Before this can go on the calendar, open Edit and:</p>
                   <ul className="mt-1 list-disc pl-5">
                     {missing.map((problem) => <li key={problem}>{problem}</li>)}
@@ -327,7 +327,7 @@ function EditSession({ session, now }: { session: ScheduledSession; now: Date })
   return (
     <Link
       to={`/members/host/${session.id}`}
-      className="rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
+      className="rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
       aria-label={`Edit ${session.title}`}
     >
       Edit
@@ -359,7 +359,7 @@ function About({ session }: { session: ScheduledSession }) {
     <div className="mt-1 text-sm">
       {open ? (
         // Sessions written before formatting was added have only plain text.
-        <div id={id} className="relative z-10 cursor-auto rounded-md bg-brand-f4f7f7 p-3 dark:bg-brand-0f1c1e">
+        <div id={id} className="relative z-10 cursor-auto rounded-lg bg-brand-f4f7f7 p-3 dark:bg-brand-0f1c1e">
           {session.descriptionDoc ? (
             <RichText doc={session.descriptionDoc} />
           ) : (
@@ -397,7 +397,7 @@ function ScheduleToggle({ view }: { view: ScheduleView }) {
       else next.set("view", target);
     });
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-lg px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
     <nav aria-label="Which schedule" className="grid w-full grid-cols-3 sm:w-auto gap-1 rounded-lg sm:inline-grid border border-brand-c9dadc bg-white p-1 dark:border-brand-24363b dark:bg-brand-12201f">
       {VIEWS.map(({ value, label }) => (
@@ -421,7 +421,7 @@ function LayoutTabs({ layout }: { layout: ScheduleLayout }) {
       if (target === "list") next.delete("date");
     });
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-lg px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
     <nav aria-label="Layout" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
       {LAYOUTS.map(({ value, label }) => (
@@ -440,7 +440,7 @@ function LayoutTabs({ layout }: { layout: ScheduleLayout }) {
 function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
   const [params] = useSearchParams();
-  const field = "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
+  const field = "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
   const label = "mb-1 block text-sm font-medium";
   const applied = [filters.keyword, filters.sessionType, filters.past].filter(Boolean).length;
   return (

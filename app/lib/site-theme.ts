@@ -29,12 +29,6 @@ export const FONTS = [
 export type FontKey = (typeof FONTS)[number]["key"];
 const FONT_KEYS = FONTS.map((f) => f.key) as readonly FontKey[];
 
-export const RADII = [
-  { value: "square", label: "Square", css: "0px" },
-  { value: "rounded", label: "Rounded", css: "0.5rem" },
-  { value: "pill", label: "Pill", css: "999px" },
-] as const;
-export type Radius = (typeof RADII)[number]["value"];
 
 /**
  * How one kind of words looks on the public site's pages: the page title (and the event's name),
@@ -72,7 +66,6 @@ export type ButtonStyle = {
   text: ColorRef | null;
   border: ColorRef | null;
   borderWidth: number;
-  radius: number | null;
   padX: number;
   padY: number;
   size: number;
@@ -96,7 +89,6 @@ export type SiteTheme = {
   warmChroma: number;
   headingFont: FontKey;
   bodyFont: FontKey;
-  radius: Radius;
   text: Record<TextStyleKey, TextStyle>;
   buttons: Record<ButtonStyleKey, ButtonStyle>;
 };
@@ -111,8 +103,8 @@ export const DEFAULT_TEXT: Record<TextStyleKey, TextStyle> = {
 
 /** The buttons as the site has always drawn them. */
 export const DEFAULT_BUTTONS: Record<ButtonStyleKey, ButtonStyle> = {
-  primary: { fill: "theme:main", hoverFill: "theme:deep", text: "theme:white", border: null, borderWidth: 0, radius: null, padX: 20, padY: 10, size: 16, weight: 600, letterSpacing: 0, uppercase: false, shadow: false },
-  secondary: { fill: null, hoverFill: null, text: null, border: null, borderWidth: 2, radius: null, padX: 20, padY: 8, size: 16, weight: 600, letterSpacing: 0, uppercase: false, shadow: false },
+  primary: { fill: "theme:main", hoverFill: "theme:deep", text: "theme:white", border: null, borderWidth: 0, padX: 20, padY: 10, size: 16, weight: 600, letterSpacing: 0, uppercase: false, shadow: false },
+  secondary: { fill: null, hoverFill: null, text: null, border: null, borderWidth: 2, padX: 20, padY: 8, size: 16, weight: 600, letterSpacing: 0, uppercase: false, shadow: false },
 };
 
 export const DEFAULT_THEME: SiteTheme = {
@@ -123,7 +115,6 @@ export const DEFAULT_THEME: SiteTheme = {
   warmChroma: 0.0245,
   headingFont: "system",
   bodyFont: "system",
-  radius: "square",
   text: DEFAULT_TEXT,
   buttons: DEFAULT_BUTTONS,
 };
@@ -139,19 +130,19 @@ export const PRESETS: { key: string; label: string; description: string; theme: 
     key: "members-basic",
     label: "Members Basic",
     description: "The mockup's clear teal, with amber and Sora.",
-    theme: { ...DEFAULT_THEME, preset: "members-basic", brandHue: 207, brandChroma: 0.1, warmHue: 70, warmChroma: 0.06, headingFont: "sora", bodyFont: "sora", radius: "rounded" },
+    theme: { ...DEFAULT_THEME, preset: "members-basic", brandHue: 207, brandChroma: 0.1, warmHue: 70, warmChroma: 0.06, headingFont: "sora", bodyFont: "sora" },
   },
   {
     key: "members-dreamy",
     label: "Members Dreamy",
-    description: "Glowing aqua and gold, softly rounded.",
-    theme: { ...DEFAULT_THEME, preset: "members-dreamy", brandHue: 190, brandChroma: 0.11, warmHue: 83, warmChroma: 0.07, headingFont: "sora", bodyFont: "sora", radius: "pill" },
+    description: "Glowing aqua and gold, in Sora.",
+    theme: { ...DEFAULT_THEME, preset: "members-dreamy", brandHue: 190, brandChroma: 0.11, warmHue: 83, warmChroma: 0.07, headingFont: "sora", bodyFont: "sora" },
   },
   {
     key: "members-immersive",
     label: "Members Immersive",
     description: "Deep night ink and gold, in Marcellus and Figtree.",
-    theme: { ...DEFAULT_THEME, preset: "members-immersive", brandHue: 294, brandChroma: 0.075, warmHue: 83, warmChroma: 0.07, headingFont: "marcellus", bodyFont: "figtree", radius: "rounded" },
+    theme: { ...DEFAULT_THEME, preset: "members-immersive", brandHue: 294, brandChroma: 0.075, warmHue: 83, warmChroma: 0.07, headingFont: "marcellus", bodyFont: "figtree" },
   },
 ];
 
@@ -177,7 +168,6 @@ export function cleanTheme(value: unknown): SiteTheme {
     warmChroma: num(v.warmChroma, 0, CHROMA_MAX, d.warmChroma),
     headingFont: pick(v.headingFont, FONT_KEYS, d.headingFont),
     bodyFont: pick(v.bodyFont, FONT_KEYS, d.bodyFont),
-    radius: pick(v.radius, RADII.map((r) => r.value), d.radius),
     text: Object.fromEntries(TEXT_STYLES.map(({ key }) => [key, cleanTextStyle(obj(obj(v.text)[key]), d.text[key])])) as SiteTheme["text"],
     buttons: Object.fromEntries(BUTTON_STYLES.map(({ key }) => [key, cleanButtonStyle(obj(obj(v.buttons)[key]), d.buttons[key])])) as SiteTheme["buttons"],
   };
@@ -213,7 +203,6 @@ function cleanButtonStyle(v: Record<string, unknown>, d: ButtonStyle): ButtonSty
     text: color(v.text, d.text),
     border: color(v.border, d.border),
     borderWidth: Math.round(num(v.borderWidth, 0, 12, d.borderWidth)),
-    radius: v.radius === null ? null : v.radius === undefined ? d.radius : Math.round(num(v.radius, 0, 999, d.radius ?? 0)),
     padX: Math.round(num(v.padX, 0, 80, d.padX)),
     padY: Math.round(num(v.padY, 0, 40, d.padY)),
     size: Math.round(num(v.size, 10, 40, d.size)),
@@ -242,7 +231,6 @@ export function themeVars(theme: SiteTheme): Record<string, string> {
     "--warm-chroma": theme.warmChroma.toFixed(4),
     "--font-body": fontStack(theme.bodyFont),
     "--font-heading": fontStack(theme.headingFont),
-    "--site-radius": RADII.find((r) => r.value === theme.radius)!.css,
     ...textVars(theme),
     ...buttonVars(theme),
   };
@@ -277,7 +265,6 @@ function buttonVars(theme: SiteTheme): Record<string, string> {
     vars[`${p}-hover`] = colorCss(b.hoverFill ?? b.fill) ?? "transparent";
     vars[`${p}-text`] = colorCss(b.text) ?? "currentColor";
     vars[`${p}-border`] = `${b.borderWidth}px solid ${colorCss(b.border) ?? "currentColor"}`;
-    vars[`${p}-radius`] = b.radius === null ? "var(--site-radius)" : `${b.radius}px`;
     vars[`${p}-pad`] = `${b.padY}px ${b.padX}px`;
     vars[`${p}-size`] = `${b.size}px`;
     vars[`${p}-weight`] = String(b.weight);

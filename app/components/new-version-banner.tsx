@@ -50,7 +50,7 @@ export function NewVersionBanner() {
         </button>{" "}
         when you're ready.
       </p>
-      <button type="button" onClick={dismiss} aria-label="Dismiss" className="rounded px-2 text-xl leading-none opacity-70 hover:opacity-100">
+      <button type="button" onClick={dismiss} aria-label="Dismiss" className="rounded-lg px-2 text-xl leading-none opacity-70 hover:opacity-100">
         ×
       </button>
     </div>

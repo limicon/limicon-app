@@ -50,7 +50,7 @@ function groupByDay(sessions: ScheduledSession[], zone: string) {
 
 function PeriodNav({ previous, next, title }: { previous: { href: string; label: string }; next: { href: string; label: string }; title: string }) {
   const button =
-    "inline-flex items-center gap-1 rounded-md border border-brand-c9dadc bg-white px-3 py-2 text-sm font-semibold hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3";
+    "inline-flex items-center gap-1 rounded-lg border border-brand-c9dadc bg-white px-3 py-2 text-sm font-semibold hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3";
   return (
     <div className="flex items-center justify-between gap-2">
       <Link to={previous.href} className={button} aria-label={previous.label}>
@@ -155,7 +155,7 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
                       <Link
                         to={sessionHref(block.item)}
                         title={block.item.title}
-                        className="flex h-full flex-col overflow-hidden rounded border border-l-4 border-brand-c9dadc bg-brand-f7fafa px-1.5 py-1 text-xs leading-tight hover:border-brand-15383f hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-15383f sm:text-sm dark:border-brand-2c4248 dark:bg-brand-0f1c1e dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:focus-visible:outline-brand-8cc7d3"
+                        className="flex h-full flex-col overflow-hidden rounded-lg border border-l-4 border-brand-c9dadc bg-brand-f7fafa px-1.5 py-1 text-xs leading-tight hover:border-brand-15383f hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-15383f sm:text-sm dark:border-brand-2c4248 dark:bg-brand-0f1c1e dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:focus-visible:outline-brand-8cc7d3"
                         style={{ borderLeftColor: sessionColor(block.item) }}
                       >
                         <span className="font-semibold break-words">{block.item.title}</span>
@@ -206,7 +206,7 @@ function MoreSessions({ day, overflow, zone, style }: { day: string; overflow: D
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-full w-full items-start justify-center rounded border border-dashed border-brand-9db5b9 bg-white px-1 py-1 text-xs font-semibold hover:border-brand-15383f sm:text-sm dark:border-brand-3a5359 dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
+        className="flex h-full w-full items-start justify-center rounded-lg border border-dashed border-brand-9db5b9 bg-white px-1 py-1 text-xs font-semibold hover:border-brand-15383f sm:text-sm dark:border-brand-3a5359 dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
       >
         +{overflow.items.length}
         <span className="sr-only"> more {overflow.items.length === 1 ? "session" : "sessions"}</span>
@@ -367,7 +367,7 @@ function DateBox({
         aria-label={`${heading}, ${count}`}
         onFocus={() => !refocusing.current && onOpen()}
         onClick={onOpen}
-        className="flex h-full w-full flex-col items-start gap-1 rounded text-left focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3"
+        className="flex h-full w-full flex-col items-start gap-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3"
       >
         {number}
         {/* Phones show how many; wider screens show the first few titles. */}
@@ -381,7 +381,7 @@ function DateBox({
           {sessions.slice(0, MORE_AFTER).map((session) => (
             <span
               key={session.id}
-              className="truncate rounded border-l-4 bg-brand-f4f7f7 px-1 text-xs dark:bg-brand-0f1c1e"
+              className="truncate rounded-lg border-l-4 bg-brand-f4f7f7 px-1 text-xs dark:bg-brand-0f1c1e"
               style={{ borderLeftColor: sessionColor(session) }}
             >
               {session.title}
@@ -462,7 +462,7 @@ function SessionsPopup({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-m-1 inline-flex size-9 shrink-0 items-center justify-center rounded text-xl hover:bg-black/5 dark:hover:bg-white/10"
+            className="-m-1 inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-xl hover:bg-black/5 dark:hover:bg-white/10"
           >
             <span aria-hidden="true">×</span>
           </button>

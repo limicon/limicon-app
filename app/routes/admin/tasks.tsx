@@ -51,7 +51,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-3xl font-semibold">{all ? "All tasks" : "My tasks"}</h1>
-        <Link to="/admin/tasks/new" className="inline-flex items-center gap-2 rounded-2xl bg-[#C2E7FF] px-5 py-3 font-semibold text-[#001D35] shadow-sm hover:shadow-md">
+        <Link to="/admin/tasks/new" className="inline-flex items-center gap-2 rounded-lg bg-[#C2E7FF] px-5 py-3 font-semibold text-[#001D35] shadow-sm hover:shadow-md">
           <span aria-hidden="true">+</span> New task
         </Link>
       </div>

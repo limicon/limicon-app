@@ -183,7 +183,7 @@ export default function Content({ loaderData }: Route.ComponentProps) {
  */
 function SearchBar({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
-  const field = "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
+  const field = "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
   const label = "mb-1 block text-sm font-medium";
   const filtered = Boolean(filters.keyword || filters.sessionType);
   return (
@@ -247,7 +247,7 @@ function ParticipantsOnly({ open, onClose }: { open: boolean; onClose: () => voi
         This session's privacy setting is “Session participants only,” so its recording is only for the hosts and the people who
         RSVP'd.
       </p>
-      <button type="button" onClick={onClose} autoFocus className="mt-5 rounded bg-brand-15383f px-4 py-2 font-semibold text-white dark:bg-brand-8cc7d3 dark:text-brand-0b1417">
+      <button type="button" onClick={onClose} autoFocus className="mt-5 rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-white dark:bg-brand-8cc7d3 dark:text-brand-0b1417">
         OK
       </button>
     </dialog>
@@ -377,7 +377,7 @@ function Playlist({
               autoPlay={Boolean(playing)}
               preload="metadata"
               {...mediaEvents(shown.key)}
-              className="aspect-video w-full rounded bg-black"
+              className="aspect-video w-full rounded-lg bg-black"
             >
               Your browser can't play this video.
             </video>
@@ -463,7 +463,7 @@ const WATCH_LABELS: Record<Watch, string> = {
 function Thumbnail({ photo, state, fraction }: { photo: Photo | null; state: Watch; fraction: number }) {
   const badge = "flex items-center justify-center rounded-full bg-black/65 text-white";
   return (
-    <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-brand-0b1417">
+    <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-brand-0b1417">
       {photo && (
         <img
           src={photo.src}
@@ -476,7 +476,7 @@ function Thumbnail({ photo, state, fraction }: { photo: Photo | null; state: Wat
       )}
       <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
         {state === "resume" ? (
-          <span className="rounded bg-black/70 px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">Resume</span>
+          <span className="rounded-lg bg-black/70 px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">Resume</span>
         ) : (
           <span className={`${badge} size-9`}>
             <Icon name={state === "watched" ? "replay" : state === "locked" ? "lock" : state === "link" ? "link" : "play"} className="size-5" />
@@ -510,7 +510,7 @@ function ContentCard({
 }) {
   const numbered = (label: string, i: number, all: unknown[]) => (all.length > 1 ? `${label} ${i + 1}` : label);
   const button =
-    "inline-flex items-center gap-1.5 rounded border border-brand-15383f px-3 py-1.5 text-sm font-semibold hover:bg-brand-e3eef0 dark:border-brand-8cc7d3 dark:hover:bg-brand-24363b";
+    "inline-flex items-center gap-1.5 rounded-lg border border-brand-15383f px-3 py-1.5 text-sm font-semibold hover:bg-brand-e3eef0 dark:border-brand-8cc7d3 dark:hover:bg-brand-24363b";
   /** A recording kept for participants: the same button, which opens the pop-up. */
   const lockedButton = (item: Shared, icon: IconName, label: string) => (
     <button key={item.id} type="button" onClick={onLocked} className={button}>

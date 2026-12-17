@@ -35,6 +35,7 @@ import {
   DESIGN_WIDTH,
   DEVICES,
   ELEMENTS_MAX,
+  MIN_CORNER,
   newElement,
   newId,
   type Box,
@@ -317,7 +318,7 @@ export function CanvasEditor({ section, device, selection, onSelect, onChange, o
                       key={h}
                       aria-hidden
                       onPointerDown={(event) => drag(event, element, h)}
-                      className="absolute z-20 size-3 rounded-sm border-2 border-brand-2e6b78 bg-white"
+                      className="absolute z-20 size-3 rounded-lg border-2 border-brand-2e6b78 bg-white"
                       style={handleStyle(h)}
                     />
                   ))}
@@ -399,7 +400,7 @@ export function ElementInspector({ section, element, device, onChange, onGesture
     <aside aria-label={`${KIND_LABEL[element.kind]} settings`} className="fixed top-14 right-0 bottom-0 z-50 flex w-80 flex-col border-l border-brand-9db5b9 bg-white text-brand-15383f shadow-2xl">
       <div className="flex items-center justify-between border-b border-brand-c9dadc px-4 py-2">
         <h2 className="font-semibold">{KIND_LABEL[element.kind]}</h2>
-        <button type="button" onClick={onClose} className="rounded px-2 py-1 text-sm underline">Done</button>
+        <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm underline">Done</button>
       </div>
       <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4">
         {element.kind === "text" && (
@@ -418,7 +419,7 @@ export function ElementInspector({ section, element, device, onChange, onGesture
             {element.fill && (
               <div className="grid grid-cols-2 gap-2">
                 <NumberField label="Space inside" value={element.padding} min={0} max={120} suffix="px" onChange={(padding) => update({ padding }, true)} />
-                <NumberField label="Corners" value={element.radius} min={0} max={500} suffix="px" onChange={(radius) => update({ radius }, true)} />
+                <NumberField label="Corners" value={element.radius} min={MIN_CORNER} max={500} suffix="px" onChange={(radius) => update({ radius }, true)} />
               </div>
             )}
           </Group>
@@ -435,7 +436,7 @@ export function ElementInspector({ section, element, device, onChange, onGesture
             />
             <TextField label="Describe it, for people who can't see it" value={element.alt} onChange={(alt) => update({ alt }, true)} />
             <SelectField label="Fit" value={element.fit} options={[{ value: "cover", label: "Fill the box (may crop)" }, { value: "contain", label: "Show the whole picture" }]} onChange={(fit) => update({ fit })} />
-            <NumberField label="Corners" value={element.radius} min={0} max={1000} suffix="px" onChange={(radius) => update({ radius }, true)} />
+            <NumberField label="Corners" value={element.radius} min={MIN_CORNER} max={1000} suffix="px" onChange={(radius) => update({ radius }, true)} />
             <ColorField label="Border" value={element.border} allowNone onChange={(border) => update({ border, borderWidth: border && !element.borderWidth ? 2 : element.borderWidth })} />
             {element.border && <NumberField label="Border width" value={element.borderWidth} min={0} max={40} suffix="px" onChange={(borderWidth) => update({ borderWidth }, true)} />}
           </Group>
@@ -449,8 +450,6 @@ export function ElementInspector({ section, element, device, onChange, onGesture
             {element.variant === "filled" && <ColorField label="Text color" value={element.textColor} onChange={(textColor) => textColor && update({ textColor })} />}
             <SelectField label="Font" value={element.font} options={FONT_OPTIONS} onChange={(font) => update({ font })} />
             <NumberField label="Text size" value={element.size} min={10} max={60} suffix="px" onChange={(size) => update({ size }, true)} />
-            <Toggle label="Corners as the theme has them" checked={element.radius === null} onChange={(theme) => update({ radius: theme ? null : 8 })} />
-            {element.radius !== null && <NumberField label="Corners" value={element.radius} min={0} max={999} suffix="px" onChange={(radius) => update({ radius }, true)} />}
           </Group>
         )}
         {element.kind === "shape" && (
@@ -467,7 +466,7 @@ export function ElementInspector({ section, element, device, onChange, onGesture
                 {element.fill && <ColorField label="Fade into (gradient)" value={element.fillTo} allowNone onChange={(fillTo) => update({ fillTo })} />}
                 <ColorField label="Border" value={element.stroke} allowNone onChange={(stroke) => update({ stroke, strokeWidth: stroke && !element.strokeWidth ? 2 : element.strokeWidth })} />
                 {element.stroke && <NumberField label="Border width" value={element.strokeWidth} min={0} max={40} suffix="px" onChange={(strokeWidth) => update({ strokeWidth }, true)} />}
-                {element.shape === "rect" && <NumberField label="Corners" value={element.radius} min={0} max={1000} suffix="px" onChange={(radius) => update({ radius }, true)} />}
+                {element.shape === "rect" && <NumberField label="Corners" value={element.radius} min={MIN_CORNER} max={1000} suffix="px" onChange={(radius) => update({ radius }, true)} />}
               </>
             )}
           </Group>
@@ -538,7 +537,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function SmallButton({ children, onClick, danger = false }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className={`rounded border px-2 py-1 text-sm ${danger ? "border-[#B3261E] text-[#B3261E]" : "border-brand-9db5b9"}`}>
+    <button type="button" onClick={onClick} className={`rounded-lg border px-2 py-1 text-sm ${danger ? "border-[#B3261E] text-[#B3261E]" : "border-brand-9db5b9"}`}>
       {children}
     </button>
   );

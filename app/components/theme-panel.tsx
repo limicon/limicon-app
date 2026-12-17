@@ -8,7 +8,6 @@ import {
   fontStack,
   hueAndChroma,
   PRESETS,
-  RADII,
   BUTTON_STYLES,
   DEFAULT_BUTTONS,
   DEFAULT_TEXT,
@@ -43,7 +42,7 @@ export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: 
     <aside aria-label="Theme" data-chrome className="fixed top-0 right-0 bottom-0 z-[96] flex font-sans w-80 flex-col border-l border-brand-9db5b9 bg-white text-brand-15383f shadow-2xl">
       <div className="flex items-center justify-between border-b border-brand-c9dadc px-4 py-3">
         <h2 className="text-lg font-semibold">Theme</h2>
-        <button type="button" onClick={onClose} className="rounded px-2 py-1 text-sm underline">Close</button>
+        <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm underline">Close</button>
       </div>
       <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4">
         <p className="text-sm">
@@ -57,7 +56,7 @@ export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: 
               type="button"
               aria-pressed={theme.preset === p.key}
               onClick={() => onChange(p.theme)}
-              className={`grid gap-1 rounded border p-2 text-left ${theme.preset === p.key ? "border-brand-15383f ring-2 ring-brand-2e6b78" : "border-brand-c9dadc"}`}
+              className={`grid gap-1 rounded-lg border p-2 text-left ${theme.preset === p.key ? "border-brand-15383f ring-2 ring-brand-2e6b78" : "border-brand-c9dadc"}`}
               style={themeVars(p.theme) as CSSProperties}
             >
               <span className="flex items-center gap-1">
@@ -103,7 +102,6 @@ export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: 
           />
           <FontField label="Headings font" value={theme.headingFont} onChange={(headingFont) => custom({ headingFont })} sample="Welcome to Limicon" />
           <FontField label="Text font" value={theme.bodyFont} onChange={(bodyFont) => custom({ bodyFont })} sample="Sessions, gatherings and conversations." />
-          <SelectField label="Button corners" value={theme.radius} options={RADII} onChange={(radius) => custom({ radius })} />
         </fieldset>
 
         <details className="grid gap-3">
@@ -145,7 +143,7 @@ export function ThemePanel({ theme, saved, onChange, onSave, saving, onClose }: 
           onClick={() => {
             if (confirm("Use this theme on the whole site? Every page and the Members area change straight away.")) onSave();
           }}
-          className="rounded bg-brand-15383f px-4 py-2 font-semibold text-white disabled:opacity-50"
+          className="rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-white disabled:opacity-50"
         >
           {saving ? "Saving…" : changed ? "Use on the whole site" : "This is the site's theme"}
         </button>
@@ -163,7 +161,7 @@ function ColorInput({ label, help, value, onPick }: { label: string; help: strin
   return (
     <Field label={label}>
       <label className="flex items-center gap-2">
-        <input type="color" value={value} onChange={(event) => onPick(event.target.value)} className="h-9 w-12 cursor-pointer rounded border border-brand-9db5b9" />
+        <input type="color" value={value} onChange={(event) => onPick(event.target.value)} className="h-9 w-12 cursor-pointer rounded-lg border border-brand-9db5b9" />
         <span className="text-xs">{help}</span>
       </label>
     </Field>
@@ -198,7 +196,7 @@ function TextStyleFields({ label, sample, theme, value, onChange, onReset }: {
   onReset: () => void;
 }) {
   return (
-    <fieldset className="mt-3 grid gap-2 rounded border border-brand-e2e8e9 p-3">
+    <fieldset className="mt-3 grid gap-2 rounded-lg border border-brand-e2e8e9 p-3">
       <legend className="px-1 text-sm font-semibold">{label}</legend>
       <p
         className="truncate"
@@ -242,9 +240,9 @@ function ButtonStyleFields({ label, styleKey, theme, value, onChange, onReset }:
   onReset: () => void;
 }) {
   return (
-    <fieldset className="mt-3 grid gap-2 rounded border border-brand-e2e8e9 p-3">
+    <fieldset className="mt-3 grid gap-2 rounded-lg border border-brand-e2e8e9 p-3">
       <legend className="px-1 text-sm font-semibold">{label}</legend>
-      <div className="rounded bg-brand-f4f7f7 p-3 text-brand-15383f" style={themeVars(theme) as CSSProperties}>
+      <div className="rounded-lg bg-brand-f4f7f7 p-3 text-brand-15383f" style={themeVars(theme) as CSSProperties}>
         <span className={`site-btn ${styleKey === "primary" ? "site-btn-1" : "site-btn-2"}`}>{styleKey === "primary" ? "Get a ticket" : "Learn more"}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -253,7 +251,6 @@ function ButtonStyleFields({ label, styleKey, theme, value, onChange, onReset }:
         <ColorField label="Words" value={value.text} allowNone onChange={(text) => onChange({ text })} />
         <ColorField label="Border" value={value.border} allowNone onChange={(border) => onChange({ border })} />
         <NumberField label="Border width" value={value.borderWidth} min={0} max={12} suffix="px" onChange={(borderWidth) => onChange({ borderWidth })} />
-        <NumberField label="Corners" value={value.radius ?? -1} min={-1} max={999} suffix="px" onChange={(r) => onChange({ radius: r < 0 ? null : r })} />
         <NumberField label="Side padding" value={value.padX} min={0} max={80} suffix="px" onChange={(padX) => onChange({ padX })} />
         <NumberField label="Top padding" value={value.padY} min={0} max={40} suffix="px" onChange={(padY) => onChange({ padY })} />
         <NumberField label="Text size" value={value.size} min={10} max={40} suffix="px" onChange={(size) => onChange({ size })} />

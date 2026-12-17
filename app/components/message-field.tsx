@@ -96,7 +96,7 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
           aria-label="Add a picture or GIF"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="rounded px-2 py-2 hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+          className="rounded-lg px-2 py-2 hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
         >
           <span aria-hidden="true">🖼️</span>
         </button>
@@ -114,7 +114,7 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
       />
       {picture && (
         <div className="relative mt-2 w-fit">
-          <img src={picture.url} alt="Your picture" className="max-h-32 rounded border border-brand-c9dadc dark:border-brand-24363b" />
+          <img src={picture.url} alt="Your picture" className="max-h-32 rounded-lg border border-brand-c9dadc dark:border-brand-24363b" />
           <button
             type="button"
             title="Remove the picture"
@@ -136,7 +136,7 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
 export function MessagePicture({ src, from, className = "" }: { src: string; from: string; className?: string }) {
   return (
     <a href={src} target="_blank" rel="noopener" className={`block w-fit ${className}`}>
-      <img src={src} alt={`Picture from ${from} (opens in a new tab)`} loading="lazy" className="max-h-64 max-w-full rounded" />
+      <img src={src} alt={`Picture from ${from} (opens in a new tab)`} loading="lazy" className="max-h-64 max-w-full rounded-lg" />
     </a>
   );
 }

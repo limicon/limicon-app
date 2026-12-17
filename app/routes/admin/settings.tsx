@@ -414,7 +414,7 @@ function LinksForm({ initial, errors, message, busy }: { initial: MemberLink[]; 
         {rows.map((row, index) => {
           const rowErrors = errors[index] ?? {};
           return (
-            <li key={row.key} className="grid items-start gap-2 rounded border border-brand-e2e8e9 p-3 sm:grid-cols-[12rem_1fr_auto] dark:border-brand-24363b">
+            <li key={row.key} className="grid items-start gap-2 rounded-lg border border-brand-e2e8e9 p-3 sm:grid-cols-[12rem_1fr_auto] dark:border-brand-24363b">
               <div>
                 <label htmlFor={`label-${row.key}`} className="block text-sm font-medium">Name</label>
                 <input
@@ -687,7 +687,7 @@ function CompTickets({
       </Form>
 
       {result && (
-        <div role="status" className="rounded-md border border-brand-c9dadc p-3 text-sm dark:border-brand-24363b">
+        <div role="status" className="rounded-lg border border-brand-c9dadc p-3 text-sm dark:border-brand-24363b">
           <p className="font-semibold">
             {result.results.filter((r) => r.outcome === "issued").length} issued,{" "}
             {result.results.filter((r) => r.outcome === "invited").length} waiting for a first sign-in

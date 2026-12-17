@@ -85,7 +85,7 @@ export default function LiminalHostEdit({ loaderData, actionData }: Route.Compon
         </p>
       )}
       {saved && (
-        <p role="status" className="mt-4 rounded border border-[#9CCFBF] bg-[#E6F5EF] p-3 text-[#0F4A3C]">
+        <p role="status" className="mt-4 rounded-lg border border-[#9CCFBF] bg-[#E6F5EF] p-3 text-[#0F4A3C]">
           {added
             ? `Published${repeats ? `, with ${repeats} more date${repeats === 1 ? "" : "s"}` : ""}.`
             : `Saved${changedLater ? `, with ${changedLater} later date${changedLater === 1 ? "" : "s"}` : ""}.`}{" "}

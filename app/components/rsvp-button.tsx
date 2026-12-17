@@ -11,8 +11,8 @@ type RsvpResult = { outcome?: string; invite?: boolean; joinLink?: string | null
 const useRsvpFetcher = (sessionId: string) => useFetcher<RsvpResult>({ key: `rsvp-${sessionId}` });
 
 const primary =
-  "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
-const secondary = "rounded border border-brand-15383f px-4 py-2 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3";
+  "rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+const secondary = "rounded-lg border border-brand-15383f px-4 py-2 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3";
 
 /**
  * One click to RSVP and one to cancel (CAL-5), posting to the session's page and updating in

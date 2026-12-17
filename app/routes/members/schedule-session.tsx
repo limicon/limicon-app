@@ -207,7 +207,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
 
       {canEdit && !finished && (
         <p className="mt-8">
-          <Link to={`/members/host/${session.id}`} className="rounded border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3">
+          <Link to={`/members/host/${session.id}`} className="rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3">
             Edit this session
           </Link>
         </p>
@@ -237,7 +237,7 @@ function HowToJoin({ session, joinUrl, rsvps, full, now }: {
           href={joinUrl}
           target="_blank"
           rel="noreferrer"
-          className="rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+          className="rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
           aria-label={`Join ${session.title}`}
         >
           Join the session
@@ -263,7 +263,7 @@ function HowToJoin({ session, joinUrl, rsvps, full, now }: {
             onClick={rsvpAndJoin.join}
             disabled={rsvpAndJoin.busy}
             aria-label={`RSVP and Join ${session.title}`}
-            className="rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+            className="rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
           >
             {rsvpAndJoin.busy ? "Joining…" : "RSVP and Join"}
           </button>

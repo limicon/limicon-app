@@ -115,9 +115,9 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
 }
 
 const card = "rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f";
-const primary = "rounded bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
-const small = "rounded px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-60";
-const field = "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
+const primary = "rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+const small = "rounded-lg px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-60";
+const field = "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
 
 function when(value: Date | string, zone: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -335,7 +335,7 @@ function Comment({ comment, zone, mine, isAdmin, onReply }: {
   if (remove.state !== "idle") return null;
   const problem = fetcher.data && !fetcher.data.ok ? fetcher.data.problem : null;
   return (
-    <div id={`comment-${comment.id}`} className="rounded bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
+    <div id={`comment-${comment.id}`} className="rounded-lg bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
       <p className="text-sm">
         <Link to={`/members/people/${comment.authorId}`} className="font-semibold hover:underline">{comment.authorName}</Link>
         {comment.authorIsAdmin && <AdminTag />}
@@ -392,7 +392,7 @@ function EditedComments({ edits, zone }: { edits: CommentEdit[]; zone: string })
       <p className="text-sm">Only people who can post updates see this.</p>
       <ul className="mt-3 grid gap-3">
         {edits.map((edit) => (
-          <li key={edit.id} className="rounded bg-white/70 p-3 text-sm dark:bg-black/20">
+          <li key={edit.id} className="rounded-lg bg-white/70 p-3 text-sm dark:bg-black/20">
             <p>
               <span className="font-semibold">{edit.authorName}</span> on "{edit.postTitle}" · {when(edit.editedAt, zone)}
             </p>

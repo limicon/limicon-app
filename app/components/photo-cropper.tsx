@@ -104,7 +104,7 @@ export function PhotoCropper({
             tabIndex={crop?.fit ? -1 : 0}
             aria-label="Photo position"
             aria-describedby={`${id}-help`}
-            className="relative mx-auto mt-4 aspect-square w-full max-w-80 touch-none select-none overflow-hidden rounded-md bg-brand-0b1417 outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3 data-[movable=true]:cursor-grab data-[movable=true]:active:cursor-grabbing"
+            className="relative mx-auto mt-4 aspect-square w-full max-w-80 touch-none select-none overflow-hidden rounded-lg bg-brand-0b1417 outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3 data-[movable=true]:cursor-grab data-[movable=true]:active:cursor-grabbing"
             data-movable={Boolean(crop && !crop.fit)}
             onPointerDown={(event) => {
               if (!crop || crop.fit) return;

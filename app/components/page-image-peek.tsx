@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * "view page image", a small link on Dreamy and Immersive's photo pages, off to one side of the page's
- * box: it fades the page away so the whole photo shows, and a click anywhere or Escape brings the page back. The layout
- * renders it as a direct child of its root, which the CSS (members-sky.css) leaves visible.
+ * "view page image" on Dreamy and Immersive's photo pages: it fades the page away so the whole photo
+ * shows, and a click anywhere or Escape brings the page back. The layout calls this once and puts
+ * `exit` at its root, which the CSS (members-sky.css) leaves visible while the page fades; `show`
+ * opens it from wherever the link sits: Dreamy's menu, or Immersive's corner.
  */
-export function PageImagePeek() {
+export function usePageImagePeek() {
   const [open, setOpen] = useState(false);
   const exit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -20,12 +21,20 @@ export function PageImagePeek() {
       root.classList.remove("mem-peeking");
     };
   }, [open]);
-  return open ? (
-    <button ref={exit} type="button" className="mem-peek-exit" onClick={() => setOpen(false)}>
-      <span className="mem-peek-hint">Click anywhere to return</span>
-    </button>
-  ) : (
-    <button type="button" className="mem-peek-open" onClick={() => setOpen(true)}>
+  return {
+    show: () => setOpen(true),
+    exit: open ? (
+      <button ref={exit} type="button" className="mem-peek-exit" onClick={() => setOpen(false)}>
+        <span className="mem-peek-hint">Click anywhere to return</span>
+      </button>
+    ) : null,
+  };
+}
+
+/** The link itself: small and plain, an option rather than a feature. */
+export function PageImageLink({ onClick, className }: { onClick: () => void; className: string }) {
+  return (
+    <button type="button" className={className} onClick={onClick}>
       view page image
     </button>
   );

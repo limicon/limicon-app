@@ -123,7 +123,7 @@ export default function ComposePage({ loaderData, actionData }: Route.ComponentP
         </div>
         {!canSend && <p className="mt-3 text-sm">Sending isn't set up here yet, so emails can only be saved as drafts.</p>}
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="submit" name="intent" value="send" disabled={busy || !canSend} className={`${primaryButton} rounded-full`}>Send</button>
+          <button type="submit" name="intent" value="send" disabled={busy || !canSend} className={primaryButton}>Send</button>
           <button type="submit" name="intent" value="draft" disabled={busy} className={secondaryButton}>Save draft</button>
           <ConfirmButton name="intent" value="discard" disabled={busy} className={`${dangerButton} ml-auto`}
             message={draftId ? "Throw away this draft?" : "Throw away this email?"}>

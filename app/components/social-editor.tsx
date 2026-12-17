@@ -40,7 +40,7 @@ export function SocialEditor(props: SocialEditorProps) {
   const [inBrowser, setInBrowser] = useState(false);
   useEffect(() => setInBrowser(true), []);
   const loading = (
-    <div className={`min-w-0 flex-1 rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e ${props.kind === "post" ? "min-h-32" : ""}`}>
+    <div className={`min-w-0 flex-1 rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e ${props.kind === "post" ? "min-h-32" : ""}`}>
       {/* Keeps what's saved if the form is posted before the editor arrives. */}
       <input type="hidden" name={props.name} value={props.initial ? JSON.stringify(props.initial) : ""} />
       <span className="opacity-60">{props.placeholder ?? "Loading…"}</span>

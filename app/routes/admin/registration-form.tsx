@@ -108,7 +108,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
       </div>
       {actionData?.message && <p role="alert" className="mb-4 font-medium text-[#B3261E]">{actionData.message}</p>}
       {Object.keys(errors).length > 0 && (
-        <p role="alert" className="mb-4 rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
+        <p role="alert" className="mb-4 rounded-lg border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
           Some fields need fixing. They're marked below.
         </p>
       )}

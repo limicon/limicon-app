@@ -54,7 +54,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function LiminalMembers({ loaderData }: Route.ComponentProps) {
   const { members, query, access, changed, full } = loaderData;
   const submit = useSubmit();
-  const control = "rounded border border-[#CBB9DD] bg-white px-3 py-2 dark:border-[#4A3A58] dark:bg-[#211829]";
+  const control = "rounded-lg border border-[#CBB9DD] bg-white px-3 py-2 dark:border-[#4A3A58] dark:bg-[#211829]";
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="text-3xl font-semibold">Members</h1>
@@ -63,7 +63,7 @@ export default function LiminalMembers({ loaderData }: Route.ComponentProps) {
         automatically. These roles have no effect on Limicon.
       </p>
       {changed && (
-        <p role="status" className="mt-4 rounded border border-[#9CCFBF] bg-[#E6F5EF] p-3 text-[#0F4A3C]">
+        <p role="status" className="mt-4 rounded-lg border border-[#9CCFBF] bg-[#E6F5EF] p-3 text-[#0F4A3C]">
           {changed}
         </p>
       )}
@@ -102,7 +102,7 @@ export default function LiminalMembers({ loaderData }: Route.ComponentProps) {
             ))}
           </select>
         </div>
-        <button type="submit" className="rounded border border-[#3E2A57] px-4 py-2 font-semibold dark:border-[#CBB9DD]">
+        <button type="submit" className="rounded-lg border border-[#3E2A57] px-4 py-2 font-semibold dark:border-[#CBB9DD]">
           Search
         </button>
       </Form>
@@ -171,14 +171,14 @@ function RoleChanger({ member, access }: { member: LiminalMember; access: Limina
       <label className="sr-only" htmlFor={`role-${member.id}`}>
         New role for {member.name}
       </label>
-      <select id={`role-${member.id}`} name="role" defaultValue={member.role ?? ""} className="rounded border border-[#CBB9DD] bg-white px-2 py-1 dark:border-[#4A3A58] dark:bg-[#17111D]">
+      <select id={`role-${member.id}`} name="role" defaultValue={member.role ?? ""} className="rounded-lg border border-[#CBB9DD] bg-white px-2 py-1 dark:border-[#4A3A58] dark:bg-[#17111D]">
         {choices.map((role) => (
           <option key={String(role)} value={role ?? ""}>
             {roleName(role)}
           </option>
         ))}
       </select>
-      <button type="submit" disabled={busy} className="rounded bg-[#3E2A57] px-3 py-1 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
+      <button type="submit" disabled={busy} className="rounded-lg bg-[#3E2A57] px-3 py-1 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
         Save
       </button>
     </Form>

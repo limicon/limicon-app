@@ -350,7 +350,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
         {user.notes.length > 0 && (
           <ul className="mt-4 grid gap-3">
             {user.notes.map((note) => (
-              <li key={note.id} className="rounded border border-brand-e2e8e9 p-3 text-sm dark:border-brand-24363b">
+              <li key={note.id} className="rounded-lg border border-brand-e2e8e9 p-3 text-sm dark:border-brand-24363b">
                 <p className="whitespace-pre-line">{note.body}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3 opacity-80">
                   <span>{note.author ?? "A former admin"} · {formatWhen(note.createdAt, { dateStyle: "medium", timeStyle: "short" })} UTC</span>

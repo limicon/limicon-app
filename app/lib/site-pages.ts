@@ -138,8 +138,6 @@ export type ButtonElement = ElementBase & {
   textColor: ColorRef;
   font: FontChoice;
   size: number;
-  /** Corner radius in pixels, or null for the theme's. */
-  radius: number | null;
 };
 export type ShapeElement = ElementBase & {
   kind: "shape";
@@ -313,14 +311,14 @@ export function newElement(kind: ElementKind, id: string, box: Box): CanvasEleme
     case "text":
       return {
         ...base, kind, doc: null, font: "body", size: 18, sizeMobile: null, weight: 400, lineHeight: 1.4,
-        letterSpacing: 0, color: "theme:deep", fill: null, padding: 0, radius: 0,
+        letterSpacing: 0, color: "theme:deep", fill: null, padding: 0, radius: CORNER,
       };
     case "image":
-      return { ...base, kind, imageKey: null, alt: "", fit: "cover", radius: 0, border: null, borderWidth: 0 };
+      return { ...base, kind, imageKey: null, alt: "", fit: "cover", radius: CORNER, border: null, borderWidth: 0 };
     case "button":
-      return { ...base, kind, label: "Register", href: "/tickets", variant: "filled", color: "theme:main", textColor: "theme:white", font: "body", size: 17, radius: null };
+      return { ...base, kind, label: "Register", href: "/tickets", variant: "filled", color: "theme:main", textColor: "theme:white", font: "body", size: 17 };
     case "shape":
-      return { ...base, kind, shape: "rect", fill: "theme:soft", fillTo: null, stroke: null, strokeWidth: 0, radius: 0 };
+      return { ...base, kind, shape: "rect", fill: "theme:soft", fillTo: null, stroke: null, strokeWidth: 0, radius: CORNER };
   }
 }
 
@@ -333,6 +331,13 @@ const pick = <T extends string>(value: unknown, options: readonly T[], fallback:
 const num = (value: unknown, min: number, max: number, fallback: number) => {
   const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
+};
+/** No box on the site has square corners: a text box, picture or shape is rounded at least MIN_CORNER, CORNER unless set. */
+export const CORNER = 8;
+export const MIN_CORNER = 4;
+const corner = (value: unknown, max: number) => {
+  const r = num(value, 0, max, CORNER);
+  return r < MIN_CORNER ? CORNER : r;
 };
 const bool = (value: unknown) => value === true;
 const imageKey = (value: unknown) => (typeof value === "string" && MEDIA_KEY.test(value) ? value : null);
@@ -420,7 +425,7 @@ function cleanElement(value: unknown): CanvasElement | null {
         color: color(v.color, "theme:deep"),
         fill: optionalColor(v.fill),
         padding: num(v.padding, 0, 120, 0),
-        radius: num(v.radius, 0, 500, 0),
+        radius: corner(v.radius, 500),
       };
     case "image":
       return {
@@ -429,7 +434,7 @@ function cleanElement(value: unknown): CanvasElement | null {
         imageKey: imageKey(v.imageKey),
         alt: str(v.alt, 300),
         fit: pick(v.fit, ["cover", "contain"] as const, "cover"),
-        radius: num(v.radius, 0, 1000, 0),
+        radius: corner(v.radius, 1000),
         border: optionalColor(v.border),
         borderWidth: num(v.borderWidth, 0, 40, 0),
       };
@@ -444,7 +449,6 @@ function cleanElement(value: unknown): CanvasElement | null {
         textColor: color(v.textColor, "theme:white"),
         font: pick(v.font, FONT_CHOICES, "body"),
         size: num(v.size, 10, 60, 17),
-        radius: v.radius === null || v.radius === undefined ? null : num(v.radius, 0, 999, 0),
       };
     case "shape":
       return {
@@ -455,7 +459,7 @@ function cleanElement(value: unknown): CanvasElement | null {
         fillTo: optionalColor(v.fillTo),
         stroke: optionalColor(v.stroke),
         strokeWidth: num(v.strokeWidth, 0, 40, 0),
-        radius: num(v.radius, 0, 1000, 0),
+        radius: corner(v.radius, 1000),
       };
     default:
       return null;

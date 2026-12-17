@@ -51,7 +51,7 @@ export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
         {canHost && (
-          <Link to="/liminal/host/new" className="rounded bg-[#3E2A57] px-4 py-2 font-semibold text-white hover:bg-[#2E1F41] dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
+          <Link to="/liminal/host/new" className="rounded-lg bg-[#3E2A57] px-4 py-2 font-semibold text-white hover:bg-[#2E1F41] dark:bg-[#E4D6F3] dark:text-[#3E2A57]">
             Add an event
           </Link>
         )}
@@ -68,9 +68,9 @@ export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
           type="search"
           defaultValue={keyword ?? ""}
           placeholder="Search by title, description or host"
-          className="w-full max-w-sm rounded border border-[#CBB9DD] bg-white px-3 py-2 dark:border-[#4A3A58] dark:bg-[#211829]"
+          className="w-full max-w-sm rounded-lg border border-[#CBB9DD] bg-white px-3 py-2 dark:border-[#4A3A58] dark:bg-[#211829]"
         />
-        <button type="submit" className="rounded border border-[#3E2A57] px-4 py-2 font-semibold dark:border-[#CBB9DD]">
+        <button type="submit" className="rounded-lg border border-[#3E2A57] px-4 py-2 font-semibold dark:border-[#CBB9DD]">
           Search
         </button>
         <Link to={past ? "/liminal" : "/liminal?when=past"} className="ml-auto underline">
@@ -79,7 +79,7 @@ export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
       </Form>
 
       {!signedIn && (
-        <p className="mt-6 rounded border border-[#CBB9DD] bg-white p-4 dark:border-[#4A3A58] dark:bg-[#211829]">
+        <p className="mt-6 rounded-lg border border-[#CBB9DD] bg-white p-4 dark:border-[#4A3A58] dark:bg-[#211829]">
           <Link to="/liminal/sign-in" className="font-semibold underline">
             Sign in or create an account
           </Link>{" "}
@@ -112,7 +112,7 @@ export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
 function EventCard({ event, zone }: { event: LiminalEvent; zone: string }) {
   return (
     <article className="flex gap-4 rounded-lg border border-[#E1D5EC] bg-white p-4 dark:border-[#3A2D47] dark:bg-[#211829]">
-      <SessionPhoto session={event} noLogo className="h-20 w-20 shrink-0 rounded object-cover" />
+      <SessionPhoto session={event} noLogo className="h-20 w-20 shrink-0 rounded-lg object-cover" />
       <div className="min-w-0">
         <p className="text-sm font-semibold">{timeRange(event.startsAt, event.endsAt, zone)}</p>
         <h3 className="text-lg font-semibold">

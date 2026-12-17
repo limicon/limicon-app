@@ -60,7 +60,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
               setQuery("");
               setGroup(index);
             }}
-            className={`rounded py-1 text-lg ${!searching && index === group ? on : "hover:bg-black/5 dark:hover:bg-white/10"}`}
+            className={`rounded-lg py-1 text-lg ${!searching && index === group ? on : "hover:bg-black/5 dark:hover:bg-white/10"}`}
           >
             {g.icon}
           </button>
@@ -79,7 +79,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
               title={entry.name}
               aria-label={entry.name}
               onClick={() => onPick(emoji)}
-              className="rounded py-1 text-xl hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded-lg py-1 text-xl hover:bg-black/5 dark:hover:bg-white/10"
             >
               {emoji}
             </button>
@@ -96,7 +96,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
             aria-label={option.label}
             aria-pressed={option.tone === tone}
             onClick={() => choose(option.tone)}
-            className={`rounded px-1 py-0.5 text-lg ${option.tone === tone ? on : "hover:bg-black/5 dark:hover:bg-white/10"}`}
+            className={`rounded-lg px-1 py-0.5 text-lg ${option.tone === tone ? on : "hover:bg-black/5 dark:hover:bg-white/10"}`}
           >
             {withTone("✋", option.tone)}
           </button>

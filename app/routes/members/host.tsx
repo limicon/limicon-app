@@ -107,7 +107,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
         <button
           type="submit"
           disabled={!reachedEnd}
-          className="rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-50 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+          className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-50 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
         >
           I've read the guidelines and accept them
         </button>
@@ -118,7 +118,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
 }
 
 function YourSessions({ sessions, canHost, ended }: { sessions: Route.ComponentProps["loaderData"]["sessions"]; canHost: boolean; ended: boolean }) {
-  const newButton = "rounded bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
+  const newButton = "rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">

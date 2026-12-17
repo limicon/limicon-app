@@ -29,7 +29,7 @@ export function RichTextEditor(props: {
   useEffect(() => setInBrowser(true), []);
   const { fallback, ...editorProps } = props;
   const placeholder = fallback ? <>{fallback}</> : (
-    <div className="rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
+    <div className="rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
       {/* Keeps what's saved if the form is posted before the editor arrives. */}
       {props.name && <input type="hidden" name={props.name} value={props.initial && typeof props.initial !== "string" ? JSON.stringify(props.initial) : ""} />}
       <p className="text-sm opacity-70">Loading the editor…</p>

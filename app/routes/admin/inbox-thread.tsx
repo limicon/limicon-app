@@ -324,7 +324,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
             <FieldError id="reply-error" message={actionData?.replyError} />
             <p id="reply-help" className="mt-1 text-xs opacity-75">The message you're answering is quoted under your reply. Change your signature in Settings.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="submit" name="intent" value="reply-send" disabled={busy || !canSend} className={`${primaryButton} rounded-full`}>Send</button>
+              <button type="submit" name="intent" value="reply-send" disabled={busy || !canSend} className={primaryButton}>Send</button>
               <button type="submit" name="intent" value="reply-draft" disabled={busy} className={secondaryButton}>Save draft</button>
               {hasDraft ? (
                 <ConfirmButton name="intent" value="reply-discard" disabled={busy} className={dangerButton} message="Throw away this draft?">Discard draft</ConfirmButton>
@@ -360,7 +360,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
             </div>
             <FieldError id="forward-error" message={actionData?.forwardError} />
             <div className="flex gap-2 sm:col-span-2">
-              <button type="submit" name="intent" value="forward" disabled={busy} className={`${primaryButton} rounded-full`}>Forward</button>
+              <button type="submit" name="intent" value="forward" disabled={busy} className={primaryButton}>Forward</button>
               <button type="button" onClick={() => setPanel(null)} className={dangerButton}>Cancel</button>
             </div>
           </Form>

@@ -103,7 +103,7 @@ export function RolePicker({
         <RoleBadges current={current} roles={roles} />
         <span className="text-xs underline">Change</span>
       </summary>
-      <div className="mt-2 rounded border border-brand-c9dadc bg-white p-3 dark:border-brand-24363b dark:bg-brand-12201f">{form}</div>
+      <div className="mt-2 rounded-lg border border-brand-c9dadc bg-white p-3 dark:border-brand-24363b dark:bg-brand-12201f">{form}</div>
     </details>
   );
 }

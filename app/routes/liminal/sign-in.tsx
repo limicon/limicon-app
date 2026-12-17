@@ -64,14 +64,14 @@ export default function LiminalSignIn({ loaderData, actionData }: Route.Componen
         <div className="mt-6">
           <a
             href={loaderData.oneClickHref}
-            className="block rounded bg-[#3E2A57] px-5 py-3 text-center font-semibold text-white hover:bg-[#2E1F41] dark:bg-[#E4D6F3] dark:text-[#3E2A57]"
+            className="block rounded-lg bg-[#3E2A57] px-5 py-3 text-center font-semibold text-white hover:bg-[#2E1F41] dark:bg-[#E4D6F3] dark:text-[#3E2A57]"
           >
             Continue with your Limicon account
           </a>
           <p className="mt-2 text-sm opacity-80">One click if you're already signed in on Limicon in this browser.</p>
         </div>
       )}
-      <div className="mt-4 rounded border border-[#CBB9DD] bg-white p-4 dark:border-[#4A3A58] dark:bg-[#211829]">
+      <div className="mt-4 rounded-lg border border-[#CBB9DD] bg-white p-4 dark:border-[#4A3A58] dark:bg-[#211829]">
         <p className="font-semibold">Have a Limicon account? Use the same sign-in here.</p>
         <p className="mt-1">
           Liminal Calendar runs on Limicon's accounts. Enter the email you use for Limicon, or choose Google if that's how you sign in there.

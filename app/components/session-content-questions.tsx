@@ -202,7 +202,7 @@ function FileUploads({
       {files.length > 0 && (
         <ul className="grid gap-2">
           {files.map((f) => (
-            <li key={f.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-brand-c9dadc px-3 py-2 dark:border-brand-24363b">
+            <li key={f.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-brand-c9dadc px-3 py-2 dark:border-brand-24363b">
               <input type="hidden" name={name} value={JSON.stringify(f)} disabled={disabled} />
               <a href={contentFileUrl(f.key)} target="_blank" rel="noreferrer" className="min-w-0 flex-1 break-words underline">
                 {f.name}
@@ -248,7 +248,7 @@ function FileUploads({
               const chosen = event.target.files?.[0];
               if (chosen) void add(chosen);
             }}
-            className={`${secondaryButton} text-sm file:mr-3 file:rounded file:border-0 file:bg-brand-e3eef0 file:px-3 file:py-1 dark:file:bg-brand-24363b`}
+            className={`${secondaryButton} text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-e3eef0 file:px-3 file:py-1 dark:file:bg-brand-24363b`}
           />
         </label>
       ) : (

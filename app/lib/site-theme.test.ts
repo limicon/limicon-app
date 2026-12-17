@@ -6,7 +6,7 @@ describe("cleanTheme", () => {
   test("keeps a good theme and fills in what's missing or wrong", () => {
     expect(cleanTheme(PRESETS[1]!.theme)).toEqual(PRESETS[1]!.theme);
     expect(cleanTheme(null)).toEqual({ ...DEFAULT_THEME, preset: "custom" });
-    expect(cleanTheme({ preset: "members-dreamy", brandHue: 999, brandChroma: 5, headingFont: "wingdings", radius: "blob" })).toEqual({
+    expect(cleanTheme({ preset: "members-dreamy", brandHue: 999, brandChroma: 5, headingFont: "wingdings" })).toEqual({
       ...DEFAULT_THEME,
       preset: "members-dreamy",
       brandHue: 360,
@@ -25,15 +25,15 @@ describe("cleanTheme", () => {
 test("text and button styles keep what's sensible, start as the site always looked, and stay CSS-safe", () => {
   const theme = cleanTheme({
     text: { heading: { size: 9999, weight: 650, font: "serif", color: "red", uppercase: true }, body: "nope" },
-    buttons: { primary: { fill: null, radius: 12, padX: -5, shadow: true } },
+    buttons: { primary: { fill: null, padX: -5, shadow: true } },
   });
   expect(theme.text.heading).toEqual({ ...DEFAULT_THEME.text.heading, size: 160, weight: 600, font: "serif", uppercase: true });
   expect(theme.text.body).toEqual(DEFAULT_THEME.text.body);
-  expect(theme.buttons.primary).toEqual({ ...DEFAULT_THEME.buttons.primary, fill: null, radius: 12, padX: 0, shadow: true });
+  expect(theme.buttons.primary).toEqual({ ...DEFAULT_THEME.buttons.primary, fill: null, padX: 0, shadow: true });
   const css = themeCss(theme);
   expect(css).toContain("--tx-heading-size:160px");
   expect(css).toContain("--btn-primary-fill:transparent");
-  expect(css).toContain("--btn-secondary-radius:var(--site-radius)");
+  expect(css).not.toContain("radius");
 });
 
 test("cleanColor allows only theme colors and plain hex", () => {

@@ -22,7 +22,7 @@ export function ShowFormField({
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const choice = (value: boolean, label: string, text: string) => (
-    <label className="flex items-start gap-3 rounded border border-brand-c9dadc p-3 has-[:checked]:border-brand-15383f has-[:checked]:bg-brand-e3eef0 dark:border-brand-24363b dark:has-[:checked]:border-brand-8cc7d3 dark:has-[:checked]:bg-brand-24363b">
+    <label className="flex items-start gap-3 rounded-lg border border-brand-c9dadc p-3 has-[:checked]:border-brand-15383f has-[:checked]:bg-brand-e3eef0 dark:border-brand-24363b dark:has-[:checked]:border-brand-8cc7d3 dark:has-[:checked]:bg-brand-24363b">
       <input
         type="radio"
         name={`${id}-shown`}

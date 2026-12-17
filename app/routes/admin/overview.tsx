@@ -125,7 +125,7 @@ function IncompletePurchases({ orders }: { orders: IncompleteOrder[] }) {
       ) : (
         <>
           <p className="mt-1 text-sm">These people started buying a ticket and didn't finish paying. Email them to follow up.</p>
-          <div className="mt-3 overflow-x-auto rounded border border-[#E8B4B0] bg-[#EEF6FB] dark:bg-brand-12201f">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-[#E8B4B0] bg-[#EEF6FB] dark:bg-brand-12201f">
             <table className="w-full text-left text-sm">
               <thead className="bg-[#FCEDEC] dark:bg-[#2A1513]">
                 <tr>
@@ -243,7 +243,7 @@ function WeeklyChart({ weekly }: { weekly: Overview["weekly"] }) {
               className="w-full max-w-8 rounded-t bg-brand-2e6b78 group-hover:bg-brand-15383f dark:bg-brand-8cc7d3 dark:group-hover:bg-brand-c4e4ea"
               style={{ height: week.tickets ? `${(week.tickets / max) * 100}%` : "2px", opacity: week.tickets ? 1 : 0.35 }}
             />
-            <div className="pointer-events-none absolute bottom-full mb-1 hidden rounded bg-brand-15383f px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block dark:bg-brand-e3eef0 dark:text-brand-15383f">
+            <div className="pointer-events-none absolute bottom-full mb-1 hidden rounded-lg bg-brand-15383f px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block dark:bg-brand-e3eef0 dark:text-brand-15383f">
               Week of {label(week.weekOf)}: {week.tickets}
             </div>
           </div>

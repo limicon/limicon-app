@@ -94,7 +94,7 @@ export function ImageUploadField({
       {key ? (
         <div className="grid gap-3">
           {renderPreview ? renderPreview(key) : (
-            <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded border border-brand-c9dadc object-cover dark:border-brand-24363b`} />
+            <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded-lg border border-brand-c9dadc object-cover dark:border-brand-24363b`} />
           )}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => input.current?.click()} className={secondaryButton} aria-describedby={helpId}>

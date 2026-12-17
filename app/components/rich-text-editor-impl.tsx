@@ -97,7 +97,7 @@ export default function RichTextEditorImpl({
       >
         {editor && (!toolbarOnFocus || focused) && (
           // The toolbar keeps the console's own look, whatever the text box's font and size.
-          <div className="absolute bottom-full left-0 z-40 mb-2 w-max max-w-[min(90vw,44rem)] rounded border border-brand-9db5b9 bg-white text-left font-sans text-sm leading-normal font-normal tracking-normal text-brand-15383f normal-case not-italic shadow-lg">
+          <div className="absolute bottom-full left-0 z-40 mb-2 w-max max-w-[min(90vw,44rem)] rounded-lg border border-brand-9db5b9 bg-white text-left font-sans text-sm leading-normal font-normal tracking-normal text-brand-15383f normal-case not-italic shadow-lg">
             <Toolbar editor={editor} onProblem={setProblem} blocks media />
             {problem && <p role="alert" className="px-3 py-2 text-sm text-[#5C1712]">{problem}</p>}
           </div>
@@ -108,7 +108,7 @@ export default function RichTextEditorImpl({
   }
 
   return (
-    <div className="rounded border border-brand-9db5b9 bg-white dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
+    <div className="rounded-lg border border-brand-9db5b9 bg-white dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
       {name && <input type="hidden" name={name} value={json} />}
       {editor ? <Toolbar editor={editor} onProblem={setProblem} blocks={!basic} media={!basic} /> : <div className="h-11 border-b border-brand-c9dadc dark:border-brand-24363b" />}
       {problem && (
@@ -252,9 +252,9 @@ export function Toolbar({ editor, onProblem, blocks, media }: {
               }
             }}
             placeholder="https://… or an email address"
-            className="min-w-60 flex-1 rounded border border-brand-9db5b9 px-2 py-1 text-sm dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
+            className="min-w-60 flex-1 rounded-lg border border-brand-9db5b9 px-2 py-1 text-sm dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
           />
-          <button type="button" onClick={applyLink} className="rounded bg-brand-15383f px-3 py-1 text-sm font-semibold text-warm-f3e6d7">
+          <button type="button" onClick={applyLink} className="rounded-lg bg-brand-15383f px-3 py-1 text-sm font-semibold text-warm-f3e6d7">
             Apply
           </button>
           {state.link && (
@@ -272,7 +272,7 @@ export function Toolbar({ editor, onProblem, blocks, media }: {
               type="button"
               aria-label={`Insert ${emoji}`}
               onClick={() => chain().insertContent(emoji).run()}
-              className="rounded px-1.5 py-1 text-lg hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded-lg px-1.5 py-1 text-lg hover:bg-black/5 dark:hover:bg-white/10"
             >
               {emoji}
             </button>
@@ -308,7 +308,7 @@ export function Toolbar({ editor, onProblem, blocks, media }: {
 /** A color for the selected words, picked with the browser's color picker. */
 function ColorTool({ label, symbol, value, onPick }: { label: string; symbol: string; value: string; onPick: (color: string) => void }) {
   return (
-    <label title={label} className="relative flex h-8 min-w-8 cursor-pointer items-center justify-center rounded px-1.5 hover:bg-black/5">
+    <label title={label} className="relative flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-1.5 hover:bg-black/5">
       <span aria-hidden className="font-semibold" style={{ borderBottom: `4px solid ${value}` }}>{symbol}</span>
       <span className="sr-only">{label}</span>
       <input
@@ -344,7 +344,7 @@ function Tool({
       // Keeps the editor's selection when a button is clicked.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`min-w-8 rounded px-2 py-1 text-sm disabled:opacity-40 ${
+      className={`min-w-8 rounded-lg px-2 py-1 text-sm disabled:opacity-40 ${
         active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"
       }`}
     >

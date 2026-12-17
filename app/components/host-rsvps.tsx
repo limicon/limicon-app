@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { attendanceOpen } from "~/lib/attendance";
 import { bccMailto, type Attendee } from "~/lib/rsvps";
 
-const button = "rounded border border-brand-15383f px-4 py-2 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3";
+const button = "rounded-lg border border-brand-15383f px-4 py-2 font-semibold disabled:opacity-60 dark:border-brand-8cc7d3";
 
 /**
  * A host's Email RSVPs and View RSVPs buttons for one of their sessions. Email RSVPs starts an
@@ -122,7 +122,7 @@ export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; t
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">
             <h2 id={headingId} className="text-xl font-semibold break-words">RSVPs for {title}</h2>
-            <button type="button" onClick={() => dialog.current?.close()} className="rounded px-2 text-2xl leading-none" aria-label="Close">
+            <button type="button" onClick={() => dialog.current?.close()} className="rounded-lg px-2 text-2xl leading-none" aria-label="Close">
               ×
             </button>
           </div>
@@ -222,7 +222,7 @@ function AddSomeone({ sessionId, known, onAdd }: { sessionId: string; known: Att
         onChange={(event) => void search(event.target.value)}
         placeholder="Search by name or email"
         autoComplete="off"
-        className="mt-2 w-full rounded border border-brand-c9dadc px-3 py-2 dark:border-brand-24363b dark:bg-brand-12201f"
+        className="mt-2 w-full rounded-lg border border-brand-c9dadc px-3 py-2 dark:border-brand-24363b dark:bg-brand-12201f"
       />
       {found.length > 0 && (
         <ul className="mt-2 grid gap-1">
@@ -234,7 +234,7 @@ function AddSomeone({ sessionId, known, onAdd }: { sessionId: string; known: Att
               {ticked.has(person.id) ? (
                 <span className="text-sm">✓ Came</span>
               ) : (
-                <button type="button" className="rounded border border-brand-15383f px-2 py-1 text-sm font-semibold dark:border-brand-8cc7d3" onClick={() => onAdd(person)}>
+                <button type="button" className="rounded-lg border border-brand-15383f px-2 py-1 text-sm font-semibold dark:border-brand-8cc7d3" onClick={() => onAdd(person)}>
                   Add
                 </button>
               )}

@@ -42,7 +42,7 @@ export default function InboxLayout({ loaderData }: Route.ComponentProps) {
     <EmailTabs privileges={loaderData.privileges} headingLevel={null} />
     <div className="grid gap-6 lg:grid-cols-[11rem_1fr]">
       <nav aria-label="Mail folders" className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
-        <Link to="/admin/inbox/compose" className="mb-2 inline-flex items-center gap-2 rounded-2xl bg-[#C2E7FF] px-5 py-3 font-semibold text-[#001D35] shadow-sm hover:shadow-md lg:mb-3">
+        <Link to="/admin/inbox/compose" className="mb-2 inline-flex items-center gap-2 rounded-lg bg-[#C2E7FF] px-5 py-3 font-semibold text-[#001D35] shadow-sm hover:shadow-md lg:mb-3">
           <span aria-hidden="true">✎</span> Compose
         </Link>
         {folders.map(({ folder, label }) => {
@@ -53,7 +53,7 @@ export default function InboxLayout({ loaderData }: Route.ComponentProps) {
               key={folder}
               to={folder === "inbox" ? "/admin/inbox" : `/admin/inbox?folder=${folder}`}
               aria-current={active ? "page" : undefined}
-              className={`flex items-center justify-between gap-3 rounded-full px-4 py-1.5 ${active ? "bg-[#D3E3FD] font-bold text-[#001D35]" : "hover:bg-black/5 dark:hover:bg-white/10"}`}
+              className={`flex items-center justify-between gap-3 rounded-lg px-4 py-1.5 ${active ? "bg-[#D3E3FD] font-bold text-[#001D35]" : "hover:bg-black/5 dark:hover:bg-white/10"}`}
             >
               <span>{label}</span>
               {count > 0 && (
@@ -67,7 +67,7 @@ export default function InboxLayout({ loaderData }: Route.ComponentProps) {
         })}
         <NavLink
           to="/admin/inbox/settings"
-          className={({ isActive }) => `rounded-full px-4 py-1.5 lg:mt-4 ${isActive ? "bg-[#D3E3FD] font-bold text-[#001D35]" : "hover:bg-black/5 dark:hover:bg-white/10"}`}
+          className={({ isActive }) => `rounded-lg px-4 py-1.5 lg:mt-4 ${isActive ? "bg-[#D3E3FD] font-bold text-[#001D35]" : "hover:bg-black/5 dark:hover:bg-white/10"}`}
         >
           Settings
         </NavLink>

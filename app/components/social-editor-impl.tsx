@@ -134,7 +134,7 @@ export default function SocialEditorImpl({
     <div className="relative min-w-0 flex-1">
       <input ref={field} type="hidden" name={name} value={doc ? JSON.stringify(doc) : ""} />
       {kept.map((m) => <input key={m.id} type="hidden" name="mention" value={m.id} />)}
-      <div className="rounded border border-brand-9db5b9 bg-white focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-brand-1f6f86 dark:border-brand-3a5359 dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3">
+      <div className="rounded-lg border border-brand-9db5b9 bg-white focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-brand-1f6f86 dark:border-brand-3a5359 dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3">
         {post && editor && <Toolbar editor={editor} blocks media={false} />}
         <div className={post ? "" : "flex items-end"}>
           <div
@@ -194,7 +194,7 @@ function EmojiButton({ editor, above }: { editor: Editor; above: boolean }) {
                 editor.view.focus();
                 editor.commands.insertContent({ type: "text", text: emoji });
               }}
-              className="rounded py-1 text-xl hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded-lg py-1 text-xl hover:bg-black/5 dark:hover:bg-white/10"
             >
               {emoji}
             </button>

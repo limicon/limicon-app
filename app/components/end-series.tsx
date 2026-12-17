@@ -22,7 +22,7 @@ export function EndSeries({ defaultDate, openEnded }: { defaultDate: string; ope
     <>
       <button
         type="button" onClick={() => setOpen(true)}
-        className="mt-3 rounded border border-[#B3261E] px-4 py-2 text-sm font-semibold text-[#B3261E] dark:border-[#F2B8B5] dark:text-[#F2B8B5]"
+        className="mt-3 rounded-lg border border-[#B3261E] px-4 py-2 text-sm font-semibold text-[#B3261E] dark:border-[#F2B8B5] dark:text-[#F2B8B5]"
       >
         End this series
       </button>
@@ -49,11 +49,11 @@ export function EndSeries({ defaultDate, openEnded }: { defaultDate: string; ope
           <div className="mt-5 flex flex-wrap gap-3">
             <button
               type="submit" name="intent" value="endSeries" disabled={busy}
-              className="rounded bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
+              className="rounded-lg bg-[#B3261E] px-5 py-2.5 font-semibold text-white disabled:opacity-60"
             >
               End the series
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="rounded border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-brand-15383f px-5 py-2.5 font-semibold dark:border-brand-8cc7d3">
               Keep it going
             </button>
           </div>

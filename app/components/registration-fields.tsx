@@ -8,7 +8,7 @@ import {
 } from "~/lib/registration-form";
 
 const control =
-  "w-full rounded border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E] disabled:opacity-80";
+  "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E] disabled:opacity-80";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
