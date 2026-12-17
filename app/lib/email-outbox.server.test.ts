@@ -3,7 +3,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Db } from "./db.server";
 import { readTracking } from "./email-tracking";
 import { recordTracking } from "./email-tracking.server";
-import { queueTensionAlert, queueUpdatePostEmails, sendDueEmails } from "./email-outbox.server";
+import { queueHostEmails, queueTensionAlert, queueUpdatePostEmails, sendDueEmails } from "./email-outbox.server";
+import { listUsers } from "./admin-users.server";
+import { readUserFilters } from "./admin-users";
+import { resubscribe } from "./email-suppressions.server";
+import type { IncidentAnswers } from "./incidents";
+import { submitIncident } from "./incidents.server";
 import { connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -28,8 +33,12 @@ async function newEdition(tx: Db, year: number) {
 
 /** Stands in for Postmark, keeping what each call sent. `refuse` addresses get a 422, `down` ones a 500. */
 function fakePostmark({ refuse = [], down = [] }: { refuse?: string[]; down?: string[] } = {}) {
-  const sent: { To: string; Subject: string; TextBody: string; MessageStream: string }[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+  const sent: { To: string; Subject: string; TextBody: string; MessageStream: string; Attachments?: { Name: string; Content: string }[] }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: { body: string }) => {
+    if (url.includes("/suppressions/delete")) {
+      const stream = url.split("/message-streams/")[1]!.split("/")[0];
+      return new Response(JSON.stringify({ Suppressions: [{ Status: stream === "updates" ? "Deleted" : "Failed" }] }));
+    }
     const email = JSON.parse(init.body);
     if (refuse.includes(email.To)) return new Response(JSON.stringify({ ErrorCode: 406, Message: "Inactive recipient" }), { status: 422 });
     if (down.includes(email.To)) return new Response(JSON.stringify({ ErrorCode: 100, Message: "Maintenance" }), { status: 500 });
@@ -140,13 +149,16 @@ describe("automated emails", () => {
     });
   });
 
-  test("a host asking for support emails the team once", async () => {
+  test("a host asking for support emails the team once, with their feedback below and attached", async () => {
     await inRolledBackTransaction(async (tx) => {
       const edition = await newEdition(tx, 2095);
       const host = await newAccount(tx, "Grace");
       const [session] = await tx<{ id: string }[]>`
         insert into public.sessions (edition_id, title, time_zone, session_types, starts_at, ends_at, published)
         values (${edition}, 'Listening Circle', 'UTC', '{dialog}', '2000-03-10T15:00Z', '2000-03-10T16:00Z', true) returning id`;
+      await tx`
+        insert into public.host_feedback (session_id, profile_id, experience, had_tensions, tensions_other, tensions_description, wants_support)
+        values (${session!.id}, ${host.id}, '{energizing}', true, 'Talking over people', 'One person kept interrupting', true)`;
       await queueTensionAlert(tx, { sessionId: session!.id, hostId: host.id });
       await queueTensionAlert(tx, { sessionId: session!.id, hostId: host.id });
 
@@ -154,6 +166,9 @@ describe("automated emails", () => {
       expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 1, dropped: 0, failed: 0 });
       expect(sent[0]).toMatchObject({ To: "team@limicon.org", Subject: "A host asked for support: Listening Circle" });
       expect(sent[0]!.TextBody).toContain("Grace reported tensions");
+      expect(sent[0]!.TextBody).toContain("One person kept interrupting");
+      expect(sent[0]!.Attachments).toMatchObject([{ Name: "Session Host Feedback Listening Circle.html" }]);
+      expect(atob(sent[0]!.Attachments![0]!.Content)).toContain("Other: Talking over people");
     });
   });
 
@@ -184,4 +199,118 @@ describe("automated emails", () => {
       expect(after).toEqual({ on: true, notify: ["mention"] });
     });
   });
+
+  test("an incident report emails the team its answers, unless it's hidden from some admins", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const [reporter, admin] = await Promise.all(["Lin", "Sam"].map((n) => newAccount(tx, n)));
+      const shown = await submitIncident(tx, reporter.id, INCIDENT);
+      const hidden = await submitIncident(tx, reporter.id, { ...INCIDENT, description: "About an admin", hiddenFrom: [admin.id] });
+      const sent = fakePostmark();
+      expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 2, dropped: 0, failed: 0 });
+      const [full, notice] = sent.sort((a, b) => b.TextBody.length - a.TextBody.length);
+      expect(full).toMatchObject({ To: "team@limicon.org", Subject: "New incident report" });
+      expect(full!.TextBody).toContain("Lin sent an incident report.");
+      expect(full!.TextBody).toContain("It happened on the board");
+      expect(full!.Attachments).toHaveLength(1);
+      expect(notice!.TextBody).toContain("A member sent an incident report.");
+      expect(notice!.TextBody).not.toContain("About an admin");
+      expect(notice!.TextBody).not.toContain("Lin");
+      expect(notice!.Attachments).toBeUndefined();
+      expect([shown, hidden]).toHaveLength(2);
+    });
+  });
+
+  test("hosts get a reminder a day before a Limicon session and a thank-you with their feedback form after", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const edition = await newEdition(tx, 2098);
+      const [host, done] = await Promise.all(["Ada", "Bo"].map((n) => newAccount(tx, n)));
+      await tx`update public.profiles set time_zone = 'America/Chicago' where id = ${host.id}`;
+      const session = async (title: string, startsIn: string, endsIn: string, editionId: number | null) => {
+        const [row] = await tx<{ id: string }[]>`
+          insert into public.sessions (edition_id, title, time_zone, session_types, starts_at, ends_at, published, year_round)
+          values (${editionId}, ${title}, 'UTC', ${editionId ? "{dialog}" : "{in_person}"}, now() + ${startsIn}::interval, now() + ${endsIn}::interval, true, ${editionId === null})
+          returning id`;
+        return row!.id;
+      };
+      const soon = await session("Soon", "20 hours", "21 hours", edition);
+      const later = await session("Later", "3 days", "3 days 1 hour", edition);
+      const ended = await session("Ended", "-2 hours", "-1 hour", edition);
+      const liminal = await session("Liminal only", "20 hours", "21 hours", null);
+      for (const id of [soon, later, ended, liminal]) await tx`insert into public.session_hosts (session_id, profile_id, role) values (${id}, ${host.id}, 'host')`;
+      await tx`insert into public.session_hosts (session_id, profile_id, role) values (${ended}, ${done.id}, 'co-host')`;
+      await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${ended}, ${done.id}, '{energizing}', false)`;
+
+      await queueHostEmails(tx);
+      await queueHostEmails(tx);
+      const sent = fakePostmark();
+      expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 2, dropped: 1, failed: 0 });
+      const reminder = sent.find((e) => e.Subject === "Thank you for hosting Soon")!;
+      expect(reminder.TextBody).toContain("Thank you for co-creating Limicon and hosting a session!");
+      expect(reminder.TextBody).toContain(`${ORIGIN}/members/host/guidelines`);
+      expect(reminder.TextBody).toMatch(/C[SD]T/);
+      const thanks = sent.find((e) => e.Subject === "Thank you for hosting Ended")!;
+      expect(thanks).toMatchObject({ To: host.email });
+      expect(thanks.TextBody).toContain(`${ORIGIN}/members/feedback/host/${ended}`);
+      expect(sent.some((e) => e.Subject.includes("Later") || e.Subject.includes("Liminal"))).toBe(false);
+    });
+  });
+
+  test("a member stopped on Postmark shows on Users, and resubscribing lifts what Postmark lets go and turns Settings back on", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const edition = await newEdition(tx, 2099);
+      const member = await newAccount(tx, "Ada");
+      await tx`update public.profiles set email_notify = '{}' where id = ${member.id}`;
+      await tx`
+        insert into public.email_unsubscribes (email, stream, reason)
+        values (${member.email}, 'updates', 'unsubscribe'), (${member.email}, 'newsletters', 'spam'), (${member.email}, 'notifications', 'bounce')`;
+      const filters = { ...readUserFilters(new URLSearchParams()), q: member.email };
+      const [row] = (await listUsers(tx, edition, filters)).users;
+      expect(row!.emailStopped).toEqual([
+        { stream: "newsletters", reason: "spam" },
+        { stream: "notifications", reason: "bounce" },
+        { stream: "updates", reason: "unsubscribe" },
+      ]);
+
+      fakePostmark();
+      const { lifted, left } = await resubscribe(tx, "token", member.email.toUpperCase());
+      expect(lifted).toEqual([{ stream: "updates", reason: "unsubscribe" }]);
+      // Spam never lifts; this fake Postmark refuses the bounce.
+      expect(left.map((s) => s.stream)).toEqual(["newsletters", "notifications"]);
+      const [settings] = await tx`select email_notify as notify from public.profiles where id = ${member.id}`;
+      expect(settings!.notify).toEqual(["update_post"]);
+    });
+  });
 });
+
+const INCIDENT: IncidentAnswers = {
+  contactBy: "phone",
+  phone: "555 0100",
+  occurredOn: "2027-03-20",
+  occurredTime: "15:30",
+  occurredZone: "America/Toronto",
+  place: "other",
+  placeOther: "On Miro",
+  placeDetails: "It happened on the board",
+  types: ["intimidation"],
+  typesOther: null,
+  affected: "me_and_others",
+  affectedNames: "Ada",
+  affectedRoles: ["participant"],
+  othersNames: null,
+  othersRoles: [],
+  witnesses: null,
+  description: "What happened, in full",
+  leadUp: null,
+  askedToStop: "continued",
+  actionTaken: null,
+  evidence: null,
+  resolutionAttempted: "no",
+  resolved: "no",
+  preferences: ["talk_first"],
+  comments: null,
+  affectedMentions: [],
+  othersMentions: [],
+  witnessMentions: [],
+  private: false,
+  hiddenFrom: [],
+};

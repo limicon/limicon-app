@@ -12,6 +12,8 @@ export type PostmarkEmail = {
   Subject: string;
   TextBody: string;
   HtmlBody?: string;
+  /** Files attached, each base64 (app/lib/email-answers.ts). */
+  Attachments?: { Name: string; Content: string; ContentType: string }[];
 };
 
 /** One message in a batch: an email with its own stream, tracking and metadata. */
@@ -92,4 +94,22 @@ export async function sendBatch(
     throw new PostmarkError(`Postmark ${response.status} (${body.ErrorCode ?? "?"}): ${body.Message ?? "no message"}`, response.status);
   }
   return (await response.json()) as BatchResult[];
+}
+
+/**
+ * Lets Postmark send one stream to an address again, which takes it off that stream's suppression
+ * list. Postmark refuses for an address that marked its email as spam. Says whether it was lifted.
+ */
+export async function deleteSuppression(serverToken: string, stream: PostmarkStream, email: string): Promise<boolean> {
+  const response = await fetch(`https://api.postmarkapp.com/message-streams/${encodeURIComponent(stream)}/suppressions/delete`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Postmark-Server-Token": serverToken },
+    body: JSON.stringify({ Suppressions: [{ EmailAddress: email }] }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { ErrorCode?: number; Message?: string };
+    throw new PostmarkError(`Postmark ${response.status} (${body.ErrorCode ?? "?"}): ${body.Message ?? "no message"}`, response.status);
+  }
+  const result = (await response.json().catch(() => ({}))) as { Suppressions?: { Status?: string }[] };
+  return result.Suppressions?.[0]?.Status === "Deleted";
 }

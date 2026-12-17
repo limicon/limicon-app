@@ -216,10 +216,10 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 
 ### Notifications
 
-- **NOT-1** Everyone who RSVPed gets an email when a session changes date or time, or is cancelled.
+- **NOT-1** Everyone who RSVPed learns when a session changes date or time, or is cancelled, from their Google Calendar invite's update email. The app sends no email of its own for it, so nobody gets two.
 - **NOT-2** Members get reminders before sessions they RSVPed to through their own calendars (CAL-6), not by email from Limicon.
 - **NOT-3** Hosts get a reminder before each session they host, including a prompt to add the meeting link if it is missing.
-- **NOT-4** Hosts get a confirmation when a session is published. After the session, they get a follow-up with links to the content submission and host feedback forms.
+- **NOT-4** Hosts get a reminder a day before each session they host, thanking them for co-creating Limicon and linking the host guidelines. After the session, they get a thank-you with a link to its host feedback form. Their calendar invite confirms a published session.
 - **NOT-5** Ticket holders get event-level emails that admins schedule, such as the opening reminder. They do not get a reminder for every session.
 - **NOT-6** Members control marketing email preferences. Transactional email always sends.
 

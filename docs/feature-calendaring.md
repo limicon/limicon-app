@@ -79,7 +79,7 @@ The app offers four, and members pick what suits them.
 | **Invites on RSVP** | Each session they RSVP to, as an invitation | Yes, through update emails | Within a minute or two | Turns invites on once |
 | **Add to calendar** | One session, as a one-off copy | No | Never | Clicks on each session |
 
-The NOT-1 change email reaches everyone who RSVPed, whichever way they use. It covers the hours a feed can take to refresh.
+The app sends no change email of its own (NOT-1): Google's invite updates already tell members, and the team chose not to repeat them.
 
 **Overlaps.** A session can reach one calendar twice: from the My Schedule feed and an invite, or from the everything feed and either of the others. Members choose one delivery for the sessions they join, in a profile setting: invites, the My Schedule feed, or neither. The page that shows feed links warns about duplicates when invites are on. The everything feed is for browsing, and members who use it alone RSVP in the app.
 

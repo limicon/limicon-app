@@ -8,7 +8,7 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ## 2026-12-17 | Lauren (with Opus 5.5) | Automated emails start sending
 
-Ticket confirmations, comp tickets, notification emails, emailed Updates posts and the host support alert now send. Events queue rows in `email_outbox` (triggers on `tickets` and `notifications`, calls elsewhere) and the every-minute cron sends what's due, filling in fields at send time.
+Ticket, notification, Updates post, host reminder and thank-you, support alert and incident report emails send; the team's carry the form attached. Events queue `email_outbox` rows the every-minute cron sends. No session change emails: Google's invites already tell people. Users flags stopped addresses for resubscribing.
 
 ## 2026-12-17 | Lauren (with Opus 5.5) | An AI integration slider replaces the AI on/off
 

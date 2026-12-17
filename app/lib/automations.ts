@@ -7,7 +7,7 @@
 import { plainToRichText, type RichDoc } from "./rich-text";
 import type { PostmarkStream } from "./postmark.server";
 
-export const AUTOMATION_CATEGORIES = ["Tickets", "Sessions", "Hosts", "Notifications", "Organizing Team"] as const;
+export const AUTOMATION_CATEGORIES = ["Tickets", "Hosts", "Notifications", "Organizing Team"] as const;
 export type AutomationCategory = (typeof AUTOMATION_CATEGORIES)[number];
 
 export type AutomationField = { name: string; help: string; sample: string };
@@ -31,10 +31,11 @@ const YEAR: AutomationField = { name: "year", help: "This Limicon's year", sampl
 const MEMBERS_LINK: AutomationField = { name: "members link", help: "The Members area's address", sample: "https://limicon.org/members" };
 const SESSION_TITLE: AutomationField = { name: "session title", help: "The session's title", sample: "Listening Circle" };
 const SESSION_TIME: AutomationField = { name: "session time", help: "When the session is, in their time zone", sample: "Friday, March 5, 10:00–11:30 AM CST" };
-const SESSION_LINK: AutomationField = { name: "session link", help: "The session's page", sample: "https://limicon.org/members/schedule/…" };
+const SESSION_LINK: AutomationField = { name: "session link", help: "Where hosts edit the session", sample: "https://limicon.org/members/host/…" };
 const PERSON: AutomationField = { name: "person", help: "Who did it", sample: "Grace Hopper" };
 const WHERE: AutomationField = { name: "where", help: "The post it's on: Community or Updates", sample: "Community" };
 const EXCERPT: AutomationField = { name: "excerpt", help: "The start of what they wrote", sample: "Loved this session, thank you…" };
+const GUIDELINES_LINK: AutomationField = { name: "guidelines link", help: "The host guidelines", sample: "https://limicon.org/members/host/guidelines" };
 const LINK: AutomationField = { name: "link", help: "Where to read it", sample: "https://limicon.org/members/community" };
 
 /** Wording a paragraph per line. Paragraphs already have space between them, so blank lines are dropped. */
@@ -77,73 +78,22 @@ export const AUTOMATIONS: Automation[] = [
     ]),
   },
   {
-    key: "session_changed",
-    category: "Sessions",
-    name: "Session time changed",
-    when: "To everyone who RSVPed, when a session's date or time changes.",
-    stream: "account-and-sessions",
-    sending: false,
-    fields: [FIRST_NAME, SESSION_TITLE, SESSION_TIME, SESSION_LINK],
-    subject: "New time: {session title}",
-    body: text([
-      "Hi {first name},",
-      "",
-      "{session title}, which you RSVPed to, has a new time: {session time}.",
-      "",
-      "See the session: {session link}",
-      "",
-      "The Limicon Organizing Team",
-    ]),
-  },
-  {
-    key: "session_cancelled",
-    category: "Sessions",
-    name: "Session cancelled",
-    when: "To everyone who RSVPed, when a session is taken off the calendar.",
-    stream: "account-and-sessions",
-    sending: false,
-    fields: [FIRST_NAME, SESSION_TITLE, SESSION_TIME],
-    subject: "Cancelled: {session title}",
-    body: text([
-      "Hi {first name},",
-      "",
-      "{session title}, on {session time}, has been cancelled. We're sorry to miss it with you.",
-      "",
-      "The Limicon Organizing Team",
-    ]),
-  },
-  {
-    key: "host_published",
-    category: "Hosts",
-    name: "Session published",
-    when: "To the host, when their session goes on the calendar.",
-    stream: "account-and-sessions",
-    sending: false,
-    fields: [FIRST_NAME, SESSION_TITLE, SESSION_TIME, SESSION_LINK],
-    subject: "Your session is on the calendar: {session title}",
-    body: text([
-      "Hi {first name},",
-      "",
-      "{session title} is on the Limicon calendar for {session time}. Thank you for hosting!",
-      "",
-      "See it, or make changes: {session link}",
-      "",
-      "The Limicon Organizing Team",
-    ]),
-  },
-  {
     key: "host_reminder",
     category: "Hosts",
     name: "Hosting reminder",
-    when: "To the host, the day before each session they host.",
+    when: "To each host and co-host, a day before each Limicon session they host.",
     stream: "account-and-sessions",
-    sending: false,
-    fields: [FIRST_NAME, SESSION_TITLE, SESSION_TIME, SESSION_LINK],
-    subject: "Tomorrow: {session title}",
+    sending: true,
+    fields: [FIRST_NAME, SESSION_TITLE, SESSION_TIME, SESSION_LINK, GUIDELINES_LINK],
+    subject: "Thank you for hosting {session title}",
     body: text([
       "Hi {first name},",
       "",
-      "A reminder that you're hosting {session title} on {session time}. If it doesn't have a meeting link yet, please add one: {session link}",
+      "Thank you for co-creating Limicon and hosting a session! {session title} is on {session time}.",
+      "",
+      "Before then, please take a moment to review the host guidelines: {guidelines link}",
+      "",
+      "If your session doesn't have a meeting link yet, please add one: {session link}",
       "",
       "The Limicon Organizing Team",
     ]),
@@ -152,15 +102,15 @@ export const AUTOMATIONS: Automation[] = [
     key: "host_follow_up",
     category: "Hosts",
     name: "After your session",
-    when: "To the host, after each session they host.",
+    when: "To each host and co-host, after each Limicon session they host, unless they've already sent its Session Host Feedback or the form is hidden.",
     stream: "account-and-sessions",
-    sending: false,
-    fields: [FIRST_NAME, SESSION_TITLE, SESSION_LINK],
+    sending: true,
+    fields: [FIRST_NAME, SESSION_TITLE, { name: "form link", help: "Their Session Host Feedback form for this session", sample: "https://limicon.org/members/feedback/host/…" }],
     subject: "Thank you for hosting {session title}",
     body: text([
       "Hi {first name},",
       "",
-      "Thank you for hosting {session title}. When you have a moment, please share your recording or files and tell us how it went, from the session's page: {session link}",
+      "Thank you again for co-creating Limicon and hosting {session title}. We'd love to hear how it went. Please fill in your Session Host Feedback: {form link}",
       "",
       "The Limicon Organizing Team",
     ]),
@@ -213,12 +163,26 @@ export const AUTOMATIONS: Automation[] = [
     key: "tension_alert",
     category: "Organizing Team",
     name: "Host asks for support",
-    when: "To team@limicon.org, when a host's feedback reports tensions or asks for support.",
+    when: "To team@limicon.org, when a host's feedback reports tensions or asks for support. Their answers are below the wording and attached as a file.",
     stream: "account-and-sessions",
     sending: true,
-    fields: [{ name: "host", help: "The host's name", sample: "Ada Lovelace" }, SESSION_TITLE, { name: "form link", help: "The feedback in the console", sample: "https://limicon.org/admin/forms/submissions" }],
+    fields: [{ name: "host", help: "The host's name", sample: "Ada Lovelace" }, SESSION_TITLE, { name: "form link", help: "The feedback in the console", sample: "https://limicon.org/admin/forms/submissions/host" }],
     subject: "A host asked for support: {session title}",
-    body: text(["{host} reported tensions or asked for support after hosting {session title}.", "", "Read their feedback: {form link}"]),
+    body: text(["{host} reported tensions or asked for support after hosting {session title}. Their Session Host Feedback is below, and attached.", "", "Read it in the console: {form link}"]),
+  },
+  {
+    key: "incident_report",
+    category: "Organizing Team",
+    name: "Incident report filed",
+    when: "To team@limicon.org, when a member sends an incident report. Its answers are below the wording and attached as a file, unless the report is hidden from some admins: then the email only says one was filed.",
+    stream: "account-and-sessions",
+    sending: true,
+    fields: [
+      { name: "reporter", help: "Who sent it, or “A member” when it's hidden from some admins", sample: "Grace Hopper" },
+      { name: "report link", help: "Incident reports in the console", sample: "https://limicon.org/admin/incidents" },
+    ],
+    subject: "New incident report",
+    body: text(["{reporter} sent an incident report.", "", "Read it and mark it addressed in the console: {report link}"]),
   },
 ];
 

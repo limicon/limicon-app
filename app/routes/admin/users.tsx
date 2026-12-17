@@ -1,7 +1,8 @@
-import { data, Form, Link, redirect, useSearchParams } from "react-router";
+import { data, Form, Link, redirect, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { DownloadPanel, SortHeading } from "~/components/download-panel";
+import { EmailStoppedFlag } from "~/components/email-stopped-flag";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
 import { formatDollars } from "~/lib/admin-forms";
@@ -26,6 +27,11 @@ import type { Route } from "./+types/users";
 /** Admins, and roles that see orders and money (app/lib/admin-roles.ts). Only admins change roles. */
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin", "orders")];
 
+/** Resubscribing from a red flag reloads the list when its pop-up closes, not while it's open. */
+export function shouldRevalidate({ formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return formAction === "/admin/users/resubscribe" ? false : defaultShouldRevalidate;
+}
+
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Users · Admin · Limicon" }];
 }
@@ -41,6 +47,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     filters,
     roles: roles.map(({ key, name }) => ({ key, name })),
     isAdmin: privileges.has("admin"),
+    canResubscribe: privileges.has("admin") || privileges.has("email"),
     viewerId: services.viewer!.userId,
     done: query.get("done"),
   };
@@ -93,7 +100,7 @@ const statusLook: Record<TicketStatus, { label: string; className: string }> = {
  * sortable, and downloadable with a checkbox per column. It covers ticket holders and orders too.
  */
 export default function AdminUsers({ loaderData, actionData }: Route.ComponentProps) {
-  const { users, total, filters, year, roles, isAdmin, viewerId, done, tiers, summary } = loaderData;
+  const { users, total, filters, year, roles, isAdmin, canResubscribe, viewerId, done, tiers, summary } = loaderData;
   const roleFilters = [...ROLE_FILTERS, ...roles.map((r) => ({ value: `r:${r.key}`, label: `Role: ${r.name}` }))];
   const [params] = useSearchParams();
   const pages = Math.max(1, Math.ceil(total / USERS_PER_PAGE));
@@ -181,6 +188,7 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                 {heading("price", "Price")}
                 {heading("ordered", "Order date")}
                 <th scope="col" className="px-3 py-2 font-semibold">Roles</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Emails</th>
                 {heading("newest", "Joined")}
                 {heading("signin", "Last sign-in")}
               </tr>
@@ -227,6 +235,13 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                       <RoleBadges current={user.permissions} roles={roles} />
                     )}
                     {user.hostedSessions > 0 && <span className="mt-1 block"><Badge tone="gray">Host ({user.hostedSessions})</Badge></span>}
+                  </td>
+                  <td className="px-3 py-2">
+                    {user.email && user.emailStopped.length > 0 ? (
+                      <EmailStoppedFlag email={user.email} person={user.name ?? user.email} stopped={user.emailStopped} canChange={canResubscribe} />
+                    ) : (
+                      <span className="opacity-60">—</span>
+                    )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">{formatWhen(user.joinedAt)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{user.lastSignInAt ? formatWhen(user.lastSignInAt) : "—"}</td>

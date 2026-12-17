@@ -47,7 +47,8 @@ const recordName = (profile: string, user: string) =>
 
 /**
  * Records a member's report with their name and email, and notifies every other admin. The
- * notification holds none of the report's answers. Returns the report's id.
+ * notification holds none of the report's answers. Queues the email to team@limicon.org
+ * (app/lib/email-outbox.server.ts). Returns the report's id.
  */
 export async function submitIncident(sql: Db, reporterId: string, v: IncidentAnswers): Promise<string> {
   return sql.begin(async (tx) => {
@@ -80,6 +81,9 @@ export async function submitIncident(sql: Db, reporterId: string, v: IncidentAns
       where p.id <> ${reporterId} and p.deactivated_at is null and ${tx.unsafe(holdsAdminRole("p"))}
         and not (p.id = any(${v.hiddenFrom}::uuid[]))
     `;
+    await tx`
+      insert into public.email_outbox (automation, incident_id, dedupe) values ('incident_report', ${report.id}, 'incident:' || ${report.id})
+    `;
     return report.id;
   }) as Promise<string>;
 }
@@ -96,26 +100,40 @@ export type Incident = IncidentAnswers & {
   howAddressed: string | null;
 };
 
+/** The columns of an Incident. */
+const incidentColumns = (sql: Db) => sql`
+  id, reporter_id as "reporterId", reporter_name as "reporterName", reporter_email as "reporterEmail",
+  contact_by as "contactBy", phone,
+  to_char(occurred_on, 'YYYY-MM-DD') as "occurredOn", to_char(occurred_time, 'HH24:MI') as "occurredTime",
+  occurred_zone as "occurredZone", place, place_other as "placeOther", place_details as "placeDetails",
+  types, types_other as "typesOther", affected, affected_roles as "affectedRoles",
+  affected_names as "affectedNames", others_roles as "othersRoles", others_names as "othersNames",
+  witnesses, description, lead_up as "leadUp", asked_to_stop as "askedToStop",
+  action_taken as "actionTaken", evidence, resolution_attempted as "resolutionAttempted", resolved,
+  preferences, comments, added_answers as added, created_at as "createdAt", addressed_at as "addressedAt",
+  addressed_by_name as "addressedByName", how_addressed as "howAddressed",
+  affected_mentions as "affectedMentions", others_mentions as "othersMentions",
+  witness_mentions as "witnessMentions", private, hidden_from::text[] as "hiddenFrom"
+`;
+
 /** Every incident report `viewer` may read, newest first. */
 export async function listIncidents(sql: Db, viewer: string): Promise<Incident[]> {
   const rows = await sql<Incident[]>`
-    select id, reporter_id as "reporterId", reporter_name as "reporterName", reporter_email as "reporterEmail",
-           contact_by as "contactBy", phone,
-           to_char(occurred_on, 'YYYY-MM-DD') as "occurredOn", to_char(occurred_time, 'HH24:MI') as "occurredTime",
-           occurred_zone as "occurredZone", place, place_other as "placeOther", place_details as "placeDetails",
-           types, types_other as "typesOther", affected, affected_roles as "affectedRoles",
-           affected_names as "affectedNames", others_roles as "othersRoles", others_names as "othersNames",
-           witnesses, description, lead_up as "leadUp", asked_to_stop as "askedToStop",
-           action_taken as "actionTaken", evidence, resolution_attempted as "resolutionAttempted", resolved,
-           preferences, comments, added_answers as added, created_at as "createdAt", addressed_at as "addressedAt",
-           addressed_by_name as "addressedByName", how_addressed as "howAddressed",
-           affected_mentions as "affectedMentions", others_mentions as "othersMentions",
-           witness_mentions as "witnessMentions", private, hidden_from::text[] as "hiddenFrom"
+    select ${incidentColumns(sql)}
     from public.incident_reports i
     where not (${viewer}::uuid = any(i.hidden_from))
     order by created_at desc, id
   `;
   return rows.map((row) => ({ ...row, added: storedAnswers(row.added) }));
+}
+
+/**
+ * One report, for the email that tells team@limicon.org about it. Its sender checks `hiddenFrom`
+ * before putting any of it in the email, since admins it's hidden from may read team@.
+ */
+export async function getIncident(sql: Db, id: string): Promise<Incident | null> {
+  const [row] = await sql<Incident[]>`select ${incidentColumns(sql)} from public.incident_reports where id = ${id}`;
+  return row ? { ...row, added: storedAnswers(row.added) } : null;
 }
 
 /** How many incident reports `viewer` may read that nobody has addressed yet. */

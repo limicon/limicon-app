@@ -21,12 +21,12 @@ export async function recordTracking(db: Db, update: TrackingUpdate): Promise<vo
   }
   if (update.list?.action === "remove") {
     await db`
-      insert into public.email_unsubscribes (email, reason, campaign_id)
-      values (${update.list.email}, ${update.list.reason}, ${send?.campaignId ?? null})
-      on conflict (email) do update set reason = excluded.reason, campaign_id = coalesce(excluded.campaign_id, public.email_unsubscribes.campaign_id), at = now()
+      insert into public.email_unsubscribes (email, stream, reason, campaign_id)
+      values (${update.list.email}, ${update.list.stream}, ${update.list.reason}, ${send?.campaignId ?? null})
+      on conflict (email, stream) do update set reason = excluded.reason, campaign_id = coalesce(excluded.campaign_id, public.email_unsubscribes.campaign_id), at = now()
     `;
   } else if (update.list?.action === "restore") {
-    await db`delete from public.email_unsubscribes where email = ${update.list.email}`;
+    await db`delete from public.email_unsubscribes where email = ${update.list.email} and stream = ${update.list.stream}`;
   }
   if (update.turnOff) {
     await db`

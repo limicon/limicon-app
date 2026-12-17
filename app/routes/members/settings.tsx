@@ -8,6 +8,8 @@ import { servicesContext } from "~/context";
 import { DEFAULT_AI_LEVEL, isAiLevel, type AiLevel } from "~/lib/ai-integration";
 import { deactivateAccount, isOnlyAdmin } from "~/lib/deactivation.server";
 import { EMAIL_CHOICES, readEmailChoices } from "~/lib/email-choices";
+import { canResubscribe, describeStopped } from "~/lib/email-suppressions";
+import { resubscribe, stoppedEmails } from "~/lib/email-suppressions.server";
 import { zoneName } from "~/lib/format-time";
 import { getOwnSettings, saveOwnSettings } from "~/lib/profiles.server";
 import { getOwnTimeZone, setOwnTimeZone } from "~/lib/viewer-zone.server";
@@ -22,16 +24,18 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const userId = services.viewer!.userId;
-  const [settings, timeZone, onlyAdmin] = await Promise.all([
+  const email = services.viewer!.email;
+  const [settings, timeZone, onlyAdmin, stopped] = await Promise.all([
     getOwnSettings(db, userId),
     getOwnTimeZone(db, userId),
     isOnlyAdmin(db, userId),
+    email ? stoppedEmails(db, email) : [],
   ]);
   if (!settings) throw data("Profile not found", { status: 404 });
   // A saved zone the list leaves out, such as an older name, stays a choice, so saving keeps it.
   const timeZones = timeZoneNames();
   if (timeZone && !timeZones.includes(timeZone)) timeZones.unshift(timeZone);
-  return { settings, email: services.viewer!.email, timeZone, timeZones, onlyAdmin };
+  return { settings, email, timeZone, timeZones, onlyAdmin, stopped };
 }
 
 /** Saves the signed-in member's own settings, or deactivates their account, and only theirs. */
@@ -47,6 +51,17 @@ export async function action({ request, context }: Route.ActionArgs) {
     const { error } = await services.supabase.auth.signOut({ scope: "global" });
     if (error) console.error("Signing out a deactivated account failed", error);
     throw redirect("/sign-in?deactivated");
+  }
+  if (form.get("intent") === "resubscribe") {
+    const token = services.settings.postmarkServerToken;
+    const email = services.viewer!.email;
+    if (!token || !email) return data({ saved: false, problem: undefined, resubscribeProblem: "Resubscribing isn't working right now. Please email team@limicon.org." }, { status: 503 });
+    try {
+      const { left } = await resubscribe(db, token, email);
+      return { saved: false, problem: undefined, resubscribed: true, left: left.length };
+    } catch {
+      return data({ saved: false, problem: undefined, resubscribeProblem: "Resubscribing didn't work. Please try again in a minute." }, { status: 502 });
+    }
   }
   const emailNotifications = form.get("emailNotifications") === "on";
   // With email turned off the choices are greyed out and don't post, so keep the ones saved before.
@@ -72,7 +87,8 @@ const label = "font-medium";
 const help = "block text-sm opacity-80";
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { settings, email, timeZone, timeZones, onlyAdmin } = loaderData;
+  const { settings, email, timeZone, timeZones, onlyAdmin, stopped } = loaderData;
+  const resubscribed = actionData && "resubscribed" in actionData;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const [wantsEmail, setWantsEmail] = useState(settings.emailNotifications);
@@ -88,6 +104,32 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           Your name, picture and the rest of your profile are on <Link to="/members/profile" className="underline">Edit profile</Link>.
         </p>
       </section>
+
+      {(stopped.length > 0 || resubscribed || (actionData && "resubscribeProblem" in actionData)) && (
+        <section aria-labelledby="stopped-heading" className={`${card} mt-6`}>
+          <h2 id="stopped-heading" className="text-xl font-semibold">You aren't getting some of our emails</h2>
+          {stopped.length > 0 && (
+            <>
+              <p className="mt-2">Our email service stopped sending to {email}:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {describeStopped(stopped).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </>
+          )}
+          {resubscribed ? (
+            <p role="status" className="mt-3 font-medium">
+              {actionData.left === 0 ? "✓ You're resubscribed." : "✓ Done where we could. An address that marked one of our emails as spam can't get them again; email team@limicon.org to use another address."}
+            </p>
+          ) : stopped.some(canResubscribe) ? (
+            <Form method="post" className="mt-4">
+              <button type="submit" name="intent" value="resubscribe" disabled={busy} className={primaryButton}>Resubscribe me</button>
+            </Form>
+          ) : (
+            <p className="mt-3 text-sm">You marked one of our emails as spam, so we can't send to this address again. Email team@limicon.org to use another address.</p>
+          )}
+          {actionData && "resubscribeProblem" in actionData && <p role="alert" className="mt-3 text-sm font-medium">{actionData.resubscribeProblem}</p>}
+        </section>
+      )}
 
       <Form method="post" className="mt-6 grid gap-6">
       <section className={card} aria-labelledby="time-zone-heading">

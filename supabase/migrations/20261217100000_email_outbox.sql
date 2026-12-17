@@ -13,6 +13,7 @@ create table public.email_outbox (
   notification_id bigint references public.notifications (id) on delete cascade,
   update_post_id uuid references public.update_posts (id) on delete cascade,
   session_id uuid references public.sessions (id) on delete cascade,
+  incident_id uuid references public.incident_reports (id) on delete cascade,
   -- Who it is about, for an email to the team, such as the host asking for support.
   about_profile_id uuid references public.profiles (id) on delete cascade,
   -- An Updates post sent to every member regardless of their Settings, through the Account and
@@ -70,3 +71,12 @@ $$;
 create trigger notifications_queue_email
   after insert on public.notifications
   for each row execute function public.queue_notification_email();
+
+-- Addresses Postmark stopped sending to, per stream, not only campaigns': the Users page flags them
+-- and admins resubscribe them from there with their permission, or members from Settings.
+-- Campaigns leave out only addresses stopped on Newsletters.
+alter table public.email_unsubscribes
+  add column stream text not null default 'newsletters'
+    check (stream in ('newsletters', 'updates', 'notifications', 'account-and-sessions')),
+  drop constraint email_unsubscribes_pkey,
+  add primary key (email, stream);

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton } from "~/components/admin-ui";
@@ -6,21 +5,7 @@ import { MentionPieces } from "~/components/mention-text";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
 import { checkAddressed, HOW_ADDRESSED_MAX } from "~/lib/community";
-import { zoneName } from "~/lib/format-time";
-import {
-  AFFECTED_OPTIONS,
-  CONTACT_OPTIONS,
-  INCIDENT_QUESTIONS as Q,
-  optionLabel,
-  OTHERS_ROLE_OPTIONS,
-  PLACE_OPTIONS,
-  PREFERENCE_OPTIONS,
-  ROLE_OPTIONS,
-  STOP_OPTIONS,
-  TYPE_OPTIONS,
-  YES_NO_OPTIONS,
-  type Option,
-} from "~/lib/incidents";
+import { incidentRows } from "~/lib/incident-answers";
 import { addressIncident, listIncidents, type Incident } from "~/lib/incidents.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/incidents";
@@ -53,20 +38,6 @@ export async function action({ request, context }: Route.ActionArgs) {
 /** Date and time in Toronto, where Limicon is run, with the zone shown. */
 const stamp = (at: Date | string) =>
   formatWhen(at, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto", timeZoneName: "short" });
-
-/**
- * When it happened, as the reporter gave it: a day, and perhaps a time in their own zone. Null
- * when the form asked for neither.
- */
-function occurred(incident: Incident) {
-  if (!incident.occurredOn && !incident.occurredTime) return null;
-  // Read and shown as UTC, so the day and time stay exactly as they were entered.
-  const at = new Date(`${incident.occurredOn ?? "2000-01-01"}T${incident.occurredTime ?? "00:00"}:00Z`);
-  const time = incident.occurredTime && `${formatWhen(at, { timeStyle: "short", timeZone: "UTC" })} (${zoneName(incident.occurredZone)})`;
-  if (!incident.occurredOn) return time;
-  const day = formatWhen(at, { dateStyle: "medium", timeZone: "UTC" });
-  return time ? `${day}, ${time}` : day;
-}
 
 /** Incident reports: the ones to address, then the lasting record of them all. */
 export default function AdminIncidents({ loaderData, actionData }: Route.ComponentProps) {
@@ -189,53 +160,20 @@ function Hidden({ incident: i }: { incident: Incident }) {
   );
 }
 
-/**
- * Every question with its answer, what the reporter wants first. Unanswered ones are left out, as
- * are questions the form didn't ask because admins deleted them; answers sent before stay.
- */
-function Answers({ incident: i }: { incident: Incident }) {
-  const list = (options: readonly Option[], keys: string[], other: string | null = null) =>
-    [...keys.map((key) => optionLabel(options, key)), ...(other ? [`Other: ${other}`] : [])];
-  const one = (options: readonly Option[], key: string | null) => key && optionLabel(options, key);
-  const contact =
-    i.contactBy === "phone" ? `Phone: ${i.phone}` : i.contactBy === "email" && i.reporterEmail ? `Email: ${i.reporterEmail}` : one(CONTACT_OPTIONS, i.contactBy);
-  const tagged = (body: string | null, mentions: Incident["affectedMentions"]) => body && <MentionPieces body={body} mentions={mentions} />;
-  const rows: [string, ReactNode | string[]][] = [
-    [Q.preferences, list(PREFERENCE_OPTIONS, i.preferences)],
-    [Q.contactBy, contact && i.contactBy !== "email" && i.reporterEmail ? [contact, `Account email: ${i.reporterEmail}`] : contact],
-    [Q.types, list(TYPE_OPTIONS, i.types, i.typesOther)],
-    ["When did it happen?", occurred(i)],
-    [Q.place, i.place === "other" ? `Other: ${i.placeOther}` : one(PLACE_OPTIONS, i.place)],
-    [Q.placeDetails, i.placeDetails],
-    [Q.affected, one(AFFECTED_OPTIONS, i.affected)],
-    [Q.affectedNames, tagged(i.affectedNames, i.affectedMentions)],
-    [Q.affectedRoles, list(ROLE_OPTIONS, i.affectedRoles)],
-    [Q.othersNames, tagged(i.othersNames, i.othersMentions)],
-    [Q.othersRoles, list(OTHERS_ROLE_OPTIONS, i.othersRoles)],
-    [Q.witnesses, tagged(i.witnesses, i.witnessMentions)],
-    [Q.description, i.description],
-    [Q.leadUp, i.leadUp],
-    [Q.askedToStop, one(STOP_OPTIONS, i.askedToStop)],
-    [Q.actionTaken, i.actionTaken],
-    [Q.evidence, i.evidence],
-    [Q.resolutionAttempted, one(YES_NO_OPTIONS, i.resolutionAttempted)],
-    [Q.resolved, one(YES_NO_OPTIONS, i.resolved)],
-    [Q.comments, i.comments],
-    // Questions admins added to the form, as they were asked.
-    ...(i.added ?? []).map(({ question, answer }): [string, string | string[]] => [question, answer]),
-  ];
+/** Every answered question, what the reporter wants first (`incidentRows`), with tags linked. */
+function Answers({ incident }: { incident: Incident }) {
   return (
     <dl className="mt-4 grid gap-3">
-      {rows.map(([label, answer], index) =>
-        answer && (!Array.isArray(answer) || answer.length > 0) ? (
-          <div key={`${index}-${label}`}>
-            <dt className="text-sm font-semibold">{label}</dt>
-            {(Array.isArray(answer) ? answer : [answer]).map((line, n) => (
-              <dd key={n} className="mt-0.5 max-w-[75ch] break-words whitespace-pre-line">{line}</dd>
-            ))}
-          </div>
-        ) : null,
-      )}
+      {incidentRows(incident).map(({ question, answer, mentions }, index) => (
+        <div key={`${index}-${question}`}>
+          <dt className="text-sm font-semibold">{question}</dt>
+          {(Array.isArray(answer) ? answer : [answer]).map((line, n) => (
+            <dd key={n} className="mt-0.5 max-w-[75ch] break-words whitespace-pre-line">
+              {mentions ? <MentionPieces body={line} mentions={mentions} /> : line}
+            </dd>
+          ))}
+        </div>
+      ))}
     </dl>
   );
 }

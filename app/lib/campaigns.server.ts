@@ -21,7 +21,7 @@ export async function audienceRecipients(db: Db, audience: Audience, editionId: 
     select distinct on (lower(u.email)) lower(u.email) as email, p.id as "profileId", nullif(trim(p.first_name), '') as "firstName"
     from public.profiles p join auth.users u on u.id = p.id
     where p.deactivated_at is null and u.email is not null and u.email <> ''
-      and not exists (select 1 from public.email_unsubscribes x where x.email = lower(u.email))
+      and not exists (select 1 from public.email_unsubscribes x where x.email = lower(u.email) and x.stream = ${CAMPAIGN_STREAM})
       and ${where}
     order by lower(u.email), p.created_at
   `;
@@ -46,7 +46,7 @@ export async function audienceRecipients(db: Db, audience: Audience, editionId: 
         from public.contacts c
         left join auth.users u on lower(u.email) = c.email
         left join public.profiles p on p.id = u.id
-        where not exists (select 1 from public.email_unsubscribes x where x.email = c.email)
+        where not exists (select 1 from public.email_unsubscribes x where x.email = c.email and x.stream = ${CAMPAIGN_STREAM})
           and (p.id is null or p.deactivated_at is null)
         order by c.email
       `;
@@ -255,6 +255,7 @@ export async function unsubscribeCounts(db: Db): Promise<{ unsubscribe: number; 
            count(*) filter (where reason = 'spam')::int as spam,
            count(*) filter (where reason = 'bounce')::int as bounce
     from public.email_unsubscribes
+    where stream = ${CAMPAIGN_STREAM}
   `;
   return row!;
 }

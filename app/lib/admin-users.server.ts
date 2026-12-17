@@ -6,6 +6,7 @@
  */
 import { USERS_PER_PAGE, type UserFilters } from "~/lib/admin-users";
 import type { Db } from "~/lib/db.server";
+import type { StoppedEmail } from "~/lib/email-suppressions";
 
 export type TicketStatus = "paid" | "comp" | "pending" | "refunded";
 
@@ -28,6 +29,8 @@ export type UserRow = {
   alumni: boolean;
   permissions: string[];
   hostedSessions: number;
+  /** Streams Postmark stopped sending to their address: unsubscribed, bounced or marked as spam. */
+  emailStopped: StoppedEmail[];
 };
 
 /**
@@ -68,6 +71,8 @@ export async function listUsers(
              coalesce(array(select a.permission from public.admin_permissions a where a.profile_id = p.id order by a.permission), '{}') as permissions,
              (select count(*) from public.session_hosts h join public.sessions s on s.id = h.session_id
                where h.profile_id = p.id and s.edition_id = ${editionId})::int as "hostedSessions",
+             coalesce((select json_agg(json_build_object('stream', x.stream, 'reason', x.reason) order by x.stream)
+               from public.email_unsubscribes x where x.email = lower(u.email)), '[]') as "emailStopped",
              exists (
                select 1 from public.tickets pt
                where pt.profile_id = p.id and pt.edition_id <> ${editionId} and pt.status in ('paid', 'comp')
@@ -97,7 +102,7 @@ export async function listUsers(
     )
     select p.id, p.name, p."firstName", p."lastName", p.email, p."joinedAt", p."lastSignInAt", p."deactivatedAt",
            p."ticketStatus", p.tier, p."amountCents", p."orderedAt", p.address, p.alumni,
-           p.permissions, p."hostedSessions", count(*) over ()::int as total
+           p.permissions, p."hostedSessions", p."emailStopped", count(*) over ()::int as total
     from rows p
     where case ${f.ticket}::text
             when 'holder' then p."ticketStatus" in ('paid', 'comp')

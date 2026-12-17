@@ -19,7 +19,7 @@ Members tell the Organizing Team when someone was hurt or felt unsafe, property 
 
 ## Addressing reports
 
-Every other active admin gets a notification on the bell. It names the reporter, holds none of the answers, and says whether the report has been addressed, and by whom. People who stop being admins stop seeing it. No email is sent.
+Every other active admin gets a notification on the bell. It names the reporter, holds none of the answers, and says whether the report has been addressed, and by whom. People who stop being admins stop seeing it. team@limicon.org also gets an email with the report's answers, in the body and attached as a file, so the team can read it outside the console. A report hidden from some admins emails only that a report came in, with no name or answers, since they may read team@ ([`feature-admin-console.md`](feature-admin-console.md#emails-campaigns-and-automations)). The form's "who can read the report" text should say that the team's inbox gets it.
 
 Admins read reports at `/admin/incidents` (**Incident reports**), whose menu item says how many are left to address. What the reporter wants comes first. An admin writes how it was addressed, ticks "This has been addressed" and saves. The first to do so is recorded, and nobody can change it in the app.
 

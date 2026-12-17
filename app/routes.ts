@@ -142,6 +142,7 @@ export default [
       ]),
     ]),
     route("users.csv", "routes/admin/users-csv.ts"),
+    route("users/resubscribe", "routes/admin/users-resubscribe.ts"),
     route("mailing-list.csv", "routes/admin/mailing-list-csv.ts"),
     route("upload", "routes/admin/upload.ts"),
   ]),

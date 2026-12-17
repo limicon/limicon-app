@@ -1,7 +1,8 @@
 /**
  * Queues automated emails and sends the ones due, from the every-minute cron (workers/app.ts).
- * Tickets and notifications queue themselves through database triggers; the rest are queued here
- * by the code where they happen. Each email's fields are filled in when it's sent, from the
+ * Tickets and notifications queue themselves through database triggers, incident reports where
+ * they're saved, hosts' reminders and thank-yous from the cron by the clock, and the rest here by
+ * the code where they happen. Each email's fields are filled in when it's sent, from the
  * database as it is then, so a member who changed their Settings or read the notification in the
  * meantime isn't emailed.
  */
@@ -9,6 +10,14 @@ import { sendAutomation } from "./automations.server";
 import { notificationPath } from "./community";
 import { TEAM_EMAIL } from "./contact";
 import type { Db } from "./db.server";
+import type { EmailAnswers } from "./email-answers";
+import { FEEDBACK_FORM_IDS } from "./feedback";
+import { formAnswers } from "./feedback-answers";
+import { getHostFeedback } from "./feedback.server";
+import { fullTimeRange } from "./format-time";
+import { getMemberForm } from "./form-wording.server";
+import { incidentRows } from "./incident-answers";
+import { getIncident } from "./incidents.server";
 import { PostmarkError, type PostmarkStream } from "./postmark.server";
 import { choiceForNotification, firstNameOrThere, MAX_ATTEMPTS, retryDelayMinutes, wantsEmail } from "./email-outbox";
 
@@ -45,6 +54,30 @@ export async function queueTensionAlert(db: Db, args: { sessionId: string; hostI
   `;
 }
 
+/**
+ * Queues each host's and co-host's emails that are due by the clock, for Limicon sessions only
+ * (Liminal Calendar's own events have no edition): the reminder a day before a session, for one
+ * starting in two to 24 hours, and the thank-you once it has ended, within a day.
+ */
+export async function queueHostEmails(db: Db): Promise<void> {
+  await db`
+    insert into public.email_outbox (automation, profile_id, session_id, dedupe)
+    select 'host_reminder', h.profile_id, s.id, 'host_reminder:' || s.id || ':' || h.profile_id
+    from public.sessions s join public.session_hosts h on h.session_id = s.id
+    where s.published and s.edition_id is not null
+      and s.starts_at > now() + interval '2 hours' and s.starts_at <= now() + interval '24 hours'
+    on conflict (dedupe) do nothing
+  `;
+  await db`
+    insert into public.email_outbox (automation, profile_id, session_id, dedupe)
+    select 'host_follow_up', h.profile_id, s.id, 'host_follow_up:' || s.id || ':' || h.profile_id
+    from public.sessions s join public.session_hosts h on h.session_id = s.id
+    where s.published and s.edition_id is not null
+      and s.ends_at <= now() and s.ends_at > now() - interval '1 day'
+    on conflict (dedupe) do nothing
+  `;
+}
+
 type OutboxRow = {
   id: number;
   automation: string;
@@ -53,12 +86,27 @@ type OutboxRow = {
   notificationId: number | null;
   updatePostId: string | null;
   sessionId: string | null;
+  incidentId: string | null;
   aboutProfileId: string | null;
   toEveryone: boolean;
   attempts: number;
 };
 
-type Prepared = { to: string; profileId: string | null; values: Record<string, string>; stream?: PostmarkStream };
+type Prepared = {
+  to: string;
+  profileId: string | null;
+  values: Record<string, string>;
+  stream?: PostmarkStream;
+  answers?: { form: EmailAnswers; intro: string };
+};
+
+/** A host's Session Host Feedback as admins read it, worded as the form is now. */
+async function hostFeedbackAnswers(db: Db, hostId: string, sessionId: string, title: string): Promise<EmailAnswers | null> {
+  const [sent, { wording, additions }] = await Promise.all([getHostFeedback(db, hostId, sessionId), getMemberForm(db, FEEDBACK_FORM_IDS.host)]);
+  if (!sent) return null;
+  const hidden = additions.hidden.map((key) => wording[key]!);
+  return { title: `Session Host Feedback: ${title}`, rows: formAnswers({ host: sent, added: sent.added }, wording, hidden) };
+}
 
 type Recipient = { email: string | null; firstName: string | null; deactivated: boolean; emailNotifications: boolean; emailNotify: string[] };
 
@@ -81,10 +129,28 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
       where s.id = ${row.sessionId} and p.id = ${row.aboutProfileId}
     `;
     if (!about) return null;
+    const form = await hostFeedbackAnswers(db, row.aboutProfileId!, row.sessionId!, about.title);
     return {
       to: TEAM_EMAIL,
       profileId: null,
       values: { host: about.host, "session title": about.title, "form link": `${origin}/admin/forms/submissions/host` },
+      ...(form ? { answers: { form, intro: `Sent by ${about.host}, who hosted ${about.title}.` } } : {}),
+    };
+  }
+
+  if (row.automation === "incident_report") {
+    const report = row.incidentId ? await getIncident(db, row.incidentId) : null;
+    if (!report) return null;
+    // Admins it's hidden from may read team@, so it then says only that a report came in.
+    const hidden = report.hiddenFrom.length > 0;
+    const values = { reporter: hidden ? "A member" : report.reporterName, "report link": `${origin}/admin/incidents` };
+    if (hidden) return { to: TEAM_EMAIL, profileId: null, values };
+    const sent = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(report.createdAt);
+    return {
+      to: TEAM_EMAIL,
+      profileId: null,
+      values,
+      answers: { form: { title: `Incident report from ${report.reporterName}, ${sent}`, rows: incidentRows(report) }, intro: `Sent by ${report.reporterName} through the Members area's Incident Report form.` },
     };
   }
 
@@ -103,6 +169,38 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
       `;
       if (!ticket) return null;
       return { ...base, values: { "first name": firstName, year: String(ticket.year), "members link": `${origin}/members` } };
+    }
+    case "host_reminder":
+    case "host_follow_up": {
+      const [session] = await db<{ title: string; startsAt: Date; endsAt: Date; zone: string; upcoming: boolean; feedbackSent: boolean }[]>`
+        select s.title, s.starts_at as "startsAt", s.ends_at as "endsAt", coalesce(p.time_zone, s.time_zone) as zone,
+               s.starts_at > now() as upcoming,
+               exists (select 1 from public.host_feedback f where f.session_id = s.id and f.profile_id = h.profile_id) as "feedbackSent"
+        from public.sessions s
+        join public.session_hosts h on h.session_id = s.id and h.profile_id = ${row.profileId}
+        join public.profiles p on p.id = h.profile_id
+        where s.id = ${row.sessionId} and s.published
+      `;
+      // Taken down, no longer theirs, or moved so the reminder came too late.
+      if (!session) return null;
+      if (row.automation === "host_reminder") {
+        if (!session.upcoming) return null;
+        return {
+          ...base,
+          values: {
+            "first name": firstName,
+            "session title": session.title,
+            "session time": fullTimeRange(session.startsAt, session.endsAt, session.zone),
+            "session link": `${origin}/members/host/${row.sessionId}`,
+            "guidelines link": `${origin}/members/host/guidelines`,
+          },
+        };
+      }
+      if (session.feedbackSent || !(await getMemberForm(db, FEEDBACK_FORM_IDS.host)).shown) return null;
+      return {
+        ...base,
+        values: { "first name": firstName, "session title": session.title, "form link": `${origin}/members/feedback/host/${row.sessionId}` },
+      };
     }
     case "notify_mention":
     case "notify_reply":
@@ -160,7 +258,7 @@ export async function sendDueEmails(db: Db, args: { token: string; origin: strin
       for update skip locked
     )
     returning id::int as id, automation, profile_id as "profileId", ticket_id::int as "ticketId",
-              notification_id::int as "notificationId", update_post_id as "updatePostId", session_id as "sessionId",
+              notification_id::int as "notificationId", update_post_id as "updatePostId", session_id as "sessionId", incident_id as "incidentId",
               about_profile_id as "aboutProfileId", to_everyone as "toEveryone", attempts
   `;
   const result = { sent: 0, dropped: 0, failed: 0 };

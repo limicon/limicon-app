@@ -4,6 +4,7 @@
  */
 import { AUTOMATIONS, findAutomation, type Automation } from "./automations";
 import type { Db } from "./db.server";
+import { answersDoc, answersFile, type EmailAnswers } from "./email-answers";
 import { emailHtml } from "./email-html";
 import { fillDoc, fillText } from "./email-fields";
 import { TEAM_EMAIL } from "./contact";
@@ -62,12 +63,23 @@ export async function resetAutomationText(db: Db, key: string): Promise<void> {
  */
 export async function sendAutomation(
   db: Db,
-  args: { token: string; origin: string; key: string; to: string; profileId: string | null; values: Record<string, string>; stream?: PostmarkStream },
+  args: {
+    token: string;
+    origin: string;
+    key: string;
+    to: string;
+    profileId: string | null;
+    values: Record<string, string>;
+    stream?: PostmarkStream;
+    /** A form's answers, written below the wording and attached as a file, for emails to the team. */
+    answers?: { form: EmailAnswers; intro: string };
+  },
 ): Promise<void> {
   const automation = findAutomation(args.key);
   if (!automation) throw new Error(`No automation ${args.key}`);
   const { subject, body } = await getAutomationText(db, automation);
-  const doc = fillDoc(body, args.values);
+  const filled = fillDoc(body, args.values);
+  const doc: RichDoc = args.answers ? { ...filled, content: [...filled.content, ...answersDoc(args.answers.form)] } : filled;
   let messageId: string | null = null;
   let error: string | null = null;
   let failure: unknown = null;
@@ -75,7 +87,8 @@ export async function sendAutomation(
     messageId = await sendEmail(
       args.token,
       args.stream ?? automation.stream,
-      { From: `Limicon <${TEAM_EMAIL}>`, To: args.to, ReplyTo: TEAM_EMAIL, Subject: fillText(subject, args.values), HtmlBody: emailHtml(doc, args.origin), TextBody: richTextToPlain(doc) },
+      { From: `Limicon <${TEAM_EMAIL}>`, To: args.to, ReplyTo: TEAM_EMAIL, Subject: fillText(subject, args.values), HtmlBody: emailHtml(doc, args.origin), TextBody: richTextToPlain(doc),
+        ...(args.answers ? { Attachments: [answersFile(args.answers.form, args.answers.intro)] } : {}) },
       { track: true, metadata: { automation: automation.key } },
     );
   } catch (cause) {

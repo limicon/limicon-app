@@ -23,24 +23,26 @@ describe("Postmark's tracking posts", () => {
     ).toEqual({
       messageId: "m1",
       event: { kind: "unsubscribe", at: new Date("2027-01-02T00:00:00Z"), link: null },
-      list: { action: "remove", email: "ada@example.org", reason: "unsubscribe" },
+      list: { action: "remove", email: "ada@example.org", stream: "newsletters", reason: "unsubscribe" },
       turnOff: null,
     });
   });
 
-  test("a hard bounce on campaigns stops them without counting an unsubscribe; other streams leave campaigns alone", () => {
+  test("a hard bounce stops a stream without counting an unsubscribe; each stream is recorded on its own", () => {
     expect(readTracking({ RecordType: "SubscriptionChange", MessageID: "m1", Recipient: "a@b.c", MessageStream: "newsletters", SuppressSending: true, SuppressionReason: "HardBounce" })).toMatchObject({
       event: null,
       list: { action: "remove", reason: "bounce" },
     });
-    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "notifications", SuppressSending: true, SuppressionReason: "ManualSuppression" })?.list).toBeNull();
+    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "notifications", SuppressSending: true, SuppressionReason: "ManualSuppression" })?.list)
+      .toEqual({ action: "remove", email: "a@b.c", stream: "notifications", reason: "unsubscribe" });
+    expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "outbound", SuppressSending: true, SuppressionReason: "HardBounce" })?.list).toBeNull();
   });
 
   test("resubscribing puts the address back", () => {
     expect(readTracking({ RecordType: "SubscriptionChange", MessageID: null, Recipient: "a@b.c", MessageStream: "newsletters", SuppressSending: false })).toEqual({
       messageId: null,
       event: null,
-      list: { action: "restore", email: "a@b.c" },
+      list: { action: "restore", email: "a@b.c", stream: "newsletters" },
       turnOff: null,
     });
   });
