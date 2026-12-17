@@ -88,7 +88,8 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
       }}
     >
       <input type="hidden" name="imageKey" value={picture?.key ?? ""} />
-      <div className="flex items-end gap-1">
+      {/* The button stretches to the text box's height and takes its border and tint, so the two read as one bar. */}
+      <div className="flex items-stretch gap-1">
         {children(Boolean(picture))}
         <button
           type="button"
@@ -96,9 +97,9 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
           aria-label="Add a picture or GIF"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="rounded-lg px-2 py-2 hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+          className="flex shrink-0 items-center rounded-lg border border-brand-9db5b9 bg-white px-2.5 hover:bg-brand-f4f7f7 disabled:opacity-50 dark:border-brand-3a5359 dark:bg-brand-0f1c1e dark:hover:bg-white/10"
         >
-          <span aria-hidden="true">🖼️</span>
+          <PhotoIcon />
         </button>
       </div>
       <input
@@ -129,6 +130,18 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
       {busy && <p role="status" className="mt-1 text-sm">Uploading…</p>}
       {problem && <p role="alert" className="mt-1 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{problem}</p>}
     </div>
+  );
+}
+
+/** Facebook's familiar green Photo/video picture: two stacked photos, the front one a sun over hills. */
+function PhotoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
+      <rect x="5" y="2" width="17" height="15" rx="3" fill="#45bd62" opacity="0.55" />
+      <rect x="2" y="6" width="17" height="15" rx="3" fill="#45bd62" />
+      <circle cx="7.5" cy="10.5" r="1.8" fill="#fff" />
+      <path d="M4 19l4.5-5 3 3 2.5-2.5L17.5 19z" fill="#fff" />
+    </svg>
   );
 }
 
