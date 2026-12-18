@@ -9,7 +9,7 @@ import { readUserFilters } from "./admin-users";
 import { resubscribe } from "./email-suppressions.server";
 import type { IncidentAnswers } from "./incidents";
 import { submitIncident } from "./incidents.server";
-import { clearTable, connectTestDb, takeOutbox } from "./test-db";
+import { connectTestDb, takeOutbox } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
 const { inRolledBackTransaction: inTransaction } = connectTestDb();
@@ -69,6 +69,11 @@ async function clean(tx: Db) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Drops queued emails to anyone else: every role holder in the database gets Updates posts, other tests' included. */
+async function keepOnly(tx: Db, people: { id: string }[]) {
+  await tx`delete from public.email_outbox where profile_id <> all(${people.map((p) => p.id)}::uuid[])`;
+}
+
 describe("automated emails", () => {
   test("a paid or comp ticket queues its confirmation once; imported and refunded ones don't", async () => {
     await inRolledBackTransaction(async (tx) => {
@@ -124,7 +129,6 @@ describe("automated emails", () => {
 
   test("a new Updates post emails this Limicon's members who chose it, not its author", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await clearTable(tx, "admin_permissions");
       const edition = await newEdition(tx, 2094);
       const [author, holder, optedOut, noTicket] = await Promise.all(["Ada", "Bo", "Cy", "Di"].map((n) => newAccount(tx, n)));
       for (const who of [author, holder, optedOut]) {
@@ -136,6 +140,7 @@ describe("automated emails", () => {
 
       await queueUpdatePostEmails(tx, { postId: post!.id, editionId: edition, authorId: author.id, everyone: false });
       await queueUpdatePostEmails(tx, { postId: post!.id, editionId: edition, authorId: author.id, everyone: false });
+      await keepOnly(tx, [author, holder, optedOut, noTicket]);
       const rows = await tx<{ profileId: string }[]>`select profile_id as "profileId" from public.email_outbox where update_post_id = ${post!.id}`;
       expect(rows.map((r) => r.profileId)).toEqual([holder.id]);
       expect(rows.map((r) => r.profileId)).not.toContain(noTicket.id);
@@ -148,7 +153,6 @@ describe("automated emails", () => {
 
   test("an Updates post for everyone reaches members who turned Updates emails off, without an unsubscribe stream", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await clearTable(tx, "admin_permissions");
       const edition = await newEdition(tx, 2097);
       const [author, optedOut] = await Promise.all(["Ada", "Cy"].map((n) => newAccount(tx, n)));
       await tx`insert into public.tickets (profile_id, edition_id, status, imported) values (${optedOut.id}, ${edition}, 'paid', true)`;
@@ -157,6 +161,7 @@ describe("automated emails", () => {
         insert into public.update_posts (author_id, title, body) values (${author.id}, 'Room change', '{"type": "doc", "content": []}') returning id`;
 
       await queueUpdatePostEmails(tx, { postId: post!.id, editionId: edition, authorId: author.id, everyone: true });
+      await keepOnly(tx, [author, optedOut]);
       const sent = fakePostmark();
       await sendDueEmails(tx, { token: "token", origin: ORIGIN });
       expect(sent).toMatchObject([{ To: optedOut.email, MessageStream: "account-and-sessions" }]);

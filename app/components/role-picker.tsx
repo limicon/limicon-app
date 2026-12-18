@@ -3,12 +3,28 @@ import { Form, useLocation, useNavigation } from "react-router";
 
 import { Badge, primaryButton } from "~/components/admin-ui";
 import { RemoveRoleDialog } from "~/components/remove-role-dialog";
-import { ADMIN_ROLE } from "~/lib/admin-roles";
+import { ADMIN_ROLE, ADMIN_TEAMS, type AdminTeam } from "~/lib/admin-roles";
 
 type RoleOption = { key: string; name: string };
 
-/** A person's roles as badges, Admin first. "Member" when they hold none. */
-export function RoleBadges({ current, roles }: { current: string[]; roles: RoleOption[] }) {
+/** A checkbox per admin team. The hidden field says the form has them (`readTeams`). */
+export function TeamBoxes({ current, disabled = false, className = "" }: { current: string[]; disabled?: boolean; className?: string }) {
+  return (
+    <fieldset className={`flex flex-wrap gap-x-4 gap-y-1 ${className}`} disabled={disabled}>
+      <legend className="sr-only">Admin teams</legend>
+      <input type="hidden" name="teams" value="1" />
+      {ADMIN_TEAMS.map((t) => (
+        <label key={t.key} className={`flex items-center gap-2 text-sm ${disabled ? "opacity-60" : ""}`}>
+          <input type="checkbox" name="team" value={t.key} defaultChecked={current.includes(t.key)} className="size-4" />
+          {t.name}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** A person's roles as badges, Admin first, with the admin teams they're on. "Member" when they hold none. */
+export function RoleBadges({ current, teams, roles }: { current: string[]; teams: AdminTeam[]; roles: RoleOption[] }) {
   const held = roles.filter((r) => current.includes(r.key));
   if (!held.length) return <span className="opacity-60">Member</span>;
   return (
@@ -16,6 +32,7 @@ export function RoleBadges({ current, roles }: { current: string[]; roles: RoleO
       {held.map((r) => (
         <Badge key={r.key} tone={r.key === ADMIN_ROLE ? "amber" : "blue"}>{r.name}</Badge>
       ))}
+      {ADMIN_TEAMS.filter((t) => teams.includes(t.key)).map((t) => <Badge key={t.key} tone="gray">{t.name}</Badge>)}
     </span>
   );
 }
@@ -23,13 +40,15 @@ export function RoleBadges({ current, roles }: { current: string[]; roles: RoleO
 /**
  * A checkbox per role, for an admin to set what a person holds; their privileges add up. Admin
  * can be given to anyone but only removed by the person themselves, so for anyone else it stays
- * ticked. Saving with a role unticked first asks why (`RemoveRoleDialog`). `compact` folds the
+ * ticked. Under Admin are the teams, for while it's ticked. Saving with a role
+ * unticked first asks why (`RemoveRoleDialog`); leaving a team doesn't. `compact` folds the
  * boxes under the person's badges, for a table row.
  */
 export function RolePicker({
   profileId,
   person,
   current,
+  teams,
   roles,
   isSelf,
   compact = false,
@@ -38,6 +57,8 @@ export function RolePicker({
   /** The person's name or email, for the removal dialog. */
   person: string;
   current: string[];
+  /** The admin teams the person is on. */
+  teams: AdminTeam[];
   roles: RoleOption[];
   isSelf: boolean;
   compact?: boolean;
@@ -48,16 +69,18 @@ export function RolePicker({
   const pageKey = useLocation().key;
   const [changed, setChanged] = useState(false);
   const [removing, setRemoving] = useState<string[]>([]);
+  const [adminTicked, setAdminTicked] = useState(current.includes(ADMIN_ROLE));
   useEffect(() => {
     setChanged(false);
     setRemoving([]);
+    setAdminTicked(current.includes(ADMIN_ROLE));
   }, [pageKey]);
   const lockedAdmin = current.includes(ADMIN_ROLE) && !isSelf;
   const form = (
     <Form
       method="post"
       className="grid gap-2"
-      key={`${current.join(",")} ${pageKey}`}
+      key={`${current.join(",")} ${teams.join(",")} ${pageKey}`}
       onChange={() => setChanged(true)}
       onSubmit={(event) => {
         // Removing a role needs a reason: Save opens the dialog, and its Remove sends the form.
@@ -82,11 +105,15 @@ export function RolePicker({
         {roles.map((r) => {
           const locked = r.key === ADMIN_ROLE && lockedAdmin;
           return (
-            <label key={r.key} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="role" value={r.key} defaultChecked={current.includes(r.key)} disabled={locked} className="size-4" />
-              {r.name}
-              {locked && <span className="text-xs opacity-70">(only they can remove it)</span>}
-            </label>
+            <div key={r.key} className="grid gap-1">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="role" value={r.key} defaultChecked={current.includes(r.key)} disabled={locked} className="size-4"
+                  onChange={r.key === ADMIN_ROLE ? (event) => setAdminTicked(event.target.checked) : undefined} />
+                {r.name}
+                {locked && <span className="text-xs opacity-70">(only they can remove it)</span>}
+              </label>
+              {r.key === ADMIN_ROLE && <TeamBoxes current={teams} disabled={!adminTicked} className="ml-6" />}
+            </div>
           );
         })}
       </fieldset>
@@ -100,7 +127,7 @@ export function RolePicker({
   return (
     <details className="group" key={pageKey}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 [&::-webkit-details-marker]:hidden">
-        <RoleBadges current={current} roles={roles} />
+        <RoleBadges current={current} teams={teams} roles={roles} />
         <span className="text-xs underline">Change</span>
       </summary>
       <div className="mt-2 rounded-lg border border-brand-c9dadc bg-white p-3 dark:border-brand-24363b dark:bg-brand-12201f">{form}</div>

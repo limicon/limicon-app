@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { setUserRoles } from "./admin-roles.server";
+import { inviteAdmin } from "./admin.server";
+import { setAdminTeams, setUserRoles } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { addToGroup, createGroup, deleteGroup, findGroupByName, getGroup, listGroupPeople, listGroups, removeFromGroup, renameGroup } from "./inbox-groups.server";
 import { createComposedThread, getThread } from "./inbox.server";
@@ -18,17 +19,47 @@ async function account(tx: Db, first: string) {
   return { id: user!.id, email };
 }
 
-test("the two teams are there from the start, found by any part of their name, and a role puts nobody in them", async () => {
+test("the two teams are there from the start, found by any part of their name, and hold whoever is on the team", async () => {
   await inRolledBackTransaction(async (tx) => {
     const ada = await account(tx, "Ada");
     await setUserRoles(tx, ada.id, ["full"], ada.id);
+    const invited = `group-test-${crypto.randomUUID()}@example.org`;
     const team = (await findGroupByName(tx, " limicon  ORGANIZING team"))!;
     expect(team.name).toBe("Limicon Organizing Team");
     expect((await listGroups(tx, "organizing")).map((g) => g.name)).toContain("Limicon Organizing Team");
     expect((await listGroups(tx, "tech")).map((g) => g.name)).toContain("Limicon Tech Team");
     const emails = async () => (await listGroupPeople(tx, team.id)).map((p) => p.email);
     expect(await emails()).not.toContain(ada.email);
-    await addToGroup(tx, team.id, ada.email);
+
+    // Ticking the team adds someone; saving roles without its boxes changes nothing; unticking takes them out.
+    const tech = (await findGroupByName(tx, "limicon tech team"))!;
+    await setUserRoles(tx, ada.id, ["full"], ada.id, undefined, ["organizing"]);
+    expect(await emails()).toContain(ada.email);
+    expect((await listGroupPeople(tx, tech.id)).map((p) => p.email)).not.toContain(ada.email);
+    await setUserRoles(tx, ada.id, ["full", "bookkeeper"], ada.id);
+    expect(await emails()).toContain(ada.email);
+    await setUserRoles(tx, ada.id, ["full", "bookkeeper"], ada.id, undefined, ["tech"]);
+    expect(await emails()).not.toContain(ada.email);
+    expect((await listGroupPeople(tx, tech.id)).map((p) => p.email)).toContain(ada.email);
+
+    // Someone invited is in the group before their first sign-in, and once after it.
+    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: ada.id, teams: ["organizing"] })).toBe("invited");
+    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: ada.id, teams: ["organizing"] })).toBe("already");
+    expect(await emails()).toContain(invited);
+    const [joined] = await tx<{ id: string }[]>`
+      insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${invited}, 'authenticated', 'authenticated') returning id
+    `;
+    expect((await emails()).filter((e) => e === invited)).toEqual([invited]);
+    // Adding an admin again with another team puts them on both.
+    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: ada.id, teams: ["tech"] })).toBe("teams");
+    expect(await emails()).toContain(invited);
+    expect((await listGroupPeople(tx, tech.id)).map((p) => p.email)).toContain(invited);
+    // Losing the Admin role takes them off their teams, and a team's group can't be deleted.
+    expect(await setUserRoles(tx, joined!.id, [], joined!.id, "Stepping down")).toEqual({ ok: true });
+    expect(await emails()).not.toContain(invited);
+    expect(await deleteGroup(tx, team.id)).toBe(false);
+
+    await setAdminTeams(tx, { profileId: ada.id }, ["organizing"]);
     expect(await emails()).toContain(ada.email);
     await tx`update public.profiles set deactivated_at = now() where id = ${ada.id}`;
     expect(await emails()).not.toContain(ada.email);

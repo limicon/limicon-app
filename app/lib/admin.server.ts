@@ -2,6 +2,7 @@
  * Data access for the admin console. Routes under /admin pass `requireAdmin` first; functions
  * that need a particular permission say so, and their callers check it.
  */
+import { ADMIN_ROLE, type AdminTeam } from "~/lib/admin-roles";
 import type { Db } from "~/lib/db.server";
 import { uninviteOnTakeOff } from "~/lib/sessions.server";
 import type { TakeOffImpact } from "~/lib/take-off";
@@ -413,10 +414,10 @@ export type TeamMember = {
   profileId: string;
   name: string | null;
   email: string | null;
-  permissions: { permission: string; grantedBy: string | null; grantedAt: Date }[];
+  permissions: { permission: string; teams: AdminTeam[]; grantedBy: string | null; grantedAt: Date }[];
 };
 
-export type Invitation = { email: string; permission: string; invitedBy: string | null; invitedAt: Date };
+export type Invitation = { email: string; permission: string; teams: AdminTeam[]; invitedBy: string | null; invitedAt: Date };
 
 /** Everyone holding an admin permission, and invitations waiting for someone's first sign-in. */
 export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invitations: Invitation[] }> {
@@ -424,6 +425,7 @@ export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invita
     select p.id as "profileId", nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name, u.email,
            json_agg(json_build_object(
              'permission', a.permission,
+             'teams', a.teams,
              'grantedBy', coalesce(nullif(trim(concat_ws(' ', g.first_name, g.last_name)), ''), gu.email),
              'grantedAt', a.granted_at
            ) order by a.permission) as permissions
@@ -436,7 +438,7 @@ export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invita
     order by p.first_name nulls last, u.email
   `;
   const invitations = await sql<Invitation[]>`
-    select i.email, i.permission,
+    select i.email, i.permission, i.teams,
            coalesce(nullif(trim(concat_ws(' ', g.first_name, g.last_name)), ''), gu.email) as "invitedBy",
            i.invited_at as "invitedAt"
     from public.admin_invitations i
@@ -456,33 +458,45 @@ export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invita
 /**
  * Gives a role by email (AUTH-5): straight away when the address has an account,
  * otherwise as an invitation that the first sign-in with that address turns into the role.
- * A deactivated account can't be given one. `permission` names the role. Callers check the
- * inviter has the `roles` privilege.
+ * A deactivated account can't be given one. `permission` names the role, and `teams` the teams
+ * of an Admin; someone who already has the role, or an invitation to it, is put on any of them
+ * they aren't on ("teams"). Callers check the inviter is an admin.
  */
 export async function inviteAdmin(
   sql: Db,
-  args: { email: string; permission: string; invitedBy: string },
-): Promise<"granted" | "invited" | "already" | "deactivated"> {
+  args: { email: string; permission: string; invitedBy: string; teams?: AdminTeam[] },
+): Promise<"granted" | "invited" | "already" | "teams" | "deactivated"> {
+  const teams = args.permission === ADMIN_ROLE ? (args.teams ?? []) : [];
   const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email}`;
   if (user) {
     // Locked until the form post ends, so a deactivation can't slip in before the role is given.
     const [active] = await sql`select 1 from public.profiles where id = ${user.id} and deactivated_at is null for no key update`;
     if (!active) return "deactivated";
     const rows = await sql`
-      insert into public.admin_permissions (profile_id, permission, granted_by)
-      values (${user.id}, ${args.permission}, ${args.invitedBy})
+      insert into public.admin_permissions (profile_id, permission, granted_by, teams)
+      values (${user.id}, ${args.permission}, ${args.invitedBy}, ${teams}::text[])
       on conflict do nothing
       returning profile_id
     `;
-    return rows.length ? "granted" : "already";
+    if (rows.length) return "granted";
+    const joined = await sql`
+      update public.admin_permissions set teams = array(select distinct unnest(teams || ${teams}::text[]) order by 1)
+      where profile_id = ${user.id} and permission = ${args.permission} and not ${teams}::text[] <@ teams returning 1
+    `;
+    return joined.length ? "teams" : "already";
   }
   const rows = await sql`
-    insert into public.admin_invitations (email, permission, invited_by)
-    values (${args.email}, ${args.permission}, ${args.invitedBy})
+    insert into public.admin_invitations (email, permission, invited_by, teams)
+    values (${args.email}, ${args.permission}, ${args.invitedBy}, ${teams}::text[])
     on conflict do nothing
     returning email
   `;
-  return rows.length ? "invited" : "already";
+  if (rows.length) return "invited";
+  const joined = await sql`
+    update public.admin_invitations set teams = array(select distinct unnest(teams || ${teams}::text[]) order by 1)
+    where email = ${args.email} and permission = ${args.permission} and not ${teams}::text[] <@ teams returning 1
+  `;
+  return joined.length ? "teams" : "already";
 }
 
 export async function cancelInvitation(sql: Db, email: string, permission: string) {

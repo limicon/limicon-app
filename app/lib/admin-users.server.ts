@@ -4,6 +4,7 @@
  * /admin pass `requireAdmin` first; the page needs `admin` or `orders`, and changing roles needs
  * `admin`, which callers check.
  */
+import { ADMIN_ROLE, type AdminTeam } from "~/lib/admin-roles";
 import { USERS_PER_PAGE, type UserFilters } from "~/lib/admin-users";
 import type { Db } from "~/lib/db.server";
 import type { StoppedEmail } from "~/lib/email-suppressions";
@@ -28,6 +29,8 @@ export type UserRow = {
   /** Held a ticket for an earlier edition and none for this one. */
   alumni: boolean;
   permissions: string[];
+  /** The teams they're on as an admin. */
+  teams: AdminTeam[];
   hostedSessions: number;
   /** Streams Postmark stopped sending to their address: unsubscribed, bounced or marked as spam. */
   emailStopped: StoppedEmail[];
@@ -69,6 +72,7 @@ export async function listUsers(
              (select a.answer from public.registration_answers a
                where a.profile_id = p.id and a.edition_id = ${editionId} and a.question = 'address') as address,
              coalesce(array(select a.permission from public.admin_permissions a where a.profile_id = p.id order by a.permission), '{}') as permissions,
+             coalesce((select a.teams from public.admin_permissions a where a.profile_id = p.id and a.permission = ${ADMIN_ROLE}), '{}') as teams,
              (select count(*) from public.session_hosts h join public.sessions s on s.id = h.session_id
                where h.profile_id = p.id and s.edition_id = ${editionId})::int as "hostedSessions",
              coalesce((select json_agg(json_build_object('stream', x.stream, 'reason', x.reason) order by x.stream)
@@ -102,7 +106,7 @@ export async function listUsers(
     )
     select p.id, p.name, p."firstName", p."lastName", p.email, p."joinedAt", p."lastSignInAt", p."deactivatedAt",
            p."ticketStatus", p.tier, p."amountCents", p."orderedAt", p.address, p.alumni,
-           p.permissions, p."hostedSessions", p."emailStopped", count(*) over ()::int as total
+           p.permissions, p.teams, p."hostedSessions", p."emailStopped", count(*) over ()::int as total
     from rows p
     where case ${f.ticket}::text
             when 'holder' then p."ticketStatus" in ('paid', 'comp')
@@ -141,7 +145,7 @@ export type UserDetail = {
   selfDeactivated: boolean;
   timeZone: string | null;
   tickets: { id: number; year: number; status: "paid" | "comp" | "refunded"; tier: string | null; amountPaidCents: number; createdAt: Date }[];
-  permissions: { permission: string; grantedBy: string | null; grantedAt: Date }[];
+  permissions: { permission: string; teams: AdminTeam[]; grantedBy: string | null; grantedAt: Date }[];
   sessions: { id: string; title: string; published: boolean; role: "host" | "co-host" }[];
   rsvps: number;
   answers: { question: string; answer: string; answeredAt: Date }[];
@@ -171,7 +175,7 @@ export async function getUser(sql: Db, profileId: string, editionId: number): Pr
       order by e.year desc, t.created_at desc
     `,
     sql<UserDetail["permissions"]>`
-      select a.permission, ${sql.unsafe(displayName("g", "gu"))} as "grantedBy", a.granted_at as "grantedAt"
+      select a.permission, a.teams, ${sql.unsafe(displayName("g", "gu"))} as "grantedBy", a.granted_at as "grantedAt"
       from public.admin_permissions a
       left join public.profiles g on g.id = a.granted_by left join auth.users gu on gu.id = g.id
       where a.profile_id = ${profileId}

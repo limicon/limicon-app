@@ -91,7 +91,7 @@ describe("inviteAdmin", () => {
 
       const team = await listTeam(tx);
       expect(team.members.find((m) => m.profileId === pat.id)?.permissions).toEqual([
-        { permission: "full", grantedBy: "Inviter", grantedAt: expect.any(Date) },
+        { permission: "full", teams: [], grantedBy: "Inviter", grantedAt: expect.any(Date) },
       ]);
       expect(team.invitations.find((i) => i.email === stranger)).toMatchObject({ permission: "full", invitedBy: "Inviter" });
     });

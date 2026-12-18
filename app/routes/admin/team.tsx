@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useLocation, useNavigation } from "react-router";
 
 import { ConfirmButton } from "~/components/confirm-button";
+import { TeamBoxes } from "~/components/role-picker";
 import { RemoveRoleDialog } from "~/components/remove-role-dialog";
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { checkEmailField } from "~/lib/admin-forms";
 import { cancelInvitation, inviteAdmin, isUuid, listTeam } from "~/lib/admin.server";
-import { ADMIN_ROLE, PRIVILEGES, type Role } from "~/lib/admin-roles";
-import { getUserRoles, listRoleRemovals, listRoles, setUserRoles } from "~/lib/admin-roles.server";
+import { ADMIN_ROLE, PRIVILEGES, readTeams, type Role } from "~/lib/admin-roles";
+import { getUserRoles, listRoleRemovals, listRoles, setAdminTeams, setUserRoles } from "~/lib/admin-roles.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/team";
 
@@ -28,7 +29,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 type ActionData = { permission: string; input: string; error: string };
 
-/** Giving roles by email, taking them away, and cancelling invitations (AUTH-5). */
+/** Giving roles by email, taking them away, admins' teams, and cancelling invitations (AUTH-5). */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
@@ -41,11 +42,20 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (!(await listRoles(db)).some((r) => r.key === permission)) throw data("Role not found", { status: 404 });
     const email = checkEmailField(form);
     if (!email.ok) return data<ActionData>({ permission, input: email.input, error: email.error }, { status: 400 });
-    const outcome = await inviteAdmin(db, { email: email.email, permission, invitedBy: userId });
+    const outcome = await inviteAdmin(db, { email: email.email, permission, invitedBy: userId, teams: readTeams(form) });
     if (outcome === "deactivated") {
       return data<ActionData>({ permission, input: email.email, error: "That account is deactivated. Reactivate it before giving it a role." }, { status: 409 });
     }
     throw redirect(`/admin/team?done=${outcome}`);
+  }
+
+  if (intent === "set-teams") {
+    const profileId = form.get("profileId");
+    const email = form.get("email");
+    const who = isUuid(profileId) ? { profileId } : typeof email === "string" ? { email } : null;
+    const teams = readTeams(form);
+    if (!who || !teams || !(await setAdminTeams(db, who, teams))) throw data("Not found", { status: 404 });
+    throw redirect("/admin/team?done=teams");
   }
 
   if (intent === "revoke") {
@@ -72,6 +82,7 @@ const doneMessages: Record<string, string> = {
   granted: "They have an account already, so they have that role now.",
   invited: "Invited. They get the role the first time they sign in with that address.",
   already: "They already have that role, or an invitation to it.",
+  teams: "Teams saved. Their email groups in the inbox match.",
   revoked: "Role removed.",
   cancelled: "Invitation cancelled.",
   created: "Role added. Add people to it below.",
@@ -159,7 +170,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
       </div>
       {isAdmin ? (
         <p className="mt-1 max-w-[68ch]">
-          Can do everything in this console, including managing users, sessions and the team, and can open the Members area without a ticket. Admins can make anyone an admin, but can only remove admin status from themselves.
+          Can do everything in this console, including managing users, sessions and the team, and can open the Members area without a ticket. Admins can make anyone an admin, but can only remove admin status from themselves. Tick the team each admin is on, or both: the inbox&apos;s Limicon Organizing Team and Limicon Tech Team groups email whoever is ticked.
         </p>
       ) : (
         <>
@@ -190,6 +201,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
             <button type="submit" name="intent" value="invite" disabled={busy} className={primaryButton}>Add</button>
             <button type="button" onClick={() => setAdding(false)} className={secondaryButton}>Cancel</button>
           </div>
+          {isAdmin && <TeamBoxes current={[]} />}
           <FieldError id={`${formId}-error`} message={actionData?.input ? actionData.error : undefined} />
           <p className="text-sm opacity-80">
             No email is sent. If they don't have an account yet, they get the role the first time they sign in with this address.
@@ -214,6 +226,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
                     {member.role!.grantedBy ? `, added by ${member.role!.grantedBy}` : ""}
                   </span>
                 </span>
+                {isAdmin && <TeamsForm who={{ name: "profileId", value: member.profileId }} person={member.name ?? member.email ?? "this person"} teams={member.role!.teams} busy={busy} />}
                 {(!isAdmin || member.profileId === userId) && (
                   <RemoveButton profileId={member.profileId} person={member.name ?? member.email ?? "this person"} role={role} busy={busy} />
                 )}
@@ -228,6 +241,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
                     {invite.invitedBy ? ` by ${invite.invitedBy}` : ""}
                   </span>
                 </span>
+                {isAdmin && <TeamsForm who={{ name: "email", value: invite.email }} person={invite.email} teams={invite.teams} busy={busy} />}
                 <Form method="post">
                   <input type="hidden" name="email" value={invite.email} />
                   <input type="hidden" name="permission" value={role.key} />
@@ -239,6 +253,21 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
         )}
       </div>
     </section>
+  );
+}
+
+/** An admin's teams, or an invited one's, with Save once a box changes. */
+function TeamsForm({ who, person, teams, busy }: { who: { name: "profileId" | "email"; value: string }; person: string; teams: string[]; busy: boolean }) {
+  const pageKey = useLocation().key;
+  const [changed, setChanged] = useState(false);
+  useEffect(() => setChanged(false), [pageKey]);
+  return (
+    <Form method="post" key={`${teams.join(",")} ${pageKey}`} onChange={() => setChanged(true)} className="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="permission" value={ADMIN_ROLE} />
+      <input type="hidden" name={who.name} value={who.value} />
+      <TeamBoxes current={teams} />
+      <button type="submit" name="intent" value="set-teams" disabled={busy || !changed} aria-label={`Save ${person}'s teams`} className={secondaryButton}>Save</button>
+    </Form>
   );
 }
 

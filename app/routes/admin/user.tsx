@@ -5,7 +5,7 @@ import { ConfirmButton } from "~/components/confirm-button";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
 import { formatDollars, NOTE_MAX } from "~/lib/admin-forms";
-import { ADMIN_ROLE } from "~/lib/admin-roles";
+import { ADMIN_ROLE, readTeams } from "~/lib/admin-roles";
 import { isUuid, removeCompTicket } from "~/lib/admin.server";
 import { listRoleRemovals, listRoles, setUserRoles } from "~/lib/admin-roles.server";
 import { addUserNote, deleteUserNote, getUser, updateUserName } from "~/lib/admin-users.server";
@@ -89,7 +89,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   if (intent === "set-roles") {
     if (!canManageRoles) throw data("Only admins can change roles.", { status: 403 });
     const chosen = form.getAll("role").filter((r): r is string => typeof r === "string" && roles.some((role) => role.key === r));
-    const result = await setUserRoles(db, user.id, chosen, viewerId, text("reason"));
+    const result = await setUserRoles(db, user.id, chosen, viewerId, text("reason"), readTeams(form));
     if (!result.ok) return data<ActionData>({ form: "problem", error: result.problem }, { status: 409 });
     throw back("role");
   }
@@ -154,6 +154,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
   const questionOrder = fields.map((f) => f.key);
   const busy = useNavigation().state !== "idle";
   const held = user.permissions.map((p) => p.permission);
+  const teams = user.permissions.flatMap((p) => p.teams);
   // Answers to fields since removed from the form come last, under their key.
   const position = (key: string) => (questionOrder.includes(key) ? questionOrder.indexOf(key) : questionOrder.length);
   const answers = [...user.answers].sort((a, b) => position(a.question) - position(b.question));
@@ -167,7 +168,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
       <div className="mt-4">
         <PageHeading title={displayName}>
           <p className="flex flex-wrap items-center gap-2">
-            <RoleBadges current={held} roles={roles} />
+            <RoleBadges current={held} teams={teams} roles={roles} />
             {displayName !== user.email && <span className="break-all">{user.email}</span>}
             {user.deactivatedAt && (
               <Badge tone="gray">
@@ -236,9 +237,9 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           <div className="mt-4 border-t border-brand-e2e8e9 pt-4 text-sm dark:border-brand-24363b">
             <p className="mb-2 font-medium">Roles <span className="font-normal opacity-80">· a person can hold several, and what each allows adds up</span></p>
             {canManageRoles ? (
-              <RolePicker profileId={user.id} person={displayName} current={held} roles={roles} isSelf={isSelf} />
+              <RolePicker profileId={user.id} person={displayName} current={held} teams={teams} roles={roles} isSelf={isSelf} />
             ) : (
-              <RoleBadges current={held} roles={roles} />
+              <RoleBadges current={held} teams={teams} roles={roles} />
             )}
             <ul className="mt-2 grid gap-0.5 opacity-80">
               {user.permissions.map((p) => (

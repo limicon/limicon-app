@@ -6,6 +6,7 @@ import { EmailStoppedFlag } from "~/components/email-stopped-flag";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
 import { formatDollars } from "~/lib/admin-forms";
+import { readTeams } from "~/lib/admin-roles";
 import { listRoles, setUserRoles } from "~/lib/admin-roles.server";
 import { sortLink } from "~/lib/admin-tables";
 import {
@@ -69,7 +70,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 /**
- * Sets a person's roles from the list, for admins only. Admins can give anyone Admin but remove
+ * Sets a person's roles, and an admin's teams, from the list, for admins only. Admins can give anyone Admin but remove
  * it only from themselves, and removing any role needs a reason.
  */
 export async function action({ context, request }: Route.ActionArgs) {
@@ -80,7 +81,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   if (!isUuid(profileId)) throw data("Not found", { status: 404 });
   const roles = form.getAll("role").filter((r): r is string => typeof r === "string");
   const reason = form.get("reason");
-  const result = await setUserRoles(services.db(), profileId, roles, services.viewer!.userId, typeof reason === "string" ? reason : undefined);
+  const result = await setUserRoles(services.db(), profileId, roles, services.viewer!.userId, typeof reason === "string" ? reason : undefined, readTeams(form));
   if (!result.ok) return data({ problem: result.problem }, { status: 409 });
   const back = new URL(request.url).searchParams;
   back.set("done", "role");
@@ -230,9 +231,9 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                   <td className="px-3 py-2 whitespace-nowrap">{user.orderedAt && user.ticketStatus ? formatWhen(user.orderedAt) : "—"}</td>
                   <td className="px-3 py-2">
                     {isAdmin ? (
-                      <RolePicker profileId={user.id} person={user.name ?? user.email ?? "this person"} current={user.permissions} roles={roles} isSelf={user.id === viewerId} compact />
+                      <RolePicker profileId={user.id} person={user.name ?? user.email ?? "this person"} current={user.permissions} teams={user.teams} roles={roles} isSelf={user.id === viewerId} compact />
                     ) : (
-                      <RoleBadges current={user.permissions} roles={roles} />
+                      <RoleBadges current={user.permissions} teams={user.teams} roles={roles} />
                     )}
                     {user.hostedSessions > 0 && <span className="mt-1 block"><Badge tone="gray">Host ({user.hostedSessions})</Badge></span>}
                   </td>

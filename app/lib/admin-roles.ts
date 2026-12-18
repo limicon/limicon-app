@@ -25,6 +25,23 @@ export function isPrivilege(value: unknown): value is Privilege {
 /** The built-in Admin role, which has every privilege, including ones added later. */
 export const ADMIN_ROLE = "full";
 
+/** The teams an admin can be on. Each has an inbox group that emails whoever is on it. */
+export const ADMIN_TEAMS = [
+  { key: "organizing", name: "Organizing Team" },
+  { key: "tech", name: "Tech Team" },
+] as const;
+export type AdminTeam = (typeof ADMIN_TEAMS)[number]["key"];
+
+/**
+ * The teams ticked in a form, or undefined when the form didn't show the boxes: an unticked box
+ * posts nothing, so the form says it has them with a hidden `teams` field.
+ */
+export function readTeams(form: FormData): AdminTeam[] | undefined {
+  if (!form.has("teams")) return undefined;
+  const ticked = form.getAll("team");
+  return ADMIN_TEAMS.map((t) => t.key).filter((key) => ticked.includes(key));
+}
+
 export type Role = { key: string; name: string; privileges: Privilege[]; builtIn: boolean; holders: number };
 
 export const ROLE_NAME_MAX = 60;

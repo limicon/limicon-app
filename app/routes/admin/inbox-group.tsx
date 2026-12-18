@@ -6,6 +6,7 @@ import { InboxSettingsTabs } from "~/components/inbox-settings-tabs";
 import { RecipientInput } from "~/components/recipient-input";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
+import { ADMIN_TEAMS } from "~/lib/admin-roles";
 import { checkGroupName, GROUP_MAX, GROUP_NAME, peopleCount } from "~/lib/inbox-groups";
 import { addToGroup, deleteGroup, getGroup, listGroupPeople, removeFromGroup, renameGroup } from "~/lib/inbox-groups.server";
 import { normalizeEmail } from "~/lib/validation";
@@ -35,6 +36,9 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   if (!group) throw data("No such group", { status: 404 });
   const here = `/admin/inbox/settings/groups/${group.id}`;
   const form = await request.formData();
+  if (group.team && form.get("intent") !== "rename") {
+    throw data("This group follows the team. Change who's on it on the Team page.", { status: 409 });
+  }
 
   switch (form.get("intent")) {
     case "add": {
@@ -77,6 +81,7 @@ const doneMessages: Record<string, string> = {
 export default function InboxGroupPage({ loaderData, actionData }: Route.ComponentProps) {
   const { group, people, isAdmin, done } = loaderData;
   const busy = useNavigation().state !== "idle";
+  const teamName = ADMIN_TEAMS.find((t) => t.key === group.team)?.name;
   return (
     <>
       <InboxSettingsTabs />
@@ -86,7 +91,13 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
 
       <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="people-heading">
         <h3 id="people-heading" className="text-lg font-semibold">People</h3>
-        {isAdmin && (
+        {group.team && (
+          <p className="mt-1 text-sm">
+            These are the admins ticked as {teamName}, kept up to date for you.
+            {isAdmin && <> Change who&apos;s on it under Admin on the <Link to="/admin/team" className="underline">Team</Link> page.</>}
+          </p>
+        )}
+        {isAdmin && !group.team && (
           // Keyed by who's in it, so the box empties once someone is added.
           <Form key={people.length} method="post" noValidate className="mt-4">
             <label htmlFor="add-person" className="text-sm font-medium">Add someone</label>
@@ -110,7 +121,7 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
                 <span className="min-w-0 break-words">
                   {p.name ? <><span className="font-medium">{p.name}</span> <span className="text-sm opacity-75">{p.email}</span></> : p.email}
                 </span>
-                {isAdmin && (
+                {isAdmin && !group.team && (
                   <Form method="post">
                     <input type="hidden" name="person" value={p.key} />
                     <ConfirmButton name="intent" value="remove" disabled={busy} className={dangerButton} aria-label={`Remove ${p.name ?? p.email}`}
@@ -134,9 +145,9 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
               <input id="rename-group" name="name" maxLength={GROUP_NAME.max} defaultValue={actionData?.name ?? group.name} autoComplete="off"
                 aria-invalid={!!actionData?.nameError} aria-describedby={actionData?.nameError ? "rename-group-error" : undefined} className={`${inputClass} min-w-0 flex-1 basis-64`} />
               <button type="submit" name="intent" value="rename" disabled={busy} className={secondaryButton}>Rename</button>
-              <ConfirmButton name="intent" value="delete" disabled={busy} className={dangerButton} message={`Delete the group ${group.name}? The people in it keep their accounts, and emails already sent to it stay.`}>
+              {!group.team && <ConfirmButton name="intent" value="delete" disabled={busy} className={dangerButton} message={`Delete the group ${group.name}? The people in it keep their accounts, and emails already sent to it stay.`}>
                 Delete group
-              </ConfirmButton>
+              </ConfirmButton>}
             </div>
             <FieldError id="rename-group-error" message={actionData?.nameError} />
           </Form>

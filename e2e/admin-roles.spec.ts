@@ -58,3 +58,66 @@ test("removing someone from a role asks why, and the reason shows in the role hi
   await expect(history).toContainText("Handed the books to Cy");
   await expect(history).toContainText("by Rae Remover");
 });
+
+test("ticking an admin's team puts them in its email group, and unticking takes them out", async ({ page, request }) => {
+  const rae = newEmail();
+  await signIn(page, request, rae);
+  await setName(rae, "Rae", `Zq${crypto.randomUUID().slice(0, 8)}`);
+  await giveRole(rae, "full");
+  const cyEmail = newEmail();
+  const cy = `Cy ${crypto.randomUUID().slice(0, 8)}`;
+  await createAccount(cyEmail);
+  await setName(cyEmail, cy, "Tester");
+  const invited = newEmail();
+
+  const groupHas = async (group: string, email: string, count: number) => {
+    await page.goto("/admin/inbox/settings/groups");
+    await page.getByRole("link", { name: new RegExp(group) }).click();
+    await expect(page.getByText("kept up to date for you")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete group" })).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: email })).toHaveCount(count);
+  };
+
+  // Someone new is invited straight onto a team.
+  await page.goto("/admin/team");
+  await page.locator("html[data-hydrated]").waitFor();
+  const admins = page.getByRole("region", { name: "Admin", exact: true });
+  await admins.getByRole("button", { name: "+ Add Admin" }).click();
+  await admins.getByLabel("Their email").fill(invited);
+  const addForm = admins.locator("#add-full");
+  await addForm.getByLabel("Organizing Team").check();
+  await addForm.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(/^Invited\./)).toBeVisible();
+  const row = admins.getByRole("listitem").filter({ hasText: invited });
+  await expect(row.getByLabel("Organizing Team")).toBeChecked();
+  await expect(row.getByLabel("Tech Team")).not.toBeChecked();
+  await groupHas("Limicon Organizing Team", invited, 1);
+  await groupHas("Limicon Tech Team", invited, 0);
+
+  // Moved to the other team from the Team page.
+  await page.goto("/admin/team");
+  await page.locator("html[data-hydrated]").waitFor();
+  await row.getByLabel("Organizing Team").uncheck();
+  await row.getByLabel("Tech Team").check();
+  await row.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByText("Teams saved.")).toBeVisible();
+  await groupHas("Limicon Organizing Team", invited, 0);
+  await groupHas("Limicon Tech Team", invited, 1);
+
+  // From the Users list, the teams open up once Admin is ticked.
+  await page.goto(`/admin/users?q=${encodeURIComponent(cyEmail)}`);
+  await page.locator("html[data-hydrated]").waitFor();
+  const user = page.getByRole("row").filter({ hasText: cyEmail });
+  await user.getByText("Change", { exact: true }).click();
+  await expect(user.getByLabel("Tech Team")).toBeDisabled();
+  await user.getByRole("checkbox", { name: "Admin", exact: true }).check();
+  await user.getByLabel("Tech Team").check();
+  await user.getByRole("button", { name: "Save roles" }).click();
+  await expect(page.getByText(/^Roles saved/)).toBeVisible();
+  await expect(user.getByText("Tech Team").first()).toBeVisible();
+  await groupHas("Limicon Tech Team", cyEmail, 1);
+  await withDb(async (sql) => {
+    await sql`delete from public.admin_invitations where email = ${invited}`;
+    await sql`update public.admin_permissions set teams = '{}' where profile_id = (select id from auth.users where email = ${cyEmail})`;
+  });
+});

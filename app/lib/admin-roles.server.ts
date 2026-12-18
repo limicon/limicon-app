@@ -2,7 +2,7 @@
  * Admin roles in the database: listing and saving them, giving people roles, and reading what a
  * person may do. Callers that change roles check the viewer is an admin.
  */
-import { ADMIN_ROLE, ALL_PRIVILEGES, checkRoleChange, isPrivilege, roleKeyFromName, type Privilege, type Role } from "~/lib/admin-roles";
+import { type AdminTeam, ADMIN_ROLE, ALL_PRIVILEGES, checkRoleChange, isPrivilege, roleKeyFromName, type Privilege, type Role } from "~/lib/admin-roles";
 import type { Db } from "~/lib/db.server";
 
 type RoleRow = { key: string; name: string; privileges: string[]; builtIn: boolean; holders: number };
@@ -80,7 +80,8 @@ export async function deleteRole(sql: Db, key: string): Promise<boolean> {
  * Admins may give anyone Admin, but only take it from themselves while another admin remains, and
  * taking any role away needs a `reason` (`checkRoleChange`), recorded in `admin_role_removals`.
  * A deactivated account can't be given roles, and deactivated admins don't count as another admin.
- * Unknown role keys are ignored.
+ * Unknown role keys are ignored. `teams` are the teams the person is on as an admin; left out,
+ * they stay as they are.
  */
 export async function setUserRoles(
   sql: Db,
@@ -88,6 +89,7 @@ export async function setUserRoles(
   roleKeys: string[],
   by: string,
   reason?: string,
+  teams?: AdminTeam[],
 ): Promise<{ ok: true } | { ok: false; problem: string }> {
   return sql.begin(async (tx) => {
     // Locked, so a deactivation at the same moment can't leave its account holding a role.
@@ -122,8 +124,21 @@ export async function setUserRoles(
     for (const key of next.filter((k) => !current.includes(k))) {
       await tx`insert into public.admin_permissions (profile_id, permission, granted_by) values (${profileId}, ${key}, ${by})`;
     }
+    if (teams && next.includes(ADMIN_ROLE)) await setAdminTeams(tx as unknown as Db, { profileId }, teams);
     return { ok: true as const };
   }) as Promise<{ ok: true } | { ok: false; problem: string }>;
+}
+
+/** Puts an admin, or someone invited to be one, on these teams and no others. Returns false when there's no such admin. */
+export async function setAdminTeams(sql: Db, who: { profileId: string } | { email: string }, teams: AdminTeam[]): Promise<boolean> {
+  const rows = "profileId" in who
+    ? await sql`
+        update public.admin_permissions set teams = ${teams}::text[]
+        where profile_id = ${who.profileId} and permission = ${ADMIN_ROLE} returning 1`
+    : await sql`
+        update public.admin_invitations set teams = ${teams}::text[]
+        where email = ${who.email} and permission = ${ADMIN_ROLE} returning 1`;
+  return rows.length > 0;
 }
 
 export type RoleRemoval = {
