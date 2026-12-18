@@ -5,7 +5,7 @@ import { ConfirmButton } from "~/components/confirm-button";
 import { blankDiscountCode, CODE_MAX, describeDiscount, type DiscountCodeErrors, type DiscountCodeInput } from "~/lib/discount-codes";
 import type { DiscountCode } from "~/lib/discount-codes.server";
 
-/** Settings' coupon codes (REG-5): each code with its uses, and the form that adds one. */
+/** The Limicon page's coupon codes (REG-5): each code with its uses, and the form that adds one. */
 export function DiscountCodesSection({
   codes,
   problem,

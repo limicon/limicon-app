@@ -40,7 +40,7 @@ export default function InboxGroupsPage({ loaderData, actionData }: Route.Compon
       <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="groups-heading">
         <h2 id="groups-heading" className="text-lg font-semibold">Groups</h2>
         <p className="mt-1 mb-4 max-w-[68ch] text-sm">
-          Start typing a group&apos;s name in an email&apos;s To box to send to everyone in it. Each person gets their own email, so nobody sees the others&apos; addresses.
+          These are the same for everyone who uses the team inbox. Start typing a group&apos;s name in an email&apos;s To box to send to everyone in it. Each person gets their own email, so nobody sees the others&apos; addresses.
         </p>
         <ul>
           {groups.map((g) => (

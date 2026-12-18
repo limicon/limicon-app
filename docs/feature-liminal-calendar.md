@@ -58,7 +58,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 
 - **LIM-19** While Limicon isn't in session (outside the current edition's first and last days, or when they aren't set), Limicon's home page shows a short note that some events run year round, with a button to liminalcalendar.com. Nothing redirects, and the Members area stays open to the latest edition's ticket holders, for Community and chats, as it is now. On hold: the team keeps using Erik's current calendar until Limicon starts, so the home page shows no note until then.
 - **LIM-20** While Limicon is in session, Liminal Calendar shows a note that Limicon is happening, with a button to register on Limicon's tickets page.
-- Both follow the edition's dates in the admin console's Settings, so no one has to switch them.
+- Both follow the edition's dates on the admin console's Limicon page, so no one has to switch them.
 
 ## Design
 

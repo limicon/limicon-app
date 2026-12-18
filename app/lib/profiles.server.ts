@@ -1,6 +1,7 @@
 import type { Fragment } from "postgres";
 
 import { isAiLevel, readsProfile, type AiLevel } from "~/lib/ai-integration";
+import { holdsAdminRole } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 import type { EmailChoice } from "~/lib/email-choices";
 import { wholeWordPatterns } from "~/lib/member-search";
@@ -96,7 +97,7 @@ const fullName = (alias: string) => `nullif(trim(concat_ws(' ', ${alias}.first_n
 export async function getProfileView(sql: Db, profileId: string): Promise<ProfileView | null> {
   if (!/^[0-9a-f-]{36}$/.test(profileId)) return null;
   const [row] = await sql<(Omit<ProfileView, "skills" | "interests" | "background"> & BackgroundColumns & { keywords: (ProfileKeyword & { kind: string })[] })[]>`
-    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
+    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
            case when p.show_email then u.email end as email, p.show_rsvps as "showRsvps",
            p.show_activity as "showActivity", p.music_key as "musicKey", p.allow_messages as "allowMessages",
@@ -289,6 +290,8 @@ export type DirectoryEntry = {
   id: string;
   name: string;
   avatarKey: string | null;
+  /** Holds the Admin role, so "admin" shows beside the name. */
+  isAdmin: boolean;
   headline: string | null;
   location: string | null;
   /** Their keywords that match the filter, or all of them without one. */
@@ -309,7 +312,7 @@ export async function listDirectory(
   const key = filter.keyword?.trim().toLowerCase() || null;
   const patterns = filter.words ? wholeWordPatterns(filter.words) : [];
   return sql<DirectoryEntry[]>`
-    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
+    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
            p.headline, p.location,
            coalesce((select array_agg(k.keyword order by k.kind desc, k.position) from public.profile_keywords k where k.profile_id = p.id), '{}') as keywords
     from public.profiles p
@@ -334,6 +337,8 @@ export type MatchCandidate = {
   id: string;
   name: string;
   avatarKey: string | null;
+  /** Holds the Admin role, so "admin" shows beside the name. */
+  isAdmin: boolean;
   headline: string | null;
   bio: string | null;
   location: string | null;
@@ -369,7 +374,7 @@ export async function aiLevelOf(sql: Db, userId: string): Promise<AiLevel> {
 
 async function selectMatchCandidates(sql: Db, where: Fragment): Promise<MatchCandidate[]> {
   return sql<MatchCandidate[]>`
-    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey",
+    select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
            coalesce((select array_agg(k.keyword order by k.position) from public.profile_keywords k where k.profile_id = p.id and k.kind = 'skill'), '{}') as skills,
            coalesce((select array_agg(k.keyword order by k.position) from public.profile_keywords k where k.profile_id = p.id and k.kind = 'interest'), '{}') as interests,

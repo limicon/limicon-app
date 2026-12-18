@@ -4,6 +4,7 @@
  * Emails under the Admin subject are the exception: what reads a thread checks here that the
  * viewer holds the Admin role (`canSee`), and callers read a thread before changing it.
  */
+import { queueAlert } from "./admin-alerts.server";
 import { ADMIN_ROLE } from "./admin-roles";
 import { subjectLabel, TEAM_EMAIL, type ContactMessage } from "./contact";
 import type { Db } from "./db.server";
@@ -97,8 +98,11 @@ export type ThreadRow = {
   forwardedBy: string | null;
 };
 
+/** A person's id, or the column holding it in a query over people. */
+type Viewer = string | ReturnType<Db>;
+
 /** Whether the viewer may see thread `t` at all: one under Admin only as an admin, whoever owns it. */
-function canSee(db: Db, viewer: string) {
+function canSee(db: Db, viewer: Viewer) {
   return db`(t.topic <> ${ADMIN_TOPIC} or exists (
     select 1 from public.admin_permissions a where a.profile_id = ${viewer} and a.permission = ${ADMIN_ROLE}
   ))`;
@@ -110,7 +114,7 @@ function canSee(db: Db, viewer: string) {
  * shows only to its owner, anyone who has replied in it, and admins it was forwarded to. Threads
  * under Admin show to every admin, owned or not.
  */
-function myView(db: Db, viewer: string) {
+function myView(db: Db, viewer: Viewer) {
   return db`(
     t.topic = ${ADMIN_TOPIC}
     or (t.assigned_to is null and (
@@ -344,7 +348,17 @@ export async function reassign(db: Db, threadId: string, to: string, viewer: str
     where id = ${threadId} and (assigned_to is null or assigned_to = ${viewer})
     returning id
   `;
+  if (rows.length) await queueAlert(db, "inbox_handed", { event: `${threadId}:${crypto.randomUUID()}`, actor: viewer, to: [to], threadId });
   return rows.length > 0;
+}
+
+/** Tells the people whose inbox shows a thread that a message came in. */
+async function tellNewMessage(db: Db, threadId: string, messageId: string): Promise<void> {
+  const people = await db<{ id: string }[]>`
+    select p.id from public.profiles p join public.admin_email_settings s on s.profile_id = p.id, public.inbox_threads t
+    where t.id = ${threadId} and ${canSee(db, db`p.id`)} and ${myView(db, db`p.id`)}
+  `;
+  await queueAlert(db, "inbox_new", { event: messageId, actor: null, to: people.map((p) => p.id), threadId });
 }
 
 /** The one admin watching `topic`, as SQL: they own its new threads. Null when several or none do. */
@@ -380,10 +394,12 @@ export async function createContactThread(db: Db, message: ContactMessage, signe
     from (select ${soleWatcher(db, message.subject)} as owner) o
     returning id, reply_token as "replyToken"
   `;
-  await db`
+  const [first] = await db<{ id: string }[]>`
     insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body)
     values (${thread!.id}, 'in', ${message.name}, ${message.email}, ${TEAM_EMAIL}, ${body})
+    returning id
   `;
+  await tellNewMessage(db, thread!.id, first!.id);
   return thread!;
 }
 
@@ -413,9 +429,10 @@ export async function receiveInbound(db: Db, email: InboundEmail): Promise<{ thr
   }
   const direction = email.fromTeam ? "out" : "in";
   const toEmail = email.fromTeam ? (existing?.correspondentEmail ?? TEAM_EMAIL) : TEAM_EMAIL;
-  await db`
+  const [message] = await db<{ id: string }[]>`
     insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body, postmark_id)
     values (${threadId}, ${direction}, ${email.fromName}, ${email.fromEmail}, ${toEmail}, ${email.body}, ${email.messageId})
+    returning id
   `;
   if (email.fromTeam) {
     await db`update public.inbox_threads set last_message_at = clock_timestamp(), replied_at = now(), replied_by = null where id = ${threadId}`;
@@ -426,6 +443,7 @@ export async function receiveInbound(db: Db, email: InboundEmail): Promise<{ thr
         deleted_at = null, deleted_by = null
       where id = ${threadId}
     `;
+    await tellNewMessage(db, threadId, message!.id);
   }
   return { threadId, added: true };
 }
@@ -544,6 +562,7 @@ export async function recordForward(
     insert into public.inbox_forwards (thread_id, forwarded_by, to_profile, to_email, note, seen_at)
     values (${threadId}, ${viewer}, ${toProfile}, ${toEmail}, ${note}, ${toEmail ? db`now()` : null})
   `;
+  if (toProfile) await queueAlert(db, "inbox_handed", { event: `${threadId}:${crypto.randomUUID()}`, actor: viewer, to: [toProfile], threadId });
 }
 
 /** Takes back a forward to an admin who hasn't opened it yet. Only its sender can. */

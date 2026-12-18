@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form, Link, useFetcher, useNavigation } from "react-router";
 
 import { card, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
-import { Avatar } from "~/components/profile-ui";
+import { AdminTag, Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { searchesWithAi } from "~/lib/ai-integration";
 import { MATCH_QUERY_MAX } from "~/lib/member-match";
@@ -170,9 +170,12 @@ function Matches({ matches, withoutAi, query }: { matches: MemberMatch[]; withou
               <Avatar name={match.name} avatarKey={match.avatarKey} className="size-16 shrink-0 text-lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <Link to={`/members/people/${match.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
+                  <span>
+                    <Link to={`/members/people/${match.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
                     {match.name}
                   </Link>
+                    {match.isAdmin && <AdminTag />}
+                  </span>
                   <span className={matchBadge}>{match.percent}% match</span>
                 </div>
                 {(match.headline || match.location) && (
@@ -275,9 +278,12 @@ function MatchList({ matches, empty }: { matches: MyMatch[]; empty: string }) {
             <Avatar name={match.name} avatarKey={match.avatarKey} className="size-14 shrink-0 text-lg" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <Link to={`/members/people/${match.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
+                <span>
+                  <Link to={`/members/people/${match.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
                   {match.name}
                 </Link>
+                  {match.isAdmin && <AdminTag />}
+                </span>
                 <span className={matchBadge}>{match.percent}% match</span>
               </div>
               {(match.headline || match.location || distance) && (
@@ -303,6 +309,7 @@ function MemberList({ members, empty }: { members: DirectoryEntry[]; empty: stri
             <Link to={`/members/people/${member.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
               {member.name}
             </Link>
+              {member.isAdmin && <AdminTag />}
             {member.headline && <p className="line-clamp-2">{member.headline}</p>}
             {member.location && <p className="text-sm opacity-75">{member.location}</p>}
             {member.keywords.length > 0 && (

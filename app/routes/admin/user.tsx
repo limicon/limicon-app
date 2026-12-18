@@ -270,7 +270,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           <h2 id="tickets-heading" className="text-lg font-semibold">Tickets</h2>
           {user.tickets.length === 0 ? (
             <p className="mt-2 text-sm">
-              No tickets.{canComp && <> <Link to="/admin/settings#tickets" className="underline">Issue a comp ticket</Link></>}
+              No tickets.{canComp && <> <Link to="/admin/limicon#tickets" className="underline">Issue a comp ticket</Link></>}
             </p>
           ) : (
             <ul className="mt-2 grid gap-1 text-sm">

@@ -63,7 +63,7 @@ export type FormInfo = {
   memberPath: string;
   /**
    * When a shown form appears on members' Home, for the editor's Show setting. Host a Session has
-   * none: it can't be hidden, and its switch in Settings opens and closes it.
+   * none: it can't be hidden, and its switch on the Limicon page opens and closes it.
    */
   whenShown?: string;
   sections: WordingSection[];

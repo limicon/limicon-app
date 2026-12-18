@@ -2,6 +2,7 @@
  * Reports that a Community post or comment breaks the Code of Conduct (docs/feature-community.md →
  * Reports). Any member reports; only admins read and address reports, which callers check.
  */
+import { queueAlert } from "~/lib/admin-alerts.server";
 import { holdsAdminRole } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 
@@ -63,6 +64,7 @@ export async function sendReport(
       from public.profiles p
       where p.id <> ${args.reporterId} and p.deactivated_at is null and ${tx.unsafe(holdsAdminRole("p"))}
     `;
+    await queueAlert(tx as unknown as Db, "report_new", { event: report.id, actor: args.reporterId, reportId: report.id });
     return "reported";
   }) as Promise<"reported" | "already" | "missing">;
 }

@@ -18,35 +18,20 @@ async function account(tx: Db, first: string) {
   return { id: user!.id, email };
 }
 
-test("the Organizing Team holds everyone with a role, keeps out who's taken out, and can't be renamed or deleted", async () => {
+test("the two teams are there from the start, found by any part of their name, and a role puts nobody in them", async () => {
   await inRolledBackTransaction(async (tx) => {
-    // Other tests' admins in the local database stay out.
-    await tx`delete from public.admin_permissions`;
-    const [ada, bo, cy] = [await account(tx, "Ada"), await account(tx, "Bo"), await account(tx, "Cy")];
-    const team = (await findGroupByName(tx, " limicon  ORGANIZING team"))!;
-    expect(team).toMatchObject({ name: "Limicon Organizing Team", isTeam: true });
-    expect((await listGroups(tx, "organizing")).map((g) => g.id)).toContain(team.id);
-    expect((await listGroups(tx))[0]!.id).toBe(team.id);
-    const emails = async () => (await listGroupPeople(tx, team.id)).map((p) => p.email);
-
+    const ada = await account(tx, "Ada");
     await setUserRoles(tx, ada.id, ["full"], ada.id);
-    await setUserRoles(tx, bo.id, ["full"], ada.id);
-    expect(await emails()).toEqual(expect.arrayContaining([ada.email, bo.email]));
-    expect(await emails()).not.toContain(cy.email);
-
-    // Taken out, Bo stays out though he still has his role, until he's added back.
-    expect(await removeFromGroup(tx, team.id, bo.id)).toBe(true);
-    expect(await emails()).not.toContain(bo.email);
-    expect(await addToGroup(tx, team.id, bo.email)).toBe("added");
-    expect(await emails()).toContain(bo.email);
-    // Cy can be added without a role.
-    expect(await addToGroup(tx, team.id, cy.email)).toBe("added");
-    expect(await emails()).toContain(cy.email);
-    await tx`update public.profiles set deactivated_at = now() where id = ${cy.id}`;
-    expect(await emails()).not.toContain(cy.email);
-
-    expect(await renameGroup(tx, team.id, "Something else")).toBe("not-found");
-    expect(await deleteGroup(tx, team.id)).toBe(false);
+    const team = (await findGroupByName(tx, " limicon  ORGANIZING team"))!;
+    expect(team.name).toBe("Limicon Organizing Team");
+    expect((await listGroups(tx, "organizing")).map((g) => g.name)).toContain("Limicon Organizing Team");
+    expect((await listGroups(tx, "tech")).map((g) => g.name)).toContain("Limicon Tech Team");
+    const emails = async () => (await listGroupPeople(tx, team.id)).map((p) => p.email);
+    expect(await emails()).not.toContain(ada.email);
+    await addToGroup(tx, team.id, ada.email);
+    expect(await emails()).toContain(ada.email);
+    await tx`update public.profiles set deactivated_at = now() where id = ${ada.id}`;
+    expect(await emails()).not.toContain(ada.email);
   });
 });
 
@@ -63,10 +48,10 @@ test("a group holds accounts and plain addresses once each, and its emails outli
     expect(await addToGroup(tx, made.id, ada.email)).toBe("already");
     expect(await addToGroup(tx, made.id, "outside@example.org")).toBe("added");
     expect(await listGroupPeople(tx, made.id)).toEqual([
-      { key: ada.id, name: "Ada", email: ada.email, byRole: false },
-      { key: "outside@example.org", name: null, email: "outside@example.org", byRole: false },
+      { key: ada.id, name: "Ada", email: ada.email },
+      { key: "outside@example.org", name: null, email: "outside@example.org" },
     ]);
-    expect(await getGroup(tx, made.id)).toMatchObject({ name, people: 2, isTeam: false });
+    expect(await getGroup(tx, made.id)).toMatchObject({ name, people: 2 });
     expect(await removeFromGroup(tx, made.id, "outside@example.org")).toBe(true);
     expect(await removeFromGroup(tx, made.id, "outside@example.org")).toBe(false);
 

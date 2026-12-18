@@ -9,10 +9,17 @@ import { readUserFilters } from "./admin-users";
 import { resubscribe } from "./email-suppressions.server";
 import type { IncidentAnswers } from "./incidents";
 import { submitIncident } from "./incidents.server";
-import { connectTestDb } from "./test-db";
+import { clearTable, connectTestDb, takeOutbox } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
-const { inRolledBackTransaction } = connectTestDb();
+const { inRolledBackTransaction: inTransaction } = connectTestDb();
+vi.setConfig({ testTimeout: 30_000 });
+/** Every test here sends what's queued, so each starts with an empty queue. */
+const inRolledBackTransaction = (work: (tx: Db) => Promise<void>) =>
+  inTransaction(async (tx) => {
+    await takeOutbox(tx);
+    await work(tx);
+  });
 
 const ORIGIN = "https://limicon.test";
 
@@ -55,11 +62,9 @@ const queued = (tx: Db, profileId: string) =>
   tx<{ automation: string; attempts: number; lastError: string | null }[]>`
     select automation, attempts, last_error as "lastError" from public.email_outbox where profile_id = ${profileId} and done_at is null`;
 
-/** Leaves only what a test makes: earlier sessions, roles and queued emails in the local database stay out. */
+/** Leaves only what a test makes: earlier sessions in the local database stay out. */
 async function clean(tx: Db) {
-  await tx`delete from public.email_outbox`;
-  await tx`delete from public.admin_permissions`;
-  await tx`update public.sessions set published = false where published`;
+  await tx`update public.sessions set published = false where id in (select id from public.sessions where published for update skip locked)`;
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -119,7 +124,7 @@ describe("automated emails", () => {
 
   test("a new Updates post emails this Limicon's members who chose it, not its author", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await clean(tx);
+      await clearTable(tx, "admin_permissions");
       const edition = await newEdition(tx, 2094);
       const [author, holder, optedOut, noTicket] = await Promise.all(["Ada", "Bo", "Cy", "Di"].map((n) => newAccount(tx, n)));
       for (const who of [author, holder, optedOut]) {
@@ -143,7 +148,7 @@ describe("automated emails", () => {
 
   test("an Updates post for everyone reaches members who turned Updates emails off, without an unsubscribe stream", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await clean(tx);
+      await clearTable(tx, "admin_permissions");
       const edition = await newEdition(tx, 2097);
       const [author, optedOut] = await Promise.all(["Ada", "Cy"].map((n) => newAccount(tx, n)));
       await tx`insert into public.tickets (profile_id, edition_id, status, imported) values (${optedOut.id}, ${edition}, 'paid', true)`;

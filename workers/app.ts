@@ -1,5 +1,6 @@
 import { createRequestHandler } from "react-router";
 
+import { queueTimedAlerts } from "../app/lib/admin-alerts.server";
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
 import { purgeFinishedEmails, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
@@ -24,7 +25,7 @@ export default {
   // Every minute (wrangler.jsonc `triggers`): adds the next dates of series with no end date,
   // which does nothing while each has 12 weeks ahead, erases the team inbox's threads deleted more
   // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
-  // that failed after a form post, queues hosts' reminders and thank-yous, and sends the automated
+  // that failed after a form post, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated
   // emails that are due, once Postmark's token is set.
   async scheduled(_controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
@@ -36,6 +37,7 @@ export default {
       const token = (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim();
       await purgeFinishedEmails(sql);
       await queueHostEmails(sql);
+      await queueTimedAlerts(sql);
       if (token) await sendDueEmails(sql, { token, origin: env.APP_URL });
     } finally {
       await sql.end();

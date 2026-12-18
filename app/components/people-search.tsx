@@ -1,15 +1,15 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { inputClass } from "~/components/admin-ui";
-import { Avatar } from "~/components/profile-ui";
-import type { ChatPerson } from "~/lib/chats.server";
+import { AdminTag, Avatar } from "~/components/profile-ui";
+import type { FoundPerson } from "~/lib/chats.server";
 
 /** Finds members who take private messages by name. `children` draws each one found. */
-export function PeopleSearch({ label, children }: { label: string; children: (person: ChatPerson) => ReactNode }) {
+export function PeopleSearch({ label, children }: { label: string; children: (person: FoundPerson) => ReactNode }) {
   const id = useId();
   const [query, setQuery] = useState("");
   // What was found, and the words it was found for, so a search still running never says "no one".
-  const [found, setFound] = useState<{ query: string; people: ChatPerson[] } | null>(null);
+  const [found, setFound] = useState<{ query: string; people: FoundPerson[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const words = query.trim();
 
@@ -24,7 +24,7 @@ export function PeopleSearch({ label, children }: { label: string; children: (pe
       try {
         const response = await fetch(`/members/chats/people?q=${encodeURIComponent(words)}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`People: ${response.status}`);
-        setFound({ query: words, people: ((await response.json()) as { people: ChatPerson[] }).people });
+        setFound({ query: words, people: ((await response.json()) as { people: FoundPerson[] }).people });
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       }
@@ -68,7 +68,7 @@ export const personRow = "flex w-full items-center gap-3 rounded-lg px-2 py-2 te
 
 /** Chooses several members, each posted as `person`. `except` are already in the group. */
 export function PeoplePicker({ label, except = [] }: { label: string; except?: string[] }) {
-  const [chosen, setChosen] = useState<ChatPerson[]>([]);
+  const [chosen, setChosen] = useState<FoundPerson[]>([]);
   return (
     <div>
       {chosen.length > 0 && (
@@ -102,7 +102,7 @@ export function PeoplePicker({ label, except = [] }: { label: string; except?: s
               className={`${personRow} disabled:opacity-60`}
             >
               <Avatar name={person.name} avatarKey={person.avatarKey} className="size-9 text-sm" />
-              <span className="min-w-0 flex-1 font-medium">{person.name}</span>
+              <span className="min-w-0 flex-1 font-medium">{person.name}{person.isAdmin && <AdminTag />}</span>
               {inGroup ? <span className="text-sm">In the group</span> : picked && <span aria-hidden="true">✓</span>}
             </button>
           );

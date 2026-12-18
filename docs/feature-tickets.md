@@ -28,7 +28,7 @@ How it keeps people's place:
 
 ## How checkout works
 
-- Members do everything on our site, and Stripe only takes the money. They choose from the edition's tiers (set in the console's Settings) beside their contact details. On the payment step, **Continue to payment** records a pending order at that tier's price and sends them to Stripe Checkout for that total, described as "Limicon <year> ticket: <tier>".
+- Members do everything on our site, and Stripe only takes the money. They choose from the edition's tiers (set on the console's Limicon page) beside their contact details. On the payment step, **Continue to payment** records a pending order at that tier's price and sends them to Stripe Checkout for that total, described as "Limicon <year> ticket: <tier>".
 - Stripe never sees our tiers. The amount comes from `ticket_tiers.price_cents` on the server, never from the browser, and goes to Stripe as one line with its own `price_data`, so nothing needs setting up in Stripe's product catalog.
 - A member who leaves checkout and comes back reuses their latest unfinished order, so the console's Users page lists one incomplete checkout per person.
 - Paying completes the order in two ways, whichever comes first: the member's return to `/tickets?session=<id>`, where the app asks Stripe for the session (if the payment hasn't cleared yet, the payment step says so and doesn't offer to pay again), and Stripe's webhook at `/stripe/webhook`. Either marks the order paid with the amount Stripe charged and gives the ticket; the second does nothing (`completeOrder` in `app/lib/checkout.server.ts`). Someone who already holds a ticket keeps it, and the new order stays pending for an admin to refund.

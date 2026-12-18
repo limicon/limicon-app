@@ -36,6 +36,7 @@ const PERSON: AutomationField = { name: "person", help: "Who did it", sample: "G
 const WHERE: AutomationField = { name: "where", help: "The post it's on: Community or Updates", sample: "Community" };
 const EXCERPT: AutomationField = { name: "excerpt", help: "The start of what they wrote", sample: "Loved this session, thank you…" };
 const GUIDELINES_LINK: AutomationField = { name: "guidelines link", help: "The host guidelines", sample: "https://limicon.org/members/host/guidelines" };
+const SETTINGS_LINK: AutomationField = { name: "settings link", help: "Their console Settings, to change what they're emailed", sample: "https://limicon.org/admin/settings" };
 const LINK: AutomationField = { name: "link", help: "Where to read it", sample: "https://limicon.org/members/community" };
 
 /** Wording a paragraph per line. Paragraphs already have space between them, so blank lines are dropped. */
@@ -158,6 +159,34 @@ export const AUTOMATIONS: Automation[] = [
     fields: [FIRST_NAME, { name: "title", help: "The post's title", sample: "Opening night" }, LINK],
     subject: "Limicon update: {title}",
     body: text(["Hi {first name},", "", "The Organizing Team posted a new update: {title}", "", "Read it: {link}"]),
+  },
+  {
+    key: "admin_alert",
+    category: "Organizing Team",
+    name: "Something an admin asked to hear about",
+    when: "To each person with a role, as it happens, for what they ticked in their console Settings: a task, a tag, an email in the inbox, a report or a ticket sale.",
+    stream: "notifications",
+    sending: true,
+    fields: [
+      FIRST_NAME,
+      { name: "what", help: "What happened", sample: "Grace Hopper gave you a task" },
+      { name: "details", help: "The task, email or comment it's about", sample: "Book the opening circle" },
+      { name: "link", help: "Where to see it in the console", sample: "https://limicon.org/admin/tasks/…" },
+      SETTINGS_LINK,
+    ],
+    subject: "{what}",
+    body: text(["Hi {first name},", "", "{what}:", "", "{details}", "", "Open it: {link}", "", "Choose what you're emailed about: {settings link}"]),
+  },
+  {
+    key: "admin_update",
+    category: "Organizing Team",
+    name: "Scheduled update",
+    when: "To each person with a role who schedules updates in their console Settings, at the times they chose, when something needs them. Their tasks, tags, emails and reports are listed below the wording.",
+    stream: "notifications",
+    sending: true,
+    fields: [FIRST_NAME, { name: "count", help: "How much there is", sample: "4 things need you" }, SETTINGS_LINK],
+    subject: "Your Limicon update: {count}",
+    body: text(["Hi {first name},", "", "{count} in Limicon.", "", "Change when you get this: {settings link}"]),
   },
   {
     key: "tension_alert",

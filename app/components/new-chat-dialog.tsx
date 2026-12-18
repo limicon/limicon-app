@@ -3,7 +3,7 @@ import { Link, useFetcher, useLocation } from "react-router";
 
 import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { PeoplePicker, PeopleSearch, personRow } from "~/components/people-search";
-import { Avatar } from "~/components/profile-ui";
+import { AdminTag, Avatar } from "~/components/profile-ui";
 import { GROUP_NAME_MAX } from "~/lib/chats";
 
 /** A chat pop-up. What's in it is made afresh each time it opens, so it starts empty. */
@@ -48,7 +48,7 @@ export function NewChatDialog({ open, onClose }: { open: boolean; onClose: () =>
         {(person) => (
           <Link to={`/members/chats/${person.id}`} onClick={onClose} className={personRow}>
             <Avatar name={person.name} avatarKey={person.avatarKey} className="size-9 text-sm" />
-            <span className="font-medium">{person.name}</span>
+            <span className="font-medium">{person.name}{person.isAdmin && <AdminTag />}</span>
           </Link>
         )}
       </PeopleSearch>

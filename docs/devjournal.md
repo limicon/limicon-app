@@ -6,9 +6,13 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-18 | Lauren (with Opus 5.5) | The console's Settings becomes Limicon; Settings is each admin's own
+
+The event's settings moved to Admin → Limicon (`/admin/limicon`). Settings now holds each person's email notifications, sent as things happen or as scheduled updates at up to ten times a day, and their inbox signature. A new kind of alert joins `ADMIN_ALERTS` in `app/lib/admin-alerts.ts`.
+
 ## 2026-12-18 | Lauren (with Opus 5.5) | Inbox groups and an Admin-only subject
 
-The inbox's To box sends to groups by name: Limicon Organizing Team, which follows who holds a role, and any made in Settings → Groups; each person gets their own email. Emails filed under Admin show to every admin and nobody else. The inbox's queries enforce that, so new ones reading `inbox_threads` need `canSee`.
+The inbox's To box sends to groups by name: Limicon Organizing Team, Limicon Tech Team, and any made in its settings' Groups tab; each person gets their own email. Emails filed under Admin show to every admin and nobody else. The inbox's queries enforce that, so new ones reading `inbox_threads` need `canSee`.
 
 ## 2026-12-17 | Lauren (with Opus 5.5) | Automated emails start sending
 

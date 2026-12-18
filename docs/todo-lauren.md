@@ -14,7 +14,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 ## Stripe
 
-- [ ] **Check the ticket tiers and prices** under **Admin → Settings → Ticket tiers** before the first admin registers.
+- [ ] **Check the ticket tiers and prices** under **Admin → Limicon → Ticket tiers** before the first admin registers.
 - [ ] **After the first admin pays, check it went through:** Stripe's page had no "Sandbox" badge, the site said "Thank You!", Stripe emailed a receipt, and the webhook's page in Stripe shows the event delivered. Details: [`feature-tickets.md`](feature-tickets.md#setting-up-stripe).
 
 ## Liminal Calendar

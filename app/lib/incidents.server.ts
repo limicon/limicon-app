@@ -4,6 +4,7 @@
  * report from the admins tagged in a Tag admins question, so every read here takes the admin
  * reading it.
  */
+import { queueAlert } from "~/lib/admin-alerts.server";
 import { holdsAdminRole, resolveMentions } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers, type Taggable } from "~/lib/form-builder";
@@ -84,6 +85,8 @@ export async function submitIncident(sql: Db, reporterId: string, v: IncidentAns
     await tx`
       insert into public.email_outbox (automation, incident_id, dedupe) values ('incident_report', ${report.id}, 'incident:' || ${report.id})
     `;
+    // Sending it checks again that the report isn't hidden from them.
+    await queueAlert(tx as unknown as Db, "incident_new", { event: report.id, actor: reporterId, incidentId: report.id });
     return report.id;
   }) as Promise<string>;
 }

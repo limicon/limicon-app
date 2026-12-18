@@ -164,7 +164,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       if ("email" in parsed.to) {
         if (!token) return data<ActionData>({ forwardError: "Sending email isn't set up yet, so it can only go to an admin." }, { status: 503 });
         const to = group ? (await listGroupPeople(db, group.id)).map((p) => p.email) : [parsed.to.email];
-        if (!to.length) return data<ActionData>({ forwardError: "Nobody is in that group yet. Add people to it in Settings → Groups." }, { status: 400 });
+        if (!to.length) return data<ActionData>({ forwardError: "Nobody is in that group yet. Add people to it in Inbox settings → Groups." }, { status: 400 });
         try {
           const messages = await listMessages(db, thread.id);
           ({ refused } = await sendInboxEmail(token, to, outgoingEmail({
@@ -223,7 +223,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
 
 const doneMessages: Record<string, string> = {
   sent: "Reply sent.",
-  partly: "Sent, but Postmark refused some of the group's addresses, so not everyone got it. Check the addresses in Settings → Groups.",
+  partly: "Sent, but Postmark refused some of the group's addresses, so not everyone got it. Check the addresses in Inbox settings → Groups.",
   draft: "Draft saved. It's in Drafts too.",
   forwarded: "Forwarded. The forwarding history at the bottom shows it.",
   "taken-back": "Taken back. It's gone from their inbox.",
@@ -345,7 +345,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
             <RichTextEditor name="body" initial={actionData?.replyBody ?? replyStart} label="Your reply" autoFocus="start"
               describedBy={actionData?.replyError ? "reply-error reply-help" : "reply-help"} />
             <FieldError id="reply-error" message={actionData?.replyError} />
-            <p id="reply-help" className="mt-1 text-xs opacity-75">The message you're answering is quoted under your reply. Change your signature in Settings.</p>
+            <p id="reply-help" className="mt-1 text-xs opacity-75">The message you're answering is quoted under your reply. Change your signature in your <Link to="/admin/settings#signature" className="underline">Settings</Link>.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="submit" name="intent" value="reply-send" disabled={busy || !canSend} className={primaryButton}>Send</button>
               <button type="submit" name="intent" value="reply-draft" disabled={busy} className={secondaryButton}>Save draft</button>

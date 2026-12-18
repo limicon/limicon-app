@@ -452,6 +452,7 @@ function Post({ post, viewer, startOpen }: { post: CommunityPost; viewer: Viewer
         <Avatar name={post.authorName} avatarKey={post.authorAvatarKey} className="size-11 text-sm" />
         <div className="min-w-0 flex-1">
           <Link id={`post-${post.id}-by`} to={`/members/people/${post.authorId}`} className="font-semibold hover:underline">{post.authorName}</Link>
+          {post.authorIsAdmin && <AdminTag />}
           <p className="text-sm opacity-75">
             <Link to={`/members/community?post=${post.id}`} className="hover:underline">{when(post.createdAt, viewer.zone)}</Link>
             {post.editedAt && " · edited"}

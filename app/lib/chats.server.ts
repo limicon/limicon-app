@@ -3,7 +3,7 @@
  * Chats). Every function takes the signed-in member's id and reaches only chats they're in.
  * Nobody else may read a chat, admins included (PRD MSG-5), so nothing else queries these tables.
  */
-import { docJson, reactionsTo, type Reactor } from "~/lib/community.server";
+import { docJson, holdsAdminRole, reactionsTo, type Reactor } from "~/lib/community.server";
 import { CHAT_PAGE, GROUP_MAX } from "~/lib/chats";
 import type { Db } from "~/lib/db.server";
 import { isCurrentMember } from "~/lib/profiles.server";
@@ -13,6 +13,9 @@ import type { RichDoc } from "~/lib/rich-text";
 const fullName = (alias: string) => `nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), '')`;
 
 export type ChatPerson = { id: string; name: string; avatarKey: string | null };
+
+/** Someone found by name, with whether they hold the Admin role. */
+export type FoundPerson = ChatPerson & { isAdmin: boolean };
 
 type LastMessage = {
   lastBody: string;
@@ -278,12 +281,12 @@ export async function canSeeChatImage(sql: Db, userId: string, imageKey: string)
 const takesMessages = (alias: string) => `${alias}.allow_messages and ${isCurrentMember(alias)}`;
 
 /** Members the viewer can chat with whose name has a word starting with `query`. Names and pictures only. */
-export async function findChatPeople(sql: Db, userId: string, query: string, limit = 8): Promise<ChatPerson[]> {
+export async function findChatPeople(sql: Db, userId: string, query: string, limit = 8): Promise<FoundPerson[]> {
   const q = query.trim().slice(0, 60);
   if (!q) return [];
   const startsWord = `(^|\\s)${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
-  return sql<ChatPerson[]>`
-    select p.id, ${sql.unsafe(fullName("p"))} as name, p.avatar_key as "avatarKey"
+  return sql<FoundPerson[]>`
+    select p.id, ${sql.unsafe(fullName("p"))} as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin"
     from public.profiles p
     where p.id <> ${userId} and ${sql.unsafe(takesMessages("p"))}
       and ${sql.unsafe(fullName("p"))} ~* ${startsWord}

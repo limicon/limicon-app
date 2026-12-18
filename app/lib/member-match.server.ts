@@ -19,6 +19,7 @@ export type MemberMatch = {
   id: string;
   name: string;
   avatarKey: string | null;
+  isAdmin: boolean;
   headline: string | null;
   location: string | null;
   /** How well they fit the search, 0 to 100. */
@@ -72,7 +73,7 @@ export function toMatches(output: z.infer<typeof MatchOutput>, candidates: Match
     seen.add(c.id);
     const percent = Math.round(Math.min(100, Math.max(0, m.percent)));
     if (percent < MATCH_FLOOR) continue;
-    matches.push({ id: c.id, name: c.name, avatarKey: c.avatarKey, headline: c.headline, location: c.location, percent, reason: m.reason.trim() });
+    matches.push({ id: c.id, name: c.name, avatarKey: c.avatarKey, isAdmin: c.isAdmin, headline: c.headline, location: c.location, percent, reason: m.reason.trim() });
   }
   return matches.sort((a, b) => b.percent - a.percent).slice(0, MATCH_LIMIT);
 }

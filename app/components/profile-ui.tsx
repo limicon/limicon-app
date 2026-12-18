@@ -26,9 +26,9 @@ export function Avatar({ name, avatarKey, className }: { name: string; avatarKey
   );
 }
 
-/** "(admin)" beside the name of someone who holds the Admin role, on their comments. */
+/** A small, quiet "admin" beside the name of someone who holds the Admin role, in Community and wherever members are searched. */
 export function AdminTag() {
-  return <span className="ml-1 text-sm font-semibold text-brand-1f6f86 dark:text-brand-8cc7d3">(admin)</span>;
+  return <span className="ml-1.5 text-xs font-normal whitespace-nowrap opacity-60">admin</span>;
 }
 
 /** A keyword chip that opens the directory filtered to everyone sharing it. */

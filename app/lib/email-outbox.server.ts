@@ -6,11 +6,15 @@
  * database as it is then, so a member who changed their Settings or read the notification in the
  * meantime isn't emailed.
  */
+import { alertWords, updateParts } from "./admin-alert-email.server";
+import { needsYou, updateDoc } from "./admin-alerts";
+import { queueAlert } from "./admin-alerts.server";
 import { sendAutomation } from "./automations.server";
 import { notificationPath } from "./community";
 import { TEAM_EMAIL } from "./contact";
 import type { Db } from "./db.server";
 import type { EmailAnswers } from "./email-answers";
+import type { RichNode } from "./rich-text";
 import { FEEDBACK_FORM_IDS } from "./feedback";
 import { formAnswers } from "./feedback-answers";
 import { getHostFeedback } from "./feedback.server";
@@ -52,6 +56,7 @@ export async function queueTensionAlert(db: Db, args: { sessionId: string; hostI
     values ('tension_alert', ${args.sessionId}, ${args.hostId}, 'tension:' || ${args.sessionId} || ':' || ${args.hostId})
     on conflict (dedupe) do nothing
   `;
+  await queueAlert(db, "host_support", { event: `${args.sessionId}:${args.hostId}`, actor: args.hostId, sessionId: args.sessionId });
 }
 
 /**
@@ -90,6 +95,11 @@ type OutboxRow = {
   aboutProfileId: string | null;
   toEveryone: boolean;
   attempts: number;
+  alert: string | null;
+  taskId: string | null;
+  taskCommentId: string | null;
+  threadId: string | null;
+  reportId: string | null;
 };
 
 type Prepared = {
@@ -98,6 +108,7 @@ type Prepared = {
   values: Record<string, string>;
   stream?: PostmarkStream;
   answers?: { form: EmailAnswers; intro: string };
+  below?: RichNode[];
 };
 
 /** A host's Session Host Feedback as admins read it, worded as the form is now. */
@@ -160,7 +171,20 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
   const base = { to: to.email!, profileId: row.profileId };
   const firstName = firstNameOrThere(to.firstName);
 
+  const settingsLink = `${origin}/admin/settings`;
+
   switch (row.automation) {
+    case "admin_alert": {
+      const words = await alertWords(db, { ...row, profileId: row.profileId });
+      if (!words) return null;
+      return { ...base, values: { "first name": firstName, what: words.what, details: words.details, link: origin + words.path, "settings link": settingsLink } };
+    }
+    case "admin_update": {
+      const parts = await updateParts(db, row.profileId);
+      // Nothing needs them: no email.
+      if (!parts?.length) return null;
+      return { ...base, values: { "first name": firstName, count: needsYou(parts), "settings link": settingsLink }, below: updateDoc(parts, origin) };
+    }
     case "ticket_confirmation":
     case "comp_ticket": {
       const [ticket] = await db<{ year: number }[]>`
@@ -269,7 +293,8 @@ export async function sendDueEmails(db: Db, args: { token: string; origin: strin
     )
     returning id::int as id, automation, profile_id as "profileId", ticket_id::int as "ticketId",
               notification_id::int as "notificationId", update_post_id as "updatePostId", session_id as "sessionId", incident_id as "incidentId",
-              about_profile_id as "aboutProfileId", to_everyone as "toEveryone", attempts
+              about_profile_id as "aboutProfileId", to_everyone as "toEveryone", attempts,
+              alert, task_id as "taskId", task_comment_id as "taskCommentId", inbox_thread_id as "threadId", report_id as "reportId"
   `;
   const result = { sent: 0, dropped: 0, failed: 0 };
   for (const row of rows) {

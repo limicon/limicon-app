@@ -4,12 +4,12 @@ import { distanceLabel, matchingText, milesBetween, orderMatches, pickMatches, s
 import type { MatchCandidate } from "./profiles.server";
 
 const candidate = (overrides: Partial<MatchCandidate> = {}): MatchCandidate => ({
-  id: "a", name: "Ada Lovelace", avatarKey: null, headline: null, bio: null, location: null, businessName: null,
+  id: "a", name: "Ada Lovelace", avatarKey: null, isAdmin: false, headline: null, bio: null, location: null, businessName: null,
   titles: [], skills: [], interests: [], projects: [], ...overrides,
 });
 
 const match = (id: string, percent: number, miles: number | null): MyMatch => ({
-  id, name: id, avatarKey: null, headline: null, location: null, percent, miles, reason: null,
+  id, name: id, avatarKey: null, isAdmin: false, headline: null, location: null, percent, miles, reason: null,
 });
 
 describe("My matches", () => {

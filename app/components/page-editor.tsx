@@ -625,7 +625,7 @@ function EditBody({ section, event, device, selection, onSelect, onChange, onTyp
         />
       );
     case "event":
-      // The event's words come from the Settings page; the section's toolbar says so.
+      // The event's words come from the console's Limicon page; the section's toolbar says so.
       return (
         <div className="pointer-events-none">
           <SectionBody section={section} event={event} signedIn />
@@ -687,7 +687,7 @@ function SectionPanel({ section, canJoin, onChange, onTyped, onClose }: {
       )}
       {section.type === "event" && (
         <p className="text-sm">
-          The event's image, name, teaser, dates and About come from the <a href="/admin/settings" className="underline">Settings page</a> in the admin console.
+          The event's image, name, teaser, dates and About come from the <a href="/admin/limicon" className="underline">Limicon page</a> in the admin console.
         </p>
       )}
       {section.type === "canvas" && (

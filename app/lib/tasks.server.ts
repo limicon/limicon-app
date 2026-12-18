@@ -5,6 +5,7 @@
  *
  * Callers pass who is looking as a `TaskViewer`; these functions check it themselves.
  */
+import { queueAlert } from "./admin-alerts.server";
 import type { Db } from "./db.server";
 import { ADMIN_TOPIC } from "./inbox";
 import { mentionsIn, type Mention } from "./mentions";
@@ -180,6 +181,20 @@ async function insertComment(db: Db, taskId: string, authorId: string, body: str
   if (tagged.length) {
     await db`insert into public.admin_task_comment_tags ${db(tagged.map((m) => ({ comment_id: comment!.id, profile_id: m.id })))} on conflict do nothing`;
   }
+  const about = { event: comment!.id, actor: authorId, taskCommentId: comment!.id };
+  const taggedIds = tagged.map((m) => m.id);
+  await queueAlert(db, "task_tagged", { ...about, to: taggedIds });
+  // Completing with a note is told as completing. Someone tagged hears of the tag, not both.
+  if (onCompleting) return;
+  const others = await db<{ id: string }[]>`
+    select profile_id as id from public.admin_task_people where task_id = ${taskId} and not (profile_id = any (${taggedIds}::uuid[]))
+  `;
+  await queueAlert(db, "task_comment", { ...about, to: others.map((p) => p.id) });
+}
+
+/** Tells people they've been given a task, unless they took it themselves. */
+async function tellAssigned(db: Db, taskId: string, by: string, people: string[]) {
+  await queueAlert(db, "task_assigned", { event: `${taskId}:${crypto.randomUUID()}`, actor: by, to: people, taskId });
 }
 
 /**
@@ -191,6 +206,7 @@ export async function createTask(db: Db, viewerId: string, task: TaskInput, comm
     insert into public.admin_tasks (title, due_on, created_by) values (${task.title}, ${task.dueOn}, ${viewerId}) returning id
   `;
   await db`insert into public.admin_task_people ${db(task.people.map((p) => ({ task_id: row!.id, profile_id: p })))}`;
+  await tellAssigned(db, row!.id, viewerId, task.people);
   if (comment?.body) await insertComment(db, row!.id, viewerId, comment.body, comment.mentions, false);
   return row!.id;
 }
@@ -204,10 +220,11 @@ export async function updateTask(db: Db, taskId: string, viewer: TaskViewer, tas
   `;
   if (!rows.length) return false;
   await db`delete from public.admin_task_people where task_id = ${taskId} and profile_id not in ${db(task.people)}`;
-  await db`
+  const added = await db<{ id: string }[]>`
     insert into public.admin_task_people ${db(task.people.map((p) => ({ task_id: taskId, profile_id: p })))}
-    on conflict do nothing
+    on conflict do nothing returning profile_id as id
   `;
+  await tellAssigned(db, taskId, viewer.id, added.map((p) => p.id));
   return true;
 }
 
@@ -224,12 +241,15 @@ export async function addComment(db: Db, taskId: string, viewer: TaskViewer, bod
  * whether it was the viewer's to complete and still open.
  */
 export async function completeTask(db: Db, taskId: string, viewer: TaskViewer, note?: { body: string; mentions: Mention[] }): Promise<boolean> {
-  const rows = await db`
+  const rows = await db<{ id: string; createdBy: string | null }[]>`
     update public.admin_tasks t set completed_at = now(), completed_by = ${viewer.id}
     where t.id = ${taskId} and t.completed_at is null and ${canWork(db, viewer)}
-    returning t.id
+    returning t.id, t.created_by as "createdBy"
   `;
   if (!rows.length) return false;
+  if (rows[0]!.createdBy) {
+    await queueAlert(db, "task_completed", { event: `${taskId}:${crypto.randomUUID()}`, actor: viewer.id, to: [rows[0]!.createdBy], taskId });
+  }
   if (note?.body) await insertComment(db, taskId, viewer.id, note.body, note.mentions, true);
   return true;
 }

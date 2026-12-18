@@ -1,0 +1,112 @@
+/**
+ * What people with a role can be emailed about from the console, and when: the rules behind their
+ * own Settings page (docs/feature-admin-console.md → Settings), apart from the database.
+ */
+import type { Privilege } from "./admin-roles";
+import type { RichNode } from "./rich-text";
+
+export type AdminAlert = {
+  key: string;
+  group: "Tasks" | "Inbox" | "Members" | "Tickets";
+  label: string;
+  help: string;
+  /** The privileges that show what it's about, any one of them; empty for everyone with a role. */
+  needs: readonly Privilege[];
+};
+
+export const ADMIN_ALERTS = [
+  { key: "task_assigned", group: "Tasks", label: "Someone gives me a task", help: "", needs: [] },
+  { key: "task_tagged", group: "Tasks", label: "Someone tags me in a task's comment", help: "", needs: [] },
+  { key: "task_comment", group: "Tasks", label: "Someone comments on a task I'm responsible for", help: "", needs: [] },
+  { key: "task_completed", group: "Tasks", label: "Someone completes a task I added", help: "", needs: [] },
+  { key: "task_due", group: "Tasks", label: "One of my tasks is due today", help: "At 9:00 in the morning.", needs: [] },
+  { key: "inbox_new", group: "Inbox", label: "A new email comes into my inbox", help: "Contact form messages and replies, on the subjects you watch and the emails you own.", needs: ["admin", "inbox"] },
+  { key: "inbox_handed", group: "Inbox", label: "Someone assigns or forwards me an email", help: "", needs: ["admin", "inbox"] },
+  { key: "incident_new", group: "Members", label: "A member files an incident report", help: "Never one that's hidden from you.", needs: ["admin"] },
+  { key: "report_new", group: "Members", label: "A member reports a post or comment", help: "", needs: ["admin"] },
+  { key: "host_support", group: "Members", label: "A host reports tension or asks for support", help: "", needs: ["admin"] },
+  { key: "ticket_sold", group: "Tickets", label: "Someone buys a ticket", help: "", needs: ["admin", "orders"] },
+] as const satisfies readonly AdminAlert[];
+
+export type AlertKey = (typeof ADMIN_ALERTS)[number]["key"];
+
+/** Whether someone with these privileges can be told about an alert. */
+export function canHear(alert: AdminAlert, privileges: ReadonlySet<string>): boolean {
+  return alert.needs.length === 0 || alert.needs.some((p) => privileges.has(p));
+}
+
+export function alertsFor(privileges: ReadonlySet<string>): AdminAlert[] {
+  return ADMIN_ALERTS.filter((a) => canHear(a, privileges));
+}
+
+/** The most times a day someone can have their update emailed. */
+export const UPDATE_TIMES_MAX = 10;
+/** The time the first one starts on. */
+export const FIRST_UPDATE_TIME = 9 * 60;
+
+/** Minutes after midnight from a time box's "HH:MM", or null. */
+export function parseTime(value: unknown): number | null {
+  const match = typeof value === "string" ? /^(\d{2}):(\d{2})$/.exec(value) : null;
+  if (!match) return null;
+  const [h, m] = [Number(match[1]), Number(match[2])];
+  return h < 24 && m < 60 ? h * 60 + m : null;
+}
+
+/** Minutes after midnight as a time box writes them. */
+export function timeValue(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** The time another update starts on: an hour after the last one, or the next hour not taken. */
+export function nextTime(times: readonly number[]): number {
+  let time = times.length ? (times[times.length - 1]! + 60) % 1440 : FIRST_UPDATE_TIME;
+  while (times.includes(time)) time = (time + 60) % 1440;
+  return time;
+}
+
+export type AlertSettings = { scheduled: boolean; alerts: AlertKey[]; times: number[] };
+
+type FormLike = { get(name: string): unknown; getAll(name: string): unknown[] };
+
+/**
+ * The Settings form. The alerts are kept while updates are scheduled, so switching back brings them
+ * back; those the viewer's roles don't cover are dropped.
+ */
+export function readAlertSettings(form: FormLike, privileges: ReadonlySet<string>): { ok: true; settings: AlertSettings } | { ok: false; error: string } {
+  const picked = new Set(form.getAll("alert").map(String));
+  const alerts = alertsFor(privileges).map((a) => a.key as AlertKey).filter((key) => picked.has(key));
+  const scheduled = form.get("delivery") === "scheduled";
+  const typed = form.getAll("time").filter((t) => t !== "");
+  const parsed = typed.map(parseTime);
+  if (scheduled && parsed.includes(null)) return { ok: false, error: "Enter each time as hours and minutes." };
+  const times = [...new Set(parsed.filter((t): t is number => t !== null))].sort((a, b) => a - b);
+  if (scheduled && times.length === 0) return { ok: false, error: "Choose at least one time." };
+  if (times.length > UPDATE_TIMES_MAX) return { ok: false, error: `Choose up to ${UPDATE_TIMES_MAX} times.` };
+  return { ok: true, settings: { scheduled, alerts, times } };
+}
+
+/** The most of each thing a scheduled update names; the rest are counted. */
+export const UPDATE_ITEMS = 10;
+
+/** One part of a scheduled update: what it's about, how many, the first few, and where to see them all. */
+export type UpdatePart = { title: string; count: number; items: string[]; path: string };
+
+/** "1 thing needs you", "4 things need you". */
+export function needsYou(parts: readonly UpdatePart[]): string {
+  const n = parts.reduce((sum, part) => sum + part.count, 0);
+  return n === 1 ? "1 thing needs you" : `${n} things need you`;
+}
+
+/** A scheduled update's parts as rich text, to follow its wording. */
+export function updateDoc(parts: readonly UpdatePart[], origin: string): RichNode[] {
+  const line = (text: string, href?: string): RichNode =>
+    ({ type: "paragraph", content: [{ type: "text", text, ...(href ? { marks: [{ type: "link", attrs: { href } }] } : {}) }] }) as RichNode;
+  return parts.flatMap((part) => [
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: `${part.title} (${part.count})` }] } as RichNode,
+    ...(part.items.length
+      ? [{ type: "bulletList", content: part.items.map((item) => ({ type: "listItem", content: [line(item)] })) } as RichNode]
+      : []),
+    ...(part.items.length && part.count > part.items.length ? [line(`and ${part.count - part.items.length} more`)] : []),
+    line(`Open: ${origin}${part.path}`, `${origin}${part.path}`),
+  ]);
+}

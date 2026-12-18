@@ -9,7 +9,7 @@ import { emailHtml } from "./email-html";
 import { fillDoc, fillText } from "./email-fields";
 import { TEAM_EMAIL } from "./contact";
 import { sendEmail, type PostmarkStream } from "./postmark.server";
-import { richTextToPlain, type RichDoc } from "./rich-text";
+import { richTextToPlain, type RichDoc, type RichNode } from "./rich-text";
 
 export type AutomationText = { subject: string; body: RichDoc; edited: boolean; updatedAt: Date | null; updatedBy: string | null };
 
@@ -73,13 +73,15 @@ export async function sendAutomation(
     stream?: PostmarkStream;
     /** A form's answers, written below the wording and attached as a file, for emails to the team. */
     answers?: { form: EmailAnswers; intro: string };
+    /** More to say below the wording, such as a scheduled update's lists. */
+    below?: RichNode[];
   },
 ): Promise<void> {
   const automation = findAutomation(args.key);
   if (!automation) throw new Error(`No automation ${args.key}`);
   const { subject, body } = await getAutomationText(db, automation);
   const filled = fillDoc(body, args.values);
-  const doc: RichDoc = args.answers ? { ...filled, content: [...filled.content, ...answersDoc(args.answers.form)] } : filled;
+  const doc: RichDoc = { ...filled, content: [...filled.content, ...(args.below ?? []), ...(args.answers ? answersDoc(args.answers.form) : [])] };
   let messageId: string | null = null;
   let error: string | null = null;
   let failure: unknown = null;

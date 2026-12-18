@@ -39,7 +39,7 @@ An edited comment says "edited" with the date and time of its latest edit. Choos
 
 ## Replies
 
-Every comment has **Reply**. Replies sit under the comment they answer, one level deep as on Facebook: replying to a reply joins the same thread. The reply box starts with "@Name" of the person being answered, so they're mentioned. People who hold the Admin role show "(admin)" beside their name on comments and replies.
+Every comment has **Reply**. Replies sit under the comment they answer, one level deep as on Facebook: replying to a reply joins the same thread. The reply box starts with "@Name" of the person being answered, so they're mentioned. People who hold the Admin role show a small, quiet "admin" beside their name on posts, comments and replies, and wherever members are searched: All members, AI matches and a new chat.
 
 ## @mentions
 

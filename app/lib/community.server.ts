@@ -16,7 +16,7 @@ export type CommunityComment = {
   authorId: string;
   authorName: string;
   authorAvatarKey: string | null;
-  /** Holds the Admin role, so the comment says "(admin)" beside the name. */
+  /** Holds the Admin role, so "admin" shows beside the name. */
   authorIsAdmin: boolean;
   body: string;
   /** The body with its formatting, when it has any. Community only. */
@@ -43,6 +43,7 @@ export type CommunityPost = {
   authorId: string;
   authorName: string;
   authorAvatarKey: string | null;
+  authorIsAdmin: boolean;
   body: string;
   /** The body with its formatting, when it has any. */
   doc: RichDoc | null;
@@ -124,6 +125,7 @@ export async function listCommunityPosts(
   const order = options.sort === "newest" ? sql`p.created_at` : sql`activity.at`;
   const rows = await sql<(Omit<CommunityPost, "comments" | "commentCount"> & { comments: RawComment[] })[]>`
     select p.id, p.author_id as "authorId", ${sql.unsafe(personName("a"))} as "authorName", a.avatar_key as "authorAvatarKey",
+           ${sql.unsafe(holdsAdminRole("a"))} as "authorIsAdmin",
            p.body, p.body_doc as doc, p.background, p.mentions, p.image_key as "imageKey",
            p.created_at as "createdAt", activity.at as "activeAt", p.edited_at as "editedAt",
            ${reactionsTo(sql, LIKES.post, "p", viewerId)} as reactions,
@@ -243,7 +245,7 @@ export async function checkMentions(sql: Db, body: string, ids: string[], isAdmi
   return resolveMentions(sql, body, ids, isAdmin);
 }
 
-/** Whether the person in `alias` holds the Admin role, so their comments say "(admin)". */
+/** Whether the person in `alias` holds the Admin role, so "admin" shows beside their name. */
 export const holdsAdminRole = (alias: string) =>
   `exists (select 1 from public.admin_permissions ap where ap.profile_id = ${alias}.id and ap.permission = 'full')`;
 

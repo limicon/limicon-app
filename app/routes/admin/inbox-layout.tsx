@@ -69,7 +69,7 @@ export default function InboxLayout({ loaderData }: Route.ComponentProps) {
           to="/admin/inbox/settings"
           className={({ isActive }) => `rounded-lg px-4 py-1.5 lg:mt-4 ${isActive ? "bg-[#D3E3FD] font-bold text-[#001D35]" : "hover:bg-black/5 dark:hover:bg-white/10"}`}
         >
-          Settings
+          Inbox settings
         </NavLink>
         {!loaderData.replies && (
           <p className="mt-4 hidden text-xs opacity-75 lg:block">

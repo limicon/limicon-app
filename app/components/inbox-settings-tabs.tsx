@@ -1,11 +1,11 @@
 import { NavLink } from "react-router";
 
 const tabs = [
-  { to: "/admin/inbox/settings", label: "General", end: true },
+  { to: "/admin/inbox/settings", label: "Subjects", end: true },
   { to: "/admin/inbox/settings/groups", label: "Groups", end: false },
 ];
 
-/** The inbox Settings' heading and its tabs: who sees what and signatures, and groups. */
+/** The inbox Settings' heading and its tabs: who sees which subjects, and groups. */
 export function InboxSettingsTabs() {
   return (
     <div className="mb-6 flex flex-wrap items-center gap-4">

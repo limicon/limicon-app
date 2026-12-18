@@ -1,0 +1,160 @@
+/**
+ * What the console's emails to role holders say, read from the database as they're sent, so one
+ * that's been dealt with, or that the person may no longer see, isn't sent
+ * (docs/feature-admin-console.md → Settings).
+ */
+import { UPDATE_ITEMS, type AlertKey, type UpdatePart } from "./admin-alerts";
+import { stillWants } from "./admin-alerts.server";
+import { getPrivileges } from "./admin-roles.server";
+import type { Db } from "./db.server";
+import { threadStatus } from "./inbox";
+import { getThread, listThreads } from "./inbox.server";
+import { countOpenIncidents } from "./incidents.server";
+import { countOpenReports } from "./reports.server";
+import { dueState, taskAccess, todayIn } from "./tasks";
+import { getTask, listTaggedComments, listTasks } from "./tasks.server";
+
+export type AlertRow = {
+  alert: string | null;
+  profileId: string;
+  aboutProfileId: string | null;
+  taskId: string | null;
+  taskCommentId: string | null;
+  threadId: string | null;
+  reportId: string | null;
+  incidentId: string | null;
+  sessionId: string | null;
+  ticketId: number | null;
+};
+
+/** An alert's wording: what happened, a line about it, and where to see it. */
+export type AlertWords = { what: string; details: string; path: string };
+
+const excerpt = (text: string) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 140 ? `${line.slice(0, 139)}…` : line;
+};
+
+async function nameOf(db: Db, profileId: string | null): Promise<string> {
+  if (!profileId) return "Someone";
+  const [row] = await db<{ name: string | null }[]>`
+    select nullif(trim(concat_ws(' ', first_name, last_name)), '') as name from public.profiles where id = ${profileId}
+  `;
+  return row?.name ?? "Someone";
+}
+
+/** One alert's wording, or null when it shouldn't be sent any more. */
+export async function alertWords(db: Db, row: AlertRow): Promise<AlertWords | null> {
+  const alert = row.alert as AlertKey;
+  if (!(await stillWants(db, row.profileId, alert))) return null;
+  const viewer = { id: row.profileId, ...taskAccess(await getPrivileges(db, row.profileId)) };
+  const actor = await nameOf(db, row.aboutProfileId);
+
+  switch (alert) {
+    case "task_assigned":
+    case "task_due":
+    case "task_completed": {
+      const task = row.taskId ? await getTask(db, row.taskId, viewer) : null;
+      if (!task) return null;
+      const path = `/admin/tasks/${task.id}`;
+      if (alert === "task_completed") return task.completedAt ? { what: `${actor} completed a task you added`, details: task.title, path } : null;
+      if (task.completedAt || !task.people.some((p) => p.id === row.profileId)) return null;
+      return { what: alert === "task_due" ? "A task of yours is due today" : `${actor} gave you a task`, details: task.title, path };
+    }
+    case "task_tagged":
+    case "task_comment": {
+      const [comment] = await db<{ taskId: string; body: string }[]>`
+        select task_id as "taskId", body from public.admin_task_comments where id = ${row.taskCommentId}
+      `;
+      const task = comment && (await getTask(db, comment.taskId, viewer));
+      if (!comment || !task) return null;
+      return {
+        what: alert === "task_tagged" ? `${actor} tagged you on the task “${task.title}”` : `${actor} commented on the task “${task.title}”`,
+        details: `“${excerpt(comment.body)}”`,
+        path: `/admin/tasks/${task.id}`,
+      };
+    }
+    case "inbox_new":
+    case "inbox_handed": {
+      // getThread answers nothing for an email the person may not see, such as one under Admin.
+      const thread = row.threadId ? await getThread(db, row.threadId, row.profileId) : null;
+      if (!thread || thread.deletedAt || thread.repliedAt) return null;
+      if (alert === "inbox_new" && thread.readAt) return null;
+      const from = thread.correspondentName ?? thread.correspondentEmail;
+      return { what: alert === "inbox_new" ? `New email from ${from}` : `${actor} handed you an email from ${from}`, details: thread.subject, path: `/admin/inbox/${thread.id}` };
+    }
+    case "incident_new": {
+      const [open] = await db`
+        select 1 from public.incident_reports where id = ${row.incidentId} and addressed_at is null and not (${row.profileId}::uuid = any (hidden_from))
+      `;
+      return open ? { what: "A member filed an incident report", details: "Read it, and say how it was addressed, in the console.", path: "/admin/incidents" } : null;
+    }
+    case "report_new": {
+      const [open] = await db`select 1 from public.community_reports where id = ${row.reportId} and addressed_at is null`;
+      return open ? { what: "A member reported something in Community", details: "Read it, and say how it was addressed, in the console.", path: "/admin/reports" } : null;
+    }
+    case "host_support": {
+      const [session] = await db<{ title: string }[]>`select title from public.sessions where id = ${row.sessionId}`;
+      return session ? { what: `${actor} reported tension or asked for support`, details: `After hosting ${session.title}`, path: "/admin/forms/submissions/host" } : null;
+    }
+    case "ticket_sold": {
+      const [ticket] = await db<{ year: number }[]>`
+        select e.year from public.tickets t join public.editions e on e.id = t.edition_id where t.id = ${row.ticketId} and t.status = 'paid'
+      `;
+      return ticket ? { what: `${actor} bought a ticket`, details: `Limicon ${ticket.year}`, path: "/admin/users" } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Everything that needs someone now, for their scheduled update: their open tasks, the comments
+ * that tag them since the update before, the emails in their inbox that need attention, reports
+ * nobody has addressed, and their unread Members area notifications. Parts with nothing are left
+ * out; null when they've turned scheduled updates off or lost their roles.
+ */
+export async function updateParts(db: Db, profileId: string): Promise<UpdatePart[] | null> {
+  const [settings] = await db<{ since: Date; zone: string }[]>`
+    select coalesce(s.previous_update_at, s.last_update_at) as since, coalesce(p.time_zone, s.time_zone) as zone
+    from public.admin_email_settings s join public.profiles p on p.id = s.profile_id
+    where s.profile_id = ${profileId} and s.scheduled
+  `;
+  const privileges = await getPrivileges(db, profileId);
+  if (!settings || privileges.size === 0) return null;
+  const viewer = { id: profileId, ...taskAccess(privileges) };
+  const isAdmin = privileges.has("admin");
+  const today = todayIn(settings.zone);
+
+  const [{ open }, tagged, threads, incidents, reports, [unread]] = await Promise.all([
+    listTasks(db, viewer, false),
+    listTaggedComments(db, profileId),
+    viewer.canInbox ? listThreads(db, { viewer: profileId, folder: "inbox", all: false }) : [],
+    isAdmin ? countOpenIncidents(db, profileId) : 0,
+    isAdmin ? countOpenReports(db) : 0,
+    db<{ count: number }[]>`
+      select count(*)::int as count from public.notifications
+      where recipient_id = ${profileId} and read_at is null and kind in ('mention', 'everyone', 'comment', 'reply')
+    `,
+  ]);
+
+  const due = { overdue: "overdue", today: "due today", later: null } as const;
+  // Overdue first, then by date, then those without one.
+  const tasks = [...open].sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"));
+  const tags = tagged.filter((c) => !c.taskCompleted && new Date(c.createdAt) > settings.since);
+  const emails = threads.filter((t) => threadStatus(t) === "unread");
+  const part = <T,>(title: string, path: string, list: T[], item: (value: T) => string): UpdatePart => ({
+    title, path, count: list.length, items: list.slice(0, UPDATE_ITEMS).map(item),
+  });
+  return [
+    part("Your open tasks", "/admin/tasks", tasks, (t) => {
+      const state = dueState(t.dueOn, today);
+      return state && due[state] ? `${t.title} (${due[state]})` : t.title;
+    }),
+    part("New comments that tag you", "/admin/tasks", tags, (c) => `${c.authorName} on ${c.taskTitle}: “${excerpt(c.body)}”`),
+    part("Emails that need attention", "/admin/inbox", emails, (t) => `${t.correspondentName ?? t.correspondentEmail}: ${t.subject}`),
+    { title: "Incident reports to address", path: "/admin/incidents", count: incidents, items: [] },
+    { title: "Community reports to address", path: "/admin/reports", count: reports, items: [] },
+    { title: "Unread notifications in the Members area", path: "/members", count: unread!.count, items: [] },
+  ].filter((p) => p.count > 0);
+}

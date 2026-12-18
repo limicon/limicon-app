@@ -37,8 +37,8 @@ type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[];
 
 /**
  * The console's pages in groups, a short line between them: the Overview, Tasks and Emails, then people, then what
- * the event and site are made of, then the console's own settings and the past. Each page lists the
- * privileges that open it, any one of them (none for the Overview).
+ * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
+ * privileges that open it, any one of them (none for the Overview, Tasks and Settings).
  */
 const groups: MenuItem[][] = [
   [
@@ -62,8 +62,9 @@ const groups: MenuItem[][] = [
     { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
   ],
   [
-    { to: "/admin/settings", label: "Settings", needs: ["settings"] },
+    { to: "/admin/limicon", label: "Limicon", needs: ["settings"] },
     { to: "/admin/archive", label: "Archive", needs: ["admin"] },
+    { to: "/admin/settings", label: "Settings" },
   ],
 ];
 

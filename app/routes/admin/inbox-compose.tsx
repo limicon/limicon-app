@@ -65,7 +65,7 @@ export async function action({ context, request }: Route.ActionArgs) {
     const token = services.settings.postmarkServerToken;
     if (!token) return data<ActionData>({ input: parsed.value, errors: { send: "Sending email isn't set up yet. Save it as a draft for now." } }, { status: 503 });
     const to = group ? (await listGroupPeople(db, group.id)).map((p) => p.email) : [parsed.value.to];
-    if (!to.length) return data<ActionData>({ input: parsed.value, errors: { to: "Nobody is in that group yet. Add people to it in Settings → Groups." } }, { status: 400 });
+    if (!to.length) return data<ActionData>({ input: parsed.value, errors: { to: "Nobody is in that group yet. Add people to it in Inbox settings → Groups." } }, { status: 400 });
     // The thread exists first, so its reply token goes in the email.
     const thread = await createComposedThread(db, viewer, { ...parsed.value, body: parsed.value.body.trimEnd() }, group);
     let refused = 0;

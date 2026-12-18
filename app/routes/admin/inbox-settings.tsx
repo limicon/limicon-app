@@ -1,11 +1,11 @@
-import { data, Form, useNavigation } from "react-router";
+import { data, Form, Link, useNavigation } from "react-router";
 
 import { CheckboxDropdown } from "~/components/checkbox-dropdown";
-import { card, FieldError, inputClass, Notice, primaryButton } from "~/components/admin-ui";
+import { card, Notice, primaryButton } from "~/components/admin-ui";
 import { InboxSettingsTabs } from "~/components/inbox-settings-tabs";
 import { servicesContext } from "~/context";
-import { INBOX_LIMITS, INBOX_TOPICS, isTopic } from "~/lib/inbox";
-import { getSignature, getTopicWatchers, listInboxAdmins, saveSignature, saveTopicWatchers } from "~/lib/inbox.server";
+import { INBOX_TOPICS, isTopic } from "~/lib/inbox";
+import { getTopicWatchers, listInboxAdmins, saveTopicWatchers } from "~/lib/inbox.server";
 import type { Route } from "./+types/inbox-settings";
 
 export function meta({}: Route.MetaArgs) {
@@ -16,11 +16,11 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const viewer = services.viewer!.userId;
-  const [admins, watchers, signature] = await Promise.all([listInboxAdmins(db), getTopicWatchers(db), getSignature(db, viewer)]);
-  return { admins, watchers, signature: signature ?? "", viewer };
+  const [admins, watchers] = await Promise.all([listInboxAdmins(db), getTopicWatchers(db)]);
+  return { admins, watchers, viewer };
 }
 
-type ActionData = { saved?: "watchers" | "signature"; signatureError?: string; signature?: string };
+type ActionData = { saved?: "watchers" };
 
 export async function action({ context, request }: Route.ActionArgs) {
   const services = context.get(servicesContext);
@@ -38,20 +38,12 @@ export async function action({ context, request }: Route.ActionArgs) {
     await saveTopicWatchers(db, pairs);
     return data<ActionData>({ saved: "watchers" });
   }
-  if (intent === "signature") {
-    const body = String(form.get("signature") ?? "").replace(/\r\n/g, "\n").trim();
-    if (body.length > INBOX_LIMITS.signature) {
-      return data<ActionData>({ signatureError: `Keep your signature under ${INBOX_LIMITS.signature} characters.`, signature: body }, { status: 400 });
-    }
-    await saveSignature(db, services.viewer!.userId, body);
-    return data<ActionData>({ saved: "signature" });
-  }
   throw data("Unknown action", { status: 400 });
 }
 
-/** Who watches which subject, and the viewer's own signature. */
+/** Who watches which subject. */
 export default function InboxSettingsPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { admins, watchers, signature, viewer } = loaderData;
+  const { admins, watchers, viewer } = loaderData;
   const busy = useNavigation().state !== "idle";
   const adminOptions = admins
     .map((a) => ({ value: a.id, label: a.id === viewer ? `${a.name} (me)` : a.name }))
@@ -61,7 +53,6 @@ export default function InboxSettingsPage({ loaderData, actionData }: Route.Comp
     <>
       <InboxSettingsTabs />
       {actionData?.saved === "watchers" && <Notice>Saved who sees which subjects.</Notice>}
-      {actionData?.saved === "signature" && <Notice>Signature saved.</Notice>}
 
       <section className={`${card} mb-6`} aria-labelledby="watchers-heading">
         <h2 id="watchers-heading" className="text-lg font-semibold">Who sees which subjects</h2>
@@ -96,20 +87,7 @@ export default function InboxSettingsPage({ loaderData, actionData }: Route.Comp
         )}
       </section>
 
-      <section className={card} aria-labelledby="signature-heading">
-        <h2 id="signature-heading" className="text-lg font-semibold">My signature</h2>
-        <p className="mt-1 mb-3 text-sm">Added under each new email and reply you write here. You can change it in each email before sending.</p>
-        <Form method="post">
-          <label htmlFor="signature" className="sr-only">My signature</label>
-          <textarea id="signature" name="signature" rows={5} maxLength={INBOX_LIMITS.signature} defaultValue={actionData?.signature ?? signature}
-            placeholder={"Lauren\nLimicon Organizing Team"} aria-invalid={!!actionData?.signatureError}
-            aria-describedby={actionData?.signatureError ? "signature-error" : undefined} className={`${inputClass} max-w-xl`} />
-          <FieldError id="signature-error" message={actionData?.signatureError} />
-          <div>
-            <button type="submit" name="intent" value="signature" disabled={busy} className={`${primaryButton} mt-3`}>Save signature</button>
-          </div>
-        </Form>
-      </section>
+      <p className="text-sm">Your signature is in your own <Link to="/admin/settings#signature" className="underline">Settings</Link>.</p>
     </>
   );
 }

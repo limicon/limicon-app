@@ -16,7 +16,7 @@ export type UpdateComment = {
   parentId: string | null;
   authorId: string;
   authorName: string;
-  /** Holds the Admin role, so the comment says "(admin)" beside the name. */
+  /** Holds the Admin role, so "admin" shows beside the name. */
   authorIsAdmin: boolean;
   body: string;
   mentions: Mention[];

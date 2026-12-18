@@ -57,7 +57,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const result = checkFieldsForm(await request.formData(), (label, taken) => keyFromLabel(label, taken));
   if (!result.ok) return data({ input: result.input, errors: result.errors, message: result.message }, { status: 400 });
   await saveRegistrationFields(services.db(), edition.id, result.fields);
-  throw redirect("/admin/settings?saved=form#tickets");
+  throw redirect("/admin/limicon?saved=form#tickets");
 }
 
 type Row = FieldInput & { id: number };
@@ -94,7 +94,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
   return (
     <>
       <p>
-        <Link to="/admin/settings#tickets" className="underline">Back to Settings</Link>
+        <Link to="/admin/limicon#tickets" className="underline">Back to Limicon</Link>
       </p>
       <div className="mt-4">
         <PageHeading title="Edit the registration form">
@@ -155,7 +155,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
 
         <div className="mt-2 flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>Save form</button>
-          <Link to="/admin/settings#tickets" className={secondaryButton}>Cancel</Link>
+          <Link to="/admin/limicon#tickets" className={secondaryButton}>Cancel</Link>
         </div>
       </Form>
     </>

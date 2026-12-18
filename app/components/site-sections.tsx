@@ -245,7 +245,7 @@ function SmartLink({ href, className, style, children }: { href: string; classNa
   );
 }
 
-/** The event as admins describe it on the console's Settings page. */
+/** The event as admins describe it on the console's Limicon page. */
 function EventSection({ event, signedIn }: { event: EventDetails | null; signedIn: boolean }) {
   return (
     <div className="mx-auto max-w-3xl">

@@ -177,8 +177,8 @@ describe("row-level security backstop", () => {
       await tx`insert into public.inbox_signatures (profile_id, body) values (${user!.id}, 'Ada')`;
       await tx`insert into public.inbox_drafts (profile_id) values (${user!.id})`;
       await tx`insert into public.inbox_forwards (thread_id, forwarded_by, to_email) values (${thread!.id}, ${user!.id}, 'rls-fwd@example.org')`;
-      // inbox_groups has the built-in Organizing Team.
-      await tx`insert into public.inbox_group_people (group_id, email) select id, 'rls-group@example.org' from public.inbox_groups where built_in = 'team'`;
+      // inbox_groups has the two teams.
+      await tx`insert into public.inbox_group_people (group_id, email) select id, 'rls-group@example.org' from public.inbox_groups limit 1`;
       const [task] = await tx<{ id: string }[]>`
         insert into public.admin_tasks (title, thread_id, created_by) values ('Answer Hello', ${thread!.id}, ${user!.id}) returning id
       `;
@@ -197,6 +197,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.email_events (send_id, kind, at) values (${send!.id}, 'open', now())`;
       await tx`insert into public.email_unsubscribes (email, reason) values ('rls-unsub@example.org', 'unsubscribe')`;
       await tx`insert into public.email_automation_texts (id, subject, body) values ('ticket_confirmation', 'Hi', '{}') on conflict (id) do nothing`;
+      await tx`insert into public.admin_email_settings (profile_id, time_zone) values (${user!.id}, 'UTC')`;
       // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
 

@@ -61,7 +61,7 @@ export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys):
   const toMatch = (r: (typeof rows)[number]): MyMatch => {
     const p = byId.get(r.id)!;
     return {
-      id: p.id, name: p.name, avatarKey: p.avatarKey, headline: p.headline, location: p.location,
+      id: p.id, name: p.name, avatarKey: p.avatarKey, isAdmin: p.isAdmin, headline: p.headline, location: p.location,
       percent: similarityPercent(Number(r.similarity)), miles: here ? milesBetween(here, r) : null, reason: null,
     };
   };

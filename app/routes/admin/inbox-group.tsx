@@ -55,11 +55,11 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       if (!checked.ok) return data<ActionData>({ nameError: checked.error, name: checked.name }, { status: 400 });
       const result = await renameGroup(db, group.id, checked.name);
       if (result === "duplicate") return data<ActionData>({ nameError: "There's already a group with that name.", name: checked.name }, { status: 409 });
-      if (result === "not-found") throw data("This group can't be renamed", { status: 400 });
+      if (result === "not-found") throw data("No such group", { status: 404 });
       throw redirect(`${here}?done=renamed`);
     }
     case "delete":
-      if (!(await deleteGroup(db, group.id))) throw data("This group can't be deleted", { status: 400 });
+      await deleteGroup(db, group.id);
       throw redirect("/admin/inbox/settings/groups?deleted");
     default:
       throw data("Unknown action", { status: 400 });
@@ -86,11 +86,6 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
 
       <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="people-heading">
         <h3 id="people-heading" className="text-lg font-semibold">People</h3>
-        {group.isTeam && (
-          <p className="mt-1 max-w-[68ch] text-sm">
-            Everyone with a role on the Team page is in this group, and joins or leaves it as their roles change. Someone you remove here stays out until you add them back.
-          </p>
-        )}
         {isAdmin && (
           // Keyed by who's in it, so the box empties once someone is added.
           <Form key={people.length} method="post" noValidate className="mt-4">
@@ -130,7 +125,7 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
         )}
       </section>
 
-      {isAdmin && !group.isTeam && (
+      {isAdmin && (
         <section className={`${card} max-w-3xl`} aria-labelledby="name-heading">
           <h3 id="name-heading" className="mb-3 text-lg font-semibold">Name</h3>
           <Form method="post" noValidate>

@@ -16,6 +16,7 @@ export type MyMatch = {
   id: string;
   name: string;
   avatarKey: string | null;
+  isAdmin: boolean;
   headline: string | null;
   location: string | null;
   /** How alike their profiles are, 0 to 100. */
