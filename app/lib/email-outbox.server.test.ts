@@ -53,7 +53,14 @@ const makeDue = (tx: Db) => tx`update public.email_outbox set send_after = now()
 
 const queued = (tx: Db, profileId: string) =>
   tx<{ automation: string; attempts: number; lastError: string | null }[]>`
-    select automation, attempts, last_error as "lastError" from public.email_outbox where profile_id = ${profileId}`;
+    select automation, attempts, last_error as "lastError" from public.email_outbox where profile_id = ${profileId} and done_at is null`;
+
+/** Leaves only what a test makes: earlier sessions, roles and queued emails in the local database stay out. */
+async function clean(tx: Db) {
+  await tx`delete from public.email_outbox`;
+  await tx`delete from public.admin_permissions`;
+  await tx`update public.sessions set published = false where published`;
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -112,6 +119,7 @@ describe("automated emails", () => {
 
   test("a new Updates post emails this Limicon's members who chose it, not its author", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await clean(tx);
       const edition = await newEdition(tx, 2094);
       const [author, holder, optedOut, noTicket] = await Promise.all(["Ada", "Bo", "Cy", "Di"].map((n) => newAccount(tx, n)));
       for (const who of [author, holder, optedOut]) {
@@ -135,6 +143,7 @@ describe("automated emails", () => {
 
   test("an Updates post for everyone reaches members who turned Updates emails off, without an unsubscribe stream", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await clean(tx);
       const edition = await newEdition(tx, 2097);
       const [author, optedOut] = await Promise.all(["Ada", "Cy"].map((n) => newAccount(tx, n)));
       await tx`insert into public.tickets (profile_id, edition_id, status, imported) values (${optedOut.id}, ${edition}, 'paid', true)`;
@@ -222,6 +231,7 @@ describe("automated emails", () => {
 
   test("hosts get a reminder a day before a Limicon session and a thank-you with their feedback form after", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await clean(tx);
       const edition = await newEdition(tx, 2098);
       const [host, done] = await Promise.all(["Ada", "Bo"].map((n) => newAccount(tx, n)));
       await tx`update public.profiles set time_zone = 'America/Chicago' where id = ${host.id}`;
@@ -252,6 +262,10 @@ describe("automated emails", () => {
       expect(thanks).toMatchObject({ To: host.email });
       expect(thanks.TextBody).toContain(`${ORIGIN}/members/feedback/host/${ended}`);
       expect(sent.some((e) => e.Subject.includes("Later") || e.Subject.includes("Liminal"))).toBe(false);
+
+      // The cron runs every minute, so it looks at the same sessions again: nobody is emailed twice.
+      await queueHostEmails(tx);
+      expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 0, dropped: 0, failed: 0 });
     });
   });
 

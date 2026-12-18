@@ -242,9 +242,19 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
   }
 }
 
+/** Marks an email sent, refused or no longer wanted. Its row stays a week, so the same event doesn't queue it again. */
+async function finish(db: Db, id: number): Promise<void> {
+  await db`update public.email_outbox set done_at = now(), claimed_until = null where id = ${id}`;
+}
+
+/** Erases emails finished over a week ago, longer than the cron goes on finding any event. */
+export async function purgeFinishedEmails(db: Db): Promise<void> {
+  await db`delete from public.email_outbox where done_at < now() - interval '7 days'`;
+}
+
 /**
- * Sends the queued emails that are due, through Postmark. A sent or no-longer-wanted email leaves
- * the queue, and so does one Postmark refuses for its address, such as one that unsubscribed, which
+ * Sends the queued emails that are due, through Postmark. A sent or no-longer-wanted email is done
+ * with, and so is one Postmark refuses for its address, such as one that unsubscribed, which
  * the automation's tracking shows. Any other failure waits longer each try, up to MAX_ATTEMPTS.
  */
 export async function sendDueEmails(db: Db, args: { token: string; origin: string }): Promise<{ sent: number; dropped: number; failed: number }> {
@@ -252,7 +262,7 @@ export async function sendDueEmails(db: Db, args: { token: string; origin: strin
     update public.email_outbox set claimed_until = now() + interval '5 minutes', attempts = attempts + 1
     where id in (
       select id from public.email_outbox
-      where send_after <= now() and (claimed_until is null or claimed_until < now()) and attempts < ${MAX_ATTEMPTS}
+      where done_at is null and send_after <= now() and (claimed_until is null or claimed_until < now()) and attempts < ${MAX_ATTEMPTS}
       order by send_after
       limit ${PER_RUN}
       for update skip locked
@@ -266,11 +276,11 @@ export async function sendDueEmails(db: Db, args: { token: string; origin: strin
     try {
       const email = await prepare(db, row, args.origin);
       if (email) await sendAutomation(db, { token: args.token, origin: args.origin, key: row.automation, ...email });
-      await db`delete from public.email_outbox where id = ${row.id}`;
+      await finish(db, row.id);
       result[email ? "sent" : "dropped"]++;
     } catch (cause) {
       if (cause instanceof PostmarkError && cause.status === 422) {
-        await db`delete from public.email_outbox where id = ${row.id}`;
+        await finish(db, row.id);
         result.failed++;
         continue;
       }

@@ -2,7 +2,7 @@ import { createRequestHandler } from "react-router";
 
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
-import { queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
+import { purgeFinishedEmails, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
 import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
 import { extendOpenSeries } from "../app/lib/sessions.server";
@@ -34,6 +34,7 @@ export default {
       await purgeDeletedThreads(sql);
       await runCalendarSync(sql, config);
       const token = (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim();
+      await purgeFinishedEmails(sql);
       await queueHostEmails(sql);
       if (token) await sendDueEmails(sql, { token, origin: env.APP_URL });
     } finally {
