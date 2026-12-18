@@ -85,18 +85,23 @@ test("ticking an admin's team puts them in its email group, and unticking takes 
   await admins.getByRole("button", { name: "+ Add Admin" }).click();
   await admins.getByLabel("Their email").fill(invited);
   const addForm = admins.locator("#add-full");
+  await addForm.getByText("No team").click();
   await addForm.getByLabel("Organizing Team").check();
   await addForm.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(/^Invited\./)).toBeVisible();
   const row = admins.getByRole("listitem").filter({ hasText: invited });
-  await expect(row.getByLabel("Organizing Team")).toBeChecked();
-  await expect(row.getByLabel("Tech Team")).not.toBeChecked();
+  const teams = row.locator("summary");
+  await expect(teams).toContainText(/: Organizing Team/);
+  await expect(teams).not.toContainText("Tech Team");
+  // Nothing to tick, or to click by accident, until it's opened.
+  await expect(row.getByRole("checkbox")).toHaveCount(0);
   await groupHas("Limicon Organizing Team", invited, 1);
   await groupHas("Limicon Tech Team", invited, 0);
 
   // Moved to the other team from the Team page.
   await page.goto("/admin/team");
   await page.locator("html[data-hydrated]").waitFor();
+  await teams.click();
   await row.getByLabel("Organizing Team").uncheck();
   await row.getByLabel("Tech Team").check();
   await row.getByRole("button", { name: /^Save/ }).click();
@@ -109,8 +114,9 @@ test("ticking an admin's team puts them in its email group, and unticking takes 
   await page.locator("html[data-hydrated]").waitFor();
   const user = page.getByRole("row").filter({ hasText: cyEmail });
   await user.getByText("Change", { exact: true }).click();
-  await expect(user.getByLabel("Tech Team")).toBeDisabled();
+  await expect(user.getByText("No team")).toHaveCount(0);
   await user.getByRole("checkbox", { name: "Admin", exact: true }).check();
+  await user.getByText("No team").click();
   await user.getByLabel("Tech Team").check();
   await user.getByRole("button", { name: "Save roles" }).click();
   await expect(page.getByText(/^Roles saved/)).toBeVisible();

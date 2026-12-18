@@ -2,24 +2,23 @@ import { useEffect, useState } from "react";
 import { Form, useLocation, useNavigation } from "react-router";
 
 import { Badge, primaryButton } from "~/components/admin-ui";
+import { CheckboxDropdown } from "~/components/checkbox-dropdown";
 import { RemoveRoleDialog } from "~/components/remove-role-dialog";
 import { ADMIN_ROLE, ADMIN_TEAMS, type AdminTeam } from "~/lib/admin-roles";
 
 type RoleOption = { key: string; name: string };
 
-/** A checkbox per admin team. The hidden field says the form has them (`readTeams`). */
-export function TeamBoxes({ current, disabled = false, className = "" }: { current: string[]; disabled?: boolean; className?: string }) {
+/**
+ * A dropdown of the admin teams, any number of which can be ticked. A dropdown rather than bare
+ * checkboxes, so a stray click changes nothing. The hidden field says the form has it (`readTeams`).
+ */
+export function TeamsDropdown({ person, current, inline }: { person?: string; current: string[]; inline?: boolean }) {
   return (
-    <fieldset className={`flex flex-wrap gap-x-4 gap-y-1 ${className}`} disabled={disabled}>
-      <legend className="sr-only">Admin teams</legend>
+    <div className="w-60 max-w-full">
       <input type="hidden" name="teams" value="1" />
-      {ADMIN_TEAMS.map((t) => (
-        <label key={t.key} className={`flex items-center gap-2 text-sm ${disabled ? "opacity-60" : ""}`}>
-          <input type="checkbox" name="team" value={t.key} defaultChecked={current.includes(t.key)} className="size-4" />
-          {t.name}
-        </label>
-      ))}
-    </fieldset>
+      <CheckboxDropdown name="team" label={person ? `Teams for ${person}` : "Teams"} emptyText="No team" inline={inline}
+        options={ADMIN_TEAMS.map((t) => ({ value: t.key, label: t.name }))} defaultValues={current} />
+    </div>
   );
 }
 
@@ -40,7 +39,7 @@ export function RoleBadges({ current, teams, roles }: { current: string[]; teams
 /**
  * A checkbox per role, for an admin to set what a person holds; their privileges add up. Admin
  * can be given to anyone but only removed by the person themselves, so for anyone else it stays
- * ticked. Under Admin are the teams, for while it's ticked. Saving with a role
+ * ticked. Under Admin, while it's ticked, is a dropdown of its teams. Saving with a role
  * unticked first asks why (`RemoveRoleDialog`); leaving a team doesn't. `compact` folds the
  * boxes under the person's badges, for a table row.
  */
@@ -112,7 +111,7 @@ export function RolePicker({
                 {r.name}
                 {locked && <span className="text-xs opacity-70">(only they can remove it)</span>}
               </label>
-              {r.key === ADMIN_ROLE && <TeamBoxes current={teams} disabled={!adminTicked} className="ml-6" />}
+              {r.key === ADMIN_ROLE && adminTicked && <div className="ml-6"><TeamsDropdown current={teams} inline /></div>}
             </div>
           );
         })}
@@ -125,7 +124,7 @@ export function RolePicker({
   );
   if (!compact) return form;
   return (
-    <details className="group" key={pageKey}>
+    <details key={pageKey}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 [&::-webkit-details-marker]:hidden">
         <RoleBadges current={current} teams={teams} roles={roles} />
         <span className="text-xs underline">Change</span>

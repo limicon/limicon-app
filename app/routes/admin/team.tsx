@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useLocation, useNavigation } from "react-router";
 
 import { ConfirmButton } from "~/components/confirm-button";
-import { TeamBoxes } from "~/components/role-picker";
+import { TeamsDropdown } from "~/components/role-picker";
 import { RemoveRoleDialog } from "~/components/remove-role-dialog";
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
@@ -170,7 +170,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
       </div>
       {isAdmin ? (
         <p className="mt-1 max-w-[68ch]">
-          Can do everything in this console, including managing users, sessions and the team, and can open the Members area without a ticket. Admins can make anyone an admin, but can only remove admin status from themselves. Tick the team each admin is on, or both: the inbox&apos;s Limicon Organizing Team and Limicon Tech Team groups email whoever is ticked.
+          Can do everything in this console, including managing users, sessions and the team, and can open the Members area without a ticket. Admins can make anyone an admin, but can only remove admin status from themselves. Choose the team each admin is on, or both: the inbox&apos;s Limicon Organizing Team and Limicon Tech Team groups email whoever is on them.
         </p>
       ) : (
         <>
@@ -201,7 +201,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
             <button type="submit" name="intent" value="invite" disabled={busy} className={primaryButton}>Add</button>
             <button type="button" onClick={() => setAdding(false)} className={secondaryButton}>Cancel</button>
           </div>
-          {isAdmin && <TeamBoxes current={[]} />}
+          {isAdmin && <TeamsDropdown current={[]} />}
           <FieldError id={`${formId}-error`} message={actionData?.input ? actionData.error : undefined} />
           <p className="text-sm opacity-80">
             No email is sent. If they don't have an account yet, they get the role the first time they sign in with this address.
@@ -256,7 +256,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
   );
 }
 
-/** An admin's teams, or an invited one's, with Save once a box changes. */
+/** An admin's teams, or an invited one's, with Save once one changes. */
 function TeamsForm({ who, person, teams, busy }: { who: { name: "profileId" | "email"; value: string }; person: string; teams: string[]; busy: boolean }) {
   const pageKey = useLocation().key;
   const [changed, setChanged] = useState(false);
@@ -265,7 +265,7 @@ function TeamsForm({ who, person, teams, busy }: { who: { name: "profileId" | "e
     <Form method="post" key={`${teams.join(",")} ${pageKey}`} onChange={() => setChanged(true)} className="flex flex-wrap items-center gap-3">
       <input type="hidden" name="permission" value={ADMIN_ROLE} />
       <input type="hidden" name={who.name} value={who.value} />
-      <TeamBoxes current={teams} />
+      <TeamsDropdown person={person} current={teams} />
       <button type="submit" name="intent" value="set-teams" disabled={busy || !changed} aria-label={`Save ${person}'s teams`} className={secondaryButton}>Save</button>
     </Form>
   );

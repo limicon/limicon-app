@@ -104,7 +104,8 @@ describe("roles", () => {
         ["Bookkeeper", "Handed the books to Cy", "Ada"],
       ]);
       expect(history[0]!.removedAt).toBeInstanceOf(Date);
-      expect((await listRoleRemovals(tx)).slice(0, 2).map((r) => r.id)).toEqual(history.map((r) => r.id));
+      // Everyone's removals include these, in the same order, among any other tests are making.
+      expect((await listRoleRemovals(tx)).filter((r) => r.profileId === bo).map((r) => r.id)).toEqual(history.map((r) => r.id));
     });
   });
 });

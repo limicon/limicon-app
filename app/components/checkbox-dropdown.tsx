@@ -4,9 +4,9 @@ export type DropdownOption = { value: string; label: string };
 
 /**
  * A button that opens a list of checkboxes, for picking several people from a long list without
- * a column each. The boxes submit with the surrounding form under `name`, open or closed.
+ * a column each, or where a bare checkbox would be easy to click by accident. The boxes submit with the surrounding form under `name`, open or closed.
  */
-export function CheckboxDropdown({ name, label, options, defaultValues, emptyText }: {
+export function CheckboxDropdown({ name, label, options, defaultValues, emptyText, inline = false }: {
   name: string;
   /** What the list is of, for screen readers: "Admins for Sessions". */
   label: string;
@@ -14,6 +14,8 @@ export function CheckboxDropdown({ name, label, options, defaultValues, emptyTex
   defaultValues: string[];
   /** Shown on the button when nothing is ticked. */
   emptyText: string;
+  /** Opens the list in the page's flow rather than over it, for inside a box that scrolls and would cut it off. */
+  inline?: boolean;
 }) {
   const [checked, setChecked] = useState(() => new Set(defaultValues));
   const ref = useRef<HTMLDetailsElement>(null);
@@ -52,15 +54,16 @@ export function CheckboxDropdown({ name, label, options, defaultValues, emptyTex
   return (
     <details ref={ref} className="group relative">
       <summary className="flex w-full cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-brand-c9dadc bg-white px-3 py-1.5 text-left text-sm dark:border-brand-24363b dark:bg-brand-12201f [&::-webkit-details-marker]:hidden">
-        <span className={picked.length === 0 ? "opacity-70" : undefined}>{picked.length === 0 ? emptyText : picked.join(", ")}</span>
+        <span className="sr-only">{label}: </span>
+        <span className={`mr-auto ${picked.length === 0 ? "opacity-70" : ""}`}>{picked.length === 0 ? emptyText : picked.join(", ")}</span>
         <span aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180">▾</span>
       </summary>
-      <fieldset className="absolute right-0 z-20 mt-1 w-max min-w-full max-w-[min(24rem,90vw)] max-h-72 [overflow-wrap:anywhere] overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-2 shadow-lg dark:border-brand-24363b dark:bg-brand-12201f">
+      <fieldset className={`${inline ? "" : "absolute right-0 z-20 w-max min-w-full max-w-[min(24rem,90vw)] shadow-lg"} mt-1 max-h-72 [overflow-wrap:anywhere] overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-2 dark:border-brand-24363b dark:bg-brand-12201f`}>
         <legend className="sr-only">{label}</legend>
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg border-b border-brand-e2e8e9 px-2 py-1.5 text-sm font-semibold hover:bg-brand-e2e8e9/50 dark:border-brand-1c3238 dark:hover:bg-brand-1c3238">
+        {options.length > 2 && <label className="flex cursor-pointer items-center gap-2 rounded-lg border-b border-brand-e2e8e9 px-2 py-1.5 text-sm font-semibold hover:bg-brand-e2e8e9/50 dark:border-brand-1c3238 dark:hover:bg-brand-1c3238">
           <input type="checkbox" checked={allOn} onChange={(e) => setChecked(e.target.checked ? new Set(options.map((o) => o.value)) : new Set())} className="size-4 accent-brand-15383f" />
           Select all
-        </label>
+        </label>}
         {options.map((o) => (
           <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-brand-e2e8e9/50 dark:hover:bg-brand-1c3238">
             <input type="checkbox" name={name} value={o.value} checked={checked.has(o.value)} onChange={(e) => toggle(o.value, e.target.checked)} className="size-4 accent-brand-15383f" />

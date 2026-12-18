@@ -33,7 +33,7 @@ export const ADMIN_TEAMS = [
 export type AdminTeam = (typeof ADMIN_TEAMS)[number]["key"];
 
 /**
- * The teams ticked in a form, or undefined when the form didn't show the boxes: an unticked box
+ * The teams ticked in a form, or undefined when the form didn't show them: an unticked box
  * posts nothing, so the form says it has them with a hidden `teams` field.
  */
 export function readTeams(form: FormData): AdminTeam[] | undefined {

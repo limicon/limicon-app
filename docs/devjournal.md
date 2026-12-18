@@ -8,7 +8,7 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ## 2026-12-18 | Lauren (with Opus 5.5) | Admins are on the Organizing Team, the Tech Team or both
 
-Checkboxes under the Admin role say which team an admin is on. The inbox's two team groups read their people from them, so adding or removing someone in one place is enough.
+A dropdown under the Admin role says which team an admin is on. The inbox's two team groups read their people from them, so adding or removing someone in one place is enough.
 
 ## 2026-12-18 | Lauren (with Opus 5.5) | Discussions: the admins' own group in the console
 
