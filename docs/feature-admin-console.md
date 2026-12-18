@@ -2,7 +2,7 @@
 
 The Organizing Team's console at `/admin` (ADM-1). It covers the current edition: the one with the latest year. Its user and session pages follow the Festival platform's admin console (`reference-festival.md` → 5.8 and 9.7).
 
-Status: draft, 2026-11-19. Built: Overview, Inbox, Limicon, Settings, Users (with orders and ticket holders), Sessions, Website, FAQ, Policies, Forms, Reports, Incident reports, Team (with roles) and Archive, and editing the website on the site itself. Emails, and the sessions and form-response exports come with the features they manage.
+Status: draft, 2026-11-19. Built: Overview, Inbox, Discussions, Limicon, Settings, Users (with orders and ticket holders), Sessions, Website, FAQ, Policies, Forms, Reports, Incident reports, Team (with roles) and Archive, and editing the website on the site itself. Emails, and the sessions and form-response exports come with the features they manage.
 
 ## Access
 
@@ -62,6 +62,19 @@ Members don't see the member links yet either. Checkout ([`feature-tickets.md`](
 - Restore puts back deleted rows. Apart from templates, it doesn't undo edits: the page shows what members' writing and profile text said before in full, shortens other long values, and shows rich text only as "(formatted text)". `change_log` has every value in full.
 - `app/lib/change-log.server.ts` reads the log as one entry per transaction and names each row by kind; `app/routes/admin/archive.tsx` is the page.
 
+## Discussions
+
+**Discussions** (`/admin/discussions`), between Tasks and Emails, is the admins' own group, in place of a Signal chat. Only holders of the Admin role see it; other roles have no menu item and are refused its addresses.
+
+- Any admin posts, with the formatting of a Community post, a picture, and @tags of other admins or **@everyone**. Each post has its own comments, so conversations stay apart. A comment can be replied to; replies sit under it, one level deep, and start by tagging the person answered. Posts and comments take the same emoji reactions as Community. Posts show by latest activity, 30 at a time, with a search of posts, comments and names.
+- **What's new.** The menu's badge counts posts and comments by others that the admin hasn't seen. On the page they're marked **New**, and a post with new comments opens by itself. A post counts as seen once its end has been on the screen for a second; new comments that are folded away don't. **Mark all as read** clears the rest. Someone made an admin starts with nothing unread.
+- **Ignore** folds a post to one line for that admin alone. Its comments no longer count in their badge or notify them, unless someone tags them by name; @everyone doesn't break through. **Stop ignoring** starts afresh, without what they skipped.
+- An open page checks for changes every five seconds and brings them in, keeping what's being written.
+- People edit and delete only their own. Deleting a post deletes its comments. Nothing here goes to the Archive, so what's deleted is gone.
+- **Emails.** Each admin's [Settings](#settings) offers "Someone tags me or @everyone", "Someone comments on my post or replies to me" and "Anything is posted". Each person gets one email for a post or comment, for the closest of those, five minutes later and only if they haven't read it. Scheduled updates list what's new.
+- Pictures are kept under `discuss/` in storage and served only to admins (`app/routes/admin/discussions-pictures.ts`).
+- Tables: `discussion_posts`, `discussion_comments`, `discussion_post_likes`, `discussion_comment_likes`, and `discussion_reads` (what each admin has seen, and ignores). Logic is in `app/lib/discussions.server.ts`; the page is `app/routes/admin/discussions.tsx`.
+
 ## The team inbox
 
 The **Inbox** (`/admin/inbox`), the first tab of Emails, whose menu item shows a red count of its unread emails, keeps the team's email in one place. Every Contact the Organizing Team message lands here as well as in Gmail; admins answer, forward and hand emails to each other here. It's open to Admins and roles with `inbox`.
@@ -96,8 +109,8 @@ Inbox settings → **Groups** (`/admin/inbox/settings/groups`) lists the groups 
 **Settings** (`/admin/settings`) is each person's own: everyone with a role has one, and nobody else sees it. The event's settings are on the Limicon page.
 
 - **Email notifications** go to the person's sign-in address. Nothing is sent until they choose. They pick one of two ways:
-  - **An email each time something happens**, with a switch for each: someone gives them a task, tags them in a task's comment, comments on a task of theirs or completes one they added; a task is due today (at 9:00 their time); an email comes into their inbox, or is assigned or forwarded to them; a member files an incident report or reports a post or comment; a host reports tension or asks for support; someone buys a ticket. Only those their roles cover are offered (`ADMIN_ALERTS` in `app/lib/admin-alerts.ts`).
-  - **Scheduled updates**: everything that needs them in one email, every day at from one to ten times of their choosing, instead of an email for each thing. It lists their open tasks, overdue first; comments that tag them since the last update; emails in their inbox that need attention; how many incident and Community reports wait to be addressed; and how many Members area notifications they haven't read. When nothing needs them, nothing is sent.
+  - **An email each time something happens**, with a switch for each: someone gives them a task, tags them in a task's comment, comments on a task of theirs or completes one they added; a task is due today (at 9:00 their time); an email comes into their inbox, or is assigned or forwarded to them; a member files an incident report or reports a post or comment; a host reports tension or asks for support; someone buys a ticket; or something happens in [Discussions](#discussions). Only those their roles cover are offered (`ADMIN_ALERTS` in `app/lib/admin-alerts.ts`).
+  - **Scheduled updates**: everything that needs them in one email, every day at from one to ten times of their choosing, instead of an email for each thing. It lists their open tasks, overdue first; comments that tag them since the last update; what's new in Discussions; emails in their inbox that need attention; how many incident and Community reports wait to be addressed; and how many Members area notifications they haven't read. When nothing needs them, nothing is sent.
 - Times are in the time zone from their Members area Settings, or else their browser's when they saved. A time missed by more than two hours is skipped.
 - Nobody is emailed about what they did themselves. Each email is checked again as it's sent: it's dropped if they've changed their mind or lost the role, if it's been dealt with, or if it's about something they can't see, such as an incident report hidden from them or an [Admin email](#the-team-inbox). Emails about incident reports never say what's in them.
 - **Signature**, for those who open the inbox: added under each new email and reply.

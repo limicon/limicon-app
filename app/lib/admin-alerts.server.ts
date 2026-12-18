@@ -47,18 +47,21 @@ export async function stillWants(db: Db, profileId: string, alert: AlertKey): Pr
   return rows.length > 0;
 }
 
-type About = { taskId?: string; taskCommentId?: string; threadId?: string; reportId?: string; incidentId?: string; sessionId?: string };
+type About = { taskId?: string; taskCommentId?: string; threadId?: string; reportId?: string; incidentId?: string; sessionId?: string; discussionPostId?: string; discussionCommentId?: string };
 
 /**
  * Queues an alert to everyone who asked for it, or those of them in `to`, but never to `actor`, who
- * did it. `event` names what happened, so the same event queues once for each person.
+ * did it. `event` names what happened, so the same event queues once for each person; alerts that
+ * share `once` count as the same event. `waitMinutes` gives them time to see it in the console first.
  */
-export async function queueAlert(db: Db, alert: AlertKey, args: { event: string; actor: string | null; to?: string[] } & About): Promise<void> {
+export async function queueAlert(db: Db, alert: AlertKey, args: { event: string; once?: string; actor: string | null; to?: string[]; waitMinutes?: number } & About): Promise<void> {
   if (args.to && args.to.length === 0) return;
   await db`
-    insert into public.email_outbox (automation, alert, profile_id, about_profile_id, task_id, task_comment_id, inbox_thread_id, report_id, incident_id, session_id, dedupe)
+    insert into public.email_outbox (automation, alert, profile_id, about_profile_id, task_id, task_comment_id, inbox_thread_id, report_id, incident_id, session_id, discussion_post_id, discussion_comment_id, send_after, dedupe)
     select 'admin_alert', ${alert}, p.id, ${args.actor}::uuid, ${args.taskId ?? null}::uuid, ${args.taskCommentId ?? null}::uuid, ${args.threadId ?? null}::uuid,
-           ${args.reportId ?? null}::uuid, ${args.incidentId ?? null}::uuid, ${args.sessionId ?? null}::uuid, ${`${alert}:${args.event}:`} || p.id
+           ${args.reportId ?? null}::uuid, ${args.incidentId ?? null}::uuid, ${args.sessionId ?? null}::uuid,
+           ${args.discussionPostId ?? null}::uuid, ${args.discussionCommentId ?? null}::uuid,
+           now() + make_interval(mins => ${args.waitMinutes ?? 0}), ${`${args.once ?? alert}:${args.event}:`} || p.id
     from public.admin_email_settings s join public.profiles p on p.id = s.profile_id
     where not s.scheduled and ${alert} = any (s.alerts) and p.deactivated_at is null
       and p.id is distinct from ${args.actor}::uuid

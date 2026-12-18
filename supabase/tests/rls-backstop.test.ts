@@ -198,6 +198,13 @@ describe("row-level security backstop", () => {
       await tx`insert into public.email_unsubscribes (email, reason) values ('rls-unsub@example.org', 'unsubscribe')`;
       await tx`insert into public.email_automation_texts (id, subject, body) values ('ticket_confirmation', 'Hi', '{}') on conflict (id) do nothing`;
       await tx`insert into public.admin_email_settings (profile_id, time_zone) values (${user!.id}, 'UTC')`;
+      const [talk] = await tx<{ id: string }[]>`insert into public.discussion_posts (author_id, body) values (${user!.id}, 'Hi') returning id`;
+      const [talkComment] = await tx<{ id: string }[]>`
+        insert into public.discussion_comments (post_id, author_id, body) values (${talk!.id}, ${user!.id}, 'Hi') returning id
+      `;
+      await tx`insert into public.discussion_post_likes (post_id, profile_id) values (${talk!.id}, ${user!.id})`;
+      await tx`insert into public.discussion_comment_likes (comment_id, profile_id) values (${talkComment!.id}, ${user!.id})`;
+      await tx`insert into public.discussion_reads (profile_id, post_id) values (${user!.id}, ${talk!.id})`;
       // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
 

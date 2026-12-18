@@ -78,7 +78,12 @@ export const LIKES = {
   comment: { table: "public.community_comment_likes", key: "comment_id", items: "public.community_comments" },
   "update-post": { table: "public.update_post_likes", key: "post_id", items: "public.update_posts" },
   "update-comment": { table: "public.update_comment_likes", key: "comment_id", items: "public.update_comments" },
-} satisfies Record<ReactionTarget, { table: string; key: string; items: string }>;
+  // Admins' own, kept off `ReactionTarget`: the members' pages take any of those.
+  "discussion-post": { table: "public.discussion_post_likes", key: "post_id", items: "public.discussion_posts" },
+  "discussion-comment": { table: "public.discussion_comment_likes", key: "comment_id", items: "public.discussion_comments" },
+} satisfies Record<ReactionTarget | "discussion-post" | "discussion-comment", { table: string; key: string; items: string }>;
+
+export type LikeTarget = keyof typeof LIKES;
 
 /**
  * SQL for the `Reactions` to the row in `alias`, the most common first, then the one given first.
@@ -365,7 +370,7 @@ export async function deleteCommunityPost(sql: Db, args: { postId: string; userI
  * Gives the member's reaction to a post or comment, replacing any they gave before, or with null
  * takes it away. Callers check it's one emoji (`isEmoji`).
  */
-export async function setReaction(sql: Db, args: { target: ReactionTarget; id: string; userId: string; reaction: string | null }) {
+export async function setReaction(sql: Db, args: { target: LikeTarget; id: string; userId: string; reaction: string | null }) {
   const { table, key, items } = LIKES[args.target];
   if (args.reaction) {
     await sql`
@@ -381,7 +386,7 @@ export async function setReaction(sql: Db, args: { target: ReactionTarget; id: s
 export type Reactor = { id: string; name: string; avatarKey: string | null; emoji: string };
 
 /** Who reacted to a post or comment, the latest first. */
-export async function listReactors(sql: Db, target: ReactionTarget, id: string): Promise<Reactor[]> {
+export async function listReactors(sql: Db, target: LikeTarget, id: string): Promise<Reactor[]> {
   const { table, key } = LIKES[target];
   return sql<Reactor[]>`
     select p.id, ${sql.unsafe(personName("p"))} as name, p.avatar_key as "avatarKey", l.reaction as emoji

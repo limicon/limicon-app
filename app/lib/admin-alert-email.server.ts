@@ -7,6 +7,7 @@ import { UPDATE_ITEMS, type AlertKey, type UpdatePart } from "./admin-alerts";
 import { stillWants } from "./admin-alerts.server";
 import { getPrivileges } from "./admin-roles.server";
 import type { Db } from "./db.server";
+import { listNewDiscussions } from "./discussions.server";
 import { threadStatus } from "./inbox";
 import { getThread, listThreads } from "./inbox.server";
 import { countOpenIncidents } from "./incidents.server";
@@ -25,6 +26,8 @@ export type AlertRow = {
   incidentId: string | null;
   sessionId: string | null;
   ticketId: number | null;
+  discussionPostId: string | null;
+  discussionCommentId: string | null;
 };
 
 /** An alert's wording: what happened, a line about it, and where to see it. */
@@ -97,6 +100,21 @@ export async function alertWords(db: Db, row: AlertRow): Promise<AlertWords | nu
       const [session] = await db<{ title: string }[]>`select title from public.sessions where id = ${row.sessionId}`;
       return session ? { what: `${actor} reported tension or asked for support`, details: `After hosting ${session.title}`, path: "/admin/forms/submissions/host" } : null;
     }
+    case "discussion_tagged":
+    case "discussion_reply":
+    case "discussion_any": {
+      const [item] = await db<{ body: string; commented: boolean; seen: boolean; ignored: boolean; named: boolean }[]>`
+        select coalesce(c.body, p.body) as body, c.id is not null as commented, coalesce(dr.seen_at >= coalesce(c.created_at, p.created_at), false) as seen,
+               coalesce(dr.ignored, false) as ignored, coalesce(c.mentions, p.mentions) @> ${db.json([{ id: row.profileId }] as never)} as named
+        from public.discussion_posts p
+        left join public.discussion_comments c on c.id = ${row.discussionCommentId}
+        left join public.discussion_reads dr on dr.post_id = p.id and dr.profile_id = ${row.profileId}
+        where p.id = ${row.discussionPostId}
+      `;
+      if (!item || item.seen || (item.ignored && !item.named)) return null;
+      const did = { discussion_tagged: "tagged you", discussion_reply: "answered you", discussion_any: item.commented ? "commented" : "posted" }[alert];
+      return { what: `${actor} ${did} in Discussions`, details: item.body ? `“${excerpt(item.body)}”` : "A picture", path: `/admin/discussions?post=${row.discussionPostId}` };
+    }
     case "ticket_sold": {
       const [ticket] = await db<{ year: number }[]>`
         select e.year from public.tickets t join public.editions e on e.id = t.edition_id where t.id = ${row.ticketId} and t.status = 'paid'
@@ -126,9 +144,10 @@ export async function updateParts(db: Db, profileId: string): Promise<UpdatePart
   const isAdmin = privileges.has("admin");
   const today = todayIn(settings.zone);
 
-  const [{ open }, tagged, threads, incidents, reports, [unread]] = await Promise.all([
+  const [{ open }, tagged, talk, threads, incidents, reports, [unread]] = await Promise.all([
     listTasks(db, viewer, false),
     listTaggedComments(db, profileId),
+    isAdmin ? listNewDiscussions(db, profileId) : [],
     viewer.canInbox ? listThreads(db, { viewer: profileId, folder: "inbox", all: false }) : [],
     isAdmin ? countOpenIncidents(db, profileId) : 0,
     isAdmin ? countOpenReports(db) : 0,
@@ -152,6 +171,10 @@ export async function updateParts(db: Db, profileId: string): Promise<UpdatePart
       return state && due[state] ? `${t.title} (${due[state]})` : t.title;
     }),
     part("New comments that tag you", "/admin/tasks", tags, (c) => `${c.authorName} on ${c.taskTitle}: “${excerpt(c.body)}”`),
+    {
+      title: "New in Discussions", path: "/admin/discussions", count: talk.reduce((sum, d) => sum + d.fresh, 0),
+      items: talk.slice(0, UPDATE_ITEMS).map((d) => `${d.author}: “${excerpt(d.body) || "A picture"}” (${d.fresh} new)`),
+    },
     part("Emails that need attention", "/admin/inbox", emails, (t) => `${t.correspondentName ?? t.correspondentEmail}: ${t.subject}`),
     { title: "Incident reports to address", path: "/admin/incidents", count: incidents, items: [] },
     { title: "Community reports to address", path: "/admin/reports", count: reports, items: [] },

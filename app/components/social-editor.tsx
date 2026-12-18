@@ -19,6 +19,8 @@ export type SocialEditorProps = {
   initialMentions?: Mention[];
   /** Suggests members after "@", or nobody in chats; `everyone` also offers "@everyone". */
   mentions: "none" | "members" | "everyone";
+  /** Suggests only these people after "@", in place of all members. */
+  people?: readonly Mention[];
   /** Enter sends the form, Shift+Enter starts a new line. */
   submitOnEnter?: boolean;
   /** Enter sends even with no words, as there's a picture to send. */

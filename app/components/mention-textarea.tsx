@@ -220,7 +220,7 @@ export function MentionList({ id, open, suggestions, active, setActive, choose }
           {person.id === EVERYONE ? (
             <>
               <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-warm-f3e6d7 text-sm font-bold text-brand-15383f">@</span>
-              <span><span className="font-semibold">@everyone</span> <span className="text-sm opacity-75">· tags all members</span></span>
+              <span><span className="font-semibold">@everyone</span> <span className="text-sm opacity-75">· tags everyone here</span></span>
             </>
           ) : (
             <>

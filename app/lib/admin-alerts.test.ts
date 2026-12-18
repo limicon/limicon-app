@@ -13,7 +13,8 @@ describe("what someone can be emailed about", () => {
     expect(keys("orders")).toContain("ticket_sold");
     expect(keys("inbox")).toContain("inbox_new");
     expect(keys("inbox")).not.toContain("incident_new");
-    expect(keys("admin")).toHaveLength(11);
+    expect(keys("admin")).toHaveLength(14);
+    expect(keys("inbox", "orders").some((k) => k.startsWith("discussion"))).toBe(false);
   });
 
   test("the form drops what their roles don't cover", () => {

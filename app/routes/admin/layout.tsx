@@ -6,6 +6,7 @@ import { servicesContext } from "~/context";
 import { firstEmailTab } from "~/components/email-tabs";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
+import { countNewDiscussions } from "~/lib/discussions.server";
 import { countOpenIncidents } from "~/lib/incidents.server";
 import { countUnread } from "~/lib/inbox.server";
 import { countOpenReports } from "~/lib/reports.server";
@@ -21,14 +22,15 @@ export async function loader({ context }: Route.LoaderArgs) {
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
   const db = services.db();
   const viewer = services.viewer!.userId;
-  const [openReports, openIncidents, unread, tasks] = await Promise.all([
+  const [openReports, openIncidents, unread, tasks, talk] = await Promise.all([
     privileges.has("admin") ? countOpenReports(db) : 0,
     privileges.has("admin") ? countOpenIncidents(db, viewer) : 0,
     privileges.has("admin") || privileges.has("inbox") ? countUnread(db, viewer) : 0,
     countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
+    privileges.has("admin") ? countNewDiscussions(db, viewer) : 0,
   ]);
   // How many each menu item has to address, shown as a bare number so the item stays on one line.
-  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks };
+  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks, "/admin/discussions": talk };
   return { toAddress, emailsTo: firstEmailTab([...privileges]), editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
@@ -36,7 +38,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[]; under?: string[] };
 
 /**
- * The console's pages in groups, a short line between them: the Overview, Tasks and Emails, then people, then what
+ * The console's pages in groups, a short line between them: the Overview, Tasks, Discussions and Emails, then people, then what
  * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
  * privileges that open it, any one of them (none for the Overview, Tasks and Settings).
  */
@@ -44,6 +46,7 @@ const groups: MenuItem[][] = [
   [
     { to: "/admin", label: "Overview", end: true },
     { to: "/admin/tasks", label: "Tasks" },
+    { to: "/admin/discussions", label: "Discussions", needs: ["admin"] },
     // Emails has three tabs (components/email-tabs.tsx); /admin/emails opens the first the viewer's role opens.
     { to: "/admin/emails", label: "Emails", needs: ["admin", "inbox", "email"], under: ["/admin/inbox", "/admin/campaigns", "/admin/automations"] },
   ],
@@ -113,7 +116,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                     {(loaderData.toAddress[section.to] ?? 0) > 0 && (
                       <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
                         {loaderData.toAddress[section.to]}
-                        <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : "to address"}</span>
+                        <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : "to address"}</span>
                       </span>
                     )}
                   </NavLink>

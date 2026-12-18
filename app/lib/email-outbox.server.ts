@@ -100,6 +100,8 @@ type OutboxRow = {
   taskCommentId: string | null;
   threadId: string | null;
   reportId: string | null;
+  discussionPostId: string | null;
+  discussionCommentId: string | null;
 };
 
 type Prepared = {
@@ -294,7 +296,8 @@ export async function sendDueEmails(db: Db, args: { token: string; origin: strin
     returning id::int as id, automation, profile_id as "profileId", ticket_id::int as "ticketId",
               notification_id::int as "notificationId", update_post_id as "updatePostId", session_id as "sessionId", incident_id as "incidentId",
               about_profile_id as "aboutProfileId", to_everyone as "toEveryone", attempts,
-              alert, task_id as "taskId", task_comment_id as "taskCommentId", inbox_thread_id as "threadId", report_id as "reportId"
+              alert, task_id as "taskId", task_comment_id as "taskCommentId", inbox_thread_id as "threadId", report_id as "reportId",
+              discussion_post_id as "discussionPostId", discussion_comment_id as "discussionCommentId"
   `;
   const result = { sent: 0, dropped: 0, failed: 0 };
   for (const row of rows) {

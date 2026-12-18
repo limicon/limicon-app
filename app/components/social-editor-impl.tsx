@@ -30,6 +30,7 @@ export default function SocialEditorImpl({
   initial = null,
   initialMentions = [],
   mentions: mentionable,
+  people,
   submitOnEnter = false,
   canSendEmpty = false,
   autoFocus = false,
@@ -43,7 +44,7 @@ export default function SocialEditorImpl({
   const [doc, setDoc] = useState<RichDoc | null>(initial);
   const [mentions, setMentions] = useState<Mention[]>(initialMentions);
   const [typing, setTyping] = useState<ReturnType<typeof typedMention>>(null);
-  const { suggestions, active, setActive } = useMentionSuggestions(typing?.query ?? "", mentionable === "everyone");
+  const { suggestions, active, setActive } = useMentionSuggestions(typing?.query ?? "", mentionable === "everyone", people);
   const open = typing !== null && suggestions.length > 0;
   // The editor keeps the key handler it was made with, which reads the latest one from here.
   const onKey = useRef<(event: KeyboardEvent) => boolean>(() => false);

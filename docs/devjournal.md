@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-18 | Lauren (with Opus 5.5) | Discussions: the admins' own group in the console
+
+Admin → Discussions replaces the team's Signal chat: posts with their own comments, replies and reactions, a badge for what's new, and Ignore for posts that aren't relevant to someone. Only the Admin role sees it, and it isn't archived, so deleting deletes.
+
 ## 2026-12-18 | Lauren (with Opus 5.5) | The console's Settings becomes Limicon; Settings is each admin's own
 
 The event's settings moved to Admin → Limicon (`/admin/limicon`). Settings now holds each person's email notifications, sent as things happen or as scheduled updates at up to ten times a day, and their inbox signature. A new kind of alert joins `ADMIN_ALERTS` in `app/lib/admin-alerts.ts`.

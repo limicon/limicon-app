@@ -7,8 +7,8 @@ import { extensionOf, IMAGE_ACCEPT, MEDIA_TYPES } from "~/lib/media";
 type Picture = { key: string; url: string };
 
 type PictureProps = {
-  /** /upload/photo for comments. Chats have their own, which keeps their pictures private. */
-  endpoint: "/upload/photo" | "/members/chats/pictures";
+  /** /upload/photo for comments. Chats and the admins' discussions have their own, which keep their pictures private. */
+  endpoint: "/upload/photo" | "/members/chats/pictures" | "/admin/discussions/pictures";
   initialPicture?: Picture | null;
 };
 
