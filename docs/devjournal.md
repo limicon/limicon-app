@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-18 | Lauren (with Opus 5.5) | Inbox groups and an Admin-only subject
+
+The inbox's To box sends to groups by name: Limicon Organizing Team, which follows who holds a role, and any made in Settings → Groups; each person gets their own email. Emails filed under Admin show to every admin and nobody else. The inbox's queries enforce that, so new ones reading `inbox_threads` need `canSee`.
+
 ## 2026-12-17 | Lauren (with Opus 5.5) | Automated emails start sending
 
 Ticket, notification, Updates post, host reminder and thank-you, support alert and incident report emails send; the team's carry the form attached. Events queue `email_outbox` rows the every-minute cron sends. No session change emails: Google's invites already tell people. Users flags stopped addresses for resubscribing.

@@ -1,10 +1,13 @@
 /**
  * The team inbox in the database (docs/feature-admin-console.md → The team inbox). Callers check
  * the viewer has the `admin` or `inbox` privilege; these functions trust the ids they're given.
+ * Emails under the Admin subject are the exception: what reads a thread checks here that the
+ * viewer holds the Admin role (`canSee`), and callers read a thread before changing it.
  */
+import { ADMIN_ROLE } from "./admin-roles";
 import { subjectLabel, TEAM_EMAIL, type ContactMessage } from "./contact";
 import type { Db } from "./db.server";
-import { DELETED_DAYS, mergeRecipients, type ComposeInput, type InboundEmail, type InboxFolder, type MessageBody, type Recipient } from "./inbox";
+import { ADMIN_TOPIC, DELETED_DAYS, mergeRecipients, type ComposeInput, type InboundEmail, type InboxFolder, type MessageBody, type Recipient } from "./inbox";
 import type { RichDoc } from "./rich-text";
 
 export type InboxAdmin = { id: string; name: string };
@@ -16,16 +19,17 @@ const personName = (alias: string, users: string) => `coalesce(nullif(trim(conca
 
 /**
  * Everyone who can open the inbox: Admins and holders of a role with the `inbox` privilege, except
- * deactivated accounts, which can do nothing until reactivated.
+ * deactivated accounts, which can do nothing until reactivated. For an email's `topic`, only those
+ * who may see it.
  */
-export async function listInboxAdmins(db: Db): Promise<InboxAdmin[]> {
+export async function listInboxAdmins(db: Db, topic?: string): Promise<InboxAdmin[]> {
   return db<InboxAdmin[]>`
     select distinct p.id, ${db.unsafe(personName("p", "u"))} as name
     from public.admin_permissions a
     join public.admin_roles r on r.key = a.permission
     join public.profiles p on p.id = a.profile_id
     left join auth.users u on u.id = p.id
-    where (r.key = 'full' or 'inbox' = any (r.privileges)) and p.deactivated_at is null
+    where (r.key = ${ADMIN_ROLE} or (${topic !== ADMIN_TOPIC} and 'inbox' = any (r.privileges))) and p.deactivated_at is null
     order by name
   `;
 }
@@ -93,14 +97,23 @@ export type ThreadRow = {
   forwardedBy: string | null;
 };
 
+/** Whether the viewer may see thread `t` at all: one under Admin only as an admin, whoever owns it. */
+function canSee(db: Db, viewer: string) {
+  return db`(t.topic <> ${ADMIN_TOPIC} or exists (
+    select 1 from public.admin_permissions a where a.profile_id = ${viewer} and a.permission = ${ADMIN_ROLE}
+  ))`;
+}
+
 /**
- * The viewer's default view. A thread nobody owns shows to everyone watching its topic (to an admin
- * watching none, every unowned thread). Once someone owns it, it shows only to its owner, anyone
- * who has replied in it, and admins it was forwarded to.
+ * The viewer's default view, of the threads they can see. A thread nobody owns shows to everyone
+ * watching its topic (to an admin watching none, every unowned thread). Once someone owns it, it
+ * shows only to its owner, anyone who has replied in it, and admins it was forwarded to. Threads
+ * under Admin show to every admin, owned or not.
  */
 function myView(db: Db, viewer: string) {
   return db`(
-    (t.assigned_to is null and (
+    t.topic = ${ADMIN_TOPIC}
+    or (t.assigned_to is null and (
       not exists (select 1 from public.inbox_topic_watchers w where w.profile_id = ${viewer})
       or t.topic in (select w.topic from public.inbox_topic_watchers w where w.profile_id = ${viewer})
     ))
@@ -113,10 +126,11 @@ function myView(db: Db, viewer: string) {
 /** Needs attention: not replied to, and nobody owns it or its owner hasn't opened its latest message. */
 const NEEDS_ATTENTION = "t.replied_at is null and (t.assigned_to is null or t.read_at is null)";
 
+/** Admin threads are in the Inbox from the start, so the other admins see one before anyone answers it. */
 function inFolder(db: Db, folder: Exclude<InboxFolder, "drafts">, viewer: string) {
   switch (folder) {
     case "inbox":
-      return db`t.deleted_at is null and exists (select 1 from public.inbox_messages m where m.thread_id = t.id and m.direction = 'in')`;
+      return db`t.deleted_at is null and (t.topic = ${ADMIN_TOPIC} or exists (select 1 from public.inbox_messages m where m.thread_id = t.id and m.direction = 'in'))`;
     case "starred":
       return db`t.deleted_at is null and exists (select 1 from public.inbox_stars s where s.thread_id = t.id and s.profile_id = ${viewer})`;
     case "sent":
@@ -150,7 +164,7 @@ export async function listThreads(
     left join lateral (
       select left(m.body, 400) as body from public.inbox_messages m where m.thread_id = t.id order by m.created_at desc limit 1
     ) last on true
-    where ${inFolder(db, folder, viewer)}
+    where ${inFolder(db, folder, viewer)} and ${canSee(db, viewer)}
       and ${folder === "inbox" && !all ? myView(db, viewer) : db`true`}
       and ${search ? db`(t.subject ilike ${like} or t.correspondent_name ilike ${like} or t.correspondent_email ilike ${like}
               or exists (select 1 from public.inbox_messages m where m.thread_id = t.id and m.body ilike ${like}))` : db`true`}
@@ -163,7 +177,7 @@ export async function listThreads(
 export async function countUnread(db: Db, viewer: string): Promise<number> {
   const [row] = await db<{ count: number }[]>`
     select count(*)::int as count from public.inbox_threads t
-    where ${db.unsafe(NEEDS_ATTENTION)} and ${inFolder(db, "inbox", viewer)} and ${myView(db, viewer)}
+    where ${db.unsafe(NEEDS_ATTENTION)} and ${inFolder(db, "inbox", viewer)} and ${canSee(db, viewer)} and ${myView(db, viewer)}
   `;
   return row!.count;
 }
@@ -177,6 +191,8 @@ export async function countDrafts(db: Db, viewer: string): Promise<number> {
 
 export type ThreadDetail = Omit<ThreadRow, "snippet" | "forwardedBy"> & {
   replyToken: string;
+  /** The group it went to, when it went to one. Replies go to its people, unless it's been deleted. */
+  group: { id: string; name: string; deleted: boolean } | null;
   readByName: string | null;
   repliedByName: string | null;
 };
@@ -207,21 +223,30 @@ export type ForwardEntry = {
   takenBackAt: Date | null;
 };
 
+/** A thread the viewer can see; null otherwise, as for one that doesn't exist. */
 export async function getThread(db: Db, threadId: string, viewer: string): Promise<ThreadDetail | null> {
   const [row] = await db<ThreadDetail[]>`
     select t.id, t.subject, t.topic, t.correspondent_name as "correspondentName", t.correspondent_email as "correspondentEmail",
            t.assigned_to as "assignedTo", ${db.unsafe(personName("ap", "au"))} as "assignedName",
            t.read_at as "readAt", t.replied_at as "repliedAt", t.last_message_at as "lastMessageAt", t.deleted_at as "deletedAt",
            t.reply_token as "replyToken",
+           case when g.id is not null then json_build_object('id', g.id, 'name', g.name, 'deleted', g.deleted_at is not null) end as "group",
            ${db.unsafe(personName("rp", "ru"))} as "readByName", ${db.unsafe(personName("pp", "pu"))} as "repliedByName",
            exists (select 1 from public.inbox_stars s where s.thread_id = t.id and s.profile_id = ${viewer}) as starred
     from public.inbox_threads t
     left join public.profiles ap on ap.id = t.assigned_to left join auth.users au on au.id = ap.id
     left join public.profiles rp on rp.id = t.read_by left join auth.users ru on ru.id = rp.id
     left join public.profiles pp on pp.id = t.replied_by left join auth.users pu on pu.id = pp.id
-    where t.id = ${threadId}
+    left join public.inbox_groups g on g.id = t.group_id
+    where t.id = ${threadId} and ${canSee(db, viewer)}
   `;
   return row ?? null;
+}
+
+/** Whether the viewer can see a thread, for actions that don't need to read it. */
+export async function canSeeThread(db: Db, threadId: string, viewer: string): Promise<boolean> {
+  const rows = await db`select 1 from public.inbox_threads t where t.id = ${threadId} and ${canSee(db, viewer)}`;
+  return rows.length > 0;
 }
 
 export async function listMessages(db: Db, threadId: string): Promise<InboxMessage[]> {
@@ -422,11 +447,15 @@ export async function recordReply(db: Db, threadId: string, viewer: string, m: {
   await deleteReplyDraft(db, threadId, viewer);
 }
 
-/** A new email the viewer wrote, as a thread assigned to them. Returns its id and reply token. */
-export async function createComposedThread(db: Db, viewer: string, input: ComposeInput): Promise<{ id: string; replyToken: string }> {
+/**
+ * A new email the viewer wrote, as a thread assigned to them. One to a `group` is a conversation
+ * with the group: it carries the group's name, and team@ where an address goes. Returns its id and
+ * reply token.
+ */
+export async function createComposedThread(db: Db, viewer: string, input: ComposeInput, group: { id: string; name: string } | null = null): Promise<{ id: string; replyToken: string }> {
   const [thread] = await db<{ id: string; replyToken: string }[]>`
-    insert into public.inbox_threads (topic, subject, correspondent_email, assigned_to, assigned_at, read_at, read_by, replied_at, replied_by)
-    values (${input.topic}, ${input.subject}, ${input.to}, ${viewer}, now(), now(), ${viewer}, now(), ${viewer})
+    insert into public.inbox_threads (topic, subject, correspondent_name, correspondent_email, group_id, assigned_to, assigned_at, read_at, read_by, replied_at, replied_by)
+    values (${input.topic}, ${input.subject}, ${group?.name ?? null}, ${group ? TEAM_EMAIL : input.to}, ${group?.id ?? null}, ${viewer}, now(), now(), ${viewer}, now(), ${viewer})
     returning id, reply_token as "replyToken"
   `;
   await db`
@@ -443,12 +472,12 @@ export type Draft = { id: string; threadId: string | null; to: string; subject: 
 const draftColumns = (db: Db) =>
   db`d.id, d.thread_id as "threadId", d.to_email as "to", d.subject, d.topic, d.body, d.body_rich as "bodyRich", d.updated_at as "updatedAt"`;
 
-/** The viewer's drafts, newest first; a reply's subject is its thread's. */
+/** The viewer's drafts, newest first; a reply's subject is its thread's. Replies to threads they can't see stay out. */
 export async function listDrafts(db: Db, viewer: string): Promise<(Draft & { threadSubject: string | null; threadTo: string | null })[]> {
   return db`
     select ${draftColumns(db)}, t.subject as "threadSubject", t.correspondent_email as "threadTo"
     from public.inbox_drafts d left join public.inbox_threads t on t.id = d.thread_id
-    where d.profile_id = ${viewer}
+    where d.profile_id = ${viewer} and (t.id is null or ${canSee(db, viewer)})
     order by d.updated_at desc
   `;
 }

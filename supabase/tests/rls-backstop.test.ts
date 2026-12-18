@@ -177,6 +177,8 @@ describe("row-level security backstop", () => {
       await tx`insert into public.inbox_signatures (profile_id, body) values (${user!.id}, 'Ada')`;
       await tx`insert into public.inbox_drafts (profile_id) values (${user!.id})`;
       await tx`insert into public.inbox_forwards (thread_id, forwarded_by, to_email) values (${thread!.id}, ${user!.id}, 'rls-fwd@example.org')`;
+      // inbox_groups has the built-in Organizing Team.
+      await tx`insert into public.inbox_group_people (group_id, email) select id, 'rls-group@example.org' from public.inbox_groups where built_in = 'team'`;
       const [task] = await tx<{ id: string }[]>`
         insert into public.admin_tasks (title, thread_id, created_by) values ('Answer Hello', ${thread!.id}, ${user!.id}) returning id
       `;

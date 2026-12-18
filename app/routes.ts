@@ -137,6 +137,8 @@ export default [
         index("routes/admin/inbox.tsx"),
         route("compose", "routes/admin/inbox-compose.tsx"),
         route("settings", "routes/admin/inbox-settings.tsx"),
+        route("settings/groups", "routes/admin/inbox-groups.tsx"),
+        route("settings/groups/:groupId", "routes/admin/inbox-group.tsx"),
         route("recipients", "routes/admin/inbox-recipients.ts"),
         route(":threadId", "routes/admin/inbox-thread.tsx"),
       ]),

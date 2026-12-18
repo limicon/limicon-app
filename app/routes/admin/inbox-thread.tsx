@@ -43,9 +43,11 @@ import {
   setStar,
   takeBackForward,
 } from "~/lib/inbox.server";
+import { findGroupByName, listGroupPeople } from "~/lib/inbox-groups.server";
+import { peopleCount } from "~/lib/inbox-groups";
+import { sendInboxEmail } from "~/lib/inbox-send.server";
 import { describeError } from "~/lib/log-error";
 import { plainToRichText, type RichDoc } from "~/lib/rich-text";
-import { sendEmail } from "~/lib/postmark.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/inbox-thread";
 
@@ -71,13 +73,14 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   if (!isUuid(params.threadId)) throw data("No such email", { status: 404 });
   const thread = await getThread(db, params.threadId, viewer);
   if (!thread) throw data("No such email. It may have been deleted for good.", { status: 404 });
-  const [messages, forwards, admins, draft, signature, { zone }] = await Promise.all([
+  const [messages, forwards, admins, draft, signature, { zone }, groupPeople] = await Promise.all([
     listMessages(db, thread.id),
     listForwards(db, thread.id),
-    listInboxAdmins(db),
+    listInboxAdmins(db, thread.topic),
     getReplyDraft(db, thread.id, viewer),
     getSignature(db, viewer),
     getViewerZone(db, viewer, request.headers.get("Cookie")),
+    thread.group ? listGroupPeople(db, thread.group.id) : [],
   ]);
   const { replyToken: _token, ...shown } = thread;
   return {
@@ -88,6 +91,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     admins,
     replyStart: draft ? (draft.bodyRich ?? plainToRichText(draft.body)) : startingDoc(signature),
     hasDraft: draft !== null,
+    groupPeople: groupPeople.length,
     canSend: services.settings.postmarkServerToken !== null,
     done: new URL(request.url).searchParams.get("done"),
   };
@@ -111,6 +115,10 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       const reply = parseReply(form, true);
       if (!reply.ok) return data<ActionData>({ replyError: reply.error, replyBody: reply.bodyRich }, { status: 400 });
       if (!token) return data<ActionData>({ replyError: "Sending email isn't set up yet. Save it as a draft for now.", replyBody: reply.bodyRich }, { status: 503 });
+      const to = thread.group ? (await listGroupPeople(db, thread.group.id)).map((p) => p.email) : [thread.correspondentEmail];
+      if (!to.length) {
+        return data<ActionData>({ replyError: `Nobody is in ${thread.group!.name} now, so there's no one to send this to.`, replyBody: reply.bodyRich }, { status: 400 });
+      }
       const messages = await listMessages(db, thread.id);
       const last = messages.at(-1);
       const body = last ? `${reply.body.trimEnd()}\n\n${quoteMessage(last)}` : reply.body;
@@ -120,21 +128,22 @@ export async function action({ context, params, request }: Route.ActionArgs) {
           ? { intro: quoteIntro(last), html: last.bodyRich ? richTextToEmailHtml(last.bodyRich, origin) : plainToEmailHtml(last.body) }
           : undefined)
         : undefined;
+      let refused = 0;
       try {
-        await sendEmail(token, "account-and-sessions", outgoingEmail({
+        ({ refused } = await sendInboxEmail(token, to, outgoingEmail({
           to: thread.correspondentEmail,
           subject: replySubject(thread.subject),
           body,
           html,
           inboundAddress: services.settings.postmarkInboundAddress,
           token: thread.replyToken,
-        }), { track: false });
+        })));
       } catch (error) {
         console.error({ message: "Inbox reply failed", error: describeError(error) });
         return data<ActionData>({ replyError: "The reply didn't send. Try again, or save it as a draft.", replyBody: reply.bodyRich }, { status: 502 });
       }
-      await recordReply(db, thread.id, viewer, { toEmail: thread.correspondentEmail, body: reply.body.trimEnd(), bodyRich: reply.bodyRich });
-      throw redirect(`${here}?done=sent`);
+      await recordReply(db, thread.id, viewer, { toEmail: thread.group?.name ?? thread.correspondentEmail, body: reply.body.trimEnd(), bodyRich: reply.bodyRich });
+      throw redirect(`${here}?done=${refused ? "partly" : "sent"}`);
     }
     case "reply-draft": {
       const reply = parseReply(form, false);
@@ -147,20 +156,24 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       throw redirect(here);
     }
     case "forward": {
-      const admins = await listInboxAdmins(db);
-      const parsed = parseForward(form, admins);
+      const admins = await listInboxAdmins(db, thread.topic);
+      const group = await findGroupByName(db, String(form.get("toEmail") ?? ""));
+      const parsed = parseForward(form, admins, group);
       if (!parsed.ok) return data<ActionData>({ forwardError: parsed.error }, { status: 400 });
+      let refused = 0;
       if ("email" in parsed.to) {
         if (!token) return data<ActionData>({ forwardError: "Sending email isn't set up yet, so it can only go to an admin." }, { status: 503 });
+        const to = group ? (await listGroupPeople(db, group.id)).map((p) => p.email) : [parsed.to.email];
+        if (!to.length) return data<ActionData>({ forwardError: "Nobody is in that group yet. Add people to it in Settings → Groups." }, { status: 400 });
         try {
           const messages = await listMessages(db, thread.id);
-          await sendEmail(token, "account-and-sessions", outgoingEmail({
+          ({ refused } = await sendInboxEmail(token, to, outgoingEmail({
             to: parsed.to.email,
             subject: forwardSubject(thread.subject),
             body: forwardBody(parsed.note, thread, messages),
             inboundAddress: null,
             token: thread.replyToken,
-          }), { track: false });
+          })));
         } catch (error) {
           console.error({ message: "Inbox forward failed", error: describeError(error) });
           return data<ActionData>({ forwardError: "It didn't send. Try again." }, { status: 502 });
@@ -169,7 +182,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         return data<ActionData>({ forwardError: "Choose someone other than yourself." }, { status: 400 });
       }
       await recordForward(db, thread.id, viewer, parsed.to, parsed.note);
-      throw redirect(`${here}?done=forwarded`);
+      throw redirect(`${here}?done=${refused ? "partly" : "forwarded"}`);
     }
     case "take-back": {
       const forwardId = form.get("forwardId");
@@ -183,7 +196,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     }
     case "reassign": {
       const to = form.get("to");
-      const admins = await listInboxAdmins(db);
+      const admins = await listInboxAdmins(db, thread.topic);
       if (typeof to !== "string" || !admins.some((a) => a.id === to)) return data<ActionData>({ problem: "Choose an admin to hand it to." }, { status: 400 });
       if (!(await reassign(db, thread.id, to, viewer))) {
         return data<ActionData>({ problem: `${thread.assignedName ?? "Someone else"} owns this email, so only they can hand it on.` }, { status: 403 });
@@ -210,6 +223,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
 
 const doneMessages: Record<string, string> = {
   sent: "Reply sent.",
+  partly: "Sent, but Postmark refused some of the group's addresses, so not everyone got it. Check the addresses in Settings → Groups.",
   draft: "Draft saved. It's in Drafts too.",
   forwarded: "Forwarded. The forwarding history at the bottom shows it.",
   "taken-back": "Taken back. It's gone from their inbox.",
@@ -221,7 +235,7 @@ const doneMessages: Record<string, string> = {
 
 /** One conversation: every message in order, then Reply, Forward, Reassign or Delete. */
 export default function InboxThreadPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { viewer, thread, messages, forwards, admins, replyStart, hasDraft, canSend, done } = loaderData;
+  const { viewer, thread, messages, forwards, admins, replyStart, hasDraft, groupPeople, canSend, done } = loaderData;
   const location = useLocation();
   const busy = useNavigation().state !== "idle";
   const [panel, setPanel] = useState<"reply" | "forward" | null>(
@@ -287,7 +301,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
         </Form>
       </div>
 
-      {done && doneMessages[done] && <Notice tone={done === "too-late" || done === "owned" ? "problem" : "ok"}>{doneMessages[done]}</Notice>}
+      {done && doneMessages[done] && <Notice tone={done === "too-late" || done === "owned" || done === "partly" ? "problem" : "ok"}>{doneMessages[done]}</Notice>}
       {actionData?.problem && <Notice tone="problem">{actionData.problem}</Notice>}
 
       <header className="mb-4">
@@ -316,7 +330,16 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
 
       {!deleted && panel === "reply" && (
         <section id="reply" aria-labelledby="reply-heading" className="mt-4 rounded-lg border border-black/10 bg-white p-4 shadow-md dark:border-white/10 dark:bg-transparent">
-          <h2 id="reply-heading" className="mb-2 font-semibold">Reply to {thread.correspondentName ?? thread.correspondentEmail} <span className="font-normal opacity-75">&lt;{thread.correspondentEmail}&gt;</span></h2>
+          <h2 id="reply-heading" className="mb-2 font-semibold">Reply to {thread.group?.name ?? thread.correspondentName ?? thread.correspondentEmail}{" "}
+            <span className="font-normal opacity-75">{thread.group ? `(group, ${peopleCount(groupPeople)})` : <>&lt;{thread.correspondentEmail}&gt;</>}</span>
+          </h2>
+          {thread.group && (
+            <p className="mb-2 text-sm">
+              {thread.group.deleted
+                ? "This group has been deleted, so a reply has nobody to go to. Use Forward to send the conversation to someone."
+                : "Everyone in the group gets your reply, each as their own email."}
+            </p>
+          )}
           {!canSend && <p className="mb-2 text-sm">Sending isn't set up here yet, so replies can only be saved as drafts.</p>}
           <Form method="post">
             <RichTextEditor name="body" initial={actionData?.replyBody ?? replyStart} label="Your reply" autoFocus="start"
@@ -340,7 +363,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
         <section aria-labelledby="forward-heading" className="mt-4 rounded-lg border border-black/10 bg-white p-4 shadow-md dark:border-white/10 dark:bg-transparent">
           <h2 id="forward-heading" className="mb-1 font-semibold">Forward</h2>
           <p className="mb-3 text-sm">
-            To another admin, it shows in their inbox, and you can take it back until they open it. To an email address, it sends the whole conversation, and can't be taken back.
+            To another admin, it shows in their inbox, and you can take it back until they open it. To an email address or a group, it sends the whole conversation, and can't be taken back.
           </p>
           <Form method="post" className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -351,7 +374,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
               </select>
             </div>
             <div>
-              <label htmlFor="forward-email" className="text-sm font-medium">Or an email address</label>
+              <label htmlFor="forward-email" className="text-sm font-medium">Or an email address or group</label>
               <RecipientInput id="forward-email" name="toEmail" />
             </div>
             <div className="sm:col-span-2">

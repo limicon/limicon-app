@@ -13,7 +13,19 @@ export const INBOX_TOPICS = [
   { value: "other", label: "Other emails" },
 ];
 
+/**
+ * The admins' own subject, for emails only holders of the Admin role may see. It isn't in
+ * INBOX_TOPICS: nobody outside is offered it, and every admin sees its emails, so it has no watchers.
+ */
+export const ADMIN_TOPIC = "admin";
+
+/** The subjects a new email can be filed under. */
+export function composeTopics(isAdmin: boolean): { value: string; label: string }[] {
+  return isAdmin ? [...INBOX_TOPICS, { value: ADMIN_TOPIC, label: "Admin (only admins see it)" }] : INBOX_TOPICS;
+}
+
 export function topicLabel(topic: string): string {
+  if (topic === ADMIN_TOPIC) return "Admin";
   return INBOX_TOPICS.find((t) => t.value === topic)?.label ?? "Other emails";
 }
 
@@ -229,30 +241,33 @@ function readBody(form: FormLike): MessageBody & { tooBig: boolean } {
 }
 
 export type ComposeInput = { to: string; subject: string; topic: string } & MessageBody;
-export type ComposeErrors = Partial<Record<"to" | "subject" | "body", string>>;
+export type ComposeErrors = Partial<Record<"to" | "subject" | "topic" | "body", string>>;
 
 /**
  * A new email's fields. `strict` is for sending: a draft may be saved half written, but only
- * within the limits.
+ * within the limits. Only admins can file one under Admin; from anyone else it's refused, so an
+ * email meant to be private never lands where others can read it. `group` is the one To names, if any.
  */
-export function parseCompose(form: FormLike, strict: boolean): { ok: true; value: ComposeInput } | { ok: false; input: ComposeInput; errors: ComposeErrors } {
+export function parseCompose(form: FormLike, strict: boolean, { isAdmin = false, group = null }: { isAdmin?: boolean; group?: { name: string } | null } = {}): { ok: true; value: ComposeInput } | { ok: false; input: ComposeInput; errors: ComposeErrors } {
   const { tooBig, ...body } = readBody(form);
+  const topic = text(form, "topic");
   const input: ComposeInput = {
     to: text(form, "to").trim(),
     subject: text(form, "subject").replace(/\s+/g, " ").trim(),
-    topic: isTopic(text(form, "topic")) ? text(form, "topic") : "other",
+    topic: isTopic(topic) || (isAdmin && topic === ADMIN_TOPIC) ? topic : "other",
     ...body,
   };
   const errors: ComposeErrors = {};
-  const email = normalizeEmail(input.to);
-  if (input.to && !email) errors.to = "Enter an email address such as name@example.com.";
+  if (topic === ADMIN_TOPIC && !isAdmin) errors.topic = "Only admins can file emails under Admin. Choose another subject.";
+  const to = group?.name ?? normalizeEmail(input.to);
+  if (input.to && !to) errors.to = "Enter an email address such as name@example.com, or a group's name.";
   else if (strict && !input.to) errors.to = "Enter who it's to.";
   if (input.subject.length > INBOX_LIMITS.subject) errors.subject = `Keep the subject under ${INBOX_LIMITS.subject} characters.`;
   else if (strict && !input.subject) errors.subject = "Enter a subject.";
   if (input.body.length > INBOX_LIMITS.body || tooBig) errors.body = `Keep the message under ${INBOX_LIMITS.body} characters.`;
   else if (strict && !input.body.trim()) errors.body = "Write a message.";
   if (Object.keys(errors).length) return { ok: false, input, errors };
-  return { ok: true, value: { ...input, to: email ?? "" } };
+  return { ok: true, value: { ...input, to: to ?? "" } };
 }
 
 /** A reply's text. */
@@ -263,8 +278,8 @@ export function parseReply(form: FormLike, strict: boolean): ({ ok: true } & Mes
   return { ok: true, ...body };
 }
 
-/** Forward's choice: an admin, by id from `admins`, or any email address. */
-export function parseForward(form: FormLike, admins: { id: string }[]):
+/** Forward's choice: an admin, by id from `admins`, any email address, or the `group` the address box names. */
+export function parseForward(form: FormLike, admins: { id: string }[], group: { name: string } | null = null):
   | { ok: true; to: { profileId: string } | { email: string }; note: string }
   | { ok: false; error: string } {
   const admin = text(form, "toAdmin");
@@ -276,9 +291,9 @@ export function parseForward(form: FormLike, admins: { id: string }[]):
     if (!admins.some((a) => a.id === admin)) return { ok: false, error: "Choose an admin from the list." };
     return { ok: true, to: { profileId: admin }, note };
   }
-  const address = normalizeEmail(email);
+  const address = group?.name ?? normalizeEmail(email);
   if (!email) return { ok: false, error: "Choose an admin or enter an email address." };
-  if (!address) return { ok: false, error: "Enter an email address such as name@example.com." };
+  if (!address) return { ok: false, error: "Enter an email address such as name@example.com, or a group's name." };
   return { ok: true, to: { email: address }, note };
 }
 
@@ -298,6 +313,9 @@ export function forwardBody(
 
 /** A suggestion for the To box: a member's account, or an address on the mailing list. */
 export type Recipient = { name: string | null; email: string; source: "member" | "mailing-list" };
+
+/** A group the To box suggests, which goes in it by name. */
+export type GroupRecipient = { name: string; people: number; source: "group" };
 
 /**
  * One list of suggestions from members and the mailing list, an address once, as the member when

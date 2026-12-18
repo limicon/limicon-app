@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  ADMIN_TOPIC,
   checkBasicAuth,
+  composeTopics,
   forwardBody,
   htmlToText,
   listDate,
@@ -90,6 +92,21 @@ describe("a new email", () => {
     expect(parseCompose(form({ to: " Ada@Example.org ", subject: "Hi  there", topic: "tech", body: doc("Hello") }), true))
       .toEqual({ ok: true, value: { to: "ada@example.org", subject: "Hi there", topic: "tech", body: "Hello", bodyRich: plainToRichText("Hello") } });
     expect(parseCompose(form({ topic: "made-up" }), false)).toMatchObject({ value: { topic: "other" } });
+  });
+
+  test("only an admin is offered Admin or can file under it; anyone else is refused, not filed elsewhere", () => {
+    expect(composeTopics(true).map((t) => t.value)).toContain(ADMIN_TOPIC);
+    expect(composeTopics(false).map((t) => t.value)).not.toContain(ADMIN_TOPIC);
+    expect(topicLabel(ADMIN_TOPIC)).toBe("Admin");
+    expect(parseCompose(form({ topic: "admin" }), false, { isAdmin: true })).toMatchObject({ ok: true, value: { topic: "admin" } });
+    expect(parseCompose(form({ topic: "admin" }), false)).toMatchObject({ ok: false, errors: { topic: expect.any(String) } });
+  });
+
+  test("takes a group's name in place of an address", () => {
+    const group = { name: "Limicon Organizing Team" };
+    expect(parseCompose(form({ to: "limicon organizing team" }), false, { group })).toMatchObject({ ok: true, value: { to: group.name } });
+    expect(parseForward(form({ toEmail: "limicon organizing team" }), [], group)).toMatchObject({ ok: true, to: { email: group.name } });
+    expect(parseCompose(form({ to: "limicon organizing team" }), false)).toMatchObject({ ok: false, errors: { to: expect.any(String) } });
   });
 });
 

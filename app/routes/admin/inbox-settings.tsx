@@ -2,6 +2,7 @@ import { data, Form, useNavigation } from "react-router";
 
 import { CheckboxDropdown } from "~/components/checkbox-dropdown";
 import { card, FieldError, inputClass, Notice, primaryButton } from "~/components/admin-ui";
+import { InboxSettingsTabs } from "~/components/inbox-settings-tabs";
 import { servicesContext } from "~/context";
 import { INBOX_LIMITS, INBOX_TOPICS, isTopic } from "~/lib/inbox";
 import { getSignature, getTopicWatchers, listInboxAdmins, saveSignature, saveTopicWatchers } from "~/lib/inbox.server";
@@ -58,7 +59,7 @@ export default function InboxSettingsPage({ loaderData, actionData }: Route.Comp
 
   return (
     <>
-      <h1 className="mb-6 text-3xl font-semibold">Inbox settings</h1>
+      <InboxSettingsTabs />
       {actionData?.saved === "watchers" && <Notice>Saved who sees which subjects.</Notice>}
       {actionData?.saved === "signature" && <Notice>Signature saved.</Notice>}
 
@@ -69,6 +70,7 @@ export default function InboxSettingsPage({ loaderData, actionData }: Route.Comp
           click Assign to me owns it, and from then on it shows only to them and anyone who replied or was forwarded it. A subject with one admin ticked goes straight to them. Anyone can still click
           View all emails. An admin with nothing ticked sees every unassigned email.
         </p>
+        <p className="mb-4 max-w-[68ch] text-sm">Emails filed under Admin aren&apos;t listed here: every admin sees them, and nobody else can.</p>
         {admins.length === 0 ? (
           <p>Nobody can open the inbox yet.</p>
         ) : (

@@ -5,8 +5,9 @@ import { data, Form, Link, useFetcher } from "react-router";
 import { inputClass, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
-import { DELETED_DAYS, listDate, parseFolder, snippet, threadStatus, topicLabel, type ThreadStatus } from "~/lib/inbox";
+import { ADMIN_TOPIC, DELETED_DAYS, listDate, parseFolder, snippet, threadStatus, topicLabel, type ThreadStatus } from "~/lib/inbox";
 import {
+  canSeeThread,
   claimThread,
   deleteThread,
   getMyTopics,
@@ -79,6 +80,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   const form = await request.formData();
   const threadId = form.get("threadId");
   if (!isUuid(threadId)) throw data("Unknown email", { status: 400 });
+  if (!(await canSeeThread(db, threadId, viewer))) throw data("No such email", { status: 404 });
   switch (form.get("intent")) {
     case "star":
       await setStar(db, threadId, viewer, form.get("on") === "1");
@@ -371,6 +373,7 @@ function ThreadRowView({
       </td>
       <td className="py-2 pr-4">
         <span className="block truncate">
+          {thread.topic === ADMIN_TOPIC && <span className="mr-2 rounded-full bg-[#F9DCBD] px-2 py-0.5 text-[11px] font-semibold text-[#5A3612]">Admin only</span>}
           <span className={bold}>{thread.subject}</span>
           <span className="opacity-60"> — {thread.preview}</span>
         </span>

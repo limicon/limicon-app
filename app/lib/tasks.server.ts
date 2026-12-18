@@ -6,6 +6,7 @@
  * Callers pass who is looking as a `TaskViewer`; these functions check it themselves.
  */
 import type { Db } from "./db.server";
+import { ADMIN_TOPIC } from "./inbox";
 import { mentionsIn, type Mention } from "./mentions";
 import type { TaskInput } from "./tasks";
 
@@ -81,8 +82,12 @@ function canWork(db: Db, viewer: TaskViewer) {
   return db`(${viewer.isAdmin} or ${onMyList(db, viewer)})`;
 }
 
+/** A flagged email joined to its task. One under the inbox's Admin subject stays out for anyone who isn't an admin. */
+const emailJoin = (db: Db, viewer: TaskViewer) =>
+  db`left join public.inbox_threads th on th.id = t.thread_id and (${viewer.isAdmin} or th.topic <> ${ADMIN_TOPIC})`;
+
 const taskColumns = (db: Db) => db`
-  t.id, t.title, t.thread_id as "threadId", th.subject as "emailSubject", t.opened_at as "openedAt",
+  t.id, t.title, th.id as "threadId", th.subject as "emailSubject", t.opened_at as "openedAt",
   to_char(t.due_on, 'YYYY-MM-DD') as "dueOn", t.in_progress as "inProgress", t.completed_at as "completedAt",
   case when t.completed_at is not null then ${db.unsafe(personName("cp", "cu"))} end as "completedByName",
   coalesce((
@@ -102,7 +107,7 @@ export async function listTasks(db: Db, viewer: TaskViewer, all: boolean): Promi
   const rows = await db<TaskRow[]>`
     select ${taskColumns(db)}
     from public.admin_tasks t
-    left join public.inbox_threads th on th.id = t.thread_id
+    ${emailJoin(db, viewer)}
     left join public.profiles cp on cp.id = t.completed_by left join auth.users cu on cu.id = cp.id
     where ${which}
     order by (t.completed_at is null) desc, t.completed_at desc, t.opened_at desc, t.id
@@ -123,7 +128,7 @@ export async function getTask(db: Db, taskId: string, viewer: TaskViewer): Promi
   const [row] = await db<(TaskRow & { canWork: boolean })[]>`
     select ${taskColumns(db)}, ${canWork(db, viewer)} as "canWork"
     from public.admin_tasks t
-    left join public.inbox_threads th on th.id = t.thread_id
+    ${emailJoin(db, viewer)}
     left join public.profiles cp on cp.id = t.completed_by left join auth.users cu on cu.id = cp.id
     where t.id = ${taskId} and ${canOpen(db, viewer)}
   `;

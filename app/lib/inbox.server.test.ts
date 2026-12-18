@@ -5,6 +5,7 @@ import type { Db } from "./db.server";
 import { parseInbound } from "./inbox";
 import { plainToRichText } from "./rich-text";
 import {
+  canSeeThread,
   claimThread,
   countUnread,
   createComposedThread,
@@ -33,6 +34,7 @@ import {
   setStar,
   takeBackForward,
 } from "./inbox.server";
+import { flagEmail, getTask } from "./tasks.server";
 import { connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -213,6 +215,55 @@ describe("the team inbox", () => {
       const [again] = await listForwards(tx, id);
       expect(again!.seenAt).not.toBeNull();
       expect(await takeBackForward(tx, again!.id, ada)).toBe("seen");
+    });
+  });
+
+  test("an email under Admin shows to every admin and to nobody else, however they reach for it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await tx`delete from public.inbox_threads`;
+      await tx`delete from public.inbox_topic_watchers`;
+      const ada = await account(tx, "Ada");
+      const bo = await account(tx, "Bo");
+      const cy = await account(tx, "Cy");
+      await setUserRoles(tx, ada, ["full"], ada);
+      await setUserRoles(tx, bo, ["full"], ada);
+      await tx`insert into public.admin_roles (key, name, privileges) values ('mail_test', 'Mail test', '{inbox}')`;
+      await setUserRoles(tx, cy, ["mail_test"], ada);
+      // Bo watches another subject, which doesn't keep Admin emails from him.
+      await saveTopicWatchers(tx, [{ topic: "tech", profileId: bo }, { topic: "tech", profileId: cy }]);
+      const { id, replyToken } = await createComposedThread(tx, ada, { to: "bo@example.org", subject: "Budget", topic: "admin", body: "Private", bodyRich: null });
+
+      const list = async (viewer: string, folder: "inbox" | "sent" | "starred" | "deleted", all: boolean) =>
+        (await listThreads(tx, { viewer, folder, all })).map((t) => t.id);
+      expect(await list(ada, "inbox", false)).toEqual([id]);
+      expect(await list(bo, "inbox", false)).toEqual([id]);
+      expect(await getThread(tx, id, bo)).toMatchObject({ subject: "Budget" });
+
+      // Even handed to Cy, forwarded and starred, as it might be from when Cy was an admin.
+      await recordForward(tx, id, ada, { profileId: cy }, "");
+      await setStar(tx, id, cy, true);
+      await saveReplyDraft(tx, id, cy, { body: "Hm", bodyRich: null });
+      await receiveInbound(tx, parseInbound({ MessageID: "pm-admin", From: "bo@example.org", TextBody: "Yes", MailboxHash: replyToken })!);
+      expect(await countUnread(tx, bo)).toBe(1);
+      await tx`update public.inbox_threads set assigned_to = ${cy}, read_at = null where id = ${id}`;
+      for (const folder of ["inbox", "sent", "starred"] as const) expect(await list(cy, folder, true)).toEqual([]);
+      expect(await listThreads(tx, { viewer: cy, folder: "inbox", all: true, search: "Budget" })).toEqual([]);
+      expect(await countUnread(tx, cy)).toBe(0);
+      expect(await getThread(tx, id, cy)).toBeNull();
+      expect(await canSeeThread(tx, id, cy)).toBe(false);
+      expect(await canSeeThread(tx, id, bo)).toBe(true);
+      expect(await listDrafts(tx, cy)).toEqual([]);
+      await deleteThread(tx, id, ada);
+      expect(await list(cy, "deleted", true)).toEqual([]);
+
+      // Nobody but admins is offered to forward or hand it to, and its task doesn't name it.
+      const offered = (await listInboxAdmins(tx, "admin")).map((a) => a.id);
+      expect(offered).toEqual(expect.arrayContaining([ada, bo]));
+      expect(offered).not.toContain(cy);
+      const task = (await flagEmail(tx, id, ada))!;
+      await tx`insert into public.admin_task_people (task_id, profile_id) values (${task}, ${cy})`;
+      expect(await getTask(tx, task, { id: ada, isAdmin: true, canInbox: true })).toMatchObject({ threadId: id, emailSubject: "Budget" });
+      expect(await getTask(tx, task, { id: cy, isAdmin: false, canInbox: true })).toMatchObject({ threadId: null, emailSubject: null });
     });
   });
 

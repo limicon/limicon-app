@@ -2,21 +2,24 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { inputClass } from "~/components/admin-ui";
-import type { Recipient } from "~/lib/inbox";
+import type { GroupRecipient, Recipient } from "~/lib/inbox";
+import { peopleCount } from "~/lib/inbox-groups";
 
 /**
- * An email address box that suggests members and mailing list addresses as a name or address is
- * typed (the inbox's /admin/inbox/recipients). Choosing one fills in its address; any other address
- * can still be typed. It posts the address as `name`.
+ * An email address box that suggests groups, members and mailing list addresses as a name or address
+ * is typed (the inbox's /admin/inbox/recipients). Choosing one fills in its address, or a group's
+ * name; any other address can still be typed. It posts that as `name`. `groups={false}` leaves
+ * groups out.
  */
-export function RecipientInput({ id, name, defaultValue = "", invalid, describedBy }: {
+export function RecipientInput({ id, name, defaultValue = "", invalid, describedBy, groups = true }: {
   id: string;
   name: string;
   defaultValue?: string;
   invalid?: boolean;
   describedBy?: string;
+  groups?: boolean;
 }) {
-  const fetcher = useFetcher<{ recipients: Recipient[] }>();
+  const fetcher = useFetcher<{ recipients: (Recipient | GroupRecipient)[] }>();
   const [value, setValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -31,11 +34,11 @@ export function RecipientInput({ id, name, defaultValue = "", invalid, described
     setActive(-1);
     if (!text.trim()) return;
     // Waits for a pause in typing, so each key doesn't ask the server.
-    timer.current = setTimeout(() => fetcher.load(`/admin/inbox/recipients?q=${encodeURIComponent(text.trim())}`), 150);
+    timer.current = setTimeout(() => fetcher.load(`/admin/inbox/recipients?q=${encodeURIComponent(text.trim())}${groups ? "" : "&groups=0"}`), 150);
   }
 
-  function choose(r: Recipient) {
-    setValue(r.email);
+  function choose(r: Recipient | GroupRecipient) {
+    setValue(r.source === "group" ? r.name : r.email);
     setOpen(false);
     setActive(-1);
   }
@@ -45,7 +48,11 @@ export function RecipientInput({ id, name, defaultValue = "", invalid, described
       <input
         id={id}
         name={name}
-        type="email"
+        // Not type="email": a group goes in by name. The server checks it.
+        type="text"
+        inputMode="email"
+        autoCapitalize="none"
+        spellCheck={false}
         role="combobox"
         autoComplete="off"
         aria-autocomplete="list"
@@ -85,7 +92,7 @@ export function RecipientInput({ id, name, defaultValue = "", invalid, described
           className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-brand-0f1c1e">
           {suggestions.map((r, i) => (
             <li
-              key={r.email}
+              key={r.source === "group" ? `group:${r.name}` : r.email}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
@@ -97,9 +104,9 @@ export function RecipientInput({ id, name, defaultValue = "", invalid, described
               className={`mx-1 flex cursor-pointer items-baseline gap-2 rounded-lg px-3 py-1.5 ${i === active ? "bg-[#C2E7FF] text-[#001D35]" : ""}`}
             >
               <span className="min-w-0 flex-1 truncate">
-                {r.name ? <><span className="font-medium">{r.name}</span> <span className="opacity-75">&lt;{r.email}&gt;</span></> : r.email}
+                {r.source === "group" ? <span className="font-medium">{r.name}</span> : r.name ? <><span className="font-medium">{r.name}</span> <span className="opacity-75">&lt;{r.email}&gt;</span></> : r.email}
               </span>
-              <span className="shrink-0 text-xs opacity-70">{r.source === "member" ? "Member" : "Mailing list"}</span>
+              <span className="shrink-0 text-xs opacity-70">{r.source === "group" ? `Group · ${peopleCount(r.people)}` : r.source === "member" ? "Member" : "Mailing list"}</span>
             </li>
           ))}
         </ul>
