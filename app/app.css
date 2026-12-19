@@ -685,6 +685,10 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-x-paper { position: absolute; top: 16.5%; right: 25%; background: none; border: 0; box-shadow: none; color: #3b2a14; font-size: 34px; }
 .lc-x-paper:hover { background: rgba(59, 42, 20, 0.1); }
 
+/* The add-a-picture icon (components/message-field.tsx): burnt orange, and blue in the admin console. Both show on light and dark. */
+:root { --photo-icon: #c2611a; }
+.adm-sky { --photo-icon: #3b82a6; }
+
 /*
  * No white backgrounds. In light mode anything drawn white takes its area's soft tint instead, and a
  * box that answers the pointer turns to the other tint: the console's boxes are soft blue and warm

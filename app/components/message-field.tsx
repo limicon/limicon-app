@@ -133,12 +133,12 @@ export function WithPicture({ endpoint, initialPicture = null, children }: Pictu
   );
 }
 
-/** Facebook's familiar green Photo/video picture: two stacked photos, the front one a sun over hills. */
+/** Two stacked photos, the front one a sun over hills, in the area's own color (`--photo-icon` in app.css). */
 function PhotoIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
-      <rect x="5" y="2" width="17" height="15" rx="3" fill="#45bd62" opacity="0.55" />
-      <rect x="2" y="6" width="17" height="15" rx="3" fill="#45bd62" />
+      <rect x="5" y="2" width="17" height="15" rx="3" fill="var(--photo-icon)" opacity="0.55" />
+      <rect x="2" y="6" width="17" height="15" rx="3" fill="var(--photo-icon)" />
       <circle cx="7.5" cy="10.5" r="1.8" fill="#fff" />
       <path d="M4 19l4.5-5 3 3 2.5-2.5L17.5 19z" fill="#fff" />
     </svg>
