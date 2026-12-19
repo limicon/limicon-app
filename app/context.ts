@@ -5,8 +5,8 @@ import type { Db } from "~/lib/db.server";
 import type { Membership } from "~/lib/membership";
 import type { SupabaseClient } from "~/lib/supabase.server";
 
-/** The signed-in member, or null for a visitor. Set by the root middleware. */
-export type Viewer = { userId: string; email: string | null } | null;
+/** The signed-in member, or null for a visitor, and which of their sign-ins this is. Set by the root middleware. */
+export type Viewer = { userId: string; email: string | null; sessionId: string | null } | null;
 
 export type RequestServices = {
   supabase: SupabaseClient;
@@ -40,6 +40,8 @@ export type RequestServices = {
     postmarkInboundSecret: string | null;
     /** The password Postmark's tracking webhooks send to /postmark/events, once set. */
     postmarkWebhookSecret: string | null;
+    /** The key that signs phone alerts (app/lib/web-push.server.ts), once set. */
+    pushKey: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
     stripeWebhookSecret: string | null;
     /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */
@@ -54,6 +56,8 @@ export type RequestServices = {
     /** Supabase's API address, for the client the secret key opens. */
     supabaseUrl: string;
   };
+  /** Sends the phone alerts this request queues once its work is saved, rather than at the next minute's run. */
+  alertPhones: () => void;
   /** The bucket holding uploaded images and files, served at /media/<key>. */
   media: R2Bucket;
   /** This response's CSP nonce, for the inline scripts in the page (app/lib/security-headers.ts). */

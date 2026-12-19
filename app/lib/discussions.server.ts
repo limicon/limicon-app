@@ -8,6 +8,7 @@ import { docJson, LIKES, reactionsTo } from "./community.server";
 import type { Db } from "./db.server";
 import { DISCUSSION_PAGE } from "./discussions";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "./mentions";
+import { queuePhoneAlerts } from "./phone-alerts.server";
 import type { Reactions } from "./reactions";
 import type { RichDoc } from "./rich-text";
 import type { TaskInput } from "./tasks";
@@ -201,9 +202,9 @@ export async function setIgnored(db: Db, viewer: string, postId: string, ignored
 const ALERT_WAIT = 5;
 
 /**
- * Queues each team member's email about a post or comment, for the closest reason they asked to hear:
- * it tags them, it answers them, or it's anything at all. Someone ignoring the post hears only of
- * a tag by name.
+ * Queues each team member's phone alerts and email about a post or comment, for the closest reason:
+ * it tags them, it answers them, or it's anything at all. Phones hear of everything, and at once;
+ * emails are only for what someone asked to hear. Someone ignoring the post hears only of a tag by name.
  */
 async function tell(db: Db, args: { actor: string; postId: string; commentId: string | null; mentions: Mention[]; answered: string | null; edit?: boolean }) {
   const listening = (
@@ -220,10 +221,13 @@ async function tell(db: Db, args: { actor: string; postId: string; commentId: st
     event: args.commentId ?? args.postId, once: "discussion", actor: args.actor, waitMinutes: ALERT_WAIT,
     discussionPostId: args.postId, discussionCommentId: args.commentId ?? undefined,
   };
-  await queueAlert(db, "discussion_tagged", { ...about, to: everyone ? [...new Set([...named, ...listening])] : named });
+  const tagged = everyone ? [...new Set([...named, ...listening])] : named;
+  const answered = !args.edit && args.answered && listening.includes(args.answered) ? args.answered : null;
+  await queuePhoneAlerts(db, { actor: args.actor, postId: args.postId, commentId: args.commentId, tagged, answered, others: args.edit ? [] : listening });
+  await queueAlert(db, "discussion_tagged", { ...about, to: tagged });
   // An edit tells only those it newly tags.
   if (args.edit) return;
-  if (args.answered && listening.includes(args.answered)) await queueAlert(db, "discussion_reply", { ...about, to: [args.answered] });
+  if (answered) await queueAlert(db, "discussion_reply", { ...about, to: [answered] });
   await queueAlert(db, "discussion_any", { ...about, to: listening });
 }
 

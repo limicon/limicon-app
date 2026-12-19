@@ -98,6 +98,7 @@ export default [
       route("tasks/new", "routes/admin/tasks-new.tsx"),
       route("tasks/:taskId", "routes/admin/tasks-task.tsx"),
       route("discussions", "routes/admin/discussions.tsx"),
+      route("phone-alerts", "routes/admin/phone-alerts.ts"),
       route("discussions/version", "routes/admin/discussions-version.ts"),
       route("discussions/reactions", "routes/admin/discussions-reactions.ts"),
       route("discussions/pictures/:key?", "routes/admin/discussions-pictures.ts"),

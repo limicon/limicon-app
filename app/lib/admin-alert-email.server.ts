@@ -8,6 +8,7 @@ import { stillWants } from "./admin-alerts.server";
 import { getPrivileges } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { listNewDiscussions } from "./discussions.server";
+import { excerpt } from "./excerpt";
 import { threadStatus } from "./inbox";
 import { getThread, listThreads } from "./inbox.server";
 import { countOpenIncidents } from "./incidents.server";
@@ -32,11 +33,6 @@ export type AlertRow = {
 
 /** An alert's wording: what happened, a line about it, and where to see it. */
 export type AlertWords = { what: string; details: string; path: string };
-
-const excerpt = (text: string) => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > 140 ? `${line.slice(0, 139)}…` : line;
-};
 
 async function nameOf(db: Db, profileId: string | null): Promise<string> {
   if (!profileId) return "Someone";

@@ -91,6 +91,9 @@ jobs:
       - run: |
           grep -v '^SUPABASE_' .dev.vars.example > .dev.vars
           npx supabase status -o env --override-name api.url=SUPABASE_URL --override-name auth.publishable_key=SUPABASE_PUBLISHABLE_KEY | grep '^SUPABASE_' >> .dev.vars
+          # A throwaway key, so the tests can turn phone alerts on.
+          sed -i '/^PUSH_KEY=/d' .dev.vars
+          echo "PUSH_KEY='$(node scripts/make-push-key.mjs)'" >> .dev.vars
       # Headless runs need only the headless shell, a smaller download than full Chromium.
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:e2e

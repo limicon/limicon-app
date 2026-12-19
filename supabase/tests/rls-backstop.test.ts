@@ -205,6 +205,11 @@ describe("row-level security backstop", () => {
       await tx`insert into public.discussion_post_likes (post_id, profile_id) values (${talk!.id}, ${user!.id})`;
       await tx`insert into public.discussion_comment_likes (comment_id, profile_id) values (${talkComment!.id}, ${user!.id})`;
       await tx`insert into public.discussion_reads (profile_id, post_id) values (${user!.id}, ${talk!.id})`;
+      const [device] = await tx<{ id: string }[]>`
+        insert into public.phone_alert_devices (profile_id, session_id, endpoint, p256dh, auth)
+        values (${user!.id}, gen_random_uuid(), 'https://push.test/rls', 'key', 'auth') returning id
+      `;
+      await tx`insert into public.phone_alerts (device_id, post_id, reason) values (${device!.id}, ${talk!.id}, 'any')`;
       // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
 

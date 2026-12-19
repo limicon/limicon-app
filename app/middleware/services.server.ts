@@ -9,6 +9,7 @@ import { googleCalendarConfig, runCalendarSync } from "~/lib/google-calendar.ser
 import { liminalHome } from "~/lib/liminal";
 import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
+import { sendDuePhoneAlerts } from "~/lib/phone-alerts.server";
 import { applySecurityHeaders, createNonce } from "~/lib/security-headers";
 import { describeError } from "~/lib/log-error";
 import { createSupabaseClient } from "~/lib/supabase.server";
@@ -19,8 +20,8 @@ import { createSupabaseClient } from "~/lib/supabase.server";
  * Supabase client, the signed-in viewer, a lazily opened database connection and the viewer's
  * membership. On the way out it adds any session cookies Supabase wrote and the security headers
  * (app/lib/security-headers.ts), and after the response is
- * sent it syncs Google Calendar with anything a form post changed, then closes the database
- * connection.
+ * sent it syncs Google Calendar with anything a form post changed and sends any phone alerts it
+ * queued, then closes the database connection.
  */
 export const servicesMiddleware: MiddlewareFunction<Response> = async (
   { request, context },
@@ -35,7 +36,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
   // Verifies the session token, refreshing it when it has expired.
   const { data } = await supabase.auth.getClaims();
   const viewer: Viewer = data
-    ? { userId: data.claims.sub, email: data.claims.email ?? null }
+    ? { userId: data.claims.sub, email: data.claims.email ?? null, sessionId: data.claims.session_id ?? null }
     : null;
 
   const nonce = createNonce();
@@ -44,6 +45,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
   let tx: Db | undefined;
   const connection = () => (sql ??= createDb(env.HYPERDRIVE.connectionString));
   const db = () => tx ?? connection();
+  let phonesWaiting = false;
   let membership: Promise<Membership> | undefined;
   const getMembershipOnce = () => (membership ??= getMembership(db(), viewer?.userId ?? null));
   let privileges: Promise<Set<Privilege>> | undefined;
@@ -69,11 +71,15 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       postmarkInboundAddress: (env as unknown as Record<string, string | undefined>).POSTMARK_INBOUND_ADDRESS?.trim() || null,
       postmarkInboundSecret: (env as unknown as Record<string, string | undefined>).POSTMARK_INBOUND_SECRET?.trim() || null,
       postmarkWebhookSecret: (env as unknown as Record<string, string | undefined>).POSTMARK_WEBHOOK_SECRET?.trim() || null,
+      pushKey: (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() || null,
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
       liminalUrl: liminalHome((env as unknown as Record<string, string | undefined>).LIMINAL_URL, env.APP_URL),
       appUrl: env.APP_URL,
       supabaseUrl: env.SUPABASE_URL,
       supabaseSecretKey: (env as unknown as Record<string, string | undefined>).SUPABASE_SECRET_KEY?.trim() || null,
+    },
+    alertPhones: () => {
+      phonesWaiting = true;
     },
     media: env.MEDIA,
     nonce,
@@ -106,12 +112,18 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
   } finally {
     // Form posts may change sessions or RSVPs, which queue calendar syncs in the database.
     const calendar = request.method === "POST" ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
-    if (calendar) {
-      const syncDb = connection();
+    const pushKey = phonesWaiting ? (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() : null;
+    if (calendar || pushKey) {
+      const after = connection();
       waitUntil(
-        runCalendarSync(syncDb, calendar, { maxSessions: 5 })
-          .catch((error) => console.error({ message: "Calendar sync failed", error: describeError(error) }))
-          .finally(() => syncDb.end()),
+        Promise.all([
+          calendar &&
+            runCalendarSync(after, calendar, { maxSessions: 5 }).catch((error) =>
+              console.error({ message: "Calendar sync failed", error: describeError(error) }),
+            ),
+          pushKey &&
+            sendDuePhoneAlerts(after, pushKey).catch((error) => console.error({ message: "Phone alerts failed", error: describeError(error) })),
+        ]).finally(() => after.end()),
       );
     } else if (sql) {
       waitUntil(sql.end());

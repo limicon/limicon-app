@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-19 | Lauren (with Opus 5.5) | Discussions alerts phones, with no email
+
+Organizing Team admins can turn on notifications for each phone or computer, sent through the browsers' own push services as soon as something is posted. They need the `PUSH_KEY` Worker secret; iPhones need the site on the Home Screen.
+
 ## 2026-12-19 | Lauren (with Opus 5.5) | Discussions is the Organizing Team's, and comments become tasks
 
 Tech Team admins no longer see Discussions, so only the Organizing Team changes who's on it. Make a task turns a post or comment into a task, with its words suggested.

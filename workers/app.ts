@@ -6,6 +6,7 @@ import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calenda
 import { purgeFinishedEmails, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
 import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
+import { sendDuePhoneAlerts } from "../app/lib/phone-alerts.server";
 import { extendOpenSeries } from "../app/lib/sessions.server";
 
 const requestHandler = createRequestHandler(
@@ -26,11 +27,15 @@ export default {
   // which does nothing while each has 12 weeks ahead, erases the team inbox's threads deleted more
   // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
   // that failed after a form post, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated
-  // emails that are due, once Postmark's token is set.
+  // emails that are due, once Postmark's token is set. Phone alerts go first, so nothing slow holds
+  // them up: those that couldn't be sent when they were posted.
   async scheduled(_controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
     const sql = createDb(env.HYPERDRIVE.connectionString);
     try {
+      const pushKey = (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim();
+      // A failure here leaves the run's other work to go ahead.
+      if (pushKey) await sendDuePhoneAlerts(sql, pushKey).catch((error) => console.error({ message: "Phone alerts failed", error: String(error) }));
       await extendOpenSeries(sql);
       await purgeDeletedThreads(sql);
       await runCalendarSync(sql, config);

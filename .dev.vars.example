@@ -37,6 +37,10 @@ POSTMARK_SERVER_TOKEN=
 POSTMARK_INBOUND_ADDRESS=
 POSTMARK_INBOUND_SECRET=
 
+# Turns on phone alerts for Discussions (docs/feature-admin-console.md → Phone alerts): paste what
+# `npm run --silent push:key` prints, in single quotes.
+PUSH_KEY=
+
 # The password Postmark's tracking webhooks (deliveries, opens, clicks, bounces, unsubscribes) send
 # to /postmark/events. Without it, the Emails page's campaign and automation tracking stays empty.
 POSTMARK_WEBHOOK_SECRET=

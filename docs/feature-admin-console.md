@@ -74,8 +74,19 @@ Members don't see the member links yet either. Checkout ([`feature-tickets.md`](
 - An open page checks for changes every five seconds and brings them in, keeping what's being written.
 - People edit and delete only their own. Deleting a post deletes its comments. Nothing here goes to the Archive, so what's deleted is gone.
 - **Emails.** Each team member's [Settings](#settings) offers "Someone tags me or @everyone", "Someone comments on my post or replies to me" and "Anything is posted". Each person gets one email for a post or comment, for the closest of those, five minutes later and only if they haven't read it. Scheduled updates list what's new.
+- **Phone alerts.** Each team member can have [a notification on their phone or computer](#phone-alerts) for every post and comment.
 - Pictures are kept under `discuss/` in storage and served only to the team (`app/routes/admin/discussions-pictures.ts`).
 - Tables: `discussion_posts`, `discussion_comments`, `discussion_post_likes`, `discussion_comment_likes`, and `discussion_reads` (what each person has seen, and ignores); `admin_tasks` keeps the post and comment a task was made from. Logic is in `app/lib/discussions.server.ts`; the page is `app/routes/admin/discussions.tsx`.
+
+### Phone alerts
+
+**Get phone alerts** on the Discussions page leads to **Phone alerts** in [Settings](#settings), where each person on the Organizing Team turns them on for the device they're using. They're separate from the email choices, and no email is involved.
+
+- **What they hear of.** Every post and comment by others, as soon as it's posted, with who wrote it and the start of what they said. Someone ignoring a post hears only when tagged by name, and an edit alerts only those it newly tags. Tapping an alert opens the post.
+- **Who gets them** is checked again as each is sent: not someone who has already seen it, left the team, was deactivated, or signed out on that device. Signing in again there and opening Discussions brings them back.
+- **iPhones and iPads** allow alerts only for a site on the Home Screen (iOS 16.4 or later), which keeps its own sign-in; Settings gives the steps. The console's `public/admin.webmanifest` makes it open as **Limicon Team**, on Discussions. Continue with Google signs in there; an emailed link opens in Safari, so it can't.
+- **How it works.** Web Push: the browser gives an address at its maker's push service (Apple, Google, Mozilla or Microsoft), and `app/lib/web-push.server.ts` sends that address a message only that browser can decrypt. `public/phone-alerts-worker.js` shows it. Alerts queue in `phone_alerts` with the post, go out right after it's saved, and are tried again by the every-minute cron, up to five times. `phone_alert_devices` holds the devices. The rest is in `app/lib/phone-alerts.server.ts`.
+- **Turning it on.** The Worker secret `PUSH_KEY` signs the messages; until it's set, nothing about phone alerts shows. Set it with `node scripts/make-push-key.mjs | npx wrangler secret put PUSH_KEY`. Replacing it stops alerts on every device until each person turns them on again.
 
 ## The team inbox
 
@@ -115,6 +126,7 @@ Inbox settings → **Groups** (`/admin/inbox/settings/groups`) lists the groups 
   - **Scheduled updates**: everything that needs them in one email, every day at from one to ten times of their choosing, instead of an email for each thing. It lists their open tasks, overdue first; comments that tag them since the last update; what's new in Discussions, for the Organizing Team; emails in their inbox that need attention; how many incident and Community reports wait to be addressed; and how many Members area notifications they haven't read. When nothing needs them, nothing is sent.
 - Times are in the time zone from their Members area Settings, or else their browser's when they saved. A time missed by more than two hours is skipped.
 - Nobody is emailed about what they did themselves. Each email is checked again as it's sent: it's dropped if they've changed their mind or lost the role, if it's been dealt with, or if it's about something they can't see, such as an incident report hidden from them or an [Admin email](#the-team-inbox). Emails about incident reports never say what's in them.
+- **Phone alerts**, for the Organizing Team: [notifications from Discussions](#phone-alerts) on each device they choose.
 - **Signature**, for those who open the inbox: added under each new email and reply.
 - The two emails' wording is under Emails → Automations ("Something an admin asked to hear about" and "Scheduled update"). `admin_email_settings` holds the choices; `queueAlert` and `queueTimedAlerts` in `app/lib/admin-alerts.server.ts` queue them, and `app/lib/admin-alert-email.server.ts` writes them as they're sent.
 

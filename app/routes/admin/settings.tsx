@@ -2,6 +2,7 @@ import { useState } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 
 import { card, FieldError, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { PhoneAlerts } from "~/components/phone-alerts";
 import { Toggle } from "~/components/toggle";
 import { servicesContext } from "~/context";
 import { alertsFor, nextTime, parseTime, readAlertSettings, timeValue, UPDATE_TIMES_MAX, type AdminAlert } from "~/lib/admin-alerts";
@@ -10,6 +11,7 @@ import { zoneName } from "~/lib/format-time";
 import { INBOX_LIMITS } from "~/lib/inbox";
 import { getSignature, saveSignature } from "~/lib/inbox.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
+import { pushPublicKey } from "~/lib/web-push.server";
 import type { Route } from "./+types/settings";
 
 export function meta({}: Route.MetaArgs) {
@@ -28,7 +30,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     getViewerZone(db, viewer, request.headers.get("Cookie")),
     canInbox ? getSignature(db, viewer) : null,
   ]);
-  return { settings, alerts: alertsFor(privileges), zone: zoneName(zone), email: services.viewer!.email, canInbox, signature: signature ?? "" };
+  const pushKey = privileges.has("organizing") ? pushPublicKey(services.settings.pushKey) : null;
+  return { pushKey, settings, alerts: alertsFor(privileges), zone: zoneName(zone), email: services.viewer!.email, canInbox, signature: signature ?? "" };
 }
 
 type ActionData = { saved?: "emails" | "signature"; emailsError?: string; signatureError?: string; signature?: string };
@@ -59,7 +62,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 
 /** The viewer's own settings: what the console emails them about, and their signature. */
 export default function SettingsPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { settings, alerts, zone, email, canInbox, signature } = loaderData;
+  const { pushKey, settings, alerts, zone, email, canInbox, signature } = loaderData;
   const busy = useNavigation().state !== "idle";
   const [scheduled, setScheduled] = useState(settings.scheduled);
   const [times, setTimes] = useState(() => (settings.times.length ? settings.times : [nextTime([])]).map((t, id) => ({ id, value: timeValue(t) })));
@@ -78,6 +81,8 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
       </PageHeading>
       {actionData?.saved === "emails" && <Notice>Saved what you&apos;re emailed about.</Notice>}
       {actionData?.saved === "signature" && <Notice>Signature saved.</Notice>}
+
+      {pushKey && <PhoneAlerts pushKey={pushKey} />}
 
       <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="emails-heading">
         <h2 id="emails-heading" className="text-lg font-semibold">Email notifications</h2>

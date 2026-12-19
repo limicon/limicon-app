@@ -17,6 +17,9 @@ import type { Route } from "./+types/layout";
 
 export const middleware: Route.MiddlewareFunction[] = [requireAdmin];
 
+/** Added to a phone's Home Screen, the console opens as an app, which iPhones need for its alerts (docs/feature-admin-console.md → Phone alerts). */
+export const links: Route.LinksFunction = () => [{ rel: "manifest", href: "/admin.webmanifest" }];
+
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
