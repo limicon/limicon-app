@@ -13,8 +13,10 @@ describe("what someone can be emailed about", () => {
     expect(keys("orders")).toContain("ticket_sold");
     expect(keys("inbox")).toContain("inbox_new");
     expect(keys("inbox")).not.toContain("incident_new");
-    expect(keys("admin")).toHaveLength(14);
-    expect(keys("inbox", "orders").some((k) => k.startsWith("discussion"))).toBe(false);
+    expect(keys("admin")).toHaveLength(11);
+    // Discussions belong to the Organizing Team, not to every admin.
+    expect(keys("admin", "inbox").some((k) => k.startsWith("discussion"))).toBe(false);
+    expect(keys("admin", "organizing")).toHaveLength(14);
   });
 
   test("the form drops what their roles don't cover", () => {

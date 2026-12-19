@@ -7,8 +7,8 @@ import { extensionOf, MEDIA_TYPES } from "~/lib/media";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/discussions-pictures";
 
-/** Only admins are shown these, so a picture's address alone never opens it. */
-export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
+/** Only the Organizing Team is shown these, so a picture's address alone never opens it. */
+export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("organizing")];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const key = `discuss/${params.key}`;

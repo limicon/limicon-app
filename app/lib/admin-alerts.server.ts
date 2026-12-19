@@ -5,7 +5,7 @@
  * when it's sent (app/lib/email-outbox.server.ts).
  */
 import { ADMIN_ALERTS, type AlertKey, type AlertSettings } from "./admin-alerts";
-import { ADMIN_ROLE } from "./admin-roles";
+import { ADMIN_ROLE, type Privilege } from "./admin-roles";
 import type { Db } from "./db.server";
 import { isValidTimeZone } from "./zoned-time";
 
@@ -28,13 +28,18 @@ export async function saveAlertSettings(db: Db, profileId: string, settings: Ale
   `;
 }
 
-/** Whether `p` holds a role that covers the alert, as SQL. */
+/** Whether `p`'s roles and teams cover the alert, as SQL. */
 function mayHear(db: Db, alert: AlertKey) {
-  const needs = ADMIN_ALERTS.find((a) => a.key === alert)!.needs.filter((n) => n !== "admin");
-  const anyRole = ADMIN_ALERTS.find((a) => a.key === alert)!.needs.length === 0;
+  const needs: readonly Privilege[] = ADMIN_ALERTS.find((a) => a.key === alert)!.needs;
+  const anyRole = needs.length === 0;
+  // The Admin role has everything but what belongs to the Organizing Team.
+  const adminsToo = needs.some((n) => n !== "organizing");
   return db`exists (
     select 1 from public.admin_permissions a join public.admin_roles r on r.key = a.permission
-    where a.profile_id = p.id and (${anyRole} or r.key = ${ADMIN_ROLE} or r.privileges && ${needs}::text[])
+    where a.profile_id = p.id and (
+      ${anyRole} or (${adminsToo} and r.key = ${ADMIN_ROLE}) or (${needs.includes("organizing")} and 'organizing' = any (a.teams))
+      or r.privileges && ${needs.filter((n) => n !== "admin" && n !== "organizing")}::text[]
+    )
   )`;
 }
 

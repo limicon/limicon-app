@@ -1,6 +1,6 @@
 /**
- * The admins' discussions in the database (docs/feature-admin-console.md → Discussions). Callers
- * check the viewer holds the Admin role.
+ * The Organizing Team's discussions in the database (docs/feature-admin-console.md → Discussions).
+ * Callers check the viewer is on the team (the `organizing` privilege).
  */
 import { queueAlert } from "./admin-alerts.server";
 import { ADMIN_ROLE } from "./admin-roles";
@@ -10,6 +10,8 @@ import { DISCUSSION_PAGE } from "./discussions";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "./mentions";
 import type { Reactions } from "./reactions";
 import type { RichDoc } from "./rich-text";
+import type { TaskInput } from "./tasks";
+import { createTask } from "./tasks.server";
 
 type Item = {
   id: string;
@@ -24,6 +26,8 @@ type Item = {
   createdAt: Date;
   editedAt: Date | null;
   reactions: Reactions;
+  /** The tasks made from it, oldest first. */
+  tasks: { id: string; title: string; done: boolean }[];
 };
 
 export type DiscussionComment = Item & { parentId: string | null };
@@ -42,17 +46,20 @@ export type Content = { body: string; doc: RichDoc | null; imageKey: string | nu
 
 const name = (alias: string) => `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), 'Someone')`;
 
-/** Everyone with the Admin role who can still sign in: who can be tagged. */
+/** Whether the role row `a` is an admin's on the Organizing Team, as SQL. */
+const organizes = (db: Db) => db`(a.permission = ${ADMIN_ROLE} and 'organizing' = any (a.teams))`;
+
+/** Everyone on the Organizing Team who can still sign in: who can be tagged. */
 export async function listDiscussionPeople(db: Db): Promise<Mention[]> {
   return db<Mention[]>`
     select p.id, trim(concat_ws(' ', p.first_name, p.last_name)) as name
-    from public.profiles p join public.admin_permissions a on a.profile_id = p.id and a.permission = ${ADMIN_ROLE}
+    from public.profiles p join public.admin_permissions a on a.profile_id = p.id and ${organizes(db)}
     where p.deactivated_at is null and trim(concat_ws(' ', p.first_name, p.last_name)) <> ''
     order by lower(p.first_name), lower(p.last_name), p.id
   `;
 }
 
-/** The mentions to store with `body`: the admins among `ids` whose "@Name" is in it, and @everyone. */
+/** The mentions to store with `body`: the team's people among `ids` whose "@Name" is in it, and @everyone. */
 export async function discussionMentions(db: Db, body: string, ids: string[]): Promise<Mention[]> {
   const wanted = new Set(ids);
   const found = wanted.size ? mentionsIn(body, (await listDiscussionPeople(db)).filter((p) => wanted.has(p.id))) : [];
@@ -81,6 +88,13 @@ const readState = (db: Db, viewer: string) => {
   `;
 };
 
+/** The tasks made from a post or comment, as JSON. A post's leave out its comments'. */
+const tasksOf = (db: Db, from: "post" | "comment") => db`
+  coalesce((
+    select json_agg(json_build_object('id', t.id, 'title', t.title, 'done', t.completed_at is not null) order by t.opened_at)
+    from public.admin_tasks t where ${from === "post" ? db`t.discussion_post_id = p.id and t.discussion_comment_id is null` : db`t.discussion_comment_id = c.id`}
+  ), '[]')`;
+
 /**
  * Posts, the most recently posted or commented on first, with their comments and what's new to the
  * viewer. `query` keeps those whose words, comments or author contain it; `before` pages on from a
@@ -98,12 +112,12 @@ export async function listDiscussions(
     select p.id, p.author_id as "authorId", ${db.unsafe(name("a"))} as "authorName", a.avatar_key as "authorAvatarKey",
            p.body, p.body_doc as doc, p.mentions, p.image_key as "imageKey", p.created_at as "createdAt", p.edited_at as "editedAt",
            activity.at as "activeAt", r.since, r.fresh, r.ignored,
-           ${reactionsTo(db, LIKES["discussion-post"], "p", viewer)} as reactions,
+           ${reactionsTo(db, LIKES["discussion-post"], "p", viewer)} as reactions, ${tasksOf(db, "post")} as tasks,
            coalesce((
              select json_agg(json_build_object(
                'id', c.id, 'parentId', c.parent_id, 'authorId', c.author_id, 'authorName', ${db.unsafe(name("ca"))}, 'authorAvatarKey', ca.avatar_key,
                'body', c.body, 'doc', c.body_doc, 'mentions', c.mentions, 'imageKey', c.image_key, 'createdAt', c.created_at, 'editedAt', c.edited_at,
-               'reactions', ${reactionsTo(db, LIKES["discussion-comment"], "c", viewer)}
+               'reactions', ${reactionsTo(db, LIKES["discussion-comment"], "c", viewer)}, 'tasks', ${tasksOf(db, "comment")}
              ) order by c.created_at)
              from public.discussion_comments c left join public.profiles ca on ca.id = c.author_id where c.post_id = p.id
            ), '[]') as comments
@@ -127,7 +141,7 @@ export async function listDiscussions(
   });
 }
 
-/** How many posts and comments are new to an admin, for the menu's badge. */
+/** How many posts and comments are new to someone, for the menu's badge. */
 export async function countNewDiscussions(db: Db, viewer: string): Promise<number> {
   const [row] = await db<{ count: number }[]>`
     select coalesce(sum(r.fresh), 0)::int as count from public.discussion_posts p ${readState(db, viewer)}
@@ -135,7 +149,7 @@ export async function countNewDiscussions(db: Db, viewer: string): Promise<numbe
   return row!.count;
 }
 
-/** What's new to an admin, one line a post, for their scheduled update. */
+/** What's new to someone, one line a post, for their scheduled update. */
 export async function listNewDiscussions(db: Db, viewer: string): Promise<{ author: string; body: string; fresh: number }[]> {
   return db`
     select ${db.unsafe(name("a"))} as author, p.body, r.fresh
@@ -151,7 +165,8 @@ export async function discussionsVersion(db: Db): Promise<string> {
       (select concat_ws('-', count(*), extract(epoch from max(greatest(created_at, edited_at)))) from public.discussion_posts),
       (select concat_ws('-', count(*), extract(epoch from max(greatest(created_at, edited_at)))) from public.discussion_comments),
       (select concat_ws('-', count(*), extract(epoch from max(created_at))) from public.discussion_post_likes),
-      (select concat_ws('-', count(*), extract(epoch from max(created_at))) from public.discussion_comment_likes)
+      (select concat_ws('-', count(*), extract(epoch from max(created_at))) from public.discussion_comment_likes),
+      (select concat_ws('-', count(*), count(completed_at)) from public.admin_tasks where discussion_post_id is not null)
     ) as version
   `;
   return row!.version;
@@ -186,7 +201,7 @@ export async function setIgnored(db: Db, viewer: string, postId: string, ignored
 const ALERT_WAIT = 5;
 
 /**
- * Queues each admin's email about a post or comment, for the closest reason they asked to hear:
+ * Queues each team member's email about a post or comment, for the closest reason they asked to hear:
  * it tags them, it answers them, or it's anything at all. Someone ignoring the post hears only of
  * a tag by name.
  */
@@ -194,7 +209,7 @@ async function tell(db: Db, args: { actor: string; postId: string; commentId: st
   const listening = (
     await db<{ id: string }[]>`
       select a.profile_id as id from public.admin_permissions a
-      where a.permission = ${ADMIN_ROLE} and not exists (
+      where ${organizes(db)} and not exists (
         select 1 from public.discussion_reads dr where dr.profile_id = a.profile_id and dr.post_id = ${args.postId} and dr.ignored
       )
     `
@@ -268,4 +283,23 @@ export async function editDiscussion(db: Db, viewer: string, kind: "post" | "com
 export async function deleteDiscussion(db: Db, viewer: string, kind: "post" | "comment", id: string): Promise<boolean> {
   const table = db.unsafe(kind === "post" ? "public.discussion_posts" : "public.discussion_comments");
   return (await db`delete from ${table} where id = ${id} and author_id = ${viewer} returning id`).length > 0;
+}
+
+/** Makes a task from a post or comment. Null when it's gone. Everyone who can open the task sees its name, so the writer chooses the words. */
+export async function makeDiscussionTask(db: Db, viewer: string, kind: "post" | "comment", id: string, task: TaskInput): Promise<string | null> {
+  const [source] = kind === "post"
+    ? await db<{ postId: string }[]>`select id as "postId" from public.discussion_posts where id = ${id}`
+    : await db<{ postId: string }[]>`select post_id as "postId" from public.discussion_comments where id = ${id}`;
+  if (!source) return null;
+  return inTransaction(db, async (tx) => {
+    const taskId = await createTask(tx, viewer, task);
+    await tx`update public.admin_tasks set discussion_post_id = ${source.postId}, discussion_comment_id = ${kind === "comment" ? id : null} where id = ${taskId}`;
+    return taskId;
+  });
+}
+
+/** The post a task was made in, if it's still there, for its page to link to. */
+export async function getTaskDiscussion(db: Db, taskId: string): Promise<string | null> {
+  const [row] = await db<{ postId: string | null }[]>`select discussion_post_id as "postId" from public.admin_tasks where id = ${taskId}`;
+  return row?.postId ?? null;
 }

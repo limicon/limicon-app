@@ -14,8 +14,12 @@ export const PRIVILEGES = [
   { key: "updates", label: "Post updates to the website", help: "Posts on the Members area's Updates page, such as the newsletter: adding and editing their own posts and templates but not deleting any, and seeing when members edit comments." },
 ] as const;
 
-/** `admin` belongs only to the Admin role: the people, sessions, roles and team pages. */
-export type Privilege = (typeof PRIVILEGES)[number]["key"] | "admin";
+/**
+ * `admin` belongs only to the Admin role: the people, sessions, roles and team pages. `organizing`
+ * belongs to no role: admins on the Organizing Team have it, for Discussions.
+ */
+export type Privilege = (typeof PRIVILEGES)[number]["key"] | "admin" | "organizing";
+/** Everything the Admin role gives. */
 export const ALL_PRIVILEGES: Privilege[] = ["admin", ...PRIVILEGES.map((p) => p.key)];
 
 export function isPrivilege(value: unknown): value is Privilege {
@@ -31,6 +35,9 @@ export const ADMIN_TEAMS = [
   { key: "tech", name: "Tech Team" },
 ] as const;
 export type AdminTeam = (typeof ADMIN_TEAMS)[number]["key"];
+
+/** Why someone else can't change who's on the Organizing Team: they could let themselves into its Discussions. */
+export const ORGANIZING_ONLY = "Only someone on the Organizing Team can change who's on it.";
 
 /**
  * The teams ticked in a form, or undefined when the form didn't show them: an unticked box

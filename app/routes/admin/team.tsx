@@ -8,7 +8,7 @@ import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, 
 import { servicesContext } from "~/context";
 import { checkEmailField } from "~/lib/admin-forms";
 import { cancelInvitation, inviteAdmin, isUuid, listTeam } from "~/lib/admin.server";
-import { ADMIN_ROLE, PRIVILEGES, readTeams, type Role } from "~/lib/admin-roles";
+import { ADMIN_ROLE, ORGANIZING_ONLY, PRIVILEGES, readTeams, type Role } from "~/lib/admin-roles";
 import { getUserRoles, listRoleRemovals, listRoles, setAdminTeams, setUserRoles } from "~/lib/admin-roles.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/team";
@@ -46,6 +46,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (outcome === "deactivated") {
       return data<ActionData>({ permission, input: email.email, error: "That account is deactivated. Reactivate it before giving it a role." }, { status: 409 });
     }
+    if (outcome === "organizing-only") return data<ActionData>({ permission, input: email.email, error: ORGANIZING_ONLY }, { status: 403 });
     throw redirect(`/admin/team?done=${outcome}`);
   }
 
@@ -54,7 +55,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     const email = form.get("email");
     const who = isUuid(profileId) ? { profileId } : typeof email === "string" ? { email } : null;
     const teams = readTeams(form);
-    if (!who || !teams || !(await setAdminTeams(db, who, teams))) throw data("Not found", { status: 404 });
+    const saved = who && teams ? await setAdminTeams(db, who, teams, userId) : "not-found";
+    if (saved === "not-found") throw data("Not found", { status: 404 });
+    if (saved === "organizing-only") return data<ActionData>({ permission: ADMIN_ROLE, input: "", error: ORGANIZING_ONLY }, { status: 403 });
     throw redirect("/admin/team?done=teams");
   }
 
@@ -170,7 +173,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
       </div>
       {isAdmin ? (
         <p className="mt-1 max-w-[68ch]">
-          Can do everything in this console, including managing users, sessions and the team, and can open the Members area without a ticket. Admins can make anyone an admin, but can only remove admin status from themselves. Choose the team each admin is on, or both: the inbox&apos;s Limicon Organizing Team and Limicon Tech Team groups email whoever is on them.
+          Can do everything in this console, including managing users, sessions and the team, and can open the Members area without a ticket. Admins can make anyone an admin, but can only remove admin status from themselves. The one exception is Discussions, which only the Organizing Team sees, and only its members can change who&apos;s on it. Choose the team each admin is on, or both: the inbox&apos;s Limicon Organizing Team and Limicon Tech Team groups email whoever is on them.
         </p>
       ) : (
         <>

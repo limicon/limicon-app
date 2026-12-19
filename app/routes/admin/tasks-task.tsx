@@ -8,6 +8,7 @@ import { MentionTextarea } from "~/components/mention-textarea";
 import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
+import { getTaskDiscussion } from "~/lib/discussions.server";
 import { runTaskAction } from "~/lib/task-actions.server";
 import { taskAccess, TASK_COMMENT_MAX, TASK_TITLE_MAX, todayIn } from "~/lib/tasks";
 import { getTask, listComments, listTaskPeople } from "~/lib/tasks.server";
@@ -20,20 +21,22 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 async function viewerOf(context: Route.LoaderArgs["context"]) {
   const services = context.get(servicesContext);
-  return { db: services.db(), viewer: { id: services.viewer!.userId, ...taskAccess(await services.privileges()) } };
+  const privileges = await services.privileges();
+  return { db: services.db(), viewer: { id: services.viewer!.userId, ...taskAccess(privileges) }, canDiscuss: privileges.has("organizing") };
 }
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewer } = await viewerOf(context);
+  const { db, viewer, canDiscuss } = await viewerOf(context);
   if (!isUuid(params.taskId)) throw data("No such task", { status: 404 });
   const task = await getTask(db, params.taskId, viewer);
   if (!task) throw data("No such task, or it isn't on your list.", { status: 404 });
-  const [{ zone }, comments, people] = await Promise.all([
+  const [{ zone }, comments, people, discussedIn] = await Promise.all([
     getViewerZone(db, viewer.id, request.headers.get("Cookie")),
     listComments(db, task.id),
     listTaskPeople(db),
+    canDiscuss ? getTaskDiscussion(db, task.id) : null,
   ]);
-  return { viewerId: viewer.id, canInbox: viewer.canInbox, zone, today: todayIn(zone), task, comments, people };
+  return { viewerId: viewer.id, canInbox: viewer.canInbox, zone, today: todayIn(zone), task, comments, people, discussedIn };
 }
 
 /** Comments and changes; status changes post to the list's action. */
@@ -45,7 +48,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 
 /** One task: its details, who's on it, its comments and a box to add one (docs/feature-admin-console.md → Tasks). */
 export default function TaskPage({ loaderData }: Route.ComponentProps) {
-  const { viewerId, canInbox, zone, today, task, comments, people } = loaderData;
+  const { viewerId, canInbox, zone, today, task, comments, people, discussedIn } = loaderData;
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const posting = navigation.state === "submitting" ? navigation.formData?.get("intent") : null;
@@ -87,6 +90,12 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
         <dd>{day(task.openedAt)}</dd>
         <dt className="font-medium">Due</dt>
         <dd><DueDate dueOn={task.dueOn} today={today} done={done} /></dd>
+        {discussedIn && (
+          <>
+            <dt className="font-medium">Made from</dt>
+            <dd><Link to={`/admin/discussions?post=${discussedIn}`} className="font-semibold underline">A post in Discussions</Link></dd>
+          </>
+        )}
         {task.emailSubject && (
           <>
             <dt className="font-medium">Email</dt>

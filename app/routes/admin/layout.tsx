@@ -27,7 +27,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     privileges.has("admin") ? countOpenIncidents(db, viewer) : 0,
     privileges.has("admin") || privileges.has("inbox") ? countUnread(db, viewer) : 0,
     countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
-    privileges.has("admin") ? countNewDiscussions(db, viewer) : 0,
+    privileges.has("organizing") ? countNewDiscussions(db, viewer) : 0,
   ]);
   // How many each menu item has to address, shown as a bare number so the item stays on one line.
   const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks, "/admin/discussions": talk };
@@ -46,7 +46,7 @@ const groups: MenuItem[][] = [
   [
     { to: "/admin", label: "Overview", end: true },
     { to: "/admin/tasks", label: "Tasks" },
-    { to: "/admin/discussions", label: "Discussions", needs: ["admin"] },
+    { to: "/admin/discussions", label: "Discussions", needs: ["organizing"] },
     // Emails has three tabs (components/email-tabs.tsx); /admin/emails opens the first the viewer's role opens.
     { to: "/admin/emails", label: "Emails", needs: ["admin", "inbox", "email"], under: ["/admin/inbox", "/admin/campaigns", "/admin/automations"] },
   ],

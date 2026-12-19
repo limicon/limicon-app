@@ -11,7 +11,7 @@ Status: checked against the code on 2026-11-25.
   - `requireViewer`: signed in.
   - `requireMembership`: the Members area (ticket holders and admins), on its layout.
   - `requireAdmin`: the console, on its layout. Signed-in people without a role get a plain not-found.
-  - `requirePrivilege(...)`: a console page that needs a role's privilege ([`feature-admin-console.md`](feature-admin-console.md)).
+  - `requirePrivilege(...)`: a console page that needs a role's privilege, or for Discussions the Organizing Team ([`feature-admin-console.md`](feature-admin-console.md)).
 - **Private chats.** Only the people in a chat or group can read it in the app, and admins can't read other people's chats: `app/lib/chats.server.ts` is the only code that queries `chats`, `chat_group_members`, `chat_messages` and `chat_message_reactions`, always for the signed-in member, and none is in `change_log`. People added to a group see only messages from then on. Chat pictures follow the same rules (`app/routes/members/chat-pictures.ts`). Anyone with database access can still read them.
 - **Each object.** Loaders and actions check the viewer may see or change the specific row, such as a host editing only sessions they host.
 - **Other sites' forms.** The session cookie is `SameSite=Lax`, so a form another site posts here arrives signed out. Sign-out is a form post too.

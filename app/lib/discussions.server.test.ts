@@ -7,9 +7,10 @@ import { setReaction } from "./community.server";
 import type { Db } from "./db.server";
 import {
   addDiscussionComment, countNewDiscussions, createDiscussion, deleteDiscussion, discussionMentions, discussionsVersion, editDiscussion,
-  listDiscussionPeople, listDiscussions, markAllSeen, markSeen, setIgnored,
+  getTaskDiscussion, listDiscussionPeople, listDiscussions, makeDiscussionTask, markAllSeen, markSeen, setIgnored,
 } from "./discussions.server";
 import { sendDueEmails } from "./email-outbox.server";
+import { getTask } from "./tasks.server";
 import { clearTable, connectTestDb, takeOutbox } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -17,13 +18,13 @@ const { inRolledBackTransaction } = connectTestDb();
 vi.setConfig({ testTimeout: 30_000 });
 afterEach(() => vi.unstubAllGlobals());
 
-/** An admin since yesterday, or someone with another role. */
-async function person(tx: Db, first: string, role = "full") {
+/** Someone on the Organizing Team since yesterday, an admin who isn't (`team` null), or someone with another role. */
+async function person(tx: Db, first: string, role = "full", team: string | null = "organizing") {
   const [user] = await tx<{ id: string }[]>`
     insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${`${first.toLowerCase()}-${crypto.randomUUID()}@example.org`}, 'authenticated', 'authenticated') returning id`;
   await tx`update public.profiles set first_name = ${first}, last_name = 'Zq' where id = ${user!.id}`;
   await setUserRoles(tx, user!.id, [role], user!.id);
-  await tx`update public.admin_permissions set granted_at = now() - interval '1 day' where profile_id = ${user!.id}`;
+  await tx`update public.admin_permissions set granted_at = now() - interval '1 day', teams = ${role === "full" && team ? [team] : []}::text[] where profile_id = ${user!.id}`;
   return user!.id;
 }
 const say = (body: string, mentions: { id: string; name: string }[] = []) => ({ body, doc: null, imageKey: null, mentions });
@@ -70,11 +71,12 @@ test("posts, comments and replies are new to others until seen, and an ignored p
   });
 });
 
-test("people change and delete only their own, react, search, and tag only admins", async () => {
+test("people change and delete only their own, react, search, and tag only the Organizing Team", async () => {
   await inRolledBackTransaction(async (tx) => {
     await clearTable(tx, "discussion_posts");
     await tx`insert into public.admin_roles (key, name, privileges) values ('mail_test', 'Mail test', '{inbox}')`;
     const [ada, bo, eve] = [await person(tx, "Ada"), await person(tx, "Bo"), await person(tx, "Eve", "mail_test")];
+    const tess = await person(tx, "Tess", "full", "tech");
     const post = await createDiscussion(tx, ada, say("Budget 100%"));
     const version = await discussionsVersion(tx);
     const comment = (await addDiscussionComment(tx, bo, { ...say("Fine"), postId: post, parentId: null }))!;
@@ -92,6 +94,8 @@ test("people change and delete only their own, react, search, and tag only admin
     const ids = (await listDiscussionPeople(tx)).map((p) => p.id);
     expect(ids).toEqual(expect.arrayContaining([ada, bo]));
     expect(ids).not.toContain(eve);
+    expect(ids).not.toContain(tess);
+    expect(await discussionMentions(tx, "@Tess Zq", [tess])).toEqual([]);
     expect(await discussionMentions(tx, "@Bo Zq and @Eve Zq", [bo, eve])).toEqual([{ id: bo, name: "Bo Zq" }]);
     expect(await discussionMentions(tx, "@everyone look", [])).toEqual([{ id: "everyone", name: "everyone" }]);
 
@@ -106,10 +110,13 @@ test("each admin gets one email for the closest reason they chose, unless they'v
     await clearTable(tx, "discussion_posts");
     await clearTable(tx, "admin_email_settings");
     const [ada, bo, cy] = [await person(tx, "Ada"), await person(tx, "Bo"), await person(tx, "Cy")];
+    const tess = await person(tx, "Tess", "full", "tech");
     const wants = (id: string, ...alerts: AlertKey[]) => saveAlertSettings(tx, id, { scheduled: false, alerts, times: [] }, "UTC");
     await wants(ada, "discussion_tagged", "discussion_reply", "discussion_any");
     await wants(bo, "discussion_tagged");
     await wants(cy, "discussion_any");
+    // An admin off the Organizing Team hears nothing, whatever she chose while on it.
+    await wants(tess, "discussion_tagged", "discussion_any");
 
     const deliver = async () => {
       const sent: string[] = [];
@@ -138,5 +145,26 @@ test("each admin gets one email for the closest reason they chose, unless they'v
     await addDiscussionComment(tx, bo, { ...say("@everyone done", [{ id: "everyone", name: "everyone" }]), postId: post, parentId: null });
     // @everyone doesn't break through for someone ignoring it; their name would.
     expect(await deliver()).toEqual(["ada: Bo Zq tagged you in Discussions"]);
+  });
+});
+
+test("a post or comment becomes a task, which shows under it and outlives it", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    await clearTable(tx, "discussion_posts");
+    const [ada, bo] = [await person(tx, "Ada"), await person(tx, "Bo")];
+    const post = await createDiscussion(tx, ada, say("Hall"));
+    const comment = (await addDiscussionComment(tx, bo, { ...say("Book the big one"), postId: post, parentId: null }))!;
+    const version = await discussionsVersion(tx);
+    const id = (await makeDiscussionTask(tx, ada, "comment", comment, { title: "Book the big hall", people: [bo], dueOn: "2027-01-05" }))!;
+    expect(await discussionsVersion(tx)).not.toBe(version);
+    const [shown] = await listDiscussions(tx, ada);
+    expect(shown!.tasks).toEqual([]);
+    expect(shown!.threads[0]!.tasks).toEqual([{ id, title: "Book the big hall", done: false }]);
+    expect(await getTaskDiscussion(tx, id)).toBe(post);
+    expect(await makeDiscussionTask(tx, ada, "post", comment, { title: "Nothing", people: [ada], dueOn: null })).toBeNull();
+
+    await deleteDiscussion(tx, ada, "post", post);
+    expect(await getTaskDiscussion(tx, id)).toBeNull();
+    expect(await getTask(tx, id, { id: bo, isAdmin: false, canInbox: false })).toMatchObject({ title: "Book the big hall", dueOn: "2027-01-05", people: [{ id: bo }] });
   });
 });

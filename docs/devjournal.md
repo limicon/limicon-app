@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-19 | Lauren (with Opus 5.5) | Discussions is the Organizing Team's, and comments become tasks
+
+Tech Team admins no longer see Discussions, so only the Organizing Team changes who's on it. Make a task turns a post or comment into a task, with its words suggested.
+
 ## 2026-12-18 | Lauren (with Opus 5.5) | Admins are on the Organizing Team, the Tech Team or both
 
 A dropdown under the Admin role says which team an admin is on. The inbox's two team groups read their people from them, so adding or removing someone in one place is enough.

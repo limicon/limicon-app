@@ -4,11 +4,11 @@ import { newEmail, setName, signIn, withDb } from "./support";
 
 async function giveRole(email: string, role: string) {
   await withDb((sql) => sql`
-    insert into public.admin_permissions (profile_id, permission, granted_at) select id, ${role}, now() - interval '1 day' from auth.users where email = ${email}
+    insert into public.admin_permissions (profile_id, permission, granted_at, teams) select id, ${role}, now() - interval '1 day', '{organizing}' from auth.users where email = ${email}
   `);
 }
 
-test("admins talk in separate posts, see what's new in the menu, and ignore what isn't for them", async ({ browser, page, request }) => {
+test("the Organizing Team talks in separate posts, sees what's new, ignores posts, and makes tasks from comments", async ({ browser, page, request }) => {
   test.slow();
   const tag = crypto.randomUUID().slice(0, 8);
   const [ada, bo] = [newEmail(), newEmail()];
@@ -56,6 +56,12 @@ test("admins talk in separate posts, see what's new in the menu, and ignore what
   await expect(hall.getByText("The big one")).toBeVisible();
   await boPage.getByRole("button", { name: `Ignore Ada Zq${tag}'s post` }).first().click();
   await expect(boPage.getByRole("article", { name: `Ignored post by Ada Zq${tag}` })).toContainText(`Printer ink ${tag}`);
+  // However long its words, an ignored post stays as wide as the page.
+  await withDb((sql) => sql`update public.discussion_posts set body = ${"many words and ".repeat(40) + `Printer ink ${tag}`} where body = ${`Printer ink ${tag}`}`);
+  await boPage.reload();
+  const folded = boPage.getByRole("article", { name: `Ignored post by Ada Zq${tag}` });
+  await expect(folded).toContainText("many words");
+  expect(await folded.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(await hall.evaluate((el) => el.getBoundingClientRect().width));
 
   // Ada's open page brings Bo's comment in by itself; her reply tags him.
   const mine = page.getByRole("article").filter({ hasText: `Which hall ${tag}` });
@@ -78,14 +84,39 @@ test("admins talk in separate posts, see what's new in the menu, and ignore what
   await boPage.goto("/admin");
   await expect(badge).toContainText("1 new");
 
-  // Someone with another role has no menu item, and the address refuses them.
+  // Bo's comment becomes a task: the arrow brings its words over, to change.
+  await mine.getByRole("button", { name: `Make a task from Bo Zq${tag}'s comment` }).click();
+  const dialog = page.getByRole("dialog", { name: "Make a task" });
+  await expect(dialog.getByText("The big one", { exact: true })).toBeVisible();
+  const words = dialog.getByRole("textbox", { name: "Task", exact: true });
+  await expect(words).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Make task" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Use the suggested text" }).click();
+  await expect(words).toHaveValue("The big one");
+  await words.fill(`Book the big one ${tag}`);
+  await dialog.getByLabel("Responsible").fill(`Bo Zq${tag}`);
+  await dialog.getByRole("option", { name: `Bo Zq${tag}` }).click();
+  await dialog.getByRole("button", { name: "Make task" }).click();
+  await expect(dialog).toHaveCount(0);
+  await mine.getByRole("link", { name: `Book the big one ${tag}` }).click();
+  await expect(page.getByRole("heading", { name: `Book the big one ${tag}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: "A post in Discussions" })).toBeVisible();
+  const taskUrl = page.url();
+
+  // An admin on the Tech Team sees the task, but not Discussions: no menu item, no link, and the addresses refuse them.
   await withDb(async (sql) => {
-    await sql`update public.admin_permissions set permission = 'bookkeeper' where profile_id = (select id from auth.users where email = ${bo})`;
+    await sql`update public.admin_permissions set teams = '{tech}' where profile_id = (select id from auth.users where email = ${bo})`;
   });
   await boPage.goto("/admin");
   await expect(boPage.getByRole("navigation", { name: "Admin" })).not.toContainText("Discussions");
+  await boPage.goto(taskUrl);
+  await expect(boPage.getByRole("heading", { name: `Book the big one ${tag}` })).toBeVisible();
+  await expect(boPage.getByText("A post in Discussions")).toHaveCount(0);
   for (const path of ["", "/version", "/pictures/3f2a0000-0000-4000-8000-000000000001.png"]) {
     expect((await boPage.goto(`/admin/discussions${path}`))!.status()).toBe(403);
   }
-  await withDb((sql) => sql`delete from public.discussion_posts where body like ${`%${tag}`}`);
+  await withDb(async (sql) => {
+    await sql`delete from public.admin_tasks where title like ${`%${tag}`}`;
+    await sql`delete from public.discussion_posts where body like ${`%${tag}`}`;
+  });
 });

@@ -64,6 +64,8 @@ test("ticking an admin's team puts them in its email group, and unticking takes 
   await signIn(page, request, rae);
   await setName(rae, "Rae", `Zq${crypto.randomUUID().slice(0, 8)}`);
   await giveRole(rae, "full");
+  // Only the Organizing Team's own people change who's on it.
+  await withDb((sql) => sql`update public.admin_permissions set teams = '{organizing}' where profile_id = (select id from auth.users where email = ${rae})`);
   const cyEmail = newEmail();
   const cy = `Cy ${crypto.randomUUID().slice(0, 8)}`;
   await createAccount(cyEmail);

@@ -6,7 +6,7 @@ import { listReactors } from "~/lib/community.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/discussions-reactions";
 
-export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
+export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("organizing")];
 
 /** Who reacted to a post or comment in Discussions, and how, for the pop-up that lists them. */
 export async function loader({ request, context }: Route.LoaderArgs) {

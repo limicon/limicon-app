@@ -181,6 +181,7 @@ function updateContents(alerts: AdminAlert[]): string {
   const parts = [
     "your open tasks",
     "new comments that tag you",
+    ...(has("discussion_any") ? ["what's new in Discussions"] : []),
     ...(has("inbox_new") ? ["emails that need attention"] : []),
     ...(has("incident_new") ? ["incident and Community reports to address"] : []),
   ];

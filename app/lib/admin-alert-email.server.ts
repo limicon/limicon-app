@@ -147,7 +147,7 @@ export async function updateParts(db: Db, profileId: string): Promise<UpdatePart
   const [{ open }, tagged, talk, threads, incidents, reports, [unread]] = await Promise.all([
     listTasks(db, viewer, false),
     listTaggedComments(db, profileId),
-    isAdmin ? listNewDiscussions(db, profileId) : [],
+    privileges.has("organizing") ? listNewDiscussions(db, profileId) : [],
     viewer.canInbox ? listThreads(db, { viewer: profileId, folder: "inbox", all: false }) : [],
     isAdmin ? countOpenIncidents(db, profileId) : 0,
     isAdmin ? countOpenReports(db) : 0,

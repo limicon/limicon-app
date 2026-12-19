@@ -6,13 +6,14 @@ import { ConfirmButton } from "~/components/confirm-button";
 import { MessageField, MessagePicture, WithPicture } from "~/components/message-field";
 import { Avatar } from "~/components/profile-ui";
 import { ReactionBar } from "~/components/reaction-bar";
+import { MakeTaskDialog } from "~/components/make-task-dialog";
 import { SocialEditor } from "~/components/social-editor";
 import { SocialText } from "~/components/social-text";
 import { useReloadOn } from "~/components/use-reload-on";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/admin.server";
 import { setReaction } from "~/lib/community.server";
-import { DISCUSSION_IMAGE_KEY, DISCUSSION_MAX, DISCUSSION_PAGE, discussionImageUrl, discussionReaction, isNewTo } from "~/lib/discussions";
+import { DISCUSSION_IMAGE_KEY, DISCUSSION_MAX, DISCUSSION_PAGE, discussionImageUrl, discussionReaction, isNewTo, suggestTask } from "~/lib/discussions";
 import {
   addDiscussionComment,
   createDiscussion,
@@ -22,6 +23,7 @@ import {
   editDiscussion,
   listDiscussionPeople,
   listDiscussions,
+  makeDiscussionTask,
   markAllSeen,
   markSeen,
   setIgnored,
@@ -35,12 +37,14 @@ import { getOwnProfile } from "~/lib/profiles.server";
 import { isEmoji } from "~/lib/reactions";
 import { plainToRichText } from "~/lib/rich-text";
 import { readSocialText, type SocialKind } from "~/lib/social-text";
+import { checkTaskForm } from "~/lib/tasks";
+import { listTaskPeople } from "~/lib/tasks.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/discussions";
 
-/** The Admin role only. */
-export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
+/** The Organizing Team only. */
+export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("organizing")];
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Discussions · Admin · Limicon" }];
@@ -59,9 +63,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Read before the posts, so anything written in between counts as new and reloads the page.
   const loadedAt = new Date().toISOString();
   const version = await discussionsVersion(db);
-  const [posts, people, me, { zone }] = await Promise.all([
+  const [posts, people, taskPeople, me, { zone }] = await Promise.all([
     listDiscussions(db, viewer, { query, before, postId }),
     listDiscussionPeople(db),
+    listTaskPeople(db),
     getOwnProfile(db, viewer),
     getViewerZone(db, viewer, request.headers.get("Cookie")),
   ]);
@@ -72,6 +77,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     viewer,
     me: { name: [me?.firstName, me?.lastName].filter(Boolean).join(" ") || "You", avatarKey: me?.avatarKey ?? null },
     people: [{ id: EVERYONE, name: EVERYONE }, ...people.filter((p) => p.id !== viewer)],
+    taskPeople,
   };
 }
 
@@ -139,6 +145,13 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
     case "delete":
       await deleteDiscussion(db, viewer, kind, id);
       return { ok: true };
+    case "task": {
+      form.set("title", String(form.get("title") ?? "").replace(/\s+/g, " "));
+      const checked = checkTaskForm(form, new Set((await listTaskPeople(db)).map((p) => p.id)), viewer);
+      if (!checked.ok) return { ok: false, problem: Object.values(checked.errors).join(" ") };
+      if (!(await makeDiscussionTask(db, viewer, kind, id, checked.task))) return { ok: false, problem: "That isn't here any more, so no task was made." };
+      return { ok: true };
+    }
     case "ignore":
       await setIgnored(db, viewer, id, form.get("on") === "1");
       return { ok: true };
@@ -151,18 +164,18 @@ const small = "rounded-lg px-2 py-1 text-sm font-semibold underline-offset-2 hov
 const problemText = "text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]";
 const PICTURES = "/admin/discussions/pictures";
 
-type Viewer = { id: string; me: { name: string; avatarKey: string | null }; people: Mention[]; zone: string; loadedAt: string };
+type Viewer = { id: string; me: { name: string; avatarKey: string | null }; people: Mention[]; taskPeople: Mention[]; zone: string; loadedAt: string };
 
 const when = (date: Date | string, zone: string) =>
   new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: zone }).format(new Date(date));
 
 /**
- * The admins' own group (docs/feature-admin-console.md → Discussions): everyone's posts, the latest
+ * The Organizing Team's own group (docs/feature-admin-console.md → Discussions): everyone's posts, the latest
  * activity first, each with its own comments, so conversations stay apart. It keeps itself current.
  */
 export default function DiscussionsPage({ loaderData }: Route.ComponentProps) {
-  const { posts, query, postId, version, loadedAt, older, paged, zone, viewer: id, me, people } = loaderData;
-  const viewer: Viewer = { id, me, people, zone, loadedAt };
+  const { posts, query, postId, version, loadedAt, older, paged, zone, viewer: id, me, people, taskPeople } = loaderData;
+  const viewer: Viewer = { id, me, people, taskPeople, zone, loadedAt };
   const all = useFetcher<Outcome>();
   useReloadOn("/admin/discussions/version", "version", version);
   const everything = !query && !postId && !paged;
@@ -170,7 +183,7 @@ export default function DiscussionsPage({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <PageHeading title="Discussions">
-        <p>Only admins can see this. Type @ to tag someone, or @everyone. Ignore a post and you won&apos;t hear about its comments, unless someone tags you.</p>
+        <p>Only the Organizing Team can see this. Type @ to tag someone, or @everyone. Ignore a post and you won&apos;t hear about its comments, unless someone tags you.</p>
       </PageHeading>
 
       <div className="max-w-3xl">
@@ -265,7 +278,7 @@ function Post({ post, viewer, startOpen }: { post: Discussion; viewer: Viewer; s
   if (ignored && !startOpen) {
     return (
       <article id={`post-${post.id}`} aria-label={`Ignored post by ${post.authorName}`} className={`${card} flex items-center gap-3 py-2! text-sm`}>
-        <p className="min-w-0 flex-1 truncate opacity-70">Ignoring <span className="font-semibold">{post.authorName}</span>: {post.body || "A picture"}</p>
+        <p className="line-clamp-3 min-w-0 flex-1 [overflow-wrap:anywhere] opacity-70">Ignoring <span className="font-semibold">{post.authorName}</span>: {post.body || "A picture"}</p>
         {post.fresh > 0 && <Link to={`?post=${post.id}`}><NewBadge>Tags you</NewBadge></Link>}
         {ignoreButton}
       </article>
@@ -346,7 +359,7 @@ function CommentBox({ postId, viewer, parent, onSent }: { postId: string; viewer
   useEffect(() => {
     if (round > 0) onSent?.();
   }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Someone who isn't an admin any more can't be tagged.
+  // Someone who isn't on the team any more can't be tagged.
   const tagged = parent ? viewer.people.find((p) => p.id === parent.to.authorId) : undefined;
   return (
     <fetcher.Form key={round} method="post" className="mt-3 flex flex-wrap items-start gap-2 sm:flex-nowrap">
@@ -376,6 +389,7 @@ function Item({ item, kind, viewer, by, fresh, actions, extra }: {
   extra?: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  const [making, setMaking] = useState(false);
   const edit = useFetcher<Outcome>();
   const remove = useFetcher<Outcome>();
   const mine = item.authorId === viewer.id;
@@ -431,6 +445,7 @@ function Item({ item, kind, viewer, by, fresh, actions, extra }: {
           <div className={`flex flex-wrap items-center gap-1 ${post ? "mt-3" : "mt-0.5"}`}>
             <ReactionBar {...discussionReaction(kind, item.id)} about={`${item.authorName}'s ${kind}`} reactions={item.reactions} />
             {actions}
+            <button type="button" className={small} onClick={() => setMaking(true)} aria-label={`Make a task from ${mine ? "your" : `${item.authorName}'s`} ${kind}`}>Make a task</button>
             {mine ? (
               <>
                 <button type="button" className={small} onClick={() => setEditing(true)} aria-label={`Edit your ${kind}`}>Edit</button>
@@ -445,6 +460,16 @@ function Item({ item, kind, viewer, by, fresh, actions, extra }: {
             {extra}
           </div>
         )}
+        {item.tasks.length > 0 && (
+          <ul className={`mt-1 grid gap-1 text-sm ${post ? "" : "pl-2"}`} aria-label={`Tasks made from this ${kind}`}>
+            {item.tasks.map((t) => (
+              <li key={t.id}>
+                <span aria-hidden="true">{t.done ? "☑" : "☐"}</span> {t.done ? "Completed task" : "Task"}: <Link to={`/admin/tasks/${t.id}`} className="font-semibold underline">{t.title}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {making && <MakeTaskDialog id={item.id} kind={kind} suggestion={suggestTask(item.body, item.mentions)} people={viewer.taskPeople} onClose={() => setMaking(false)} />}
       </div>
     </div>
   );

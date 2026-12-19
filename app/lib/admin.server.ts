@@ -3,6 +3,7 @@
  * that need a particular permission say so, and their callers check it.
  */
 import { ADMIN_ROLE, type AdminTeam } from "~/lib/admin-roles";
+import { mayChangeTeams } from "~/lib/admin-roles.server";
 import type { Db } from "~/lib/db.server";
 import { uninviteOnTakeOff } from "~/lib/sessions.server";
 import type { TakeOffImpact } from "~/lib/take-off";
@@ -465,8 +466,10 @@ export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invita
 export async function inviteAdmin(
   sql: Db,
   args: { email: string; permission: string; invitedBy: string; teams?: AdminTeam[] },
-): Promise<"granted" | "invited" | "already" | "teams" | "deactivated"> {
+): Promise<"granted" | "invited" | "already" | "teams" | "deactivated" | "organizing-only"> {
   const teams = args.permission === ADMIN_ROLE ? (args.teams ?? []) : [];
+  // Adding here never takes anyone off a team, so only adding to one is checked.
+  if (!(await mayChangeTeams(sql, args.invitedBy, [], teams))) return "organizing-only";
   const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email}`;
   if (user) {
     // Locked until the form post ends, so a deactivation can't slip in before the role is given.

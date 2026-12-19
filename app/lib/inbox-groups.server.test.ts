@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { inviteAdmin } from "./admin.server";
-import { setAdminTeams, setUserRoles } from "./admin-roles.server";
+import { getPrivileges, setAdminTeams, setUserRoles } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { addToGroup, createGroup, deleteGroup, findGroupByName, getGroup, listGroupPeople, listGroups, removeFromGroup, renameGroup } from "./inbox-groups.server";
 import { createComposedThread, getThread } from "./inbox.server";
@@ -33,7 +33,17 @@ test("the two teams are there from the start, found by any part of their name, a
 
     // Ticking the team adds someone; saving roles without its boxes changes nothing; unticking takes them out.
     const tech = (await findGroupByName(tx, "limicon tech team"))!;
-    await setUserRoles(tx, ada.id, ["full"], ada.id, undefined, ["organizing"]);
+    // Only someone on the Organizing Team puts people on it.
+    const org = await account(tx, "Org");
+    await setUserRoles(tx, org.id, ["full"], org.id);
+    await tx`update public.admin_permissions set teams = '{organizing}' where profile_id = ${org.id}`;
+    expect(await setUserRoles(tx, ada.id, ["full"], ada.id, undefined, ["organizing"])).toMatchObject({ ok: false, problem: expect.stringContaining("Only someone on") });
+    expect(await setAdminTeams(tx, { profileId: ada.id }, ["organizing"], ada.id)).toBe("organizing-only");
+    expect(await inviteAdmin(tx, { email: ada.email, permission: "full", invitedBy: ada.id, teams: ["organizing"] })).toBe("organizing-only");
+    expect(await setAdminTeams(tx, { profileId: org.id }, [], ada.id)).toBe("organizing-only");
+    expect([...(await getPrivileges(tx, ada.id))]).not.toContain("organizing");
+    expect([...(await getPrivileges(tx, org.id))]).toContain("organizing");
+    expect(await setUserRoles(tx, ada.id, ["full"], org.id, undefined, ["organizing"])).toEqual({ ok: true });
     expect(await emails()).toContain(ada.email);
     expect((await listGroupPeople(tx, tech.id)).map((p) => p.email)).not.toContain(ada.email);
     await setUserRoles(tx, ada.id, ["full", "bookkeeper"], ada.id);
@@ -43,8 +53,8 @@ test("the two teams are there from the start, found by any part of their name, a
     expect((await listGroupPeople(tx, tech.id)).map((p) => p.email)).toContain(ada.email);
 
     // Someone invited is in the group before their first sign-in, and once after it.
-    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: ada.id, teams: ["organizing"] })).toBe("invited");
-    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: ada.id, teams: ["organizing"] })).toBe("already");
+    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: org.id, teams: ["organizing"] })).toBe("invited");
+    expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: org.id, teams: ["organizing"] })).toBe("already");
     expect(await emails()).toContain(invited);
     const [joined] = await tx<{ id: string }[]>`
       insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${invited}, 'authenticated', 'authenticated') returning id
@@ -59,7 +69,7 @@ test("the two teams are there from the start, found by any part of their name, a
     expect(await emails()).not.toContain(invited);
     expect(await deleteGroup(tx, team.id)).toBe(false);
 
-    await setAdminTeams(tx, { profileId: ada.id }, ["organizing"]);
+    await setAdminTeams(tx, { profileId: ada.id }, ["organizing"], org.id);
     expect(await emails()).toContain(ada.email);
     await tx`update public.profiles set deactivated_at = now() where id = ${ada.id}`;
     expect(await emails()).not.toContain(ada.email);
