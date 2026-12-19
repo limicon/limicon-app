@@ -97,8 +97,8 @@ test("ticking an admin's team puts them in its email group, and unticking takes 
   await expect(teams).not.toContainText("Tech Team");
   // Nothing to tick, or to click by accident, until it's opened.
   await expect(row.getByRole("checkbox")).toHaveCount(0);
-  await groupHas("Limicon Organizing Team", invited, 1);
-  await groupHas("Limicon Tech Team", invited, 0);
+  await groupHas("Organizing Team", invited, 1);
+  await groupHas("Tech Team", invited, 0);
 
   // Moved to the other team from the Team page.
   await page.goto("/admin/team");
@@ -108,8 +108,8 @@ test("ticking an admin's team puts them in its email group, and unticking takes 
   await row.getByLabel("Tech Team").check();
   await row.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByText("Teams saved.")).toBeVisible();
-  await groupHas("Limicon Organizing Team", invited, 0);
-  await groupHas("Limicon Tech Team", invited, 1);
+  await groupHas("Organizing Team", invited, 0);
+  await groupHas("Tech Team", invited, 1);
 
   // From the Users list, the teams open up once Admin is ticked.
   await page.goto(`/admin/users?q=${encodeURIComponent(cyEmail)}`);
@@ -123,7 +123,7 @@ test("ticking an admin's team puts them in its email group, and unticking takes 
   await user.getByRole("button", { name: "Save roles" }).click();
   await expect(page.getByText(/^Roles saved/)).toBeVisible();
   await expect(user.getByText("Tech Team").first()).toBeVisible();
-  await groupHas("Limicon Tech Team", cyEmail, 1);
+  await groupHas("Tech Team", cyEmail, 1);
   await withDb(async (sql) => {
     await sql`delete from public.admin_invitations where email = ${invited}`;
     await sql`update public.admin_permissions set teams = '{}' where profile_id = (select id from auth.users where email = ${cyEmail})`;

@@ -21,7 +21,7 @@ test("an admin makes a group, finds it by any word of its name in To, and files 
   await page.goto("/admin/inbox/settings");
   await page.locator("html[data-hydrated]").waitFor();
   await page.getByRole("navigation", { name: "Inbox settings" }).getByRole("link", { name: "Groups" }).click();
-  await expect(page.getByRole("link", { name: /Limicon Organizing Team/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Organizing Team/ })).toBeVisible();
   await page.getByLabel("Name").fill(group);
   await page.getByRole("button", { name: "Create group" }).click();
   await expect(page.getByRole("status")).toHaveText("Group created. Add people to it below.");
@@ -42,7 +42,7 @@ test("an admin makes a group, finds it by any word of its name in To, and files 
   await page.locator("html[data-hydrated]").waitFor();
   const to = page.getByLabel("To", { exact: true });
   await to.fill("organizing");
-  await expect(page.getByRole("option", { name: /Limicon Organizing Team/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /Organizing Team/ })).toBeVisible();
   await to.fill(`crew ${surname}`);
   await page.getByRole("option", { name: new RegExp(group) }).click();
   await expect(to).toHaveValue(group);

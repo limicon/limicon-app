@@ -3,10 +3,12 @@ import { redirect, type MiddlewareFunction } from "react-router";
 
 import { servicesContext, type Viewer } from "~/context";
 import type { Privilege } from "~/lib/admin-roles";
+import { runAdminEventSync } from "~/lib/admin-event-sync.server";
 import { getPrivileges } from "~/lib/admin-roles.server";
 import { asActor, createDb, type Db } from "~/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "~/lib/google-calendar.server";
 import { liminalHome } from "~/lib/liminal";
+import { personalCalendarConfig } from "~/lib/personal-calendar.server";
 import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
 import { sendDuePhoneAlerts } from "~/lib/phone-alerts.server";
@@ -64,6 +66,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       googleSignInEnabled: env.GOOGLE_SIGN_IN_ENABLED === "true",
       scheduleCalendarId: (env as unknown as Record<string, string | undefined>).GOOGLE_CALENDAR_ID?.trim() || null,
       calendarInvites: googleCalendarConfig(env as unknown as Record<string, unknown>) !== null,
+      personalCalendar: personalCalendarConfig(env as unknown as Record<string, unknown>),
       anthropicApiKey: (env as unknown as Record<string, string | undefined>).ANTHROPIC_API_KEY?.trim() || null,
       workersAiToken: (env as unknown as Record<string, string | undefined>).WORKERS_AI_TOKEN?.trim() || null,
       stripeSecretKey: (env as unknown as Record<string, string | undefined>).STRIPE_SECRET_KEY?.trim() || null,
@@ -110,7 +113,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
     if (env.SEARCH_INDEXING !== "on") response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return response;
   } finally {
-    // Form posts may change sessions or RSVPs, which queue calendar syncs in the database.
+    // Form posts may change sessions, RSVPs or the Organizing Team's events, which queue calendar syncs in the database.
     const calendar = request.method === "POST" ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
     const pushKey = phonesWaiting ? (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() : null;
     if (calendar || pushKey) {
@@ -118,9 +121,10 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       waitUntil(
         Promise.all([
           calendar &&
-            runCalendarSync(after, calendar, { maxSessions: 5 }).catch((error) =>
-              console.error({ message: "Calendar sync failed", error: describeError(error) }),
-            ),
+            runCalendarSync(after, calendar, { maxSessions: 5 })
+              .catch((error) => console.error({ message: "Calendar sync failed", error: describeError(error) }))
+              .then(() => runAdminEventSync(after, calendar, { maxEvents: 2 }))
+              .catch((error) => console.error({ message: "Admin calendar sync failed", error: describeError(error) })),
           pushKey &&
             sendDuePhoneAlerts(after, pushKey).catch((error) => console.error({ message: "Phone alerts failed", error: describeError(error) })),
         ]).finally(() => after.end()),

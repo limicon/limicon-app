@@ -39,8 +39,9 @@ export type GoogleEvent = {
   location?: string;
   start: { dateTime: string; timeZone: string };
   end: { dateTime: string; timeZone: string };
+  recurrence?: string[];
   source: { title: string; url: string };
-  attendees?: { email: string; responseStatus: "accepted" }[];
+  attendees?: { email: string; responseStatus?: "needsAction" | "declined" | "tentative" | "accepted" }[];
   guestsCanSeeOtherGuests?: boolean;
   guestsCanInviteOthers?: boolean;
   guestsCanModify?: boolean;

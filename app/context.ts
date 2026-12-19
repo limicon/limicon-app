@@ -3,6 +3,7 @@ import { createContext } from "react-router";
 import type { Privilege } from "~/lib/admin-roles";
 import type { Db } from "~/lib/db.server";
 import type { Membership } from "~/lib/membership";
+import type { PersonalCalendarConfig } from "~/lib/personal-calendar.server";
 import type { SupabaseClient } from "~/lib/supabase.server";
 
 /** The signed-in member, or null for a visitor, and which of their sign-ins this is. Set by the root middleware. */
@@ -23,6 +24,8 @@ export type RequestServices = {
     scheduleCalendarId: string | null;
     /** Whether RSVPing sends a Google Calendar invite: the calendar sync is fully set up. */
     calendarInvites: boolean;
+    /** The Google client admins connect their own calendars through (app/lib/personal-calendar.server.ts), once set. */
+    personalCalendar: PersonalCalendarConfig | null;
     /** The Claude API key for matching members to a search (app/lib/member-match.server.ts), once set. */
     anthropicApiKey: string | null;
     /** A Cloudflare API token that runs Workers AI, for My matches' profile vectors (app/lib/member-matching.server.ts), once set. */

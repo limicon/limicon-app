@@ -9,7 +9,10 @@ import { hiddenForms } from "~/lib/form-wording.server";
 import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
 import { SeriesBadge, YearRoundBadge } from "~/components/series-badge";
+import { DoubleBooked } from "~/components/double-booked";
 import { useNow } from "~/components/use-now";
+import { clashesWith } from "~/lib/admin-events";
+import { listCommitments } from "~/lib/admin-events.server";
 import { joinPath } from "~/lib/attendance";
 import { canJoinNow } from "~/lib/rsvps";
 import { cancelRsvp, getRsvpSummary, rsvp, type RsvpSummary } from "~/lib/rsvps.server";
@@ -39,12 +42,14 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     hiddenForms(db),
   ]);
   if (!session) throw data("Session not found", { status: 404 });
+  const booked = await listCommitments(db, userId, { from: session.startsAt, to: session.endsAt }, (await services.privileges()).has("admin"));
+  const clashes = clashesWith({ ...session, key: session.id }, booked);
   // A finished session links to the form its viewer fills in, unless admins hid that form.
   const feedbackForm = session.viewerHosts ? (hidden.includes("host-feedback") ? null : "host") : hidden.includes("harvest") ? null : "harvest";
   // Shown in full, for members who want to copy it into their own calendar or notes.
   const joinUrl = session.canJoin ? new URL(joinPath(session.id), request.url).toString() : null;
   return {
-    session, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl,
+    session, clashes, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl,
     canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date(),
   };
 }
@@ -75,7 +80,7 @@ const label = <T extends { value: string; label: string }>(options: readonly T[]
   options.find((option) => option.value === value)?.label ?? value;
 
 export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
-  const { session, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl, canEdit, year } = loaderData;
+  const { session, clashes, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl, canEdit, year } = loaderData;
   const now = useNow(loaderData.now);
   const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
   const finished = new Date(session.endsAt).getTime() <= now;
@@ -115,6 +120,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
       </div>
+      {!finished && <DoubleBooked clashes={clashes} booked={session.viewerHosts || rsvps.mine === "registered"} className="mt-4 !text-base w-fit" />}
 
       <section className="mt-6 grid gap-3 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" aria-labelledby="rsvp">
         <h2 id="rsvp" className="font-semibold">Going</h2>

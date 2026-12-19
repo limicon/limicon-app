@@ -17,7 +17,7 @@ export type GroupPerson = { key: string; name: string | null; email: string };
  * they're listed as an account or by address. People are listed by hand in every group but a
  * team's, which follows the teams set with people's roles.
  */
-const peopleOf = (db: Db, which: ReturnType<Db>) => db`
+export const peopleOf = (db: Db, which: ReturnType<Db>) => db`
   select distinct on (x.group_id, x.email) x.group_id, x.profile_id, x.name, x.email
   from (
     select gp.group_id, p.id as profile_id, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name, lower(u.email) as email

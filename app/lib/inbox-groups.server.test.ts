@@ -24,15 +24,15 @@ test("the two teams are there from the start, found by any part of their name, a
     const ada = await account(tx, "Ada");
     await setUserRoles(tx, ada.id, ["full"], ada.id);
     const invited = `group-test-${crypto.randomUUID()}@example.org`;
-    const team = (await findGroupByName(tx, " limicon  ORGANIZING team"))!;
-    expect(team.name).toBe("Limicon Organizing Team");
-    expect((await listGroups(tx, "organizing")).map((g) => g.name)).toContain("Limicon Organizing Team");
-    expect((await listGroups(tx, "tech")).map((g) => g.name)).toContain("Limicon Tech Team");
+    const team = (await findGroupByName(tx, " organizing  TEAM"))!;
+    expect(team.name).toBe("Organizing Team");
+    expect((await listGroups(tx, "organizing")).map((g) => g.name)).toContain("Organizing Team");
+    expect((await listGroups(tx, "tech")).map((g) => g.name)).toContain("Tech Team");
     const emails = async () => (await listGroupPeople(tx, team.id)).map((p) => p.email);
     expect(await emails()).not.toContain(ada.email);
 
     // Ticking the team adds someone; saving roles without its boxes changes nothing; unticking takes them out.
-    const tech = (await findGroupByName(tx, "limicon tech team"))!;
+    const tech = (await findGroupByName(tx, "tech team"))!;
     // Only someone on the Organizing Team puts people on it.
     const org = await account(tx, "Org");
     await setUserRoles(tx, org.id, ["full"], org.id);
@@ -83,7 +83,7 @@ test("a group holds accounts and plain addresses once each, and its emails outli
     const made = await createGroup(tx, name, ada.id);
     if (made === "duplicate") throw new Error(made);
     expect(await createGroup(tx, name.toUpperCase(), ada.id)).toBe("duplicate");
-    expect(await renameGroup(tx, made.id, "limicon organizing TEAM")).toBe("duplicate");
+    expect(await renameGroup(tx, made.id, "organizing TEAM")).toBe("duplicate");
 
     expect(await addToGroup(tx, made.id, ada.email)).toBe("added");
     expect(await addToGroup(tx, made.id, ada.email)).toBe("already");

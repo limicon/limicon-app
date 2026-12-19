@@ -94,6 +94,10 @@ export default [
   ...prefix("admin", [
     layout("routes/admin/layout.tsx", [
       index("routes/admin/overview.tsx"),
+      route("schedule", "routes/admin/schedule.tsx"),
+      route("schedule/busy", "routes/admin/schedule-busy.ts"),
+      route("schedule/mine", "routes/admin/schedule-mine.ts"),
+      route("schedule/google", "routes/admin/schedule-google.ts"),
       route("tasks", "routes/admin/tasks.tsx"),
       route("tasks/new", "routes/admin/tasks-new.tsx"),
       route("tasks/:taskId", "routes/admin/tasks-task.tsx"),

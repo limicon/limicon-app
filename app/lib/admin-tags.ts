@@ -4,7 +4,8 @@
  */
 import type { Taggable } from "~/lib/form-builder";
 
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Text without accents or capitals, for matching what someone types. */
+export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** The most suggestions shown at once; typing more narrows them. */
 export const MAX_SUGGESTIONS = 8;

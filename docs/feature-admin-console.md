@@ -2,7 +2,7 @@
 
 The Organizing Team's console at `/admin` (ADM-1). It covers the current edition: the one with the latest year. Its user and session pages follow the Festival platform's admin console (`reference-festival.md` → 5.8 and 9.7).
 
-Status: draft, 2026-11-19. Built: Overview, Inbox, Discussions, Limicon, Settings, Users (with orders and ticket holders), Sessions, Website, FAQ, Policies, Forms, Reports, Incident reports, Team (with roles) and Archive, and editing the website on the site itself. Emails, and the sessions and form-response exports come with the features they manage.
+Status: draft, 2026-11-19. Built: Overview, Schedule, Inbox, Discussions, Limicon, Settings, Users (with orders and ticket holders), Sessions, Website, FAQ, Policies, Forms, Reports, Incident reports, Team (with roles) and Archive, and editing the website on the site itself. Emails, and the sessions and form-response exports come with the features they manage.
 
 ## Access
 
@@ -109,7 +109,7 @@ The **Inbox** (`/admin/inbox`), the first tab of Emails, whose menu item shows a
 
 Inbox settings → **Groups** (`/admin/inbox/settings/groups`) lists the groups the To box can send to by name, each with how many people it has. Typing any part of a group's name suggests it. Clicking a group shows its people, with adding (a member, someone on the mailing list, or any address) and removing; a group can be renamed and deleted. The two teams' groups fill themselves (below). Only admins change groups, since whoever is in one gets the email sent to it; other roles with the inbox can see and email them.
 
-- **Limicon Organizing Team** and **Limicon Tech Team** are the [admin teams](#access)' groups: their people are the admins ticked as on that team, read from there each time, so they can't be changed on the group's page, and the groups can be renamed but not deleted. Groups belong to the shared inbox, so everyone who opens it has the same ones.
+- **Organizing Team** and **Tech Team** are the [admin teams](#access)' groups: their people are the admins ticked as on that team, read from there each time, so they can't be changed on the group's page, and the groups can be renamed but not deleted. Groups belong to the shared inbox, so everyone who opens it has the same ones.
 - **Sending** to a group sends each person an email of their own, so nobody sees the others' addresses (`app/lib/inbox-send.server.ts`). In the inbox it's one email to the group, and a reply to it goes to everyone in the group at the time. Deactivated accounts are left out. If Postmark refuses some of the addresses, the page says so.
 - **Limits.** A group holds up to 100 people: these go on the transactional stream, and bigger lists are campaigns. Deleting a group keeps the emails sent to it, which can then be forwarded but not answered.
 
@@ -130,9 +130,25 @@ Inbox settings → **Groups** (`/admin/inbox/settings/groups`) lists the groups 
 - **Signature**, for those who open the inbox: added under each new email and reply.
 - The two emails' wording is under Emails → Automations ("Something an admin asked to hear about" and "Scheduled update"). `admin_email_settings` holds the choices; `queueAlert` and `queueTimedAlerts` in `app/lib/admin-alerts.server.ts` queue them, and `app/lib/admin-alert-email.server.ts` writes them as they're sent.
 
+## Schedule
+
+**Schedule** (`/admin/schedule`), under Overview in the menu, is the Organizing Team's own calendar, for its meetings. Everyone on that team sees every event and can add, change or delete any of them. The Tech Team and other roles have no menu item and are refused its addresses.
+
+- **Day** and **Month** views, Month first, in the viewer's time zone. Day has a small month beside it to pick another date from, with a dot on days that have events, and shows each calendar in a column of its own. In Month, a date's number opens that day.
+- **Adding an event.** Clicking a date, a half hour in Day, or **+ New event** opens a pop-up, filled in with that date and time: title, date, start and length, how it repeats, guests, a video link and a description. Clicking an event shows its details, with **Edit** and **Delete**, which asks first.
+- **Repeating.** Every day, week, two weeks, or month on the same weekday (the second Tuesday; a fifth week means the last), with an optional last day. It keeps its clock time in the zone it was made in when the clocks change. Editing or deleting asks whether that's for only this date, this and later dates, or every date. Changing one date makes it an event of its own.
+- **Guests** are admins on either team, the inbox's [groups](#groups), and any email address. Typing the start of each word finds a name, so "org team" finds Organizing Team. Whoever adds an event starts as its guest and can take themselves off. A group's people are looked up each time, so someone who joins a team is invited to what's ahead, and someone who leaves it is taken off.
+- **Invitations.** Events go to a Google calendar named Limicon Admin, and Google emails each guest an invitation, changes and cancellations ([`feature-calendaring.md`](feature-calendaring.md#the-organizing-teams-events)). Guests see each other.
+- **Also show** has a checkbox each for **Limicon Calendar** (published sessions during Limicon) and **Liminal Calendar** (published year-round events), so meetings aren't planned over them. They start unticked, and then stay as each person left them, on every device. Their entries open the event's page in a new tab.
+- **My Google Calendar.** **Connect my Google Calendar** asks Google for read-only access and shows the calendars ticked in the viewer's own Google Calendar, up to ten, beside the team's. Only they see it. Their events are read when they open the page and never stored. Events they declined, and the team's own, are left out. The button shows once its Google client is set up ([`config-googlecloud.md`](config-googlecloud.md#personal-calendar-client)). **Disconnect** deletes the access here and at Google.
+- **Double booking.** The pop-up says in red when the viewer is already booked at the time chosen (for a repeating event, its first date), and their clashing events and sessions are outlined in red ([`feature-sessions.md`](feature-sessions.md)). It counts Limicon, Liminal and team events, not their own Google Calendar, which may hold copies of the same things.
+- **My Schedule** in the Members area lists the events an admin is invited to among their sessions, marked "Organizing Team event". Repeating ones are listed 90 days ahead. Tech Team guests see the ones they're invited to there, without a way into the calendar.
+
+**Data.** `admin_events` (a repeating event is one row, its dates worked out as they're read), `admin_event_guests` (an admin, a group or an address), `admin_schedule_shows` (each person's ticked calendars), `admin_event_sync` and `admin_event_sent` (the queue for Google, and what it was last sent), `app_calendars` (the Limicon Admin calendar's id) and `personal_calendars` (encrypted access to an admin's own). Logic is in `app/lib/admin-events.ts`, `admin-events.server.ts`, `admin-event-sync.server.ts` and `personal-calendar.server.ts`; the page is `app/routes/admin/schedule.tsx`, with its views in `app/components/admin-calendar.tsx`. The archive doesn't keep events.
+
 ## Tasks
 
-**Tasks** (`/admin/tasks`), under Overview in the menu with a red count of the viewer's open tasks, is each person's to-do list. Everyone with a role can open it.
+**Tasks** (`/admin/tasks`), under Schedule in the menu with a red count of the viewer's open tasks, is each person's to-do list. Everyone with a role can open it.
 
 - **My tasks** is the default: the tasks the viewer is responsible for. Admins also have **View all tasks**. Open tasks are listed newest first, with their **Status**, name, who's **Responsible**, when they were **Opened** and the **Due** date (marked Due today or Overdue). **Completed**, folded away underneath, lists completed ones, most recently completed first, with when and by whom.
 - **Status** is a menu on each task: **Open** (green, the default), **In progress** (yellow) or **Completed** (red). Choosing Completed first asks "Any additional comments about this task?" in a box with an optional comment, so a stray choice changes nothing; **Save and complete** dates it today and moves it to Completed for everyone responsible for it. Choosing Open or In progress on a completed task brings it back.

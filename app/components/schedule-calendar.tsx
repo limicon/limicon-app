@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { DOUBLE_BOOKED_RING, doubleBookedMark, DoubleBookedTag } from "~/components/double-booked";
 import { TypeLabels } from "~/components/type-label";
 import {
   addDays,
@@ -26,7 +27,11 @@ const LOCALE = "en-US";
 const formatDay = (key: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", ...options }).format(new Date(`${key}T12:00:00Z`));
 
-const sessionHref = (session: ScheduledSession) => `/members/schedule/${session.id}`;
+/** A link to an entry's page, or plain text for a team event the viewer can't open. */
+function EntryLink({ session, ...props }: { session: ScheduledSession; title?: string; className: string; style?: CSSProperties; children: ReactNode }) {
+  if (session.meeting && !session.meeting.href) return <span {...props} />;
+  return <Link to={session.meeting?.href ?? `/members/schedule/${session.id}`} {...props} />;
+}
 const sessionCount = (count: number) => `${count} ${count === 1 ? "session" : "sessions"}`;
 
 /** The schedule's URL with `date` changed, keeping the view, layout, search and filters. */
@@ -152,15 +157,18 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
                 <ul key={max} aria-labelledby={`day-${day}`} className={`absolute inset-0 ${className}`}>
                   {blocks.map((block) => (
                     <li key={block.item.id} className="absolute p-0.5" style={position(block)}>
-                      <Link
-                        to={sessionHref(block.item)}
+                      <EntryLink
+                        session={block.item}
                         title={block.item.title}
-                        className="flex h-full flex-col overflow-hidden rounded-lg border border-l-4 border-brand-c9dadc bg-brand-f7fafa px-1.5 py-1 text-xs leading-tight hover:border-brand-15383f hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-15383f sm:text-sm dark:border-brand-2c4248 dark:bg-brand-0f1c1e dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:focus-visible:outline-brand-8cc7d3"
+                        className={`flex h-full flex-col overflow-hidden rounded-lg border border-l-4 border-brand-c9dadc bg-brand-f7fafa px-1.5 py-1 text-xs leading-tight hover:border-brand-15383f hover:bg-white sm:text-sm dark:border-brand-2c4248 dark:bg-brand-0f1c1e dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 ${block.item.clashes?.length ? `${DOUBLE_BOOKED_RING} focus-visible:outline-4` : "focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3"}`}
                         style={{ borderLeftColor: sessionColor(block.item) }}
                       >
-                        <span className="font-semibold break-words">{block.item.title}</span>
-                        <span className="tabular-nums">{timeRange(block.item.startsAt, block.item.endsAt, zone)}</span>
-                      </Link>
+                        <span className="font-semibold break-words">{doubleBookedMark(block.item.clashes)}{block.item.title}</span>
+                        <span className="flex shrink-0 flex-wrap items-center gap-x-1.5">
+                          <DoubleBookedTag clashes={block.item.clashes} />
+                          <span className="tabular-nums">{timeRange(block.item.startsAt, block.item.endsAt, zone)}</span>
+                        </span>
+                      </EntryLink>
                     </li>
                   ))}
                   {overflows.map((overflow) => (
@@ -208,6 +216,7 @@ function MoreSessions({ day, overflow, zone, style }: { day: string; overflow: D
         onClick={() => setOpen(!open)}
         className="flex h-full w-full items-start justify-center rounded-lg border border-dashed border-brand-9db5b9 bg-white px-1 py-1 text-xs font-semibold hover:border-brand-15383f sm:text-sm dark:border-brand-3a5359 dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
       >
+        {overflow.items.some((s) => s.clashes?.length) && <span className="text-[#B3261E] dark:text-[#F2B8B5]"><span aria-hidden="true">⚠</span><span className="sr-only">Double booked, </span>&nbsp;</span>}
         +{overflow.items.length}
         <span className="sr-only"> more {overflow.items.length === 1 ? "session" : "sessions"}</span>
         <span aria-hidden="true" className="hidden sm:inline">&nbsp;more</span>
@@ -325,6 +334,7 @@ function DateBox({
   );
   const heading = dayHeading(day);
   const count = sessionCount(sessions.length);
+  const doubled = sessions.some((session) => session.clashes?.length);
 
   if (sessions.length === 0) {
     return (
@@ -364,12 +374,15 @@ function DateBox({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popupId : undefined}
-        aria-label={`${heading}, ${count}`}
+        aria-label={`${heading}, ${count}${doubled ? ", double booked" : ""}`}
         onFocus={() => !refocusing.current && onOpen()}
         onClick={onOpen}
         className="flex h-full w-full flex-col items-start gap-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-brand-15383f dark:focus-visible:outline-brand-8cc7d3"
       >
-        {number}
+        <span className="flex items-center gap-1">
+          {number}
+          {doubled && <span aria-hidden="true" className="text-sm font-semibold text-[#B3261E] sm:hidden dark:text-[#F2B8B5]">⚠</span>}
+        </span>
         {/* Phones show how many; wider screens show the first few titles. */}
         <span className="flex flex-wrap items-center gap-0.5 sm:hidden">
           {sessions.slice(0, 3).map((session) => (
@@ -381,10 +394,10 @@ function DateBox({
           {sessions.slice(0, MORE_AFTER).map((session) => (
             <span
               key={session.id}
-              className="truncate rounded-lg border-l-4 bg-brand-f4f7f7 px-1 text-xs dark:bg-brand-0f1c1e"
+              className={`truncate rounded-lg border-l-4 bg-brand-f4f7f7 px-1 text-xs dark:bg-brand-0f1c1e ${session.clashes?.length ? `font-semibold text-[#B3261E] dark:text-[#F2B8B5] ${DOUBLE_BOOKED_RING}` : ""}`}
               style={{ borderLeftColor: sessionColor(session) }}
             >
-              {session.title}
+              {session.clashes?.length ? "⚠ " : ""}{session.title}
             </span>
           ))}
           {sessions.length > MORE_AFTER && <span className="text-xs font-semibold">+{sessions.length - MORE_AFTER} more</span>}
@@ -471,11 +484,10 @@ function SessionsPopup({
           {sessions.map((session) => (
             <li key={session.id} className="border-l-4 pl-2" style={{ borderLeftColor: sessionColor(session) }}>
               <span className="block text-sm font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
-              <Link to={sessionHref(session)} className="font-semibold underline">
-                {session.title}
-              </Link>
+              <EntryLink session={session} className={`font-semibold ${session.meeting && !session.meeting.href ? "" : "underline"}`}>{session.title}</EntryLink>
+              <DoubleBookedTag clashes={session.clashes} />
               <span className="flex flex-wrap gap-x-3 text-xs">
-                <TypeLabels types={session.sessionTypes} />
+                {session.meeting ? "Organizing Team event" : <TypeLabels types={session.sessionTypes} />}
               </span>
             </li>
           ))}

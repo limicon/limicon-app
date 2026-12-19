@@ -19,6 +19,15 @@ What's built. Sessions reach members' calendars through calendars owned by team@
 - **Invites.** A member who RSVPs and gets a place, or hosts or co-hosts, gets a Google invite at their sign-in email, marked accepted. Moving the session, or changing its title, link or venue, updates the invite and Google emails the member. Cancelling the RSVP, losing a co-host spot, deactivation, unpublishing or deleting the session cancels it. Waitlisted members get theirs when promoted. Sessions that have ended keep their invites as they are. One event per member, rather than one event with every member as a guest, means no member sees another's address, and adding a member emails nobody else.
 - **Overlaps.** A member who subscribes and RSVPs sees a session twice; the panel says so.
 
+### The Organizing Team's events
+
+Events on the console's Schedule ([`feature-admin-console.md`](feature-admin-console.md#schedule)) go to a third private calendar, **Limicon Admin**, one event each with every guest on it, who can see each other. A repeating event is one Google event with its rule, so guests get one invitation; a date changed on its own is sent as another event.
+
+- The app makes the calendar itself the first time there's an event to send, owned by team@, and keeps its id in `app_calendars`. It's known by a marker in its description, so it can be renamed.
+- `admin_event_sync` queues events as `calendar_sync_queue` does sessions (`app/lib/admin-event-sync.server.ts`), and the same runs send them. Each run also queues events still ahead whose guests have changed because a group's people did.
+- Updating an event reads its guests' answers from Google first and sends them back, since Google replaces the whole guest list.
+- An event that's already over isn't sent for the first time, and changing or deleting one emails nobody.
+
 ### How the sync works
 
 - Triggers on `sessions`, `session_rsvps`, `session_hosts` and members' names and deactivation queue the session in `calendar_sync_queue`. Every write path is covered, the admin console's included, without the app remembering to.

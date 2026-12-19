@@ -41,13 +41,14 @@ export async function loader({ context }: Route.LoaderArgs) {
 type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[]; under?: string[] };
 
 /**
- * The console's pages in groups, a short line between them: the Overview, Tasks, Discussions and Emails, then people, then what
+ * The console's pages in groups, a short line between them: the Overview, Schedule, Tasks, Discussions and Emails, then people, then what
  * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
  * privileges that open it, any one of them (none for the Overview, Tasks and Settings).
  */
 const groups: MenuItem[][] = [
   [
     { to: "/admin", label: "Overview", end: true },
+    { to: "/admin/schedule", label: "Schedule", needs: ["organizing"] },
     { to: "/admin/tasks", label: "Tasks" },
     { to: "/admin/discussions", label: "Discussions", needs: ["organizing"] },
     // Emails has three tabs (components/email-tabs.tsx); /admin/emails opens the first the viewer's role opens.

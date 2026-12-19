@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-19 | Lauren (with Opus 5.5) | The Organizing Team has a calendar
+
+Admin → Schedule holds the team's meetings, repeating ones too. Google invites guests from a Limicon Admin calendar the app makes. Limicon's, Liminal's and one's own calendar can show beside it. Anyone going to two things at once, sessions included, sees "Double booked" in red.
+
 ## 2026-12-19 | Lauren (with Opus 5.5) | Discussions alerts phones, with no email
 
 Organizing Team admins can turn on notifications for each phone or computer, sent through the browsers' own push services as soon as something is posted. They need the `PUSH_KEY` Worker secret; iPhones need the site on the Home Screen.

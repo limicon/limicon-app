@@ -210,6 +210,15 @@ describe("row-level security backstop", () => {
         values (${user!.id}, gen_random_uuid(), 'https://push.test/rls', 'key', 'auth') returning id
       `;
       await tx`insert into public.phone_alerts (device_id, post_id, reason) values (${device!.id}, ${talk!.id}, 'any')`;
+      const [meeting] = await tx<{ id: string }[]>`
+        insert into public.admin_events (title, starts_at, ends_at, time_zone) values ('Meeting', now(), now() + interval '1 hour', 'UTC') returning id
+      `;
+      await tx`insert into public.admin_event_guests (event_id, profile_id) values (${meeting!.id}, ${user!.id})`;
+      await tx`insert into public.admin_event_sync (event_id) values (${meeting!.id})`;
+      await tx`insert into public.admin_event_sent (event_id, content_hash, guests, ends_at) values (${meeting!.id}, 'hash', '', now())`;
+      await tx`insert into public.app_calendars (key, calendar_id) values ('rls-test', 'calendar')`;
+      await tx`insert into public.admin_schedule_shows (profile_id) values (${user!.id})`;
+      await tx`insert into public.personal_calendars (profile_id, token_sealed) values (${user!.id}, 'sealed')`;
       // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
 

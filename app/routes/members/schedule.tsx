@@ -3,6 +3,7 @@ import { Form, Link, redirect, useNavigation, useSearchParams, useSubmit } from 
 
 import { NewToLimicon } from "~/components/calendar-subscribe";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
+import { DoubleBooked } from "~/components/double-booked";
 import { HostRsvps } from "~/components/host-rsvps";
 import { RichText } from "~/components/rich-text";
 import { RsvpButton } from "~/components/rsvp-button";
@@ -14,9 +15,11 @@ import { useNow } from "~/components/use-now";
 import { MonthView, ThreeDayView } from "~/components/schedule-calendar";
 import { servicesContext } from "~/context";
 import { LAYOUTS, defaultDate, monthStart, parseDate, parseLayout, viewDays, viewRange, type ScheduleLayout } from "~/lib/calendar";
+import { clashesWith } from "~/lib/admin-events";
+import { listCommitments, listMyAdminEvents } from "~/lib/admin-events.server";
 import { dayHeading, dayKey, timeRange, zoneAbbreviation, zoneName } from "~/lib/format-time";
 import { getScheduleLayout, saveScheduleLayout } from "~/lib/schedule-layout.server";
-import { listScheduledSessions, scheduleVersion, type ScheduledSession } from "~/lib/schedule.server";
+import { listScheduledSessions, meetingEntry, scheduleVersion, type ScheduledSession } from "~/lib/schedule.server";
 import { publishDraft } from "~/lib/session-actions.server";
 import { listHostedSessions, type HostedSession } from "~/lib/sessions.server";
 import { SESSION_TYPES } from "~/lib/session-form";
@@ -87,13 +90,32 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     keyword: params.get("q")?.trim().slice(0, 100) || null,
   };
 
-  const [sessions, version, hosted] = edition
+  // An admin's My Schedule also has the Organizing Team's events they're invited to.
+  const privileges = await services.privileges();
+  const meetings =
+    filters.mineOnly && !filters.sessionType && privileges.has("admin")
+      ? (await listMyAdminEvents(db, userId, filters)).map((event) => meetingEntry(event, viewerZone.zone, privileges.has("organizing")))
+      : [];
+  const [booked, version, hosted] = edition
     ? await Promise.all([
         listScheduledSessions(db, edition.id, filters),
         scheduleVersion(db, edition.id),
         view === "hosting" ? listHostedSessions(db, services.viewer!.userId, edition.id) : [],
       ])
     : [[], "", []];
+  const entries = meetings.length
+    ? [...booked, ...meetings].sort((a, b) => (a.startsAt.getTime() - b.startsAt.getTime()) * (filters.past ? -1 : 1))
+    : booked;
+  // Marks what the viewer is going to at the same time as something else, until it's over.
+  const going = entries.filter((e) => e.endsAt > now && (e.meeting || e.myRsvp === "registered" || e.myRsvp === "hosting"));
+  const commitments = going.length
+    ? await listCommitments(
+        db, userId,
+        { from: new Date(Math.min(...going.map((e) => e.startsAt.getTime()))), to: new Date(Math.max(...going.map((e) => e.endsAt.getTime()))) },
+        privileges.has("admin"),
+      )
+    : [];
+  const sessions = entries.map((e) => (going.includes(e) ? { ...e, clashes: clashesWith({ ...e, key: e.id }, commitments) } : e));
   const drafts = hosted.filter((session) => !session.published);
   const published = hosted.find((session) => session.published && session.id === params.get("published"))?.title ?? null;
   const calendar = { calendarId: services.settings.scheduleCalendarId, invites: services.settings.calendarInvites };
@@ -280,26 +302,30 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
       className="group relative flex overflow-hidden rounded-lg border border-brand-c9dadc bg-white transition-colors hover:border-brand-15383f hover:bg-brand-f7fafa has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:has-[a[data-card]:focus-visible]:outline-brand-8cc7d3"
     >
       <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
-      <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />
+      {!session.meeting && <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />}
       <div className="grid min-w-0 flex-1 gap-1 p-4 pl-3 sm:grid-cols-[9rem_1fr_auto] sm:items-start sm:gap-4 sm:pl-4">
         <span className="font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
         <div className="grid min-w-0 gap-1">
           <h3 id={`session-${session.id}`} className="text-lg font-semibold">
-            <Link
-              to={`/members/schedule/${session.id}`}
-              data-card
-              className="group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-            >
-              {session.title}
-            </Link>
+            {session.meeting && !session.meeting.href ? session.title : (
+              <Link
+                to={session.meeting?.href ?? `/members/schedule/${session.id}`}
+                data-card
+                className="group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+              >
+                {session.title}
+              </Link>
+            )}
           </h3>
           <p className="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm">
+            {session.meeting && <span className="font-semibold">Organizing Team event</span>}
             <TypeLabels types={session.sessionTypes} />
             <SeriesBadge recurring={session.recurring} />
             <YearRoundBadge yearRound={session.yearRound} />
             {session.city && <span>In person, {session.city}</span>}
           </p>
           {session.hosts.length > 0 && <p className="text-sm">With {session.hosts.join(", ")}</p>}
+          <DoubleBooked clashes={session.clashes ?? []} className="my-1" />
           {session.description && <About session={session} />}
         </div>
         {hosting ? (
@@ -307,6 +333,10 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
             <HostRsvps sessionId={session.id} title={session.title} startsAt={session.startsAt} />
             <EditSession session={session} now={now} />
           </div>
+        ) : session.meeting ? (
+          session.meeting.link && canRsvp && (
+            <a href={session.meeting.link} target="_blank" rel="noreferrer" className={`${primaryButton} relative z-10 mt-2 justify-self-start sm:mt-0`} aria-label={`Join ${session.title}`}>Join</a>
+          )
         ) : canRsvp && (
           <div className="relative z-10 mt-2 justify-self-start sm:mt-0">
             <RsvpButton sessionId={session.id} status={session.myRsvp} title={session.title} />
