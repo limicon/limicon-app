@@ -34,7 +34,7 @@ The team decides the foundation (database, hosting, data architecture) together.
 **Goals**
 
 1. One account per person, with Google sign-in or email, that stays signed in and carries over year to year.
-2. Ticketing with fixed tiers and discount codes, paid through Limicon's existing Stripe account.
+2. Ticketing with fixed tiers and discount codes, paid through Transdisciplinary Leadership Review's Stripe account.
 3. A sessions calendar where hosts submit and edit sessions and attendees browse, RSVP and keep a personal schedule.
 4. Calendar changes reach attendees within seconds, with an email when a session they joined changes time.
 5. Every Limicon tool lives inside the app except Miro and Castalia, which stay as external links.
@@ -106,7 +106,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 | Database, sign-in, file storage, realtime | Supabase, in the `us-east-1` (North Virginia) region |
 | Database access | Server code connects through Cloudflare Hyperdrive, which reaches Supabase through its session pooler, with an ordinary Postgres driver, and checks permissions itself on every read and write. The browser never queries the database. Row-level security is enabled on every table with no policies, so nothing else can read the tables. |
 | Hosting | Cloudflare Workers, with the placement hint `aws:us-east-1` so the app runs next to the database |
-| Payments | Limicon's existing Stripe account, Stripe Checkout in USD. The statement descriptor stays "Transdisciplinary Lead East York". |
+| Payments | Stripe Checkout in USD, through the Stripe account of Transdisciplinary Leadership Review, a business that takes payments for Limicon rather than Limicon having its own. Buyers see that name on Stripe's page and receipt. The statement descriptor stays "Transdisciplinary Lead East York". |
 | Email | Postmark, for both transactional and marketing email, in separate message streams. Sent from team@limicon.org on the limicon.org domain, which Limicon controls |
 | AI | The Claude API (Anthropic), called from server code, for matching members to a search on All members |
 | App install | PWA |
@@ -120,12 +120,12 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **AUTH-1** Sign up and sign in with Google or with email (magic link or password; the team picks one in Phase 0).
 - **AUTH-2** Sessions persist for at least 30 days on a device so members stay signed in.
 - **AUTH-3** One account per person. Accounts persist across years and keep their history.
-- **AUTH-4** Members can reset access themselves and delete their account.
-- **AUTH-5** Access beyond membership comes from roles: a name and a set of privileges, which admins define in the console. A person may hold several roles, and their privileges add up. All admins hold the built-in Admin role. Admins can give anyone any role, including Admin, but can only remove admin status from themselves. A person's roles show beside their name.
+- **AUTH-4** Members can reset access themselves and deactivate their account. Deactivating closes the account, and the Organizing Team keeps its record; only the team can reactivate it. A deactivated account, whoever deactivated it, loses its roles, with the reason "Account was deactivated". For sessions that haven't ended, the ones it hosts come off the calendar, it stops co-hosting others, and its RSVPs are cancelled, with freed places going to the waitlist. The button says "Deactivate my account" because "delete" would suggest that the data is erased.
+- **AUTH-5** Access beyond membership comes from roles: a name and a set of privileges, which admins define in the console. A person may hold several roles, and their privileges add up. All admins hold the built-in Admin role. Admins can give anyone any role, including Admin, but can only remove admin status from themselves. Removing anyone from a role needs a short reason, kept with who removed whom and when for admins to read. A person's roles show beside their name.
 
 ### Registration and ticketing
 
-- **REG-1** A visitor creates an account first, then buys a ticket. No guest checkout.
+- **REG-1** A visitor creates an account first, then buys a ticket. No guest checkout. The steps are: confirm an email; contact details and the ticket, filled in for returning attendees; the other questions; payment; the profile, which returning attendees can skip; and a welcome tour that includes features hidden until they're needed. Anyone who stops partway returns to their step.
 - **REG-2** The registration form collects:
   - first and last name, and email
   - address
@@ -147,7 +147,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **REG-6** Payment runs through Stripe Checkout. The app records the tier, amount paid, discount code and edition.
 - **REG-7** A completed ticket unlocks the Members area for that edition. A confirmation email goes out automatically, and Stripe sends the receipt.
 - **REG-8** Refunds are requested by email to team@limicon.org. Admins mark a ticket refunded in the console, and Stripe issues the refund.
-- **REG-9** Admins can view all registrations and issue comp tickets.
+- **REG-9** Admins can view all registrations and issue comp tickets. A comp ticket's holder goes through every registration step but choosing a ticket and paying. The Members area opens once they've answered the questions and accepted the agreements.
 - **REG-10** Admins can open and close registration. When it is closed, the page shows a message and a mailing list sign-up.
 
 ### Contacts and migration
@@ -158,7 +158,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 
 ### Public pages and site editing
 
-- **PUB-1** The public pages are Home, Invitation, Co-Create, History, FAQ, Contact, Accessibility, Privacy Policy and Code of Conduct.
+- **PUB-1** The public pages are Home, Invitation, Co-Create, History, FAQ, Contact, Accessibility, Privacy Policy, Code of Conduct and any other policies admins add.
   - Co-Create keeps its Meetings, Sessions and Open Space Technology Principles sections.
   - History keeps the 2024 and 2025 content as it is, and adds 2026.
 - **PUB-2** Admins have full editing rights over site content without code: page text, images, links, page order and menu items, and publish or unpublish.
@@ -187,10 +187,10 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 
 - **SES-1** Registered members open the Host a Session form from the Members area.
 - **SES-2** Before the form unlocks, the host must open the host guidelines, scroll to the end and click to accept them. The acceptance is stored with a timestamp. Hosts accept once per edition.
-- **SES-3** Hosts can save a draft, publish, edit and delete their own sessions. There is no approval step and no limit on the number of sessions.
+- **SES-3** Hosts can save a draft, publish, edit and delete their own sessions, until a published session ends. There is no approval step and no limit on the number of sessions.
 - **SES-4** Published sessions appear on the calendar immediately. Admins can unpublish or edit any session.
 - **SES-5** Hosts can add co-hosts who are registered members.
-- **SES-6** Publishing requires a title, theme, at least one session type, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.
+- **SES-6** Publishing requires a title, at least one session type besides In-Person, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.
 - **SES-7** The form offers help to hosts without a video room, pointing them to team@limicon.org for a shared room.
 - **SES-8** Hosts choose a privacy option and an AI consent option. The final wording of both waits for the AI consensus (see AI and privacy).
 - **SES-9** Withdrawn (2026-11-28): Organizing Team meetings are ordinary sessions, repeating where they recur, with no separate co-creation flag.
@@ -199,27 +199,27 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 ### Sessions calendar and RSVP
 
 - **CAL-1** Three views: three-day, month and chronological list. Each member's last-picked view is their default, and the admin console counts how many members use each.
-- **CAL-2** Filter and search by day, week, theme, session type and keyword.
-- **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Theme is a filter.
-- **CAL-3** Times display in the viewer's time zone, with a selector to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
+- **CAL-2** Filter and search by day, week, session type and keyword.
+- **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Session type is also a filter.
+- **CAL-3** Times display in the viewer's time zone, with a selector in their Settings to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
 - **CAL-4** Any create, edit or cancel shows on every open calendar within 10 seconds, without a page reload. Open calendar pages check for changes every 10 seconds while they're visible, and reload their data when something changed.
-- **CAL-5** Members RSVP and cancel an RSVP in one click. An optional capacity and waitlist apply when a host sets them.
+- **CAL-5** Members RSVP and cancel an RSVP in one click. The host form sets no participant limit; a session that has one keeps its capacity and waitlist. An online session's meeting link shows only to members with a place and its hosts. From 15 minutes before the start, RSVPing also opens it. Hosts can see who RSVPed, with links to their profiles, and start an email to everyone going, in BCC.
 - **CAL-6** Reminders before a session come from the member's own calendar, once the session is on it (CAL-8), with the notification settings they already use there. Limicon doesn't send its own reminder emails.
 - **CAL-7** My Schedule lists the sessions a member joined and updates the moment they RSVP.
 - **CAL-8** Members subscribe to My Schedule through an ICS feed and add single sessions to Google, Apple or Outlook calendars.
-- **CAL-9** Admins can turn the calendar on and off. When it is off, the calendar shows an explanatory message and hosts cannot submit sessions.
+- **CAL-9** Admins can turn the Host a Session form on and off. The calendar is always visible to members. When the form is off, Host a session stays in its place but grayed out, and members can't start a new session; admins always can. Once Limicon ends, the form turns off by itself and members' Schedule is grayed out too, and the Members home page sends them to Liminal Calendar for year-round events.
 - **CAL-10** Session detail pages show:
-  - description, theme and format
+  - description and session types
   - host and time
-  - the meeting link, to members only
+  - the meeting link, to members with a place and the hosts only
   - the privacy option and RSVP count
 
 ### Notifications
 
-- **NOT-1** Everyone who RSVPed gets an email when a session changes date or time, or is cancelled.
+- **NOT-1** Everyone who RSVPed learns when a session changes date or time, or is cancelled, from their Google Calendar invite's update email. The app sends no email of its own for it, so nobody gets two.
 - **NOT-2** Members get reminders before sessions they RSVPed to through their own calendars (CAL-6), not by email from Limicon.
 - **NOT-3** Hosts get a reminder before each session they host, including a prompt to add the meeting link if it is missing.
-- **NOT-4** Hosts get a confirmation when a session is published. After the session, they get a follow-up with links to the content submission and host feedback forms.
+- **NOT-4** Hosts get a reminder a day before each session they host, thanking them for co-creating Limicon and linking the host guidelines. After the session, they get a thank-you with a link to its host feedback form. Their calendar invite confirms a published session.
 - **NOT-5** Ticket holders get event-level emails that admins schedule, such as the opening reminder. They do not get a reminder for every session.
 - **NOT-6** Members control marketing email preferences. Transactional email always sends.
 
@@ -227,7 +227,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 
 These in-app forms replace the Google Forms. Admins can edit their questions.
 
-- **FRM-1 Session Harvest.** Members registered for a session get it when the session ends, by email and on the Members home page. Any other member can also fill it in for any session that has ended, since some join without RSVPing. The session is filled in automatically. Members can answer in writing, with a voice note, or both. It asks:
+- **FRM-1 Session Harvest.** Members registered for a session get it when the session ends, by email and on the Members home page. Any other member can also fill it in, from the page of any session that has ended, since some join without RSVPing. The session is filled in automatically. Members can answer in writing, with a voice note, or both. It asks:
   - one takeaway
   - what they would like to feed back into the system
   - what they felt attracted towards or repelled by
@@ -247,6 +247,9 @@ These in-app forms replace the Google Forms. Admins can edit their questions.
 
   A request for support alerts admins who hold the moderation permission.
 - **FRM-5** Admins see all responses in the console and export them as CSV.
+- **FRM-6** Members can save the harvest and host feedback forms as drafts, which keep their notification until submitted, and can view and edit what they submitted. Both forms take a voice note.
+- **FRM-7** The harvest and host feedback forms tell members how their information is used, once the team decides.
+- **FRM-8 Incident Report.** Any member can send one from the Members home page. The form shows the Code of Conduct and says who can read the report. Admins are notified in the app, read it in the console and record how it was addressed.
 
 ### Members area
 
@@ -269,15 +272,12 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 | Session title | Text | Yes | Maximum 60 characters, with a live counter |
 | About this session | Textarea | No | What participants should expect, with any links to materials and references |
 | Intention | Textarea | No | Purpose or hoped-for takeaways |
-| Theme | Single select | Yes | Collective Sensemaking and Systems Thinking; Spirituality, Ritual and Contemplative Practice; Practical Tools, Skills and Resources; Personal Growth and Inner Work; Consciousness Exploration; Play, Games and Experimentation; Community, Belonging and Relational Culture; Creative Expression and Storytelling; Conference Meta and Co-Creation Spaces |
-| Session type | Drop-down list, one or more | Yes to publish | Speaker/Presentation, Dialog/Inquiry, Collaborating/Building, Limicon Meta, Practice/Ritual, Connecting/Relating, Fun!, In-Person, listed by name only. In-Person sessions show a city and a venue note instead of a meeting link |
+| Session type | Drop-down list, one or more | Yes to publish, including one besides In-Person | Speaker/Presentation, Dialog/Inquiry, Collaborating/Building, Limicon Meta, Practice/Ritual, Connecting/Relating, Fun!, In-Person, listed by name only. In-Person sessions show a city and a venue note instead of a meeting link |
 | Participant experience | Drop-down list, any number | No | Breakouts used, No late arrivals, Bots allowed (participants' own AI note-takers), OK to listen, Kid friendly |
 | Date | Date picker | Yes to publish | Within the event window set by admins |
 | Start time and length | Time picker and minutes | Yes to publish | 15 minutes to 12 hours, so a session can run past midnight. Entered in the host's time zone, stored in UTC; the end is the start plus the length |
 | Time zone | Select | Yes | Defaults to the host's browser time zone |
-| Meeting link | URL | No | Shown to signed-in members only. Warn on invalid or non-https links |
-| Maximum participants | Number | No | Blank means unlimited |
-| Waitlist when full | Checkbox | No | Default off; offered only with a maximum |
+| Meeting link | URL | No | Shown only to members with a place and the hosts. Warn on invalid or non-https links |
 | Meeting recorded | Yes or No | Yes to publish | Yes asks who the recording is shared with: session participants only, this edition's Limicon members, or public. No stores the session as private |
 | AI Assistant consent | Select and checkboxes | Yes | See AI and privacy |
 | Co-hosts | Member search | No | Registered members only |
@@ -289,15 +289,15 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 
 - Save draft: stores the session unpublished and skips publish-only validation.
 - Publish to calendar: validates the publish-required fields, then sets the status to published.
-- Delete session: hosts can delete their own sessions after a confirmation. If members have RSVPed, the app notifies them and unpublishes the session instead of removing it. Cancelling a session means unpublishing it.
+- Delete session: hosts can delete their own sessions after a confirmation, which says they won't be able to undo it, says who loses their place, and points to taking the session off the calendar to keep a draft. Members holding a calendar invite get Google's cancellation. Cancelling a session means taking it off the calendar, which unpublishes it. A warning comes first, and if the session hasn't ended, its RSVPs and waitlist are removed.
 
 ## Phase 2 requirements
 
 ### Profiles and directory
 
-- **PRO-1** Profile fields: first and last name, photo, location, bio (150 characters), extended bio (up to 1,000 words), links, keywords, and organizations.
+- **PRO-1** Profile fields: first and last name, photo, location, bio (150 characters), extended bio (up to 1,000 words), links, keywords, and organizations. Members can also add a song, which plays when their profile opens and which viewers can mute.
 - **PRO-2** A members-only directory with search by name and keyword. Emails never appear in the directory.
-- **PRO-3** Each member controls whether they appear in the directory and whether others can message them. Both default to on.
+- **PRO-3** Each member controls whether they appear in the directory and whether others can message them. Both default to on. They also choose whether their profile shows their recent activity (on by default) and their RSVPs (off by default).
 - **PRO-4** Current members see current members. Alumni see members tagged with the editions they attended. Profiles are never public.
 - **PRO-5** Members can view the whole Limicon group, the way a Facebook group lists its people: first everyone caring for Limicon (admins, caretakers and other roles), grouped by role, then a section with all members. Each person's roles show beside their name, on their profile and wherever their name appears.
 
@@ -306,13 +306,13 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 - **MSG-1** One-to-one direct messages between members who allow messages, with unread indicators and email notification preferences.
 - **MSG-2** Group conversations that any member can create, with a title, replies and emoji reactions.
 - **MSG-3** A discussion feed with an admin-only announcements channel and a member channel for requests and offers.
-- **MSG-4** The Organizing Team moderates together and informally, guided by the Code of Conduct. Members can report a message or member, and every admin sees the report. Admins can mute or deactivate an account.
-- **MSG-5** Message content is visible only to the people in the thread. Admins see a message only when someone reports it.
+- **MSG-4** The Organizing Team moderates together and informally, guided by the Code of Conduct. Members can report Community posts and comments, and send incident reports. Private messages can't be reported; a member who wants the team to see one emails a screenshot to team@limicon.org. Admins can mute or deactivate an account.
+- **MSG-5** Private messages are visible only to the people in the chat. The app never shows them to admins.
 - **MSG-6** Alumni keep their own messages and contacts from the editions they attended.
 
 ### Content tab
 
-- **CNT-1** Sessions are listed in chronological order, with search and filters by edition, theme and format.
+- **CNT-1** Sessions are listed in chronological order, with search and filters by edition and session type.
 - **CNT-2** Each session page gathers the session details, content uploads (FRM-2), recordings and harvest highlights. What it shows is limited to what the session's privacy option allows.
 - **CNT-3** Recordings play on the site. YouTube embeds remain a fallback if video hosting costs exceed the budget.
 - **CNT-4** Each edition's content stays available to the members of that edition, including as alumni.
@@ -354,20 +354,23 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| profiles | One row per person, linked to the auth account | name, photo, location, bio, extended bio, links, keywords, time zone, allow\_messages, show\_in\_directory, deactivated\_at |
+| profiles | One row per person, linked to the auth account | name, photo, location, bio, extended bio, links, keywords, time zone, allow\_messages, show\_in\_directory, show\_rsvps, show\_activity, music\_key, deactivated\_at, deactivated\_by |
 | admin\_roles | Named sets of admin privileges | key, name, privileges, built\_in |
 | admin\_permissions | Who holds which roles (several each) | profile, role, granted\_by, granted\_at |
 | admin\_user\_notes | Private notes admins keep about a person | profile, author, body, created\_at |
+| change\_log | The archive: every change to the tables admins manage, with deleted rows kept to restore | at, actor, table, row, action, old row, new row, transaction, restored\_at, restored\_by |
+| comp\_invitations | Comp tickets waiting for an email's first sign-in (REG-9) | email, edition, tier, invited\_by, invited\_at |
 | editions | One row per Limicon year | year, name, teaser, start and end with their time zones, image, about (rich text), start and end dates, registration\_open, calendar\_open |
 | edition\_links | External links for members per edition (MEM-2) | edition, label, url, sort order |
 | ticket\_tiers | Tiers per edition | edition, name, price, sort order |
-| discount\_codes | Admin-created codes | code, type (percent or amount), value, expires\_at, max\_uses, tier restriction |
-| orders | A purchase of one ticket, for the buyer; one paid or comp order per person per edition | edition, buyer, tier, status (pending, paid, comp or refunded), amount, stripe\_session\_id |
-| tickets | A person's registration for an edition | profile, edition, order, tier, amount\_paid, discount\_code, stripe\_session\_id, status, imported |
+| discount\_codes | Admin-created coupon codes per edition | edition, code, kind (percent or amount), value, max\_uses, active; expires\_at and tier restriction to come |
+| orders | A purchase of one ticket, for the buyer; one paid or comp order per person per edition | edition, buyer, tier, status (pending, paid, comp or refunded), amount, discount code and the amount it took off, stripe\_session\_id |
+| tickets | A person's registration for an edition | profile, edition, order (which holds the discount code), tier, amount\_paid, stripe\_session\_id, status, imported |
 | registration\_fields | The registration form's fields after the name, which admins edit | edition, key, kind (short, long, checkbox, headline or paragraph), label, help, required, link, sort order |
 | registration\_answers | Answers to registration questions, given before paying | profile, edition, question (a field's key), answer, answered\_at (when agreed, for agreements) |
+| registrations | Each person's place in registering for an edition | profile, edition, tier, questions\_saved\_at, welcome\_step, tour\_stop |
 | contacts, contact\_tags | Migrated and mailing list contacts | email, name, source, tags |
-| sessions | A session | edition, title, description, intention, theme, format, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
+| sessions | A session | edition, title, description, intention, session types, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
 | session\_hosts | Host and co-host link | session, profile, role |
 | host\_guideline\_acceptances | Guideline sign-off | profile, edition, accepted\_at |
 | session\_rsvps | Attendance | session, profile, status (registered or waitlisted), wants\_reminder, created\_at |
@@ -375,21 +378,24 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | forms, form\_questions, form\_responses | Harvest, host feedback, content and surveys | scope (event or session), question type, answer, respondent |
 | notifications\_log | Email sent, for idempotency | profile, type, session, sent\_at |
 | activity\_log | Contribution log | profile, edition, action type, target, duration where known, created\_at |
-| conversations, conversation\_members, messages, reactions | Direct and group messaging | type, title, body, author, created\_at |
-| reports | Moderation | reporter, target message or profile, reason, status |
+| chats, chat\_group\_members, chat\_messages, chat\_message\_reactions | Private chats, between two members or in a group | both members and the last message each has read, or the group's name and, for each person, where they joined and the last message they've read; sender, body, picture, created\_at; each person's reaction to a message |
+| community\_post\_likes, community\_comment\_likes | Emoji reactions to Community posts and comments | post or comment, profile, reaction, created\_at |
+| community\_reports | Code of Conduct reports of Community posts and comments, with the text, photo and names copied in | kind, reporter, subject, text, when written, how addressed, by whom, when |
+| incident\_reports | Incident reports, with names and the reporter's email copied in | reporter, contact choice, the form's answers, how addressed, by whom, when |
 | stitchfest\_submissions | Stitchfest portal | profile, edition, project fields, status, presentation slot |
 | site\_pages | The public website's pages, built from sections | slug, title, menu label, in menu, menu position, published, sections (text, image, image and text, columns, buttons, event) |
-| site\_documents | The policies, edited in the console | slug, title, body (rich text), updated\_by |
+| site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |
 | faq\_entries | The public FAQ, edited in the console | question, answer, published, sort order, updated\_by |
-| update\_posts, update\_post\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; likes; comments; each comment edit's text before and after, reviewed\_at; when each member last opened Updates |
+| update\_posts, update\_post\_likes, update\_comment\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; emoji reactions; comments, with an optional picture; each comment edit's text and picture before and after, reviewed\_at; when each member last opened Updates |
+| update\_templates | Templates for Updates posts; the Archive keeps earlier versions | author, name, post title, body (rich text), updated\_at |
 | mailing\_list | Public sign-ups | email, source, subscribed\_at |
 
 **Rules**
 
 - Server code checks every read and write against the member's role and editions, so a member reads only what those allow. Row-level security is enabled on every table with no policies, which blocks every other route to the data.
-- The meeting link is hidden from Public visitors and from accounts without a ticket for the edition.
+- The meeting link is sent only to members with a place at the session and its hosts.
 - Session times are stored in UTC with the session's time zone.
-- Deleting an account anonymizes its messages and removes personal fields.
+- Deactivating an account keeps its rows (AUTH-4). Its profile is hidden from other members, and its posts and comments stay with the person's name. The team still decides how to handle legal requests to erase someone's data.
 
 ## AI and privacy
 
@@ -446,4 +452,4 @@ Phase 1 collects each host's AI consent choices and stores them with the session
 | 8 | Can contact and purchase records be shared with AI tools during the migration? | Organizing Team |
 | 9 | Do recordings move into Limicon storage, and at what cost per month? | Lead builder, James |
 | 10 | Magic link or password for email sign-in? | Team, Phase 0 |
-| 11 | Which laws does the Privacy Policy name, and how long are recordings, transcripts, messages and the contribution log kept? The app shows the February 2026 Privacy Policy and Code of Conduct until both are revised for 2027. | Organizing Team |
+| 11 | Which laws does the Privacy Policy name, and how long are recordings, transcripts, messages and the contribution log kept? The Privacy Policy and Code of Conduct are based on the February 2026 texts until both are revised for 2027. A later "Last updated" date only shows when a policy was last saved, not that it has been revised. | Organizing Team |

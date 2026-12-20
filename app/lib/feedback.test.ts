@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { parseHarvest, parseHostFeedback } from "./feedback";
+import { parseHarvest, parseHostDraft, parseHostFeedback } from "./feedback";
 import { audioExtension } from "./voice-notes";
 
 function form(entries: [string, string][]) {
@@ -54,6 +54,24 @@ describe("parseHostFeedback", () => {
       ok: false,
       errors: { participantCount: "Enter a whole number, such as 12." },
     });
+  });
+});
+
+describe("parseHostDraft", () => {
+  test("keeps an unfinished form, unanswered questions included", () => {
+    expect(parseHostDraft(form([["howItWent", "So far, so good"]]))).toMatchObject({
+      ok: true,
+      value: { experience: [], hadTensions: null, wantsSupport: null, howItWent: "So far, so good" },
+    });
+    expect(parseHostDraft(form([["hadTensions", "yes"], ["tensionsDescription", "Later"]]))).toMatchObject({
+      ok: true,
+      value: { hadTensions: true, tensions: [], tensionsDescription: "Later", wantsSupport: null },
+    });
+  });
+
+  test("refuses answers it couldn't save", () => {
+    const result = parseHostDraft(form([["participantCount", "2.5"], ["voiceNote", "../secret.webm"]]));
+    expect(result.ok ? [] : Object.keys(result.errors)).toEqual(["participantCount", "voiceNote"]);
   });
 });
 

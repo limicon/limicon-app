@@ -22,8 +22,12 @@ export function typeColor(type: string | null | undefined): string {
   return (type && TYPE_COLORS[type as keyof typeof TYPE_COLORS]) || NO_TYPE;
 }
 
-/** A session's color: its first type's, since a session can have several. */
-export function sessionColor(session: { sessionTypes: readonly string[] }): string {
+/** The Organizing Team's events on My Schedule, the blue of the console. */
+export const MEETING_COLOR = "#3B82A6";
+
+/** A session's color: its first type's, since a session can have several. An Organizing Team event has its own. */
+export function sessionColor(session: { sessionTypes: readonly string[]; meeting?: object }): string {
+  if (session.meeting) return MEETING_COLOR;
   return typeColor(session.sessionTypes[0]);
 }
 

@@ -57,7 +57,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const result = checkFieldsForm(await request.formData(), (label, taken) => keyFromLabel(label, taken));
   if (!result.ok) return data({ input: result.input, errors: result.errors, message: result.message }, { status: 400 });
   await saveRegistrationFields(services.db(), edition.id, result.fields);
-  throw redirect("/admin/settings?saved=form#tickets");
+  throw redirect("/admin/limicon?saved=form#tickets");
 }
 
 type Row = FieldInput & { id: number };
@@ -94,19 +94,21 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
   return (
     <>
       <p>
-        <Link to="/admin/settings#tickets" className="underline">Back to Settings</Link>
+        <Link to="/admin/limicon#tickets" className="underline">Back to Limicon</Link>
       </p>
       <div className="mt-4">
         <PageHeading title="Edit the registration form">
           <p>
-            Registrants fill this in before choosing a ticket for Limicon {loaderData.year}. The first and last name and
-            the email always come first. Rewording a question keeps the answers people already gave.
+            Registrants fill this in before paying for Limicon {loaderData.year}. The first and last name and the email
+            always come first. Anything before the first headline, and each section with the original address, city,
+            region or country question, shows on the same page as the ticket tiers. The other sections come on the next
+            page. Rewording a question keeps the answers people already gave.
           </p>
         </PageHeading>
       </div>
       {actionData?.message && <p role="alert" className="mb-4 font-medium text-[#B3261E]">{actionData.message}</p>}
       {Object.keys(errors).length > 0 && (
-        <p role="alert" className="mb-4 rounded border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
+        <p role="alert" className="mb-4 rounded-lg border border-[#B3261E] p-3 font-medium text-[#B3261E] dark:text-[#F2B8B5]">
           Some fields need fixing. They're marked below.
         </p>
       )}
@@ -151,9 +153,9 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
           <p className="w-full text-sm opacity-80">{kindHelp[newKind]}</p>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-3 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+        <div className="mt-2 flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>Save form</button>
-          <Link to="/admin/settings#tickets" className={secondaryButton}>Cancel</Link>
+          <Link to="/admin/limicon#tickets" className={secondaryButton}>Cancel</Link>
         </div>
       </Form>
     </>
@@ -184,7 +186,7 @@ function FieldRow({
   const textLabel = kind === "headline" ? "Headline" : kind === "paragraph" ? "Text" : "Question";
 
   return (
-    <div className={`${card} grid gap-3 ${kind === "headline" ? "border-l-4 border-l-[#15383F] dark:border-l-[#8CC7D3]" : ""}`}>
+    <div className={`${card} grid gap-3 ${kind === "headline" ? "border-l-4 border-l-brand-15383f dark:border-l-brand-8cc7d3" : ""}`}>
       <input type="hidden" name="key" value={row.key} />
       <div className="flex flex-wrap items-end gap-3">
         <div>

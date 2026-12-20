@@ -2,6 +2,7 @@ import { useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { FaqAnswer } from "~/components/faq-answer";
 import { servicesContext } from "~/context";
 import { checkFaqForm, FAQ_ANSWER_MAX, FAQ_QUESTION_MAX, type FaqInput } from "~/lib/admin-forms";
@@ -105,18 +106,15 @@ export default function AdminFaq({ loaderData, actionData }: Route.ComponentProp
                   <input type="hidden" name="entryId" value={entry.id} />
                   <button type="submit" name="intent" value="up" disabled={busy || index === 0} aria-label={`Move "${entry.question}" up`} className={`${secondaryButton} disabled:opacity-40`}>↑ Up</button>
                   <button type="submit" name="intent" value="down" disabled={busy || index === entries.length - 1} aria-label={`Move "${entry.question}" down`} className={`${secondaryButton} disabled:opacity-40`}>↓ Down</button>
-                  <button
-                    type="submit"
+                  <ConfirmButton
+                    message={`Delete “${entry.question}”?`}
                     name="intent"
                     value="delete"
                     disabled={busy}
-                    onClick={(event) => {
-                      if (!window.confirm(`Delete “${entry.question}”?`)) event.preventDefault();
-                    }}
                     className={dangerButton}
                   >
                     Delete
-                  </button>
+                  </ConfirmButton>
                 </Form>
               </li>
             );

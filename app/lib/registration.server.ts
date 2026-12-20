@@ -4,7 +4,9 @@ import {
   DEFAULT_FIELDS,
   isAnswered,
   type RegistrationField,
+  splitFields,
   type RegistrationInput,
+  type RegistrationProgress,
   type RegistrationValues,
 } from "~/lib/registration-form";
 
@@ -62,7 +64,7 @@ export async function getRegistration(
   userId: string,
   editionId: number,
   fields: RegistrationField[],
-): Promise<{ input: RegistrationInput; submitted: boolean }> {
+): Promise<RegistrationInput> {
   const input = blankRegistration(fields);
   const [profile] = await sql<{ firstName: string | null; lastName: string | null }[]>`
     select first_name as "firstName", last_name as "lastName" from public.profiles where id = ${userId}
@@ -79,15 +81,62 @@ export async function getRegistration(
     if (f.kind === "checkbox") input.answers[f.key] = byKey.has(f.key);
     else if (isAnswered(f.kind)) input.answers[f.key] = byKey.get(f.key) ?? "";
   }
-  // Answers are only stored once the whole form has passed its checks, so any stored answer means
-  // the form was submitted; a required checkbox added since then asks again.
-  const required = fields.filter((f) => f.kind === "checkbox" && f.required);
-  const submitted = rows.length > 0 && required.every((f) => byKey.has(f.key));
-  return { input, submitted };
+  return input;
+}
+
+/** How far the signed-in member has got with registering, or null before their first save. */
+export async function getProgress(sql: Db, userId: string, editionId: number): Promise<RegistrationProgress | null> {
+  const [row] = await sql<{ tierId: string | null; questionsSaved: boolean }[]>`
+    select tier_id as "tierId", questions_saved_at is not null as "questionsSaved"
+    from public.registrations where profile_id = ${userId} and edition_id = ${editionId}
+  `;
+  return row ? { tierId: row.tierId === null ? null : Number(row.tierId), questionsSaved: row.questionsSaved } : null;
+}
+
+/**
+ * The member's contact details from the latest earlier edition they answered each in, to fill in
+ * for them to check. Only text: boxes, such as agreements, are ticked afresh each edition.
+ */
+export async function getEarlierContact(
+  sql: Db,
+  userId: string,
+  editionId: number,
+  fields: RegistrationField[],
+): Promise<Record<string, string>> {
+  const keys = splitFields(fields).contact.filter((f) => f.kind === "short" || f.kind === "long").map((f) => f.key);
+  if (!keys.length) return {};
+  const rows = await sql<{ question: string; answer: string }[]>`
+    select distinct on (a.question) a.question, a.answer
+    from public.registration_answers a
+    join public.editions e on e.id = a.edition_id
+    where a.profile_id = ${userId} and a.question = any(${keys})
+      and e.year < (select year from public.editions where id = ${editionId})
+    order by a.question, e.year desc
+  `;
+  return Object.fromEntries(rows.map((row) => [row.question, row.answer]));
+}
+
+/** Records the contact step as saved, with the tier chosen, if the edition has any. */
+export async function saveTierChoice(sql: Db, userId: string, editionId: number, tierId: number | null) {
+  await sql`
+    insert into public.registrations (profile_id, edition_id, tier_id)
+    values (${userId}, ${editionId}, ${tierId})
+    on conflict (profile_id, edition_id) do update set tier_id = excluded.tier_id, updated_at = now()
+  `;
+}
+
+/** Records the questions step as saved. */
+export async function markQuestionsSaved(sql: Db, userId: string, editionId: number) {
+  await sql`
+    update public.registrations
+    set questions_saved_at = coalesce(questions_saved_at, now()), updated_at = now()
+    where profile_id = ${userId} and edition_id = ${editionId}
+  `;
 }
 
 /**
  * Saves checked answers for the signed-in member: names on the profile, the rest as answers.
+ * `fields` is the page of the form being saved, so the other page's answers stay as they are.
  * An answer keeps the time it was first given, so a ticked box records when the person agreed.
  * Answers to this form's fields that were cleared are removed; answers to fields admins have
  * since removed from the form stay.

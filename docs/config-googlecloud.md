@@ -22,3 +22,11 @@ The Google Calendar sync ([`feature-calendaring.md`](feature-calendaring.md) →
 - **Client:** `limicon-app (Calendar)`, of type **Desktop app**, so `npm run calendar:connect` can sign in through a page on the developer's own machine without registered redirect addresses.
 - **Scope:** `https://www.googleapis.com/auth/calendar`, a sensitive scope the app isn't verified for, so Google's consent page warns that it's unverified; team@ continues through **Advanced**. Only team@ ever signs in to this client.
 - **Secrets:** the client secret and team@'s refresh token live only in the Worker's secrets, put there by the connect script. Removing the app's access under team@'s Google Account → Security → Third-party connections stops the sync; run the connect script again to restore it.
+
+## Personal calendar client
+
+Lets an admin show their own Google calendar on the console's Schedule ([`feature-admin-console.md`](feature-admin-console.md#schedule)). Until both its secrets are set, the page has no Connect button.
+
+- **Client:** `limicon-app (Personal calendars)`, of type **Web application**, in the same project. Its authorised redirect URI is `APP_URL` + `/admin/schedule/google`: `https://limicon-app.limicon.workers.dev/admin/schedule/google`. When the app moves to another address, add that address's URI too.
+- **Scope:** `https://www.googleapis.com/auth/calendar.readonly`, a sensitive scope the app isn't verified for, so Google warns each admin that the app is unverified; they continue through **Advanced**. Google allows an unverified app 100 such people.
+- **Secrets:** `GOOGLE_PERSONAL_CALENDAR_CLIENT_ID` and `GOOGLE_PERSONAL_CALENDAR_CLIENT_SECRET`, in the Worker's secrets. The client secret also encrypts admins' saved access, so replacing it means each of them connects again.

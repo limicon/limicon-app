@@ -1,0 +1,14 @@
+{
+  "id": "/admin/discussions",
+  "name": "Limicon Team",
+  "short_name": "Limicon Team",
+  "start_url": "/admin/discussions",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fdf3e8",
+  "theme_color": "#15383f",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/logo-square.png", "sizes": "256x256", "type": "image/png" }
+  ]
+}

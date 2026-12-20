@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Db } from "./db.server";
 import { getMembership } from "./membership.server";
 import { connectTestDb } from "./test-db";
+import { finishCompQuestions } from "./welcome.server";
 
 // Runs against the local Supabase database from `npm run db:start`.
 const { inRolledBackTransaction } = connectTestDb();
@@ -29,6 +30,10 @@ describe("getMembership", () => {
       expect(await getMembership(tx, null)).toEqual({
         status: "signed-out",
         isAdmin: false,
+        canHost: false,
+        ended: false,
+        mustRegister: false,
+        selfDeactivated: false,
         edition: { id: expect.any(Number), year: 2098, firstDay: "2098-03-08", lastDay: "2098-04-04" },
       });
     });
@@ -72,5 +77,64 @@ describe("getMembership", () => {
       await tx`insert into public.admin_permissions (profile_id, permission) values (${userId}, 'full')`;
       expect(await getMembership(tx, userId)).toMatchObject({ status: "member", isAdmin: true });
     });
+  });
+
+  test("members can host once the Host a Session form is on; admins always can", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await currentEditionId(tx);
+      const member = await newAccount(tx);
+      await tx`insert into public.tickets (profile_id, edition_id, status) values (${member}, ${editionId}, 'paid')`;
+      const admin = await newAccount(tx);
+      await tx`insert into public.admin_permissions (profile_id, permission) values (${admin}, 'full')`;
+
+      await tx`update public.editions set host_form_open = false where id = ${editionId}`;
+      expect((await getMembership(tx, member)).canHost).toBe(false);
+      expect((await getMembership(tx, admin)).canHost).toBe(true);
+
+      await tx`update public.editions set host_form_open = true where id = ${editionId}`;
+      expect((await getMembership(tx, member)).canHost).toBe(true);
+    });
+  });
+
+  test("once Limicon has ended, members can't host even with the form on; admins still can", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const editionId = await currentEditionId(tx);
+      const member = await newAccount(tx);
+      await tx`insert into public.tickets (profile_id, edition_id, status) values (${member}, ${editionId}, 'paid')`;
+      const admin = await newAccount(tx);
+      await tx`insert into public.admin_permissions (profile_id, permission) values (${admin}, 'full')`;
+      await tx`update public.editions set host_form_open = true where id = ${editionId}`;
+
+      await tx`update public.editions set starts_at = now() + interval '1 day', ends_at = now() + interval '2 days' where id = ${editionId}`;
+      expect(await getMembership(tx, member)).toMatchObject({ ended: false, canHost: true });
+
+      await tx`update public.editions set starts_at = now() - interval '2 days', ends_at = now() - interval '1 minute' where id = ${editionId}`;
+      expect(await getMembership(tx, member)).toMatchObject({ ended: true, canHost: false, status: "member" });
+      expect(await getMembership(tx, admin)).toMatchObject({ ended: true, canHost: true });
+    });
+  });
+});
+
+test("only a comp ticket's holder must finish registering, until their profile step starts", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    const editionId = await currentEditionId(tx);
+    const holder = async (status: string) => {
+      const userId = await newAccount(tx);
+      await tx`insert into public.tickets (profile_id, edition_id, status) values (${userId}, ${editionId}, ${status})`;
+      return userId;
+    };
+    expect((await getMembership(tx, await newAccount(tx))).mustRegister).toBe(false);
+    expect((await getMembership(tx, await holder("paid"))).mustRegister).toBe(false);
+
+    const comp = await holder("comp");
+    expect(await getMembership(tx, comp)).toMatchObject({ status: "member", mustRegister: true });
+    // Admins too.
+    await tx`insert into public.admin_permissions (profile_id, permission) values (${comp}, 'full')`;
+    expect((await getMembership(tx, comp)).mustRegister).toBe(true);
+    // Partway through still counts.
+    await tx`insert into public.registrations (profile_id, edition_id, questions_saved_at) values (${comp}, ${editionId}, now())`;
+    expect((await getMembership(tx, comp)).mustRegister).toBe(true);
+    await finishCompQuestions(tx, comp, editionId);
+    expect(await getMembership(tx, comp)).toMatchObject({ status: "member", mustRegister: false });
   });
 });

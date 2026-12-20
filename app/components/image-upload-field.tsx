@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { secondaryButton, dangerButton } from "~/components/admin-ui";
 import { PhotoCropper } from "~/components/photo-cropper";
+import { shrinkImage } from "~/lib/image-shrink";
 import { IMAGE_ACCEPT, mediaKeyFromUrl, mediaUrl } from "~/lib/media";
 
 /**
@@ -9,7 +10,8 @@ import { IMAGE_ACCEPT, mediaKeyFromUrl, mediaUrl } from "~/lib/media";
  * Delete. It uploads straight away and posts the stored file's key in a hidden field `name`; the
  * form's own Save keeps or discards the change. Admin pages upload to /admin/upload; members'
  * photos go to /upload/photo, which takes smaller images only. With `crop`, the member first
- * places the photo in the square (or circle) it's shown in, and the square result uploads.
+ * places the photo in the square (or circle) it's shown in, and the square result uploads. Photos
+ * are shrunk in the browser first (`app/lib/image-shrink.ts`).
  */
 export function ImageUploadField({
   name,
@@ -21,6 +23,8 @@ export function ImageUploadField({
   previewClassName = "max-h-64 w-full max-w-xl object-cover",
   describedBy,
   crop,
+  renderPreview,
+  onUploaded,
 }: {
   name: string;
   initialKey: string | null;
@@ -35,6 +39,10 @@ export function ImageUploadField({
   describedBy?: string;
   /** Opens the photo cropper before uploading, with a square or circular frame. */
   crop?: "square" | "circle";
+  /** Draws the stored image in place of the plain preview, such as the profile banner to drag. */
+  renderPreview?: (key: string) => ReactNode;
+  /** Hears the new image's key once it's uploaded, or null once it's deleted. */
+  onUploaded?: (key: string | null) => void;
 }) {
   const [key, setKey] = useState(initialKey ?? "");
   const [busy, setBusy] = useState(false);
@@ -64,13 +72,14 @@ export function ImageUploadField({
     setBusy(true);
     try {
       const body = new FormData();
-      body.set("file", file);
+      body.set("file", await shrinkImage(file));
       body.set("images", "1");
       const response = await fetch(endpoint, { method: "POST", body });
       const result = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
       const uploaded = result?.url ? mediaKeyFromUrl(result.url) : null;
       if (!response.ok || !uploaded) throw new Error(result?.error ?? "The upload didn't work. Try again.");
       setKey(uploaded);
+      onUploaded?.(uploaded);
       setProblem(null);
     } catch (error) {
       setProblem((error as Error).message);
@@ -84,12 +93,18 @@ export function ImageUploadField({
       <input type="hidden" name={name} value={key} />
       {key ? (
         <div className="grid gap-3">
-          <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded border border-[#C9DADC] object-cover dark:border-[#24363B]`} />
+          {renderPreview ? renderPreview(key) : (
+            <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded-lg border border-brand-c9dadc object-cover dark:border-brand-24363b`} />
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => input.current?.click()} className={secondaryButton} aria-describedby={helpId}>
               Change
             </button>
-            <button type="button" disabled={busy} onClick={() => confirm("Delete this picture? Save afterwards to make it final.") && setKey("")} className={`${dangerButton} border border-current`}>
+            <button type="button" disabled={busy} onClick={() => {
+              if (!confirm("Delete this picture? Save afterwards to make it final.")) return;
+              setKey("");
+              onUploaded?.(null);
+            }} className={`${dangerButton} border border-current`}>
               Delete
             </button>
           </div>

@@ -1,4 +1,4 @@
-import { redirect } from "react-router";
+import { redirect, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { SitePage } from "~/components/site-page";
 import { servicesContext } from "~/context";
@@ -14,11 +14,16 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   return loadSitePage(context.get(servicesContext), request, params.slug);
 }
 
+/** Autosaving a draft changes nothing the page loads, so it doesn't load the page again. */
+export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return formData?.get("intent") === "save-draft" ? false : defaultShouldRevalidate;
+}
+
 export async function action({ context, request, params }: Route.ActionArgs) {
   return savePageAction(request, context.get(servicesContext), params.slug);
 }
 
 /** Any page admins have added to the website, at /<its address>. */
 export default function Page({ loaderData, actionData }: Route.ComponentProps) {
-  return <SitePage {...loaderData} errors={actionData?.errors} />;
+  return <SitePage {...loaderData} errors={actionData && "errors" in actionData ? actionData.errors : undefined} />;
 }

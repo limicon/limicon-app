@@ -2,21 +2,25 @@ import { describe, expect, test } from "vitest";
 
 import {
   addCommunityComment,
-  countUnreadNotifications,
+  countUnseenNotifications,
   createCommunityPost,
   deleteCommunityComment,
   deleteCommunityPost,
   editCommunityComment,
   editCommunityPost,
   findMentionable,
+  listCommunityPhotos,
   listCommunityPosts,
   listNotifications,
+  listReactors,
   markNotificationsRead,
+  markNotificationsSeen,
   resolveMentions,
-  setCommunityLike,
+  setReaction,
 } from "./community.server";
 import type { Db } from "./db.server";
 import { listRecentActivity } from "./profiles.server";
+import type { RichDoc } from "./rich-text";
 import { connectTestDb } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
@@ -34,7 +38,7 @@ async function account(tx: Db, firstName: string) {
 const post = (tx: Db, authorId: string, body: string) => createCommunityPost(tx, { authorId, body, imageKey: null });
 
 describe("community", () => {
-  test("lists posts newest first with likes and comments, and pages to older ones", async () => {
+  test("lists posts newest first with reactions and comments, and pages to older ones", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await account(tx, "Ada");
       const grace = await account(tx, "Grace");
@@ -42,13 +46,13 @@ describe("community", () => {
       await tx`update public.community_posts set created_at = now() + interval '1 day' where id = ${older}`;
       const newer = await post(tx, ada, "Newer");
       await tx`update public.community_posts set created_at = now() + interval '2 days' where id = ${newer}`;
-      await setCommunityLike(tx, { postId: newer, userId: grace, liked: true });
-      await setCommunityLike(tx, { postId: newer, userId: grace, liked: true });
+      await setReaction(tx, { target: "post", id: newer, userId: grace, reaction: "👍" });
+      await setReaction(tx, { target: "post", id: newer, userId: grace, reaction: "👍" });
       await addCommunityComment(tx, { postId: newer, userId: grace, body: "Lovely" });
 
       const [first, second] = await listCommunityPosts(tx, grace, { limit: 2 });
-      expect(first).toMatchObject({ id: newer, authorName: "Ada", likes: 1, likedByViewer: true, comments: [{ authorName: "Grace", body: "Lovely" }] });
-      expect(second).toMatchObject({ id: older, likes: 0, comments: [] });
+      expect(first).toMatchObject({ id: newer, authorName: "Ada", reactions: { counts: [{ emoji: "👍", count: 1 }], mine: "👍" }, comments: [{ authorName: "Grace", body: "Lovely" }] });
+      expect(second).toMatchObject({ id: older, reactions: { counts: [], mine: null }, comments: [] });
       const [paged] = await listCommunityPosts(tx, grace, { before: first!.createdAt, limit: 1 });
       expect(paged!.id).toBe(older);
       expect((await listCommunityPosts(tx, grace, { postId: older })).map((p) => p.id)).toEqual([older]);
@@ -86,6 +90,56 @@ describe("community", () => {
     });
   });
 
+  test("sorts by the latest post or comment, not likes or edits, or by newest post, and pages in that order", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const older = await post(tx, ada, "Older");
+      const newer = await post(tx, ada, "Newer");
+      // In the future, so posts already in the local database come after these.
+      await tx`update public.community_posts set created_at = now() + interval '1 day' where id = ${older}`;
+      await tx`update public.community_posts set created_at = now() + interval '2 days' where id = ${newer}`;
+      const ids = async (options: Parameters<typeof listCommunityPosts>[2]) => (await listCommunityPosts(tx, ada, options)).map((p) => p.id);
+
+      await setReaction(tx, { target: "post", id: older, userId: ada, reaction: "👍" });
+      await editCommunityPost(tx, { postId: older, userId: ada, body: "Older, edited" });
+      expect((await ids({})).slice(0, 2)).toEqual([newer, older]);
+
+      const comment = await addCommunityComment(tx, { postId: older, userId: ada, body: "Back to this" });
+      await tx`update public.community_comments set created_at = now() + interval '3 days' where id = ${comment}`;
+      expect((await ids({})).slice(0, 2)).toEqual([older, newer]);
+      expect((await ids({ sort: "newest" })).slice(0, 2)).toEqual([newer, older]);
+
+      const [top] = await listCommunityPosts(tx, ada, { limit: 1 });
+      const next = await ids({ before: top!.activeAt });
+      expect(next[0]).toBe(newer);
+      expect(next).not.toContain(older);
+    });
+  });
+
+  test("keeps formatting and backgrounds, and counts a change to either as an edit", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const bold: RichDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi", marks: [{ type: "bold" }] }] }] };
+      const postId = await createCommunityPost(tx, { authorId: ada, body: "Hi", doc: bold, background: "ocean", imageKey: null });
+      const load = async () => (await listCommunityPosts(tx, ada, { postId }))[0]!;
+      expect(await load()).toMatchObject({ body: "Hi", doc: bold, background: "ocean", editedAt: null });
+      await editCommunityPost(tx, { postId, userId: ada, body: "Hi", doc: bold, background: "ocean" });
+      expect((await load()).editedAt).toBeNull();
+      await editCommunityPost(tx, { postId, userId: ada, body: "Hi", doc: bold, background: null });
+      expect(await load()).toMatchObject({ background: null, editedAt: expect.any(Date) });
+
+      const commentId = (await addCommunityComment(tx, { postId, userId: ada, body: "Hi", doc: bold }))!;
+      await editCommunityComment(tx, { commentId, userId: ada, body: "Hi", doc: bold });
+      expect((await load()).comments[0]!.versions).toEqual([]);
+      await editCommunityComment(tx, { commentId, userId: ada, body: "Hi" });
+      expect((await load()).comments[0]).toMatchObject({ doc: null, versions: [{ body: "Hi", doc: bold }] });
+
+      const withPhoto = await createCommunityPost(tx, { authorId: ada, body: "Photo", imageKey: `${crypto.randomUUID()}.png` });
+      await editCommunityPost(tx, { postId: withPhoto, userId: ada, body: "Photo", background: "ocean" });
+      expect((await listCommunityPosts(tx, ada, { postId: withPhoto }))[0]).toMatchObject({ background: null, editedAt: null });
+    });
+  });
+
   test("comments notify the post's author; replies join one thread and notify the replied-to", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await account(tx, "Ada");
@@ -108,9 +162,16 @@ describe("community", () => {
       expect(await kinds(ada)).toEqual(["comment"]);
       expect(await kinds(grace)).toEqual(["mention"]);
       expect(await kinds(alan)).toEqual(["reply"]);
-      expect(await countUnreadNotifications(tx, ada)).toBe(1);
-      await markNotificationsRead(tx, ada);
-      expect(await countUnreadNotifications(tx, ada)).toBe(0);
+      expect(await countUnseenNotifications(tx, ada)).toBe(1);
+      // Opening the pop-up clears the number but not the red dot, which reading does.
+      const [told] = await listNotifications(tx, ada);
+      await markNotificationsSeen(tx, ada, told!.id);
+      expect((await listNotifications(tx, ada))[0]!.read).toBe(false);
+      await markNotificationsRead(tx, grace, { id: told!.id });
+      expect((await listNotifications(tx, ada))[0]!.read).toBe(false);
+      await markNotificationsRead(tx, ada, { id: told!.id });
+      expect((await listNotifications(tx, ada))[0]!.read).toBe(true);
+      expect(await countUnseenNotifications(tx, ada)).toBe(0);
       expect(await addCommunityComment(tx, { postId, userId: ada, body: "x", parentId: crypto.randomUUID() })).toBeNull();
     });
   });
@@ -127,7 +188,10 @@ describe("community", () => {
       expect(await resolveMentions(tx, "Hi all", [grace], false)).toEqual([]);
       expect(await resolveMentions(tx, "Hi @everyone", [], false)).toEqual([]);
       expect(await resolveMentions(tx, "Hi @everyone", [], true)).toEqual([{ id: "everyone", name: "everyone" }]);
-      expect((await findMentionable(tx, "gra")).map((p) => p.id)).toContain(grace);
+      // A name no one else has, since suggestions stop at six and the local database may hold other Graces.
+      const unique = `Gra${crypto.randomUUID().slice(0, 8)}`;
+      await tx`update public.profiles set first_name = ${unique} where id = ${grace}`;
+      expect((await findMentionable(tx, unique.toLowerCase())).map((p) => p.id)).toContain(grace);
       expect((await findMentionable(tx, "vic")).map((p) => p.id)).not.toContain(visitor);
     });
   });
@@ -188,6 +252,79 @@ describe("community", () => {
       const [created] = await tx<{ at: Date }[]>`select now() - interval '2 hours' as at`;
       expect(comment!.versions[1]!.writtenAt).toEqual(created!.at);
       expect(comment!.versions[0]!.writtenAt.getTime()).toBe(created!.at.getTime() + 60 * 60 * 1000);
+    });
+  });
+
+  test("each member has one reaction to a post or comment, which they can change or take back", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const grace = await account(tx, "Grace");
+      const postId = await post(tx, ada, "Hello");
+      const commentId = (await addCommunityComment(tx, { postId, userId: grace, body: "Hi" }))!;
+      const react = (target: "post" | "comment", userId: string, reaction: string | null) =>
+        setReaction(tx, { target, id: target === "post" ? postId : commentId, userId, reaction });
+
+      await react("post", ada, "❤️");
+      await react("post", grace, "👍");
+      await react("post", grace, "❤️");
+      await react("comment", ada, "🌱");
+      const [seen] = await listCommunityPosts(tx, grace, { postId });
+      expect(seen!.reactions).toEqual({ counts: [{ emoji: "❤️", count: 2 }], mine: "❤️" });
+      expect(seen!.comments[0]!.reactions).toEqual({ counts: [{ emoji: "🌱", count: 1 }], mine: null });
+      expect((await listReactors(tx, "post", postId)).map((r) => [r.name, r.emoji]).sort()).toEqual([["Ada", "❤️"], ["Grace", "❤️"]]);
+      expect(await listReactors(tx, "comment", commentId)).toMatchObject([{ id: ada, name: "Ada", emoji: "🌱" }]);
+
+      await react("post", grace, null);
+      await react("comment", ada, null);
+      const [after] = await listCommunityPosts(tx, grace, { postId });
+      expect(after!.reactions).toEqual({ counts: [{ emoji: "❤️", count: 1 }], mine: null });
+      expect(after!.comments[0]!.reactions).toEqual({ counts: [], mine: null });
+      // A post or comment that's gone takes no reactions.
+      await setReaction(tx, { target: "comment", id: postId, userId: ada, reaction: "👍" });
+      expect(await listReactors(tx, "comment", postId)).toEqual([]);
+    });
+  });
+
+  test("a comment can be a picture alone, and each earlier version keeps its picture", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const grace = await account(tx, "Grace");
+      const postId = await post(tx, ada, "Hello");
+      const imageKey = `${crypto.randomUUID()}.gif`;
+      const commentId = (await addCommunityComment(tx, { postId, userId: grace, body: "", imageKey }))!;
+      const comment = async () => (await listCommunityPosts(tx, ada, { postId }))[0]!.comments[0]!;
+      expect(await comment()).toMatchObject({ body: "", imageKey, versions: [] });
+      expect((await listNotifications(tx, ada))[0]).toMatchObject({ kind: "comment", commentId, excerpt: "" });
+
+      await editCommunityComment(tx, { commentId, userId: grace, body: "Words instead", imageKey: null });
+      expect(await comment()).toMatchObject({ body: "Words instead", imageKey: null, versions: [{ body: "", imageKey }] });
+      await editCommunityComment(tx, { commentId, userId: grace, body: "Words instead", imageKey });
+      expect(await comment()).toMatchObject({ imageKey, versions: [{ body: "Words instead", imageKey: null }, { body: "", imageKey }] });
+    });
+  });
+
+  test("photos come from posts, comments and replies, newest first, without GIFs", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await account(tx, "Ada");
+      const grace = await account(tx, "Grace");
+      const key = (ext: string) => `${crypto.randomUUID()}.${ext}`;
+      const postPhoto = key("jpg");
+      const postId = await createCommunityPost(tx, { authorId: ada, body: "Look", imageKey: postPhoto });
+      await tx`update public.community_posts set created_at = now() + interval '1 day' where id = ${postId}`;
+      const commentPhoto = key("png");
+      const commentId = (await addCommunityComment(tx, { postId, userId: grace, body: "", imageKey: commentPhoto }))!;
+      await tx`update public.community_comments set created_at = now() + interval '2 days' where id = ${commentId}`;
+      await addCommunityComment(tx, { postId, userId: grace, body: "", imageKey: key("gif") });
+      await post(tx, ada, "No picture");
+
+      const photos = await listCommunityPhotos(tx);
+      expect(photos).toEqual([
+        { imageKey: commentPhoto, postId, commentId, authorName: "Grace", createdAt: expect.any(Date) },
+        { imageKey: postPhoto, postId, commentId: null, authorName: "Ada", createdAt: expect.any(Date) },
+      ]);
+      expect((await listCommunityPhotos(tx, { before: photos[0]!.createdAt })).map((p) => p.imageKey)).toEqual([postPhoto]);
+      await deleteCommunityPost(tx, { postId, userId: ada, moderator: false });
+      expect(await listCommunityPhotos(tx)).toEqual([]);
     });
   });
 });

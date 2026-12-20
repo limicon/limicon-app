@@ -1,10 +1,19 @@
 import { useState } from "react";
-import { data, Form, Link, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, primaryButton } from "~/components/admin-ui";
+import { AiIntegrationField } from "~/components/ai-integration-field";
+import { DeactivateAccount } from "~/components/deactivate-account";
 import { servicesContext } from "~/context";
+import { DEFAULT_AI_LEVEL, isAiLevel, type AiLevel } from "~/lib/ai-integration";
+import { deactivateAccount, isOnlyAdmin } from "~/lib/deactivation.server";
 import { EMAIL_CHOICES, readEmailChoices } from "~/lib/email-choices";
+import { canResubscribe, describeStopped } from "~/lib/email-suppressions";
+import { resubscribe, stoppedEmails } from "~/lib/email-suppressions.server";
+import { zoneName } from "~/lib/format-time";
 import { getOwnSettings, saveOwnSettings } from "~/lib/profiles.server";
+import { getOwnTimeZone, setOwnTimeZone } from "~/lib/viewer-zone.server";
+import { isValidTimeZone, timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/settings";
 
 export function meta({}: Route.MetaArgs) {
@@ -13,35 +22,73 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const settings = await getOwnSettings(services.db(), services.viewer!.userId);
+  const db = services.db();
+  const userId = services.viewer!.userId;
+  const email = services.viewer!.email;
+  const [settings, timeZone, onlyAdmin, stopped] = await Promise.all([
+    getOwnSettings(db, userId),
+    getOwnTimeZone(db, userId),
+    isOnlyAdmin(db, userId),
+    email ? stoppedEmails(db, email) : [],
+  ]);
   if (!settings) throw data("Profile not found", { status: 404 });
-  return { settings, email: services.viewer!.email };
+  // A saved zone the list leaves out, such as an older name, stays a choice, so saving keeps it.
+  const timeZones = timeZoneNames();
+  if (timeZone && !timeZones.includes(timeZone)) timeZones.unshift(timeZone);
+  return { settings, email, timeZone, timeZones, onlyAdmin, stopped };
 }
 
-/** Saves the signed-in member's own settings, and only theirs. */
+/** Saves the signed-in member's own settings, or deactivates their account, and only theirs. */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const userId = services.viewer!.userId;
   const form = await request.formData();
+  if (form.get("intent") === "deactivate") {
+    const result = await deactivateAccount(db, { profileId: userId, by: userId });
+    if (!result.ok) return data({ saved: false, problem: result.problem }, { status: 409 });
+    // Ends every device's session. If that fails, the account is still closed: each request checks it.
+    const { error } = await services.supabase.auth.signOut({ scope: "global" });
+    if (error) console.error("Signing out a deactivated account failed", error);
+    throw redirect("/sign-in?deactivated");
+  }
+  if (form.get("intent") === "resubscribe") {
+    const token = services.settings.postmarkServerToken;
+    const email = services.viewer!.email;
+    if (!token || !email) return data({ saved: false, problem: undefined, resubscribeProblem: "Resubscribing isn't working right now. Please email team@limicon.org." }, { status: 503 });
+    try {
+      const { left } = await resubscribe(db, token, email);
+      return { saved: false, problem: undefined, resubscribed: true, left: left.length };
+    } catch {
+      return data({ saved: false, problem: undefined, resubscribeProblem: "Resubscribing didn't work. Please try again in a minute." }, { status: 502 });
+    }
+  }
   const emailNotifications = form.get("emailNotifications") === "on";
   // With email turned off the choices are greyed out and don't post, so keep the ones saved before.
   const emailNotify = emailNotifications ? readEmailChoices(form.getAll("emailNotify")) : ((await getOwnSettings(db, userId))?.emailNotify ?? []);
   await saveOwnSettings(db, userId, {
     showEmail: form.get("showEmail") === "on",
+    showRsvps: form.get("showRsvps") === "on",
+    showActivity: form.get("showActivity") === "on",
     allowMessages: form.get("allowMessages") === "on",
     showInDirectory: form.get("showInDirectory") === "on",
+    aiIntegration: isAiLevel(form.get("aiIntegration")) ? (form.get("aiIntegration") as AiLevel) : DEFAULT_AI_LEVEL,
     emailNotifications,
     emailNotify,
   });
-  return { saved: true };
+  // Empty is Automatic. A missing or unknown zone leaves the saved one alone.
+  const timeZone = form.get("timeZone");
+  if (timeZone === "") await setOwnTimeZone(db, userId, null);
+  else if (typeof timeZone === "string" && isValidTimeZone(timeZone)) await setOwnTimeZone(db, userId, timeZone);
+  return { saved: true, problem: undefined };
 }
 
 const label = "font-medium";
 const help = "block text-sm opacity-80";
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { settings, email } = loaderData;
+  const { settings, email, timeZone, timeZones, onlyAdmin, stopped } = loaderData;
+  const resubscribed = actionData && "resubscribed" in actionData;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
   const [wantsEmail, setWantsEmail] = useState(settings.emailNotifications);
@@ -58,7 +105,49 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
         </p>
       </section>
 
+      {(stopped.length > 0 || resubscribed || (actionData && "resubscribeProblem" in actionData)) && (
+        <section aria-labelledby="stopped-heading" className={`${card} mt-6`}>
+          <h2 id="stopped-heading" className="text-xl font-semibold">You aren't getting some of our emails</h2>
+          {stopped.length > 0 && (
+            <>
+              <p className="mt-2">Our email service stopped sending to {email}:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {describeStopped(stopped).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </>
+          )}
+          {resubscribed ? (
+            <p role="status" className="mt-3 font-medium">
+              {actionData.left === 0 ? "✓ You're resubscribed." : "✓ Done where we could. An address that marked one of our emails as spam can't get them again; email team@limicon.org to use another address."}
+            </p>
+          ) : stopped.some(canResubscribe) ? (
+            <Form method="post" className="mt-4">
+              <button type="submit" name="intent" value="resubscribe" disabled={busy} className={primaryButton}>Resubscribe me</button>
+            </Form>
+          ) : (
+            <p className="mt-3 text-sm">You marked one of our emails as spam, so we can't send to this address again. Email team@limicon.org to use another address.</p>
+          )}
+          {actionData && "resubscribeProblem" in actionData && <p role="alert" className="mt-3 text-sm font-medium">{actionData.resubscribeProblem}</p>}
+        </section>
+      )}
+
       <Form method="post" className="mt-6 grid gap-6">
+      <section className={card} aria-labelledby="time-zone-heading">
+        <h2 id="time-zone-heading" className="text-xl font-semibold">Time zone</h2>
+        <label htmlFor="timeZone" className={`mt-4 block ${label}`}>Show times in</label>
+        <select
+          id="timeZone"
+          name="timeZone"
+          defaultValue={timeZone ?? ""}
+          aria-describedby="time-zone-help"
+          className="mt-1 w-full max-w-md rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
+        >
+          <option value="">Automatic (my device's time zone)</option>
+          {timeZones.map((name) => <option key={name} value={name}>{zoneName(name)}</option>)}
+        </select>
+        <p id="time-zone-help" className={`mt-2 ${help}`}>The schedule and other times in the Members area use this time zone, on every device.</p>
+      </section>
+
       <section className={`${card} grid gap-4`} aria-labelledby="privacy-heading">
         <h2 id="privacy-heading" className="text-xl font-semibold">Privacy</h2>
         <label className="flex items-start gap-3">
@@ -69,10 +158,24 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           </span>
         </label>
         <label className="flex items-start gap-3">
+          <input type="checkbox" name="showRsvps" defaultChecked={settings.showRsvps} className="mt-1 size-4" />
+          <span>
+            <span className={label}>Show my RSVPs on my profile</span>
+            <span className={help}>Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="showActivity" defaultChecked={settings.showActivity} className="mt-1 size-4" />
+          <span>
+            <span className={label}>Show my recent activity on my profile</span>
+            <span className={help}>Members will see your latest posts and comments. When this is off, they can still see them where you posted them.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
           <input type="checkbox" name="allowMessages" defaultChecked={settings.allowMessages} className="mt-1 size-4" />
           <span>
             <span className={label}>Let members send me private messages</span>
-            <span className={help}>Messages stay within the Limicon site. When this is off, your profile has no Message button.</span>
+            <span className={help}>Messages stay within the Limicon site. When this is off, your profile has no Message button, nobody can add you to a group chat, and you can read your chats but not write in them. Groups you're already in keep getting messages until you leave them.</span>
           </span>
         </label>
         <label className="flex items-start gap-3">
@@ -82,6 +185,15 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             <span className={help}>When this is off, members can still open your profile from your name, such as beside a post.</span>
           </span>
         </label>
+      </section>
+
+      <section className={`${card} grid gap-4`} aria-labelledby="ai-heading">
+        <h2 id="ai-heading" className="text-xl font-semibold">AI</h2>
+        <p className={help}>
+          AI never reads your email or links. Below full integration, nothing made from your profile is kept, and members
+          find you only by the exact words on it.
+        </p>
+        <AiIntegrationField initial={settings.aiIntegration} />
       </section>
 
       <section className={`${card} grid gap-4`} aria-labelledby="email-heading">
@@ -116,6 +228,8 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       <Form method="post" action="/sign-out" className="mt-6">
         <button type="submit" className="underline">Sign out</button>
       </Form>
+
+      <DeactivateAccount onlyAdmin={onlyAdmin} problem={actionData?.problem} />
     </div>
   );
 }

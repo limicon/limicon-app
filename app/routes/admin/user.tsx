@@ -1,13 +1,15 @@
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
 import { formatDollars, NOTE_MAX } from "~/lib/admin-forms";
-import { ADMIN_ROLE } from "~/lib/admin-roles";
+import { ADMIN_ROLE, readTeams } from "~/lib/admin-roles";
 import { isUuid, removeCompTicket } from "~/lib/admin.server";
 import { listRoleRemovals, listRoles, setUserRoles } from "~/lib/admin-roles.server";
-import { addUserNote, deleteUserNote, getUser, setDeactivated, updateUserName } from "~/lib/admin-users.server";
+import { addUserNote, deleteUserNote, getUser, updateUserName } from "~/lib/admin-users.server";
+import { deactivateAccount, reactivateAccount } from "~/lib/deactivation.server";
 import { NAME_MAX } from "~/lib/registration-form";
 import { getRegistrationFields } from "~/lib/registration.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -87,7 +89,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   if (intent === "set-roles") {
     if (!canManageRoles) throw data("Only admins can change roles.", { status: 403 });
     const chosen = form.getAll("role").filter((r): r is string => typeof r === "string" && roles.some((role) => role.key === r));
-    const result = await setUserRoles(db, user.id, chosen, viewerId, text("reason"));
+    const result = await setUserRoles(db, user.id, chosen, viewerId, text("reason"), readTeams(form));
     if (!result.ok) return data<ActionData>({ form: "problem", error: result.problem }, { status: 409 });
     throw back("role");
   }
@@ -103,7 +105,12 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     if (user.permissions.some((p) => p.permission === ADMIN_ROLE)) {
       return data<ActionData>({ form: "problem", error: "Admins can't deactivate another admin." }, { status: 403 });
     }
-    await setDeactivated(db, user.id, intent === "deactivate");
+    if (intent === "deactivate") {
+      const result = await deactivateAccount(db, { profileId: user.id, by: viewerId });
+      if (!result.ok) return data<ActionData>({ form: "problem", error: result.problem }, { status: 409 });
+    } else {
+      await reactivateAccount(db, user.id);
+    }
     throw back(intent === "deactivate" ? "deactivated" : "reactivated");
   }
 
@@ -128,8 +135,8 @@ const doneMessages: Record<string, string> = {
   name: "Name saved.",
   role: "Roles saved.",
   "comp-removed": "Comp ticket removed.",
-  deactivated: "Account deactivated. They can't open the Members area or this console until it's reactivated.",
-  reactivated: "Account reactivated.",
+  deactivated: "Account deactivated. They can't open the Members area or this console until it's reactivated. Their roles are removed, and they're off every session that hadn't ended. Sessions they hosted are off the calendar.",
+  reactivated: "Account reactivated. Their roles, RSVPs and hosting don't come back on their own.",
   note: "Note added.",
   "note-deleted": "Note deleted.",
 };
@@ -147,6 +154,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
   const questionOrder = fields.map((f) => f.key);
   const busy = useNavigation().state !== "idle";
   const held = user.permissions.map((p) => p.permission);
+  const teams = user.permissions.flatMap((p) => p.teams);
   // Answers to fields since removed from the form come last, under their key.
   const position = (key: string) => (questionOrder.includes(key) ? questionOrder.indexOf(key) : questionOrder.length);
   const answers = [...user.answers].sort((a, b) => position(a.question) - position(b.question));
@@ -160,9 +168,14 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
       <div className="mt-4">
         <PageHeading title={displayName}>
           <p className="flex flex-wrap items-center gap-2">
-            <RoleBadges current={held} roles={roles} />
+            <RoleBadges current={held} teams={teams} roles={roles} />
             {displayName !== user.email && <span className="break-all">{user.email}</span>}
-            {user.deactivatedAt && <Badge tone="gray">Deactivated {formatWhen(user.deactivatedAt)}</Badge>}
+            {user.deactivatedAt && (
+              <Badge tone="gray">
+                Deactivated {formatWhen(user.deactivatedAt)}
+                {user.selfDeactivated ? " by the member" : user.deactivatedBy ? ` by ${user.deactivatedBy}` : ""}
+              </Badge>
+            )}
             {isSelf && <span className="text-sm opacity-80">(you)</span>}
           </p>
         </PageHeading>
@@ -194,13 +207,13 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           </Form>
           <FieldError id="name-error" message={actionData?.form === "name" ? actionData.error : undefined} />
           {!isSelf && (
-            <Form method="post" className="mt-5 border-t border-[#E2E8E9] pt-4 dark:border-[#24363B]">
+            <Form method="post" className="mt-5 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
               {user.deactivatedAt ? (
                 <button type="submit" name="intent" value="reactivate" disabled={busy} className={secondaryButton}>Reactivate account</button>
               ) : (
                 <>
-                  <p className="text-sm">Deactivating keeps their data but closes the Members area and this console to them (MSG-4).</p>
-                  <button type="submit" name="intent" value="deactivate" disabled={busy} onClick={(event) => { if (!confirm("Deactivate this account? They lose access to the Members area and this console until you reactivate it.")) event.preventDefault(); }} className={`${dangerButton} mt-2 border border-current`}>Deactivate account</button>
+                  <p className="text-sm">Deactivating keeps their data but closes the Members area and this console to them (MSG-4). It removes their roles, takes sessions they host that haven't ended off the calendar, along with those sessions' RSVPs, removes them as a co-host of others, and cancels their own RSVPs to sessions that haven't ended.</p>
+                  <ConfirmButton name="intent" value="deactivate" disabled={busy} message="Deactivate this account? They lose access to the Members area and this console until you reactivate it. Their roles are removed, and sessions they host that haven't ended come off the calendar with their RSVPs. They're removed from sessions they co-host or RSVPed to that haven't ended. Reactivating doesn't bring those back." className={`${dangerButton} mt-2 border border-current`}>Deactivate account</ConfirmButton>
                 </>
               )}
             </Form>
@@ -221,12 +234,12 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
               </li>
             )}
           </ul>
-          <div className="mt-4 border-t border-[#E2E8E9] pt-4 text-sm dark:border-[#24363B]">
+          <div className="mt-4 border-t border-brand-e2e8e9 pt-4 text-sm dark:border-brand-24363b">
             <p className="mb-2 font-medium">Roles <span className="font-normal opacity-80">· a person can hold several, and what each allows adds up</span></p>
             {canManageRoles ? (
-              <RolePicker profileId={user.id} person={displayName} current={held} roles={roles} isSelf={isSelf} />
+              <RolePicker profileId={user.id} person={displayName} current={held} teams={teams} roles={roles} isSelf={isSelf} />
             ) : (
-              <RoleBadges current={held} roles={roles} />
+              <RoleBadges current={held} teams={teams} roles={roles} />
             )}
             <ul className="mt-2 grid gap-0.5 opacity-80">
               {user.permissions.map((p) => (
@@ -239,7 +252,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
             {canManageRoles && <Link to="/admin/team" className="mt-2 inline-block underline">What each role can do</Link>}
           </div>
           {roleHistory.length > 0 && (
-            <div className="mt-4 border-t border-[#E2E8E9] pt-4 text-sm dark:border-[#24363B]">
+            <div className="mt-4 border-t border-brand-e2e8e9 pt-4 text-sm dark:border-brand-24363b">
               <h3 className="font-medium">Role history</h3>
               <ul className="mt-2 grid gap-2">
                 {roleHistory.map((r) => (
@@ -258,7 +271,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           <h2 id="tickets-heading" className="text-lg font-semibold">Tickets</h2>
           {user.tickets.length === 0 ? (
             <p className="mt-2 text-sm">
-              No tickets.{canComp && <> <Link to="/admin/settings#tickets" className="underline">Issue a comp ticket</Link></>}
+              No tickets.{canComp && <> <Link to="/admin/limicon#tickets" className="underline">Issue a comp ticket</Link></>}
             </p>
           ) : (
             <ul className="mt-2 grid gap-1 text-sm">
@@ -272,7 +285,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
                   {canComp && t.status === "comp" && t.year === year && (
                     <Form method="post">
                       <input type="hidden" name="ticketId" value={t.id} />
-                      <button type="submit" name="intent" value="remove-comp" disabled={busy} onClick={(event) => { if (!confirm(`Remove their ${t.year} comp ticket?`)) event.preventDefault(); }} className={dangerButton}>Remove comp</button>
+                      <ConfirmButton name="intent" value="remove-comp" disabled={busy} message={`Remove their ${t.year} comp ticket?`} className={dangerButton}>Remove comp</ConfirmButton>
                     </Form>
                   )}
                 </li>
@@ -338,14 +351,14 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
         {user.notes.length > 0 && (
           <ul className="mt-4 grid gap-3">
             {user.notes.map((note) => (
-              <li key={note.id} className="rounded border border-[#E2E8E9] p-3 text-sm dark:border-[#24363B]">
+              <li key={note.id} className="rounded-lg border border-brand-e2e8e9 p-3 text-sm dark:border-brand-24363b">
                 <p className="whitespace-pre-line">{note.body}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3 opacity-80">
                   <span>{note.author ?? "A former admin"} · {formatWhen(note.createdAt, { dateStyle: "medium", timeStyle: "short" })} UTC</span>
                   {note.authorId === viewerId && (
                     <Form method="post">
                       <input type="hidden" name="noteId" value={note.id} />
-                      <button type="submit" name="intent" value="delete-note" disabled={busy} onClick={(event) => { if (!confirm("Delete this note? This can't be undone.")) event.preventDefault(); }} className={dangerButton}>Delete</button>
+                      <ConfirmButton name="intent" value="delete-note" disabled={busy} message="Delete this note? This can't be undone." className={dangerButton}>Delete</ConfirmButton>
                     </Form>
                   )}
                 </div>

@@ -30,7 +30,7 @@ export function VoiceNoteField({
   onBusy,
 }: {
   name: string;
-  label: string;
+  label: React.ReactNode;
   help: string;
   initialKey: string | null;
   error?: string;
@@ -108,7 +108,7 @@ export function VoiceNoteField({
   }
 
   function remove() {
-    if (!confirm("Remove this voice note? It's gone for good when you send the form.")) return;
+    if (!confirm("Remove this voice note? It comes off this form when you save or submit it. If you've submitted it before, the Organizing Team keeps it in its records.")) return;
     setKey(null);
     setStage("idle");
     setProblem(null);
@@ -116,7 +116,7 @@ export function VoiceNoteField({
 
   const shown = problem ?? error;
   return (
-    <fieldset className="rounded-lg border border-[#C9DADC] bg-white p-5 dark:border-[#24363B] dark:bg-[#12201F]">
+    <fieldset className="rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
       <legend className="float-left w-full font-medium">{label}</legend>
       <div className="clear-left grid gap-3 pt-2">
         <span className="block text-sm opacity-80">{help}</span>

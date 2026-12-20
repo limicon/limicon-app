@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
 
 import { Avatar } from "~/components/profile-ui";
-import { EVERYONE, mentionQuery, mentionsIn, splitMentions, type Mention } from "~/lib/mentions";
+import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
+import { EVERYONE, mentionQuery, mentionsIn, type Mention } from "~/lib/mentions";
 
-type Suggestion = Mention & { avatarKey: string | null };
+export type Suggestion = Mention & { avatarKey: string | null };
 
 /**
  * A text box that suggests members while someone types "@" and a name, as Facebook does. Choosing
@@ -22,12 +22,18 @@ export function MentionTextarea({
   maxLength,
   placeholder,
   submitOnEnter = false,
+  canSendEmpty = false,
   autoFocus,
   className,
+  mentionName = "mention",
+  labelClassName = "sr-only",
+  describedBy,
+  invalid,
+  people,
 }: {
   name: string;
   id: string;
-  label: string;
+  label: React.ReactNode;
   defaultValue?: string;
   initialMentions?: Mention[];
   canMentionEveryone: boolean;
@@ -36,16 +42,25 @@ export function MentionTextarea({
   placeholder?: string;
   /** Enter sends the form, Shift+Enter starts a new line: for comments. */
   submitOnEnter?: boolean;
+  /** Enter sends even with no words, as there's a picture to send. */
+  canSendEmpty?: boolean;
   autoFocus?: boolean;
   className: string;
+  /** The name each tagged member's id is posted under. */
+  mentionName?: string;
+  /** Shown above the box when given; Community's boxes label it for screen readers only. */
+  labelClassName?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  /** Suggests only these people, such as those with roles in the console, in place of all members. */
+  people?: readonly Mention[];
 }) {
   const [value, setValue] = useState(defaultValue);
   const [mentions, setMentions] = useState<Mention[]>(initialMentions);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [active, setActive] = useState(0);
   const [typing, setTyping] = useState<{ query: string; start: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
+  const { suggestions, active, setActive } = useMentionSuggestions(typing?.query ?? "", canMentionEveryone, people);
   const open = typing !== null && suggestions.length > 0;
 
   useEffect(() => {
@@ -55,31 +70,6 @@ export function MentionTextarea({
       box.current.setSelectionRange(end, end);
     }
   }, [autoFocus]);
-
-  useEffect(() => {
-    if (!typing?.query) {
-      setSuggestions([]);
-      return;
-    }
-    const everyone: Suggestion[] =
-      canMentionEveryone && EVERYONE.startsWith(typing.query.toLowerCase()) ? [{ id: EVERYONE, name: EVERYONE, avatarKey: null }] : [];
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(`/members/community/mentions?q=${encodeURIComponent(typing.query)}`, { signal: controller.signal });
-        const { people } = (await response.json()) as { people: Suggestion[] };
-        setSuggestions([...everyone, ...people]);
-        setActive(0);
-      } catch {
-        // A newer keystroke replaced this search, or the network failed; the box just shows no suggestions.
-      }
-    }, 150);
-    setSuggestions(everyone);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [typing?.query, canMentionEveryone]);
 
   function track(text: string, caret: number) {
     setTyping(mentionQuery(text.slice(0, caret)));
@@ -104,7 +94,7 @@ export function MentionTextarea({
 
   return (
     <div className="relative min-w-0 flex-1">
-      <label htmlFor={id} className="sr-only">{label}</label>
+      <label htmlFor={id} className={labelClassName}>{label}</label>
       <textarea
         ref={box}
         id={id}
@@ -118,6 +108,8 @@ export function MentionTextarea({
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         className={className}
         onChange={(event) => {
           setValue(event.target.value);
@@ -145,66 +137,99 @@ export function MentionTextarea({
           }
           if (submitOnEnter && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if (value.trim()) event.currentTarget.form?.requestSubmit();
+            if (value.trim() || canSendEmpty) event.currentTarget.form?.requestSubmit();
           }
         }}
       />
-      {kept.map((m) => <input key={m.id} type="hidden" name="mention" value={m.id} />)}
-      <ul
-        id={listId}
-        role="listbox"
-        aria-label="People to mention"
-        hidden={!open}
-        className="absolute left-0 z-30 mt-1 w-72 max-w-full overflow-hidden rounded-lg border border-[#C9DADC] bg-white py-1 shadow-lg dark:border-[#24363B] dark:bg-[#12201F]"
-      >
-        {suggestions.map((person, i) => (
-          <li
-            key={person.id}
-            id={`${listId}-${i}`}
-            role="option"
-            aria-selected={i === active}
-            onMouseDown={(event) => {
-              event.preventDefault();
-              choose(person);
-            }}
-            onMouseEnter={() => setActive(i)}
-            className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-[#E1EEF0] dark:bg-[#1C3238]" : ""}`}
-          >
-            {person.id === EVERYONE ? (
-              <>
-                <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-[#F3E6D7] text-sm font-bold text-[#15383F]">@</span>
-                <span><span className="font-semibold">@everyone</span> <span className="text-sm opacity-75">· tags all members</span></span>
-              </>
-            ) : (
-              <>
-                <Avatar name={person.name} avatarKey={person.avatarKey} className="size-7 text-xs" />
-                <span className="font-medium">{person.name}</span>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      {kept.map((m) => <input key={m.id} type="hidden" name={mentionName} value={m.id} />)}
+      <MentionList id={listId} open={open} suggestions={suggestions} active={active} setActive={setActive} choose={choose} />
     </div>
   );
 }
 
-/** Text with each "@Name" linked to its profile, and "@everyone" in bold. */
-export function MentionText({ body, mentions, className }: { body: string; mentions: Mention[]; className?: string }) {
+/**
+ * Members whose names match `query`, and "@everyone" for those who may use it. Empty for an empty
+ * query. Given `people`, matches among them alone, with no request to the server.
+ */
+export function useMentionSuggestions(query: string, canMentionEveryone: boolean, people?: readonly Mention[]) {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    if (!query) {
+      setSuggestions([]);
+      return;
+    }
+    if (people) {
+      setSuggestions(matchAdmins(people, query).slice(0, MAX_SUGGESTIONS).map((p) => ({ ...p, avatarKey: null })));
+      setActive(0);
+      return;
+    }
+    const everyone: Suggestion[] =
+      canMentionEveryone && EVERYONE.startsWith(query.toLowerCase()) ? [{ id: EVERYONE, name: EVERYONE, avatarKey: null }] : [];
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/members/community/mentions?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const { people } = (await response.json()) as { people: Suggestion[] };
+        setSuggestions([...everyone, ...people]);
+        setActive(0);
+      } catch {
+        // A newer keystroke replaced this search, or the network failed; the box just shows no suggestions.
+      }
+    }, 150);
+    setSuggestions(everyone);
+    setActive(0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, canMentionEveryone, people]);
+  return { suggestions, active, setActive };
+}
+
+/** The suggestions under a text box, each option's id being `<id>-<its place>`. */
+export function MentionList({ id, open, suggestions, active, setActive, choose }: {
+  id: string;
+  open: boolean;
+  suggestions: Suggestion[];
+  active: number;
+  setActive: (index: number) => void;
+  choose: (person: Suggestion) => void;
+}) {
   return (
-    <p className={className}>
-      {splitMentions(body, mentions).map((segment, i) =>
-        "mention" in segment ? (
-          segment.mention.id === EVERYONE ? (
-            <strong key={i} className="font-semibold text-[#1F6F86] dark:text-[#8CC7D3]">{segment.text}</strong>
+    <ul
+      id={id}
+      role="listbox"
+      aria-label="People to mention"
+      hidden={!open}
+      className="absolute left-0 z-30 mt-1 w-72 max-w-full overflow-hidden rounded-lg border border-brand-c9dadc bg-white py-1 text-left text-base font-normal text-brand-15383f shadow-lg dark:border-brand-24363b dark:bg-brand-12201f dark:text-brand-e3eef0"
+    >
+      {suggestions.map((person, i) => (
+        <li
+          key={person.id}
+          id={`${id}-${i}`}
+          role="option"
+          aria-selected={i === active}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            choose(person);
+          }}
+          onMouseEnter={() => setActive(i)}
+          className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-brand-e1eef0 dark:bg-brand-1c3238" : ""}`}
+        >
+          {person.id === EVERYONE ? (
+            <>
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-warm-f3e6d7 text-sm font-bold text-brand-15383f">@</span>
+              <span><span className="font-semibold">@everyone</span> <span className="text-sm opacity-75">· tags everyone here</span></span>
+            </>
           ) : (
-            <Link key={i} to={`/members/people/${segment.mention.id}`} className="font-semibold text-[#1F6F86] hover:underline dark:text-[#8CC7D3]">
-              {segment.text}
-            </Link>
-          )
-        ) : (
-          segment.text
-        ),
-      )}
-    </p>
+            <>
+              <Avatar name={person.name} avatarKey={person.avatarKey} className="size-7 text-xs" />
+              <span className="font-medium">{person.name}</span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

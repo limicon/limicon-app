@@ -44,6 +44,19 @@ describe("cleanRichText", () => {
   });
 });
 
+test("cleanRichText keeps word colors only as plain hex", () => {
+  const colored = (attrs: Record<string, unknown>) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Hi", marks: [{ type: "textStyle", attrs }] }] }],
+  });
+  const marks = (attrs: Record<string, unknown>) => {
+    const node = cleanRichText(colored(attrs))!.content[0] as { content: { marks?: unknown }[] };
+    return node.content[0]!.marks;
+  };
+  expect(marks({ color: "#AA0000", backgroundColor: "#ffff00" })).toEqual([{ type: "textStyle", attrs: { color: "#aa0000", backgroundColor: "#ffff00" } }]);
+  expect(marks({ color: "red;background:url(x)" })).toBeUndefined();
+});
+
 test("safeHref allows the web, email and this site's own pages only", () => {
   expect(safeHref("mailto:team@limicon.org")).toBe("mailto:team@limicon.org");
   expect(safeHref("/conduct")).toBe("/conduct");

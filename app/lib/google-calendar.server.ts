@@ -8,6 +8,7 @@
  */
 import type { Db } from "~/lib/db.server";
 import { planChanges, type CalendarChange, type CalendarGuest, type CalendarSession, type GoogleEvent, type SentEvent } from "~/lib/google-calendar";
+import { liminalHome } from "~/lib/liminal";
 
 export type GoogleCalendarConfig = {
   clientId: string;
@@ -19,6 +20,8 @@ export type GoogleCalendarConfig = {
   invitesCalendarId: string;
   /** The app's address, for links to session pages. */
   appUrl: string;
+  /** The public Liminal Calendar calendar and its site's address, or null until it's set up (LIM-17). */
+  liminal: { calendarId: string; url: string } | null;
 };
 
 /** The sync's settings from the Worker's environment, or null until every one is set. */
@@ -32,10 +35,13 @@ export function googleCalendarConfig(env: Record<string, unknown>): GoogleCalend
     invitesCalendarId: read("GOOGLE_INVITES_CALENDAR_ID"),
     appUrl: read("APP_URL"),
   };
-  return Object.values(config).every(Boolean) ? config : null;
+  if (!Object.values(config).every(Boolean)) return null;
+  const liminalId = read("GOOGLE_LIMINAL_CALENDAR_ID");
+  const liminalUrl = liminalHome(read("LIMINAL_URL"), config.appUrl);
+  return { ...config, liminal: liminalId ? { calendarId: liminalId, url: liminalUrl } : null };
 }
 
-class GoogleError extends Error {
+export class GoogleError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
   }
@@ -65,7 +71,7 @@ async function accessToken(config: GoogleCalendarConfig, refresh = false): Promi
 }
 
 /** One Calendar API call. Calls Google again once with a fresh token if the cached one was refused. */
-async function google(config: GoogleCalendarConfig, method: string, path: string, body?: unknown): Promise<unknown> {
+export async function google(config: GoogleCalendarConfig, method: string, path: string, body?: unknown): Promise<unknown> {
   for (const refresh of [false, true]) {
     const response = await fetch(`https://www.googleapis.com/calendar/v3${path}`, {
       method,
@@ -83,14 +89,14 @@ async function google(config: GoogleCalendarConfig, method: string, path: string
   throw new GoogleError(401, "Google Calendar refused the app's access");
 }
 
-const eventsPath = (calendarId: string, eventId?: string, sendUpdates?: "all" | "none") =>
+export const eventsPath = (calendarId: string, eventId?: string, sendUpdates?: "all" | "none") =>
   `/calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${eventId}` : ""}${sendUpdates ? `?sendUpdates=${sendUpdates}` : ""}`;
 
 /**
  * Creates or replaces an event. A deleted event keeps its id on Google, so creating it again is
  * refused, and replacing it with `status: confirmed` brings it back instead.
  */
-async function upsertEvent(config: GoogleCalendarConfig, calendarId: string, event: GoogleEvent, existed: boolean, sendUpdates: "all" | "none") {
+export async function upsertEvent(config: GoogleCalendarConfig, calendarId: string, event: GoogleEvent, existed: boolean, sendUpdates: "all" | "none") {
   const body = { ...event, status: "confirmed" };
   const replace = () => google(config, "PUT", eventsPath(calendarId, event.id, sendUpdates), body);
   const create = () => google(config, "POST", eventsPath(calendarId, undefined, sendUpdates), body);
@@ -104,7 +110,7 @@ async function upsertEvent(config: GoogleCalendarConfig, calendarId: string, eve
   }
 }
 
-async function removeEvent(config: GoogleCalendarConfig, calendarId: string, eventId: string, sendUpdates: "all" | "none") {
+export async function removeEvent(config: GoogleCalendarConfig, calendarId: string, eventId: string, sendUpdates: "all" | "none") {
   try {
     await google(config, "DELETE", eventsPath(calendarId, eventId, sendUpdates));
   } catch (error) {
@@ -124,7 +130,8 @@ async function loadSession(sql: Db, sessionId: string) {
              )
              from public.session_hosts h join public.profiles p on p.id = h.profile_id
              where h.session_id = s.id
-           ), '{}') as hosts
+           ), '{}') as hosts,
+           s.year_round as "yearRound", s.edition_id::int as "editionId"
     from public.sessions s
     where s.id = ${sessionId}
   `;
@@ -141,31 +148,34 @@ async function loadSession(sql: Db, sessionId: string) {
     group by g.profile_id, u.email
   `;
   const sent = await sql<SentEvent[]>`
-    select profile_id as "profileId", email, content_hash as "contentHash"
+    select calendar, profile_id as "profileId", email, content_hash as "contentHash"
     from public.calendar_events where session_id = ${sessionId}
   `;
   return { session: session ?? null, guests, sent };
 }
 
 async function apply(sql: Db, config: GoogleCalendarConfig, sessionId: string, change: CalendarChange) {
-  const isInvite = change.profileId !== null;
-  const calendarId = isInvite ? config.invitesCalendarId : config.scheduleCalendarId;
+  const isInvite = change.calendar === "invites";
+  const calendarId =
+    change.calendar === "invites" ? config.invitesCalendarId
+    : change.calendar === "liminal" ? config.liminal!.calendarId
+    : config.scheduleCalendarId;
   // Invites email their member about each change; the shared calendar's events email no one.
   const sendUpdates = isInvite ? "all" : "none";
   const profileKey = change.profileId ?? "00000000-0000-0000-0000-000000000000";
   if (change.kind === "upsert") {
     await upsertEvent(config, calendarId, change.event, change.existed, sendUpdates);
     await sql`
-      insert into public.calendar_events (session_id, profile_id, email, content_hash)
-      values (${sessionId}, ${change.profileId}, ${change.email}, ${change.hash})
-      on conflict (session_id, coalesce(profile_id, '00000000-0000-0000-0000-000000000000'::uuid))
+      insert into public.calendar_events (session_id, calendar, profile_id, email, content_hash)
+      values (${sessionId}, ${change.calendar}, ${change.profileId}, ${change.email}, ${change.hash})
+      on conflict (session_id, calendar, coalesce(profile_id, '00000000-0000-0000-0000-000000000000'::uuid))
       do update set email = excluded.email, content_hash = excluded.content_hash, synced_at = now()
     `;
   } else {
     await removeEvent(config, calendarId, change.eventId, sendUpdates);
     await sql`
       delete from public.calendar_events
-      where session_id = ${sessionId}
+      where session_id = ${sessionId} and calendar = ${change.calendar}
         and coalesce(profile_id, '00000000-0000-0000-0000-000000000000'::uuid) = ${profileKey}
     `;
   }
@@ -202,7 +212,7 @@ export async function runCalendarSync(sql: Db, config: GoogleCalendarConfig | nu
     const { sessionId, queuedAt } = claimed;
     try {
       const { session, guests, sent } = await loadSession(sql, sessionId);
-      const changes = await planChanges({ sessionId, session, guests, sent, appUrl: config.appUrl, now: new Date() });
+      const changes = await planChanges({ sessionId, session, guests, sent, appUrl: config.appUrl, liminalUrl: config.liminal?.url ?? null, now: new Date() });
       let done = true;
       for (const change of changes) {
         if (budget <= 0) {

@@ -1,50 +1,130 @@
-import { useRef } from "react";
-import { Form, Link, NavLink, Outlet } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "react-router";
 
+import { DIVE_EVENT, DIVE_STATE } from "~/components/dock-scene";
+import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
+import { SiteFooter } from "~/components/site-footer";
 import { servicesContext } from "~/context";
+import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
 import type { Route } from "./+types/layout";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const [membership, menuPages] = await Promise.all([services.membership(), listMenuPages(services.db())]);
-  return { signedIn: services.viewer !== null, membership, menuPages };
+  const [membership, menuPages, policies] = await Promise.all([
+    services.membership(),
+    listMenuPages(services.db()),
+    listPolicyLinks(services.db()),
+  ]);
+  return { signedIn: services.viewer !== null, membership, menuPages, policies };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
-  const { signedIn, membership, menuPages } = loaderData;
+  const { signedIn, membership, menuPages, policies } = loaderData;
+  // Pages on the dock at night (lib/site-pages.ts → pageLook, and the FAQ) have a white menu
+  // over the photo; a page that is only the full-screen dock has no footer, so it never scrolls.
+  // Registration, in the tunnel under the dock, has the same menu and no footer.
+  const look = useMatches()
+    .map((m) => m.loaderData as { look?: "dock" | "night" | "tunnel" | null; dockOnly?: boolean } | undefined)
+    .find((d) => d?.look);
+  const night = !!look;
+  const nav = night ? "lc-navlink" : "font-medium";
+  // Below lg the pages fold into a Menu button, so the menu fits on one line however many pages
+  // admins add; Register stays beside it. It folds again on each new page and on Escape.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [menuOpen]);
+  // Every Register link dives in from the dock: here if the dock is on this page, else from the
+  // home page's dock after going back to it. Caught before the link's own navigation.
+  const navigate = useNavigate();
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+    const a = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!a || a.target === "_blank" || !isRegisterLink(a.href, location.origin) || pathname === REGISTER_PATH) return;
+    e.preventDefault();
+    if (document.querySelector(".lc-dock")) dispatchEvent(new Event(DIVE_EVENT));
+    else void navigate("/", { state: { [DIVE_STATE]: true } });
+  };
+  // Back home to dive, but the home page has no dock: go straight to registering.
+  const state = useLocation().state as Record<string, unknown> | null;
+  useEffect(() => {
+    if (!state?.[DIVE_STATE]) return;
+    const t = setTimeout(() => {
+      if (!document.querySelector(".lc-dock")) void navigate(REGISTER_PATH, { replace: true });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [state, navigate]);
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-gray-200 dark:border-gray-800">
+    <div
+      onClickCapture={onClickCapture}
+      className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}
+    >
+      <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
           aria-label="Main"
-          className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4"
+          className={`relative mx-auto flex items-center gap-y-2 ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-3 px-4 py-4 lg:gap-x-6"}`}
         >
-          <Link to="/" className="mr-auto text-xl font-semibold">
-            Limicon
-          </Link>
-          {menuPages.map((p) => (
-            <NavLink key={p.slug} to={`/${p.slug}`} className="font-medium">
-              {p.label}
-            </NavLink>
-          ))}
-          <NavLink to="/faq" className="font-medium">
-            FAQ
-          </NavLink>
-          <MembersLink membership={membership} />
-          {!signedIn && (
-            <NavLink to="/sign-in" className="font-medium">
-              Sign in
-            </NavLink>
+          {night ? (
+            <span className="mr-auto flex items-baseline gap-2">
+              <Link to="/" className="lc-wordmark lc-brand">Limicon</Link>
+              {membership.edition && <small className="tracking-[0.2em] opacity-80 max-sm:hidden">{membership.edition.year}</small>}
+            </span>
+          ) : (
+            <Link to="/" className="mr-auto text-xl font-semibold">Limicon</Link>
           )}
-          {membership.isAdmin && <AdminButton />}
+          {night && look?.look !== "tunnel" && membership.status !== "member" && (
+            <Link
+              to="/tickets"
+              className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm lg:order-1"
+            >
+              Register
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((o) => !o)}
+            className={`ml-1 inline-flex min-h-9 items-center gap-2 lg:hidden ${night ? "lc-navlink border-white/55" : "rounded-lg border border-gray-400 px-3 py-1.5 font-medium dark:border-gray-600"}`}
+          >
+            <span aria-hidden="true" className="text-lg leading-none">{menuOpen ? "✕" : "☰"}</span>
+            Menu
+          </button>
+          {/* On lg screens the wrapper drops away and its links sit in the menu's row. */}
+          <div
+            id={menuId}
+            className={`${menuOpen ? "flex" : "hidden"} lg:contents max-lg:absolute max-lg:right-2 max-lg:top-full max-lg:z-50 max-lg:min-w-[14rem] max-lg:flex-col max-lg:items-stretch max-lg:gap-1 max-lg:p-2 max-lg:shadow-xl ${night ? "max-lg:rounded-2xl max-lg:border max-lg:border-white/25 max-lg:bg-[rgba(2,4,12,0.92)] max-lg:backdrop-blur" : "max-lg:rounded-lg max-lg:border max-lg:border-gray-200 max-lg:bg-white max-lg:[&>*]:px-3 max-lg:[&>*]:py-2 dark:max-lg:border-gray-800 dark:max-lg:bg-gray-950"}`}
+          >
+            {menuPages.map((p) => (
+              <NavLink key={p.slug} to={`/${p.slug}`} className={nav}>
+                {p.label}
+              </NavLink>
+            ))}
+            <NavLink to="/faq" className={nav}>
+              FAQ
+            </NavLink>
+            <MembersLink membership={membership} className={nav} />
+            {!signedIn && (
+              <NavLink to="/sign-in" className={nav}>
+                Sign in
+              </NavLink>
+            )}
+            {membership.isAdmin && <AdminButton />}
+          </div>
         </nav>
       </header>
       <div className="flex-1">
         <Outlet />
       </div>
-      <SiteFooter signedIn={signedIn} menuPages={menuPages} />
+      <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
     </div>
   );
 }
@@ -54,49 +134,10 @@ function AdminButton() {
   return (
     <Link
       to="/admin"
-      className="rounded bg-[#2A1E14] px-3 py-1.5 text-sm font-semibold text-[#F3E6D7] hover:bg-[#3D2C1E] dark:bg-[#F3E6D7] dark:text-[#2A1E14]"
+      className="rounded-lg bg-warm-2a1e14 px-3 py-1.5 text-center text-sm lg:order-2 font-semibold text-warm-f3e6d7 hover:bg-warm-3d2c1e dark:bg-warm-f3e6d7 dark:text-warm-2a1e14"
     >
       Admin
     </Link>
-  );
-}
-
-/** The site map at the foot of every public page. It is the only place the policies are linked. */
-function SiteFooter({ signedIn, menuPages }: { signedIn: boolean; menuPages: { slug: string; label: string }[] }) {
-  const links = [
-    { to: "/", label: "Home" },
-    ...menuPages.map((p) => ({ to: `/${p.slug}`, label: p.label })),
-    { to: "/faq", label: "FAQ" },
-    { to: "/members", label: "Members" },
-    ...(signedIn ? [] : [{ to: "/sign-in", label: "Sign in" }]),
-    { to: "/privacy", label: "Privacy Policy" },
-    { to: "/conduct", label: "Code of Conduct" },
-  ];
-  return (
-    <footer className="mt-12 border-t border-gray-200 text-sm dark:border-gray-800">
-      <nav aria-label="Site map" className="mx-auto max-w-5xl px-4 py-6">
-        <ul className="flex flex-wrap gap-x-6 gap-y-2">
-          {links.map((l) => (
-            <li key={l.to}>
-              <Link to={l.to} className="hover:underline">
-                {l.label}
-              </Link>
-            </li>
-          ))}
-          {/* Members also sign out from their picture menu; this serves people without a ticket. */}
-          {signedIn && (
-            <li>
-              <Form method="post" action="/sign-out">
-                <button type="submit" className="hover:underline">Sign out</button>
-              </Form>
-            </li>
-          )}
-        </ul>
-        <p className="mt-4 opacity-70">
-          Questions? <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>
-        </p>
-      </nav>
-    </footer>
   );
 }
 
@@ -105,12 +146,12 @@ function SiteFooter({ signedIn, menuPages }: { signedIn: boolean; menuPages: { s
  * explaining that a ticket is needed. Without JavaScript the link still works: the Members area
  * sends them to the same message on its own page.
  */
-function MembersLink({ membership }: { membership: Route.ComponentProps["loaderData"]["membership"] }) {
+function MembersLink({ membership, className }: { membership: Route.ComponentProps["loaderData"]["membership"]; className: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   if (membership.status === "member") {
     return (
-      <Link to="/members" className="font-medium">
+      <Link to="/members" className={className}>
         Members
       </Link>
     );
@@ -120,7 +161,7 @@ function MembersLink({ membership }: { membership: Route.ComponentProps["loaderD
     <>
       <a
         href="/members"
-        className="font-medium"
+        className={className}
         aria-haspopup="dialog"
         onClick={(event) => {
           event.preventDefault();
@@ -132,7 +173,7 @@ function MembersLink({ membership }: { membership: Route.ComponentProps["loaderD
       <dialog
         ref={dialog}
         aria-labelledby="members-dialog-title"
-        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 backdrop:bg-black/50 dark:bg-gray-900 dark:text-gray-100"
+        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg p-6 text-gray-900 [text-shadow:none] backdrop:bg-black/50 dark:bg-gray-900 dark:text-gray-100"
         onClick={(event) => {
           // A click on the backdrop lands on the dialog itself: close it.
           if (event.target === event.currentTarget) event.currentTarget.close();
@@ -140,11 +181,12 @@ function MembersLink({ membership }: { membership: Route.ComponentProps["loaderD
       >
         <MembersMessage
           status={membership.status}
+          selfDeactivated={membership.selfDeactivated}
           editionYear={membership.edition?.year ?? null}
           headingId="members-dialog-title"
         />
         <form method="dialog" className="mt-6 text-right">
-          <button type="submit" className="rounded border border-gray-400 px-4 py-2">
+          <button type="submit" className="rounded-lg border border-gray-400 px-4 py-2">
             Close
           </button>
         </form>

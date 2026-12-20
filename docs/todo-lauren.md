@@ -1,0 +1,57 @@
+# Lauren's to-do list
+
+Decisions and follow-ups for Lauren. Tick an item when it's done. This repository is public, so keep private details out.
+
+## Google Calendar
+
+- [ ] **At launch, switch from the old Google calendar to Limicon Schedule.** Steps: [`feature-calendaring.md`](feature-calendaring.md#before-and-at-launch).
+
+## Postmark
+
+- [x] **Raise Supabase's sign-in email limit to 200 an hour,** under **Authentication → Rate Limits**. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [ ] **Have the team's Privacy Policy say that emails track opens and link clicks.** Details: [`config-postmark.md`](config-postmark.md#tracking).
+- [ ] **Ask Postmark support again for the Bulk API on or after 2027-02-08.** They declined the 2026-12-08 request until the account has 60 days of sending history. Nothing waits on it: the app can send Updates emails and newsletters through the batch API meanwhile. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
+
+## Stripe
+
+- [ ] **Check the ticket tiers and prices** under **Admin → Limicon → Ticket tiers** before the first admin registers.
+- [ ] **After the first admin pays, check it went through:** Stripe's page had no "Sandbox" badge, the site said "Thank You!", Stripe emailed a receipt, and the webhook's page in Stripe shows the event delivered. Details: [`feature-tickets.md`](feature-tickets.md#setting-up-stripe).
+
+## Liminal Calendar
+
+- [ ] **Ask Erik to connect liminalcalendar.com,** and to agree to adding `https://liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Add `https://app.liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses** (Authentication → URL Configuration → Redirect URLs), for the test address.
+- [ ] **When Limicon starts, switch liminalcalendar.com to the app.** Erik's site stays up until then. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Save Supabase's secret key as a Worker secret** for one-click sign-in, once the domain is connected. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Have the team update the Privacy Policy** before members join Liminal Calendar: one account works on Limicon and Liminal Calendar, and the Liminal Calendar Manager sees members' names, emails, join dates and roles.
+
+## Members
+
+- [x] **Make a Cloudflare API token for My matches,** with only **Workers AI: Read** on Limicon's account, and save it as the `WORKERS_AI_TOKEN` Worker secret. Until then View my matches says matching isn't working. Details: [`feature-profiles.md`](feature-profiles.md#my-matches).
+- [ ] **Set up a Claude Console account for Limicon and save its API key.** Sign up at platform.claude.com with a Limicon address such as team@limicon.org (not a personal account), add Limicon's card with a monthly spend limit, create a key, and have an agent run `npx wrangler secret put ANTHROPIC_API_KEY` for you to paste it into. Until then the Filter's AI search uses exact words, and View my matches has no sentence on each person and no distances. Details: [`feature-profiles.md`](feature-profiles.md#finding-members).
+- [ ] **Have the team's Privacy Policy say what AI matching sends where:** profiles of members who allow it go to Anthropic (Claude) and Cloudflare (Workers AI), and Settings turns it off. Details: [`feature-profiles.md`](feature-profiles.md#ai-matching).
+
+## Community
+
+- [ ] **Decide with the team who handles a Community report about an admin.** For now every admin sees every report, so that admin can see who reported them and mark the report addressed. Details: [`feature-community.md`](feature-community.md#reports).
+
+## Session forms
+
+- [ ] **Say how people's information is used on the Session Host Feedback and Session Harvest forms.** First the team decides how it will use, share and keep answers and voice notes, including reports of tensions. Then both forms say so, where members see it before they submit. The decisions should cover:
+  - who can read the answers and play the voice notes
+  - whether anything is shared beyond the Organizing Team, and whether names go with it
+  - how long answers and voice notes are kept. The admins' Archive keeps earlier versions of submitted forms, and voice notes submitted with them, with no end date
+  - whether the Privacy Policy needs to change to match
+- [ ] **Make sure the team hears about reported tensions.** Nobody is told yet when a host asks for support. Details: [`feature-sessions.md`](feature-sessions.md#to-do).
+
+## FAQ
+
+Edit answers in Admin > FAQ.
+
+- [ ] **Answer "Why can't I access the Limicon 2026 Calendar?"** It's a draft that says "To be written." Write the answer, update the year if needed, then tick **Show on the public FAQ page** and save. How members get the calendar: [`feature-calendaring.md`](feature-calendaring.md#google-calendar).
+- [ ] **Check the answers carried over from limicon.org.** The ones most likely to be out of date:
+  - "How can I propose a session?" says people get an email about it after registering, and links to the old Co-Create page. In the app, members use **Host a session** in the Members area
+  - "How is my personal data used?" compares with "last year" and mentions the network map and Miro
+  - "Can I bring a friend?" mentions the network map
+  - "Will the sessions be recorded?" says "Limicon 2026"
+  - "Where does the money from ticket sales go?" names Zoom, Miro and website hosting. Check that the list is right

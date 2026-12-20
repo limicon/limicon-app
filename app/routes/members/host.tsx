@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect } from "react-router";
 
+import { HOST_FORM_CLOSED, HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { HostGuidelines } from "~/content/host-guidelines";
 import { servicesContext } from "~/context";
+import { plainGmt } from "~/lib/format-time";
 import { acceptGuidelines, hasAcceptedGuidelines, listHostedSessions } from "~/lib/sessions.server";
 import type { Route } from "./+types/host";
 
@@ -12,27 +14,63 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition } = await services.membership();
+  const { edition, canHost, ended } = await services.membership();
   const userId = services.viewer!.userId;
-  if (!edition) return { year: null, accepted: false, sessions: [] };
+  // Once Limicon has ended, the closed form says so and points to Liminal Calendar instead.
+  const closed = { ended, liminalUrl: services.settings.liminalUrl };
+  if (!edition) return { year: null, canHost, closed, accepted: false, sessions: [] };
   const accepted = await hasAcceptedGuidelines(services.db(), userId, edition.id);
   return {
     year: edition.year,
+    canHost,
+    closed,
     accepted,
-    sessions: accepted ? await listHostedSessions(services.db(), userId, edition.id) : [],
+    sessions: accepted
+      ? (await listHostedSessions(services.db(), userId, edition.id)).map((session) => ({
+          ...session,
+          ended: session.published && session.endsAt !== null && new Date(session.endsAt).getTime() <= Date.now(),
+        }))
+      : [],
   };
 }
 
 export async function action({ context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
-  const { edition } = await services.membership();
+  const { edition, canHost } = await services.membership();
+  if (!canHost) throw redirect("/members/host");
   if (edition) await acceptGuidelines(services.db(), services.viewer!.userId, edition.id);
   throw redirect("/members/host/new");
 }
 
 export default function Host({ loaderData }: Route.ComponentProps) {
-  if (!loaderData.accepted) return <AcceptGuidelines year={loaderData.year} />;
-  return <YourSessions sessions={loaderData.sessions} />;
+  if (!loaderData.accepted) return loaderData.canHost ? <AcceptGuidelines year={loaderData.year} /> : <FormClosed {...loaderData.closed} />;
+  return <YourSessions sessions={loaderData.sessions} canHost={loaderData.canHost} ended={loaderData.closed.ended} />;
+}
+
+/** In place of the guidelines while the Host a Session form is off (CAL-9), or once Limicon has ended. */
+function FormClosed({ ended, liminalUrl }: { ended: boolean; liminalUrl: string }) {
+  return (
+    <>
+      <h1 className="text-3xl font-semibold">Host a session</h1>
+      {ended ? (
+        <p className="mt-3 max-w-[68ch]">
+          {LIMICON_ENDED} To offer a session year-round, visit{" "}
+          <a href={liminalUrl} className="underline">Liminal Calendar</a>.
+        </p>
+      ) : (
+      <p className="mt-3 max-w-[68ch]">
+        {HOST_FORM_CLOSED} Once the Organizing Team opens it, you can offer a session of your own here. Meanwhile, every
+        session is on the{" "}
+        <Link to="/members/schedule" className="underline">schedule</Link>.
+      </p>
+      )}
+      <p className="mt-3">
+        <Link to="/members/host/guidelines" target="_blank" className="underline">
+          View Host Guidelines<span className="sr-only"> (opens in a new tab)</span>
+        </Link>
+      </p>
+    </>
+  );
 }
 
 /** The guidelines, with an Accept button that unlocks once the member has scrolled to the end. */
@@ -61,7 +99,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
         Every member can host sessions throughout Limicon. Before your first session
         {year ? ` of Limicon ${year}` : ""}, please read the host guidelines to the end and accept them.
       </p>
-      <div className="mt-6 max-h-[60vh] overflow-y-auto rounded-lg border border-[#C9DADC] bg-white p-6 dark:border-[#24363B] dark:bg-[#12201F]">
+      <div className="mt-6 max-h-[60vh] overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-6 dark:border-brand-24363b dark:bg-brand-12201f">
         <HostGuidelines year={year} />
         <div ref={end} aria-hidden="true" className="h-px" />
       </div>
@@ -69,7 +107,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
         <button
           type="submit"
           disabled={!reachedEnd}
-          className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] disabled:opacity-50 dark:bg-[#F3E6D7] dark:text-[#15383F]"
+          className="rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 disabled:opacity-50 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
         >
           I've read the guidelines and accept them
         </button>
@@ -79,17 +117,22 @@ function AcceptGuidelines({ year }: { year: number | null }) {
   );
 }
 
-function YourSessions({ sessions }: { sessions: Route.ComponentProps["loaderData"]["sessions"] }) {
+function YourSessions({ sessions, canHost, ended }: { sessions: Route.ComponentProps["loaderData"]["sessions"]; canHost: boolean; ended: boolean }) {
+  const newButton = "rounded-lg bg-brand-15383f px-5 py-2.5 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold">Host a session</h1>
-        <Link
-          to="/members/host/new"
-          className="rounded bg-[#15383F] px-5 py-2.5 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]"
-        >
-          Host a new session
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/members/host/guidelines" target="_blank" className="underline">
+            View Host Guidelines<span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+          {canHost ? (
+            <Link to="/members/host/new" className={newButton}>Host a new session</Link>
+          ) : (
+            <HostClosed className={newButton} reason={ended ? LIMICON_ENDED : undefined}>Host a new session</HostClosed>
+          )}
+        </div>
       </div>
       <h2 className="mt-8 text-xl font-semibold">Your sessions</h2>
       {sessions.length === 0 ? (
@@ -99,8 +142,9 @@ function YourSessions({ sessions }: { sessions: Route.ComponentProps["loaderData
           {sessions.map((session) => (
             <li key={session.id}>
               <Link
-                to={`/members/host/${session.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[#C9DADC] bg-white p-4 hover:border-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3]"
+                // An ended session can't be edited, so its link opens its page.
+                to={session.ended ? `/members/schedule/${session.id}` : `/members/host/${session.id}`}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-brand-c9dadc bg-white p-4 hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{session.title}</span>
@@ -114,18 +158,13 @@ function YourSessions({ sessions }: { sessions: Route.ComponentProps["loaderData
                     session.published ? "bg-[#CDEBE3] text-[#0F4A3C]" : "bg-[#F9DCBD] text-[#5A3612]"
                   }`}
                 >
-                  {session.published ? "On the calendar" : "Draft"}
+                  {session.ended ? "Finished" : session.published ? "On the calendar" : "Draft"}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-8 text-sm">
-        <Link to="/members/host/guidelines" className="underline">
-          Read the host guidelines again
-        </Link>
-      </p>
     </>
   );
 }
@@ -141,5 +180,5 @@ function sessionTime(start: Date, end: Date, timeZone: string) {
     minute: "2-digit",
     timeZoneName: "short",
   });
-  return format.formatRange(new Date(start), new Date(end));
+  return plainGmt(format.formatRange(new Date(start), new Date(end)));
 }

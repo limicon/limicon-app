@@ -1,11 +1,13 @@
-import { data, Form, Link } from "react-router";
+import { data, Link, redirect } from "react-router";
 
+import { EndSeries } from "~/components/end-series";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { saveSessionForm } from "~/lib/session-actions.server";
-import { sessionToFormInput } from "~/lib/session-form";
+import { sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
-import { countRsvps, getEditableSession, listOtherDates } from "~/lib/sessions.server";
+import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -13,41 +15,51 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `${loaderData?.title ?? "Session"} · Members · Limicon` }];
 }
 
-/** The session, if the member hosts or co-hosts it or is an admin; otherwise not found. */
+/**
+ * The session, if the member hosts or co-hosts it or is an admin; otherwise not found. Once a
+ * session on the calendar has ended, only the admin console can change it, so `ended` is true.
+ */
 async function editableSession(context: Route.LoaderArgs["context"], sessionId: string) {
   const services = context.get(servicesContext);
   const { isAdmin, edition } = await services.membership();
   const session = await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin });
   if (!session) throw data("Session not found", { status: 404 });
-  return { services, session, edition, isAdmin };
+  const ended = sessionHasEnded(session);
+  return { services, session, edition, ended };
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const { session, edition, services } = await editableSession(context, params.sessionId);
+  const { session, edition, services, ended } = await editableSession(context, params.sessionId);
+  if (ended) throw redirect(`/members/schedule/${session.id}`);
   const query = new URL(request.url).searchParams;
   return {
+    ...(await getMemberForm(services.db(), "host-session")),
     id: session.id,
     title: session.title,
     published: session.published,
     hostId: session.hostId,
     input: sessionToFormInput(session),
+    added: session.added,
     year: edition?.year ?? null,
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
-    going: session.published ? await countRsvps(services.db(), session.id) : 0,
+    openEnded: await isOpenSeries(services.db(), session.id),
+    takeOff: await getTakeOffImpact(services.db(), session.id),
     repeats: Number(query.get("repeats")) || 0,
+    ended: query.has("ended") ? Number(query.get("ended")) || 0 : null,
     saved: query.get("saved"),
     warning: query.get("warning"),
   };
 }
 
 export async function action({ request, context, params }: Route.ActionArgs) {
-  const { services } = await editableSession(context, params.sessionId);
+  const { services, ended } = await editableSession(context, params.sessionId);
+  if (ended) throw data("This session has ended, so it can't be changed.", { status: 403 });
   return saveSessionForm(request, services, params.sessionId);
 }
 
 export default function HostEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { published, saved, warning, otherDates, repeats } = loaderData;
+  const { published, saved, warning, otherDates, repeats, openEnded, ended } = loaderData;
   return (
     <>
       <p>
@@ -60,22 +72,28 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         </span>
       </div>
       {saved && !actionData && (
-        <div role="status" className="mb-6 rounded-lg border border-[#8CC7D3] bg-[#E6F5F6] p-4 text-[#15383F]">
+        <div role="status" className="mb-6 rounded-lg border border-brand-8cc7d3 bg-brand-e6f5f6 p-4 text-brand-15383f">
           <p className="font-semibold">
-            {saved === "published"
-              ? "Saved, and on the calendar."
-              : saved === "kept"
-                ? "Members had RSVPed, so the session is off the calendar but kept as a draft, with its RSVPs. Only you can see it."
-                : "Saved as a draft. Only you can see it."}
+            {saved === "published" ? "Saved, and on the calendar." : "Saved as a draft. Only you can see it."}
             {repeats > 0 && ` We also made ${repeats === 1 ? "a session" : `${repeats} sessions`} for the other ${repeats === 1 ? "date" : "dates"}, listed below.`}
           </p>
           {warning && <p className="mt-1">{warning}</p>}
         </div>
       )}
-      {otherDates.length > 0 && (
-        <section aria-labelledby="other-dates" className="mb-6 rounded-lg border border-[#C9DADC] bg-white p-4 dark:border-[#24363B] dark:bg-[#12201F]">
+      {ended !== null && (
+        <div role="status" className="mb-6 rounded-lg border border-brand-8cc7d3 bg-brand-e6f5f6 p-4 text-brand-15383f">
+          <p className="font-semibold">
+            The series is ended. {ended === 0 ? "No later dates needed removing." : `We removed ${ended === 1 ? "1 later date" : `${ended} later dates`}.`}
+          </p>
+        </div>
+      )}
+      {(otherDates.length > 0 || openEnded) && (
+        <section aria-labelledby="other-dates" className="mb-6 rounded-lg border border-brand-c9dadc bg-white p-4 dark:border-brand-24363b dark:bg-brand-12201f">
           <h2 id="other-dates" className="font-semibold">Other dates of this session</h2>
-          <p className="text-sm">Each date is its own session. Changes here apply to this date only.</p>
+          <p className="text-sm">
+            Each date is its own session. Changes here apply to this date only.
+            {openEnded && " This series has no end date: new dates are added as time goes on, copying the latest one."}
+          </p>
           <ul className="mt-2 grid gap-1">
             {otherDates.map((date) => (
               <li key={date.id} className="flex flex-wrap gap-x-2">
@@ -86,6 +104,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
               </li>
             ))}
           </ul>
+          <EndSeries defaultDate={loaderData.input.date} openEnded={openEnded} />
         </section>
       )}
       <SessionEditor
@@ -96,20 +115,13 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
-        going={loaderData.going}
+        takeOff={loaderData.takeOff}
+        deleteBy="host"
+        wording={loaderData.wording}
+        additions={loaderData.additions}
+        addedErrors={actionData?.addedErrors}
+        added={loaderData.added}
       />
-      <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
-        <summary className="cursor-pointer font-semibold">Delete this session</summary>
-        <p className="mt-3">
-          This removes the session for good, and it can't be undone. If members have RSVPed, it's
-          taken off the calendar and kept as a draft instead, so there's a record of who was going.
-        </p>
-        <Form method="post" className="mt-3">
-          <button type="submit" name="intent" value="delete" onClick={(event) => { if (!confirm("Delete this session for good? This can't be undone.")) event.preventDefault(); }} className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
-            Delete for good
-          </button>
-        </Form>
-      </details>
     </>
   );
 }

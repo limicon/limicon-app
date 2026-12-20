@@ -1,8 +1,11 @@
 import { data, Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 
 import { card, formatWhen, inputClass, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
+import { RichText } from "~/components/rich-text";
 import { servicesContext } from "~/context";
-import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted } from "~/lib/change-log.server";
+import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted, restoreTemplateVersion } from "~/lib/change-log.server";
+import { IMAGE_KEY, mediaUrl } from "~/lib/media";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/archive";
 
@@ -14,20 +17,24 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const db = context.get(servicesContext).db();
+  const services = context.get(servicesContext);
+  const db = services.db();
   const query = new URL(request.url).searchParams;
   const filters = readArchiveFilters(query);
-  const [{ entries, more }, actors] = await Promise.all([listArchive(db, filters), listArchiveActors(db)]);
+  const [{ entries, more }, actors] = await Promise.all([listArchive(db, filters, services.viewer!.userId), listArchiveActors(db)]);
   return { filters, entries, more, actors, kinds: ARCHIVE_KINDS, restored: query.get("restored") };
 }
 
-/** Puts a deleted item back, with whatever was deleted along with it. */
+/** Puts a deleted item back, with whatever was deleted along with it, or brings back a template's earlier version. */
 export async function action({ context, request }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
   const changeId = Number(form.get("changeId"));
   if (!Number.isInteger(changeId) || changeId <= 0) throw data("Not found", { status: 404 });
-  const restored = await restoreDeleted(services.db(), changeId, services.viewer!.userId);
+  const restored =
+    form.get("intent") === "version"
+      ? await restoreTemplateVersion(services.db(), changeId)
+      : await restoreDeleted(services.db(), changeId, services.viewer!.userId);
   const back = new URL(request.url).searchParams;
   back.set("restored", String(restored));
   throw redirect(`/admin/archive?${back}`);
@@ -37,9 +44,20 @@ export async function action({ context, request }: Route.ActionArgs) {
 const stamp = (at: Date | string) =>
   formatWhen(at, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto", timeZoneName: "short" });
 
+/** A logged value. A picture's key becomes a link to it, and a voice note's one that plays it, for admins. */
+function Value({ text }: { text: string }) {
+  if (IMAGE_KEY.test(text)) return <a href={mediaUrl(text)} className="underline" target="_blank" rel="noopener">See the picture</a>;
+  return /^voice\/[0-9a-f-]+\.[a-z0-9]+$/.test(text) ? (
+    <a href={`/members/feedback/${text}`} className="underline" target="_blank" rel="noopener">Play the voice note</a>
+  ) : (
+    text
+  );
+}
+
 /**
- * Every change to what the Organizing Team manages, newest first: when, who, and what changed.
- * Deleting anything in the console keeps a full copy here, which Restore puts back.
+ * Every change to what the Organizing Team manages and to what members write, newest first: when,
+ * who, and what changed. Restore puts a deleted item back; members' deleted posts, comments and
+ * answers are a record to read.
  */
 export default function AdminArchive({ loaderData }: Route.ComponentProps) {
   const { filters, entries, more, actors, kinds, restored } = loaderData;
@@ -57,13 +75,19 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
       <PageHeading title="Archive">
         <p>
           Every change to the event, tickets, sessions, the website, roles and accounts, with when and who made it.
-          Nothing deleted is lost: deleting keeps a full copy here, and <strong>Restore</strong> puts it back with
-          whatever went with it, such as a session's hosts and RSVPs.
+          Deleting keeps a full copy here, and <strong>Restore</strong> puts it back with whatever went with it, such as
+          a session's hosts. Each change to an Updates template keeps the version before it, under{" "}
+          <strong>See the earlier version</strong>, where you can bring it back.
+        </p>
+        <p className="mt-2">
+          It also keeps what members change or delete: posts, comments, session feedback, registration answers and
+          profiles. Members' deleted posts and comments are here to read, not restore. To see canceled RSVPs
+          or changed or removed reactions, choose them under What. Only admins can see this page.
         </p>
       </PageHeading>
       {restored !== null && (
         <Notice tone={restored === "0" ? "problem" : undefined}>
-          {restored === "0" ? "Nothing to restore: it's already back." : "Restored. It's back where it was."}
+          {restored === "0" ? "Nothing was restored. It may already be back, or another template may have its name. A deleted template has to be restored before you can bring back its earlier versions." : "Restored. It's back where it was."}
         </Notice>
       )}
 
@@ -115,6 +139,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                         {line.what}
                       </span>
                       {line.label && <span className="break-words">{line.label}</span>}
+                      {line.on && <span className="text-sm break-words opacity-80">on “{line.on}”</span>}
                       {line.alongWith && <span className="text-sm opacity-80">with {line.alongWith}</span>}
                       {line.restorable &&
                         (line.restoredAt ? (
@@ -132,12 +157,62 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                     {line.changes.length > 0 && (
                       <ul className="mt-1 grid gap-0.5 text-sm">
                         {line.changes.map((c) => (
-                          <li key={c.field}>
-                            <span className="font-medium">{c.field}</span>: <span className="opacity-80 line-through">{c.from}</span> → {c.to}
+                          <li key={c.field} className="break-words whitespace-pre-wrap">
+                            <span className="font-medium">{c.field}</span>: <span className="opacity-80 line-through"><Value text={c.from} /></span> → <Value text={c.to} />
                           </li>
                         ))}
                       </ul>
                     )}
+                    {line.earlierVersion && (
+                      <details className="mt-2 text-sm">
+                        <summary className="cursor-pointer underline">See the earlier version</summary>
+                        <div className="mt-2 border-l-4 border-brand-c9dadc pl-3 dark:border-brand-24363b">
+                          <p className="font-semibold">{line.earlierVersion.title || "(no post title)"}</p>
+                          <RichText doc={line.earlierVersion.body} className="mt-2" />
+                          <Form method="post" className="mt-3">
+                            <input type="hidden" name="intent" value="version" />
+                            <input type="hidden" name="changeId" value={line.id} />
+                            <ConfirmButton
+                              message={`Bring back this version of ${line.label ?? "the template"}? It will replace the current version, which stays in the Archive.`}
+                              disabled={busy}
+                              className={secondaryButton}
+                            >
+                              Bring back this version
+                            </ConfirmButton>
+                          </Form>
+                        </div>
+                      </details>
+                    )}
+                    {line.records.map((r) => (
+                      <div key={r.id} className="mt-2 border-l-4 border-brand-c9dadc pl-3 text-sm dark:border-brand-24363b">
+                        <p className="break-words">
+                          <span className="font-semibold">{r.by ?? "Unknown"}</span>
+                          {r.writtenAt && ` wrote this ${stamp(r.writtenAt)}`}
+                          {r.on && ` on “${r.on}”`}
+                        </p>
+                        <p className="mt-1 break-words whitespace-pre-wrap">{r.text}</p>
+                        {r.imageKey && <p className="mt-1"><a href={`/media/${r.imageKey}`} className="underline" target="_blank" rel="noopener">See its photo</a></p>}
+                        {r.voiceKey && <p className="mt-1"><Value text={r.voiceKey} /></p>}
+                        {r.earlier.length > 0 && (
+                          <details className="mt-1">
+                            <summary className="cursor-pointer underline">
+                              {r.earlier.length === 1 ? "What it said before it was edited" : `${r.earlier.length} earlier versions`}
+                            </summary>
+                            <ul className="mt-1 grid gap-2">
+                              {r.earlier.map((e, i) => (
+                                <li key={i}>
+                                  <span className="block opacity-80">
+                                    {e.until ? `Until ${stamp(e.until)}` : e.writtenAt ? `Written ${stamp(e.writtenAt)}` : "Earlier"}
+                                  </span>
+                                  <span className="break-words whitespace-pre-wrap">{e.text}</span>
+                                  {e.imageKey && <a href={`/media/${e.imageKey}`} className="block underline" target="_blank" rel="noopener">See its picture</a>}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </div>
+                    ))}
                   </li>
                 ))}
               </ul>

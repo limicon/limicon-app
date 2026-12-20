@@ -37,7 +37,7 @@ export function KeywordInput({
       {keywords.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Your ${label.toLowerCase()}`}>
           {keywords.map((keyword) => (
-            <li key={keyword.toLowerCase()} className="inline-flex items-center gap-1 rounded-full bg-[#E1EEF0] py-1 pr-1 pl-3 text-sm font-medium text-[#15383F] dark:bg-[#1C3238] dark:text-[#E3EEF0]">
+            <li key={keyword.toLowerCase()} className="inline-flex items-center gap-1 rounded-full bg-brand-e1eef0 py-1 pr-1 pl-3 text-sm font-medium text-brand-15383f dark:bg-brand-1c3238 dark:text-brand-e3eef0">
               <input type="hidden" name={name} value={keyword} />
               {keyword}
               <button

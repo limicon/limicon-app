@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect, useNavigation, useSearchParams, useSubmit } from "react-router";
 
-import { CalendarSubscribe } from "~/components/calendar-subscribe";
+import { NewToLimicon } from "~/components/calendar-subscribe";
+import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
+import { DoubleBooked } from "~/components/double-booked";
+import { HostRsvps } from "~/components/host-rsvps";
 import { RichText } from "~/components/rich-text";
 import { RsvpButton } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
-import { SeriesBadge } from "~/components/series-badge";
+import { SeriesBadge, YearRoundBadge } from "~/components/series-badge";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
 import { TypeLabel, TypeLabels } from "~/components/type-label";
+import { useNow } from "~/components/use-now";
 import { MonthView, ThreeDayView } from "~/components/schedule-calendar";
 import { servicesContext } from "~/context";
 import { LAYOUTS, defaultDate, monthStart, parseDate, parseLayout, viewDays, viewRange, type ScheduleLayout } from "~/lib/calendar";
+import { clashesWith } from "~/lib/admin-events";
+import { listCommitments, listMyAdminEvents } from "~/lib/admin-events.server";
 import { dayHeading, dayKey, timeRange, zoneAbbreviation, zoneName } from "~/lib/format-time";
 import { getScheduleLayout, saveScheduleLayout } from "~/lib/schedule-layout.server";
-import { listScheduledSessions, scheduleVersion, type ScheduledSession } from "~/lib/schedule.server";
+import { listScheduledSessions, meetingEntry, scheduleVersion, type ScheduledSession } from "~/lib/schedule.server";
 import { publishDraft } from "~/lib/session-actions.server";
 import { listHostedSessions, type HostedSession } from "~/lib/sessions.server";
-import { SESSION_TYPES, THEMES } from "~/lib/session-form";
+import { SESSION_TYPES } from "~/lib/session-form";
 import { sessionColor } from "~/lib/type-colors";
-import { getViewerZone, setOwnTimeZone } from "~/lib/viewer-zone.server";
-import { isValidTimeZone, timeZoneNames } from "~/lib/zoned-time";
+import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/schedule";
 
 export function meta({}: Route.MetaArgs) {
@@ -45,11 +50,11 @@ function keptHref(params: URLSearchParams, change: (next: URLSearchParams) => vo
   return `/members/schedule${query ? `?${query}` : ""}`;
 }
 
-const primaryButton = "rounded bg-[#15383F] px-4 py-2 font-semibold text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]";
+const primaryButton = "rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition } = await services.membership();
+  const { edition, canHost, ended } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
   const [viewerZone, savedLayout] = await Promise.all([
@@ -58,7 +63,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
 
   const params = new URL(request.url).searchParams;
-  const theme = params.get("theme");
   const sessionType = params.get("type");
   const view: ScheduleView = params.get("view") === "mine" ? "mine" : params.get("view") === "hosting" ? "hosting" : "all";
   const now = new Date();
@@ -82,65 +86,88 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     hostingOnly: view === "hosting",
     now,
     past: layout === "list" && params.get("when") === "past",
-    theme: theme && (THEMES as readonly string[]).includes(theme) ? theme : null,
     sessionType: sessionType && SESSION_TYPES.some((t) => t.value === sessionType) ? sessionType : null,
     keyword: params.get("q")?.trim().slice(0, 100) || null,
   };
 
-  const [sessions, version, hosted] = edition
+  // An admin's My Schedule also has the Organizing Team's events they're invited to.
+  const privileges = await services.privileges();
+  const meetings =
+    filters.mineOnly && !filters.sessionType && privileges.has("admin")
+      ? (await listMyAdminEvents(db, userId, filters)).map((event) => meetingEntry(event, viewerZone.zone, privileges.has("organizing")))
+      : [];
+  const [booked, version, hosted] = edition
     ? await Promise.all([
         listScheduledSessions(db, edition.id, filters),
         scheduleVersion(db, edition.id),
         view === "hosting" ? listHostedSessions(db, services.viewer!.userId, edition.id) : [],
       ])
     : [[], "", []];
+  const entries = meetings.length
+    ? [...booked, ...meetings].sort((a, b) => (a.startsAt.getTime() - b.startsAt.getTime()) * (filters.past ? -1 : 1))
+    : booked;
+  // Marks what the viewer is going to at the same time as something else, until it's over.
+  const going = entries.filter((e) => e.endsAt > now && (e.meeting || e.myRsvp === "registered" || e.myRsvp === "hosting"));
+  const commitments = going.length
+    ? await listCommitments(
+        db, userId,
+        { from: new Date(Math.min(...going.map((e) => e.startsAt.getTime()))), to: new Date(Math.max(...going.map((e) => e.endsAt.getTime()))) },
+        privileges.has("admin"),
+      )
+    : [];
+  const sessions = entries.map((e) => (going.includes(e) ? { ...e, clashes: clashesWith({ ...e, key: e.id }, commitments) } : e));
   const drafts = hosted.filter((session) => !session.published);
   const published = hosted.find((session) => session.published && session.id === params.get("published"))?.title ?? null;
   const calendar = { calendarId: services.settings.scheduleCalendarId, invites: services.settings.calendarInvites };
-  return { sessions, drafts, published, version, viewerZone, filters, timeZones: timeZoneNames(), now: filters.now, calendar };
+  return { sessions, drafts, published, version, viewerZone, filters, now: filters.now, calendar, canHost, ended };
 }
 
-/** Publishes one of the member's drafts, or saves the time zone they picked. */
+/** Publishes one of the member's drafts. */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
-  if (form.get("intent") === "publish") {
-    const sessionId = String(form.get("sessionId") ?? "");
-    const result = await publishDraft(services, sessionId);
-    if (!result.ok) return { sessionId, problems: result.problems };
-    // In the address, so the message survives the schedule's own reloads.
-    const params = new URLSearchParams(new URL(request.url).searchParams);
-    params.delete("_routes");
-    params.set("published", sessionId);
-    throw redirect(`/members/schedule?${params}`);
-  }
-  const zone = String(form.get("timeZone") ?? "");
-  if (isValidTimeZone(zone)) await setOwnTimeZone(services.db(), services.viewer!.userId, zone);
-  return null;
+  if (form.get("intent") !== "publish") return null;
+  const sessionId = String(form.get("sessionId") ?? "");
+  const result = await publishDraft(services, sessionId);
+  if (!result.ok) return { sessionId, problems: result.problems };
+  // In the address, so the message survives the schedule's own reloads.
+  const params = new URLSearchParams(new URL(request.url).searchParams);
+  params.delete("_routes");
+  params.set("published", sessionId);
+  throw redirect(`/members/schedule?${params}`);
 }
 
 export default function Schedule({ loaderData, actionData }: Route.ComponentProps) {
-  const { sessions, drafts, published, version, viewerZone, filters, timeZones, now, calendar } = loaderData;
+  const { sessions, drafts, published, version, viewerZone, filters, now, calendar, canHost, ended } = loaderData;
   const zone = viewerZone.zone;
   useScheduleRefresh(version);
   useBrowserZone(viewerZone.source, zone);
 
   const days = groupByDay(sessions, zone);
-  const filtered = Boolean(filters.theme || filters.sessionType || filters.keyword);
+  const filtered = Boolean(filters.sessionType || filters.keyword);
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold">{VIEWS.find((v) => v.value === filters.view)!.label}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {calendar.calendarId && <CalendarSubscribe calendarId={calendar.calendarId} invites={calendar.invites} />}
-          {filters.view === "hosting" && (
-            <Link to="/members/host/new" className={`${primaryButton} px-5 py-2.5`}>
-              <span aria-hidden="true">+ </span>Host a Session
+        {filters.view === "hosting" && (
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/members/host/guidelines" target="_blank" className="underline">
+              View Host Guidelines<span className="sr-only"> (opens in a new tab)</span>
             </Link>
-          )}
-        </div>
+            {canHost ? (
+              <Link to="/members/host/new" className={`${primaryButton} px-5 py-2.5`}>
+                <span aria-hidden="true">+ </span>Host a Session
+              </Link>
+            ) : (
+              <HostClosed className={`${primaryButton} px-5 py-2.5`} reason={ended ? LIMICON_ENDED : undefined}>
+                <span aria-hidden="true">+ </span>Host a Session
+              </HostClosed>
+            )}
+          </div>
+        )}
       </div>
+      <NewToLimicon calendarId={calendar.calendarId} invites={calendar.invites} />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <ScheduleToggle view={filters.view} />
         <LayoutTabs layout={filters.layout} />
@@ -153,7 +180,10 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
       {drafts.length > 0 && (
         <Drafts drafts={drafts} zone={zone} problems={actionData?.problems ? { sessionId: actionData.sessionId, problems: actionData.problems } : null} />
       )}
-      <TimeZoneLine zone={zone} now={now} timeZones={timeZones} />
+      {/* Members change their zone in Settings. */}
+      <p className="mt-3 text-sm">
+        Times are shown in <strong>{zoneName(zone)}</strong> ({zoneAbbreviation(zone, now)}).
+      </p>
       {/* Keyed by the view and layout, so switching either closes the filters again. */}
       <Filters key={`${filters.view}-${filters.layout}`} filters={filters} />
       <Legend />
@@ -184,13 +214,13 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
         <div className="mt-8 grid gap-8">
           {days.map(([key, daySessions]) => (
             <section key={key} aria-labelledby={`day-${key}`}>
-              <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-[#F4F7F7] py-2 text-lg font-semibold dark:bg-[#0B1417]">
+              <h2 id={`day-${key}`} className="sticky top-0 z-10 rounded-lg bg-brand-f4f7f7 px-3 py-2 text-lg font-semibold dark:bg-brand-0b1417">
                 {dayHeading(key)}
               </h2>
               <ul className="mt-2 grid gap-3">
                 {daySessions.map((session) => (
                   <li key={session.id}>
-                    <SessionCard session={session} zone={zone} canRsvp={!filters.past} hosting={filters.view === "hosting"} />
+                    <SessionCard session={session} zone={zone} canRsvp={!filters.past} hosting={filters.view === "hosting"} now={now} />
                   </li>
                 ))}
               </ul>
@@ -216,7 +246,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
         {drafts.map((draft) => {
           const missing = problems?.sessionId === draft.id ? problems.problems : null;
           return (
-            <li key={draft.id} className="rounded-lg border border-dashed border-[#9DB5B9] bg-white p-4 dark:border-[#3A5359] dark:bg-[#12201F]">
+            <li key={draft.id} className="rounded-lg border border-dashed border-brand-9db5b9 bg-white p-4 dark:border-brand-3a5359 dark:bg-brand-12201f">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto min-w-0">
                   <h3 className="text-lg font-semibold">{draft.title}</h3>
@@ -226,7 +256,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
                 </div>
                 <Link
                   to={`/members/host/${draft.id}`}
-                  className="rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]"
+                  className="rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
                   aria-label={`Edit ${draft.title}`}
                 >
                   Edit
@@ -239,7 +269,7 @@ function Drafts({ drafts, zone, problems }: { drafts: HostedSession[]; zone: str
                 </Form>
               </div>
               {missing && (
-                <div role="alert" className="mt-3 rounded-md bg-[#FBEAE8] p-3 text-sm text-[#7A1C14] dark:bg-[#3A1714] dark:text-[#F2B8B5]">
+                <div role="alert" className="mt-3 rounded-lg bg-[#FBEAE8] p-3 text-sm text-[#7A1C14] dark:bg-[#3A1714] dark:text-[#F2B8B5]">
                   <p className="font-semibold">Before this can go on the calendar, open Edit and:</p>
                   <ul className="mt-1 list-disc pl-5">
                     {missing.map((problem) => <li key={problem}>{problem}</li>)}
@@ -263,47 +293,50 @@ function groupByDay(sessions: ScheduledSession[], zone: string): [string, Schedu
   return [...days];
 }
 
-function SessionCard({ session, zone, canRsvp, hosting }: { session: ScheduledSession; zone: string; canRsvp: boolean; hosting: boolean }) {
+function SessionCard({ session, zone, canRsvp, hosting, now }: { session: ScheduledSession; zone: string; canRsvp: boolean; hosting: boolean; now: Date }) {
   return (
     // The title's link stretches over the whole card, so a click anywhere opens the session; the
     // RSVP and Edit controls sit above it and keep their own clicks.
     <article
       aria-labelledby={`session-${session.id}`}
-      className="group relative flex overflow-hidden rounded-lg border border-[#C9DADC] bg-white transition-colors hover:border-[#15383F] hover:bg-[#F7FAFA] has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-[#15383F] dark:border-[#24363B] dark:bg-[#12201F] dark:hover:border-[#8CC7D3] dark:hover:bg-[#162826] dark:has-[a[data-card]:focus-visible]:outline-[#8CC7D3]"
+      className="group relative flex overflow-hidden rounded-lg border border-brand-c9dadc bg-white transition-colors hover:border-brand-15383f hover:bg-brand-f7fafa has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:has-[a[data-card]:focus-visible]:outline-brand-8cc7d3"
     >
       <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
-      <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />
+      {!session.meeting && <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />}
       <div className="grid min-w-0 flex-1 gap-1 p-4 pl-3 sm:grid-cols-[9rem_1fr_auto] sm:items-start sm:gap-4 sm:pl-4">
         <span className="font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
         <div className="grid min-w-0 gap-1">
           <h3 id={`session-${session.id}`} className="text-lg font-semibold">
-            <Link
-              to={`/members/schedule/${session.id}`}
-              data-card
-              className="group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-            >
-              {session.title}
-            </Link>
+            {session.meeting && !session.meeting.href ? session.title : (
+              <Link
+                to={session.meeting?.href ?? `/members/schedule/${session.id}`}
+                data-card
+                className="group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+              >
+                {session.title}
+              </Link>
+            )}
           </h3>
           <p className="flex flex-wrap gap-x-4 gap-y-1 items-center text-sm">
+            {session.meeting && <span className="font-semibold">Organizing Team event</span>}
             <TypeLabels types={session.sessionTypes} />
             <SeriesBadge recurring={session.recurring} />
-            {session.theme && <span>Theme: {session.theme}</span>}
+            <YearRoundBadge yearRound={session.yearRound} />
             {session.city && <span>In person, {session.city}</span>}
           </p>
           {session.hosts.length > 0 && <p className="text-sm">With {session.hosts.join(", ")}</p>}
+          <DoubleBooked clashes={session.clashes ?? []} className="my-1" />
           {session.description && <About session={session} />}
         </div>
         {hosting ? (
-          <div className="relative z-10 mt-2 justify-self-start sm:mt-0">
-            <Link
-              to={`/members/host/${session.id}`}
-              className="inline-block rounded border border-[#15383F] px-4 py-2 font-semibold dark:border-[#8CC7D3]"
-              aria-label={`Edit ${session.title}`}
-            >
-              Edit
-            </Link>
+          <div className="relative z-10 mt-2 flex flex-wrap gap-2 sm:mt-0 sm:flex-col sm:text-center">
+            <HostRsvps sessionId={session.id} title={session.title} startsAt={session.startsAt} />
+            <EditSession session={session} now={now} />
           </div>
+        ) : session.meeting ? (
+          session.meeting.link && canRsvp && (
+            <a href={session.meeting.link} target="_blank" rel="noreferrer" className={`${primaryButton} relative z-10 mt-2 justify-self-start sm:mt-0`} aria-label={`Join ${session.title}`}>Join</a>
+          )
         ) : canRsvp && (
           <div className="relative z-10 mt-2 justify-self-start sm:mt-0">
             <RsvpButton sessionId={session.id} status={session.myRsvp} title={session.title} />
@@ -311,6 +344,24 @@ function SessionCard({ session, zone, canRsvp, hosting }: { session: ScheduledSe
         )}
       </div>
     </article>
+  );
+}
+
+/**
+ * The Edit button, until the session ends. A component of its own, so keeping the time current
+ * redraws only the button and not the whole schedule.
+ */
+function EditSession({ session, now }: { session: ScheduledSession; now: Date }) {
+  const currentTime = useNow(now);
+  if (new Date(session.endsAt).getTime() <= currentTime) return null;
+  return (
+    <Link
+      to={`/members/host/${session.id}`}
+      className="rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3"
+      aria-label={`Edit ${session.title}`}
+    >
+      Edit
+    </Link>
   );
 }
 
@@ -338,7 +389,7 @@ function About({ session }: { session: ScheduledSession }) {
     <div className="mt-1 text-sm">
       {open ? (
         // Sessions written before formatting was added have only plain text.
-        <div id={id} className="relative z-10 cursor-auto rounded-md bg-[#F4F7F7] p-3 dark:bg-[#0F1C1E]">
+        <div id={id} className="relative z-10 cursor-auto rounded-lg bg-brand-f4f7f7 p-3 dark:bg-brand-0f1c1e">
           {session.descriptionDoc ? (
             <RichText doc={session.descriptionDoc} />
           ) : (
@@ -376,9 +427,9 @@ function ScheduleToggle({ view }: { view: ScheduleView }) {
       else next.set("view", target);
     });
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-lg px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
-    <nav aria-label="Which schedule" className="grid w-full grid-cols-3 sm:w-auto gap-1 rounded-lg sm:inline-grid border border-[#C9DADC] bg-white p-1 dark:border-[#24363B] dark:bg-[#12201F]">
+    <nav aria-label="Which schedule" className="grid w-full grid-cols-3 sm:w-auto gap-1 rounded-lg sm:inline-grid border border-brand-c9dadc bg-white p-1 dark:border-brand-24363b dark:bg-brand-12201f">
       {VIEWS.map(({ value, label }) => (
         <Link key={value} to={href(value)} className={tab(view === value)} aria-current={view === value ? "page" : undefined}>
           {label}
@@ -400,37 +451,15 @@ function LayoutTabs({ layout }: { layout: ScheduleLayout }) {
       if (target === "list") next.delete("date");
     });
   const tab = (active: boolean) =>
-    `flex items-center justify-center rounded-md px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+    `flex items-center justify-center rounded-lg px-3 py-1.5 text-center text-sm font-semibold sm:px-4 ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
   return (
-    <nav aria-label="Layout" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-[#C9DADC] bg-white p-1 sm:inline-grid sm:w-auto dark:border-[#24363B] dark:bg-[#12201F]">
+    <nav aria-label="Layout" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
       {LAYOUTS.map(({ value, label }) => (
         <Link key={value} to={href(value)} className={tab(layout === value)} aria-current={layout === value ? "page" : undefined}>
           {label}
         </Link>
       ))}
     </nav>
-  );
-}
-
-function TimeZoneLine({ zone, now, timeZones }: { zone: string; now: Date; timeZones: string[] }) {
-  return (
-    <details className="mt-3">
-      <summary className="cursor-pointer">
-        Times are shown in <strong>{zoneName(zone)}</strong> ({zoneAbbreviation(zone, now)}).{" "}
-        <span className="underline">Change</span>
-      </summary>
-      <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
-        <div>
-          <label htmlFor="timeZone" className="block text-sm font-medium">Show times in</label>
-          <select id="timeZone" name="timeZone" defaultValue={zone} className="mt-1 rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]">
-            {timeZones.map((name) => <option key={name} value={name}>{zoneName(name)}</option>)}
-          </select>
-        </div>
-        <button type="submit" className={primaryButton}>
-          Save
-        </button>
-      </Form>
-    </details>
   );
 }
 
@@ -441,11 +470,11 @@ function TimeZoneLine({ zone, now, timeZones }: { zone: string; now: Date; timeZ
 function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["filters"] }) {
   const submit = useSubmit();
   const [params] = useSearchParams();
-  const field = "w-full rounded border border-[#9DB5B9] bg-white px-3 py-2 dark:border-[#3A5359] dark:bg-[#0F1C1E]";
+  const field = "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e";
   const label = "mb-1 block text-sm font-medium";
-  const applied = [filters.keyword, filters.theme, filters.sessionType, filters.past].filter(Boolean).length;
+  const applied = [filters.keyword, filters.sessionType, filters.past].filter(Boolean).length;
   return (
-    <details open={applied > 0} className="group mt-4 rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+    <details open={applied > 0} className="group mt-4 rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
         Search and filters
@@ -454,7 +483,7 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
       <Form
         method="get"
         role="search"
-        className="grid gap-4 border-t border-[#C9DADC] p-4 dark:border-[#24363B]"
+        className="grid gap-4 border-t border-brand-c9dadc p-4 dark:border-brand-24363b"
         // Dropdowns apply as soon as they change; the search waits for Enter or the button.
         onChange={(event) => {
           const target = event.target as unknown as HTMLInputElement;
@@ -471,14 +500,7 @@ function Filters({ filters }: { filters: Route.ComponentProps["loaderData"]["fil
             <button type="submit" className={`${primaryButton} shrink-0`}>Search</button>
           </div>
         </div>
-        <div className={`grid gap-4 ${filters.layout === "list" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-          <div>
-            <label htmlFor="theme" className={label}>Theme</label>
-            <select id="theme" name="theme" defaultValue={filters.theme ?? ""} className={field}>
-              <option value="">All themes</option>
-              {THEMES.map((theme) => <option key={theme}>{theme}</option>)}
-            </select>
-          </div>
+        <div className={`grid gap-4 ${filters.layout === "list" ? "sm:grid-cols-2" : ""}`}>
           <div>
             <label htmlFor="type" className={label}>Session type</label>
             <select id="type" name="type" defaultValue={filters.sessionType ?? ""} className={field}>

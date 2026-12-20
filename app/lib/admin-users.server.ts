@@ -4,8 +4,10 @@
  * /admin pass `requireAdmin` first; the page needs `admin` or `orders`, and changing roles needs
  * `admin`, which callers check.
  */
+import { ADMIN_ROLE, type AdminTeam } from "~/lib/admin-roles";
 import { USERS_PER_PAGE, type UserFilters } from "~/lib/admin-users";
 import type { Db } from "~/lib/db.server";
+import type { StoppedEmail } from "~/lib/email-suppressions";
 
 export type TicketStatus = "paid" | "comp" | "pending" | "refunded";
 
@@ -27,7 +29,11 @@ export type UserRow = {
   /** Held a ticket for an earlier edition and none for this one. */
   alumni: boolean;
   permissions: string[];
+  /** The teams they're on as an admin. */
+  teams: AdminTeam[];
   hostedSessions: number;
+  /** Streams Postmark stopped sending to their address: unsubscribed, bounced or marked as spam. */
+  emailStopped: StoppedEmail[];
 };
 
 /**
@@ -66,8 +72,11 @@ export async function listUsers(
              (select a.answer from public.registration_answers a
                where a.profile_id = p.id and a.edition_id = ${editionId} and a.question = 'address') as address,
              coalesce(array(select a.permission from public.admin_permissions a where a.profile_id = p.id order by a.permission), '{}') as permissions,
+             coalesce((select a.teams from public.admin_permissions a where a.profile_id = p.id and a.permission = ${ADMIN_ROLE}), '{}') as teams,
              (select count(*) from public.session_hosts h join public.sessions s on s.id = h.session_id
                where h.profile_id = p.id and s.edition_id = ${editionId})::int as "hostedSessions",
+             coalesce((select json_agg(json_build_object('stream', x.stream, 'reason', x.reason) order by x.stream)
+               from public.email_unsubscribes x where x.email = lower(u.email)), '[]') as "emailStopped",
              exists (
                select 1 from public.tickets pt
                where pt.profile_id = p.id and pt.edition_id <> ${editionId} and pt.status in ('paid', 'comp')
@@ -97,7 +106,7 @@ export async function listUsers(
     )
     select p.id, p.name, p."firstName", p."lastName", p.email, p."joinedAt", p."lastSignInAt", p."deactivatedAt",
            p."ticketStatus", p.tier, p."amountCents", p."orderedAt", p.address, p.alumni,
-           p.permissions, p."hostedSessions", count(*) over ()::int as total
+           p.permissions, p.teams, p."hostedSessions", p."emailStopped", count(*) over ()::int as total
     from rows p
     where case ${f.ticket}::text
             when 'holder' then p."ticketStatus" in ('paid', 'comp')
@@ -131,9 +140,12 @@ export type UserDetail = {
   joinedAt: Date;
   lastSignInAt: Date | null;
   deactivatedAt: Date | null;
+  /** Who deactivated it: null when it isn't deactivated, or that wasn't recorded. */
+  deactivatedBy: string | null;
+  selfDeactivated: boolean;
   timeZone: string | null;
   tickets: { id: number; year: number; status: "paid" | "comp" | "refunded"; tier: string | null; amountPaidCents: number; createdAt: Date }[];
-  permissions: { permission: string; grantedBy: string | null; grantedAt: Date }[];
+  permissions: { permission: string; teams: AdminTeam[]; grantedBy: string | null; grantedAt: Date }[];
   sessions: { id: string; title: string; published: boolean; role: "host" | "co-host" }[];
   rsvps: number;
   answers: { question: string; answer: string; answeredAt: Date }[];
@@ -147,8 +159,10 @@ const displayName = (alias: string, users: string) =>
 export async function getUser(sql: Db, profileId: string, editionId: number): Promise<UserDetail | null> {
   const [profile] = await sql<Omit<UserDetail, "tickets" | "permissions" | "sessions" | "rsvps" | "answers" | "notes">[]>`
     select p.id, p.first_name as "firstName", p.last_name as "lastName", u.email, p.created_at as "joinedAt",
-           u.last_sign_in_at as "lastSignInAt", p.deactivated_at as "deactivatedAt", p.time_zone as "timeZone"
+           u.last_sign_in_at as "lastSignInAt", p.deactivated_at as "deactivatedAt", p.time_zone as "timeZone",
+           ${sql.unsafe(displayName("d", "du"))} as "deactivatedBy", coalesce(p.deactivated_by = p.id, false) as "selfDeactivated"
     from public.profiles p left join auth.users u on u.id = p.id
+    left join public.profiles d on d.id = p.deactivated_by left join auth.users du on du.id = d.id
     where p.id = ${profileId}
   `;
   if (!profile) return null;
@@ -161,7 +175,7 @@ export async function getUser(sql: Db, profileId: string, editionId: number): Pr
       order by e.year desc, t.created_at desc
     `,
     sql<UserDetail["permissions"]>`
-      select a.permission, ${sql.unsafe(displayName("g", "gu"))} as "grantedBy", a.granted_at as "grantedAt"
+      select a.permission, a.teams, ${sql.unsafe(displayName("g", "gu"))} as "grantedBy", a.granted_at as "grantedAt"
       from public.admin_permissions a
       left join public.profiles g on g.id = a.granted_by left join auth.users gu on gu.id = g.id
       where a.profile_id = ${profileId}
@@ -203,14 +217,6 @@ export async function getUser(sql: Db, profileId: string, editionId: number): Pr
 export async function updateUserName(sql: Db, profileId: string, firstName: string | null, lastName: string | null) {
   await sql`
     update public.profiles set first_name = ${firstName}, last_name = ${lastName}, updated_at = now()
-    where id = ${profileId}
-  `;
-}
-
-/** Deactivates or reactivates an account (MSG-4). Callers stop admins deactivating themselves. */
-export async function setDeactivated(sql: Db, profileId: string, deactivated: boolean) {
-  await sql`
-    update public.profiles set deactivated_at = ${deactivated ? sql`now()` : null}, updated_at = now()
     where id = ${profileId}
   `;
 }

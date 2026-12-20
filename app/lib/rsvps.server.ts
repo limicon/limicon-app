@@ -1,4 +1,6 @@
 import type { Db } from "~/lib/db.server";
+import { isCurrentMember } from "~/lib/profiles.server";
+import type { Attendee } from "~/lib/rsvps";
 
 export type RsvpStatus = "registered" | "waitlisted";
 
@@ -65,21 +67,23 @@ export async function rsvp(sql: Db, args: { sessionId: string; userId: string })
 }
 
 /**
- * Cancels a member's RSVP. When that frees a place, the earliest waitlisted RSVP becomes
- * registered, in the same locked transaction.
+ * Cancels a member's RSVP. When that frees a place before the session ends, the earliest
+ * waitlisted RSVP becomes registered, in the same locked transaction. Nobody is moved up once it
+ * has ended: at an in-person session, a registered RSVP is what opens a "Session participants
+ * only" recording (docs/feature-content.md), so it can't be gained after the fact.
  */
 export async function cancelRsvp(sql: Db, args: { sessionId: string; userId: string }) {
   const { sessionId, userId } = args;
   if (!UUID.test(sessionId)) return;
   await sql.begin(async (tx) => {
-    const [session] = await tx<{ capacity: number | null }[]>`
-      select max_participants as capacity from public.sessions where id = ${sessionId} for update
+    const [session] = await tx<{ capacity: number | null; ended: boolean }[]>`
+      select max_participants as capacity, ends_at <= now() as ended from public.sessions where id = ${sessionId} for update
     `;
     const [removed] = await tx<{ status: RsvpStatus }[]>`
       delete from public.session_rsvps where session_id = ${sessionId} and profile_id = ${userId}
       returning status
     `;
-    if (!session || removed?.status !== "registered") return;
+    if (!session || session.ended || removed?.status !== "registered") return;
     await tx`
       update public.session_rsvps set status = 'registered'
       where (session_id, profile_id) = (
@@ -121,4 +125,46 @@ export async function getRsvpSummary(sql: Db, sessionId: string, userId: string)
     waitlistEnabled: row?.waitlistEnabled ?? false,
     mine: row?.mine ?? null,
   };
+}
+
+/** Whether the member hosts or co-hosts the session. */
+async function isHost(sql: Db, sessionId: string, userId: string): Promise<boolean> {
+  if (!UUID.test(sessionId)) return false;
+  const rows = await sql`select 1 from public.session_hosts where session_id = ${sessionId} and profile_id = ${userId}`;
+  return rows.length > 0;
+}
+
+/**
+ * Everyone who RSVPed to a session, earliest first, then anyone who came without an RSVP, for
+ * its hosts and co-hosts; null for anyone else. Never includes emails.
+ */
+export async function listAttendees(sql: Db, args: { sessionId: string; userId: string }): Promise<Attendee[] | null> {
+  const { sessionId, userId } = args;
+  if (!(await isHost(sql, sessionId, userId))) return null;
+  return sql<Attendee[]>`
+    select p.id, coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'A Limicon member') as name,
+           r.status, a.profile_id is not null as attended, (${sql.unsafe(isCurrentMember("p"))}) as "hasProfile"
+    from (select * from public.session_rsvps where session_id = ${sessionId}) r
+    full join (select * from public.session_attendance where session_id = ${sessionId}) a on a.profile_id = r.profile_id
+    join public.profiles p on p.id = coalesce(r.profile_id, a.profile_id)
+    order by r.created_at nulls last, a.joined_at, name
+  `;
+}
+
+/**
+ * The sign-in emails of the members going to a session, for its hosts and co-hosts to write to;
+ * null for anyone else. Leaves out the waitlist and deactivated accounts.
+ */
+export async function listAttendeeEmails(sql: Db, args: { sessionId: string; userId: string }): Promise<string[] | null> {
+  const { sessionId, userId } = args;
+  if (!(await isHost(sql, sessionId, userId))) return null;
+  const rows = await sql<{ email: string }[]>`
+    select u.email
+    from public.session_rsvps r
+    join public.profiles p on p.id = r.profile_id
+    join auth.users u on u.id = p.id
+    where r.session_id = ${sessionId} and r.status = 'registered' and p.deactivated_at is null and u.email <> ''
+    order by r.created_at, u.email
+  `;
+  return rows.map((row) => row.email);
 }

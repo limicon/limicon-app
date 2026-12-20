@@ -1,22 +1,26 @@
 import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
-import { card, inputClass, primaryButton } from "~/components/admin-ui";
-import { VoiceNoteField } from "~/components/voice-note-field";
+import { primaryButton, secondaryButton } from "~/components/admin-ui";
+import { HarvestQuestions, HostQuestions, required } from "~/components/feedback-questions";
+import { ContentQuestions } from "~/components/session-content-questions";
 import { servicesContext } from "~/context";
+import { FEEDBACK_FORM_IDS, FEEDBACK_KINDS, isFeedbackKind, parseHarvest, parseHostDraft, parseHostFeedback } from "~/lib/feedback";
+import { hasRequired, readAddedAnswers, storedAnswers } from "~/lib/form-builder";
+import { anyRequired, missingAnswers } from "~/lib/form-required";
+import { getShownForm } from "~/lib/form-wording.server";
 import {
-  EXPERIENCE_OPTIONS,
-  FEEDBACK_KINDS,
-  HARVEST_QUESTIONS,
-  HOST_QUESTIONS,
-  isFeedbackKind,
-  parseHarvest,
-  parseHostFeedback,
-  TENSION_OPTIONS,
-  type Harvest,
-  type HostFeedback,
-} from "~/lib/feedback";
-import { getHarvest, getHostFeedback, getOwedSession, saveHarvest, saveHostFeedback } from "~/lib/feedback.server";
+  getDraft,
+  getHarvest,
+  getHostFeedback,
+  getOwedSession,
+  getSessionContent,
+  saveDraft,
+  saveHarvest,
+  saveHostFeedback,
+  saveSessionContent,
+} from "~/lib/feedback.server";
+import { contentKeys, parseSessionContent, type SessionContent } from "~/lib/session-content";
 import { fullTimeRange } from "~/lib/format-time";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/feedback-form";
@@ -34,64 +38,159 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const userId = services.viewer!.userId;
   const session = edition ? await getOwedSession(db, kind, userId, edition.id, params.sessionId) : null;
   if (!session) throw data("Not found", { status: 404 });
-  const [{ zone }, host, harvest] = await Promise.all([
+  const id = session.sessionId;
+  const [{ zone }, { wording, additions }, host, harvest, content] = await Promise.all([
     getViewerZone(db, userId, request.headers.get("Cookie")),
-    kind === "host" ? getHostFeedback(db, userId, session.sessionId) : Promise.resolve(null),
-    kind === "harvest" ? getHarvest(db, userId, session.sessionId) : Promise.resolve(null),
+    getShownForm(db, FEEDBACK_FORM_IDS[kind]),
+    kind === "host" ? getHostFeedback(db, userId, id) : null,
+    kind === "harvest" ? getHarvest(db, userId, id) : null,
+    kind === "content" ? getSessionContent(db, userId, id) : null,
   ]);
-  return { kind, session, when: fullTimeRange(session.startsAt, session.endsAt, zone), host, harvest };
+  const submitted = Boolean(host ?? harvest ?? content);
+  const [hostDraft, harvestDraft, contentDraft] = await Promise.all([
+    kind === "host" && !submitted ? getDraft(db, "host", userId, id) : null,
+    kind === "harvest" && !submitted ? getDraft(db, "harvest", userId, id) : null,
+    kind === "content" && !submitted ? getDraft(db, "content", userId, id) : null,
+  ]);
+  const withAdded = <T extends { added?: unknown }>(answers: T | null) => (answers ? { ...answers, added: storedAnswers(answers.added) } : null);
+  return {
+    kind,
+    wording,
+    additions,
+    session,
+    when: fullTimeRange(session.startsAt, session.endsAt, zone),
+    submitted,
+    draft: Boolean(hostDraft ?? harvestDraft ?? contentDraft),
+    host: withAdded(host ?? hostDraft),
+    harvest: withAdded(harvest ?? harvestDraft),
+    content: withAdded(content ?? contentDraft),
+  };
 }
 
-/** Saves the member's own answers for a session they owe this form for, and nobody else's. */
+/**
+ * Submits the member's own answers, or saves them as a draft (`intent=draft`), for a session they
+ * may fill this form in for, and nobody else's.
+ */
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (!isFeedbackKind(params.kind)) throw data("Not found", { status: 404 });
+  const { kind, sessionId } = params;
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
   if (!edition) throw data("Not found", { status: 404 });
   const db = services.db();
   const userId = services.viewer!.userId;
+  if (!(await getOwedSession(db, kind, userId, edition.id, sessionId))) throw data("Not found", { status: 404 });
   const form = await request.formData();
+  const asDraft = form.get("intent") === "draft";
+  const formId = FEEDBACK_FORM_IDS[kind];
+  const { additions } = await getShownForm(db, formId);
+  const added = readAddedAnswers(formId, additions, form, { draft: asDraft });
+  /** Built-in questions admins made required, checked only to submit. */
+  const missing = (answered: Record<string, boolean | undefined>) => (asDraft ? {} : missingAnswers(formId, additions, answered));
 
-  let saved: boolean;
-  if (params.kind === "host") {
-    const parsed = parseHostFeedback(form);
-    if (!parsed.ok) return { errors: parsed.errors };
-    saved = await saveHostFeedback(db, userId, edition.id, params.sessionId, parsed.value);
+  const fail = (errors: Record<string, string>) => ({ errors });
+  /** A new voice note must be one this member uploaded. */
+  const checkVoiceNote = async (key: string | null) => {
+    if (!key) return null;
+    const earlier =
+      kind === "host"
+        ? ((await getHostFeedback(db, userId, sessionId)) ?? (await getDraft(db, "host", userId, sessionId)))
+        : ((await getHarvest(db, userId, sessionId)) ?? (await getDraft(db, "harvest", userId, sessionId)));
+    if (key === earlier?.voiceNoteKey) return null;
+    const object = await services.media.head(key);
+    return object?.customMetadata?.uploadedBy === userId ? null : fail({ voiceNote: "That voice note didn't upload. Record it again." });
+  };
+
+  /**
+   * New files must be ones this member uploaded, and their sizes are what storage holds. Files
+   * already on their form or draft stay as they are.
+   */
+  const checkFiles = async (answers: SessionContent) => {
+    const earlier = new Set(contentKeys((await getSessionContent(db, userId, sessionId)) ?? (await getDraft(db, "content", userId, sessionId))));
+    const sizes = new Map<string, number>();
+    for (const key of contentKeys(answers)) {
+      if (earlier.has(key)) continue;
+      const object = await services.media.head(key);
+      if (object?.customMetadata?.uploadedBy !== userId) return null;
+      sizes.set(key, object.size);
+    }
+    const sized = <T extends { key: string; size: number }>(f: T) => ({ ...f, size: sizes.get(f.key) ?? f.size });
+    return { ...answers, files: answers.files.map(sized), recordingFiles: answers.recordingFiles.map(sized) };
+  };
+
+  // A replaced or removed recording stays in storage for admins: the archive keeps its key.
+  let outcome: "saved" | "submitted" | "not-found";
+  if (kind === "content") {
+    const parsed = parseSessionContent(form);
+    if (!parsed.ok || Object.keys(added.errors).length) return fail({ ...(parsed.ok ? {} : parsed.errors), ...added.errors });
+    const checked = await checkFiles(parsed.value);
+    if (!checked) return fail({ files: "A file didn't finish uploading. Remove it and add it again." });
+    const answers = { ...checked, added: added.answers };
+    outcome = asDraft
+      ? await saveDraft(db, "content", userId, edition.id, sessionId, answers)
+      : (await saveSessionContent(db, userId, edition.id, sessionId, answers)) ? "saved" : "not-found";
+  } else if (kind === "host") {
+    if (asDraft) {
+      const parsed = parseHostDraft(form);
+      if (!parsed.ok || Object.keys(added.errors).length) return fail({ ...(parsed.ok ? {} : parsed.errors), ...added.errors });
+      const refused = await checkVoiceNote(parsed.value.voiceNoteKey);
+      if (refused) return refused;
+      outcome = await saveDraft(db, "host", userId, edition.id, sessionId, { ...parsed.value, added: added.answers });
+    } else {
+      const parsed = parseHostFeedback(form);
+      const v = parsed.ok ? parsed.value : null;
+      const unanswered = v
+        ? missing({
+            voiceNote: Boolean(v.voiceNoteKey),
+            participantCount: v.participantCount !== null,
+            howItWent: Boolean(v.howItWent),
+            organizerFeedback: Boolean(v.organizerFeedback),
+            tensionsDescription: v.hadTensions ? Boolean(v.tensionsDescription) : undefined,
+          })
+        : {};
+      if (!parsed.ok || Object.keys(added.errors).length || Object.keys(unanswered).length) {
+        return fail({ ...(parsed.ok ? {} : parsed.errors), ...unanswered, ...added.errors });
+      }
+      const refused = await checkVoiceNote(parsed.value.voiceNoteKey);
+      if (refused) return refused;
+      outcome = (await saveHostFeedback(db, userId, edition.id, sessionId, { ...parsed.value, added: added.answers })) ? "saved" : "not-found";
+    }
   } else {
     const parsed = parseHarvest(form);
-    if (!parsed.ok) return { errors: parsed.errors };
-    const earlier = (await getHarvest(db, userId, params.sessionId))?.voiceNoteKey ?? null;
-    const voiceNote = parsed.value.voiceNoteKey;
-    // A new voice note must be one this member uploaded.
-    if (voiceNote && voiceNote !== earlier) {
-      const object = await services.media.head(voiceNote);
-      if (object?.customMetadata?.uploadedBy !== userId) {
-        return { errors: { voiceNote: "That voice note didn't upload. Record it again." } as Record<string, string> };
-      }
+    const v = parsed.ok ? parsed.value : null;
+    const unanswered = v
+      ? missing({
+          voiceNote: Boolean(v.voiceNoteKey),
+          takeaway: Boolean(v.takeaway),
+          feedBack: Boolean(v.feedBack),
+          attractedRepelled: Boolean(v.attractedRepelled),
+          oneWord: Boolean(v.oneWord),
+        })
+      : {};
+    if (!parsed.ok || Object.keys(added.errors).length || Object.keys(unanswered).length) {
+      return fail({ ...(parsed.ok ? {} : parsed.errors), ...unanswered, ...added.errors });
     }
-    saved = await saveHarvest(db, userId, edition.id, params.sessionId, parsed.value);
-    // A replaced or removed recording isn't kept.
-    if (saved && earlier && earlier !== voiceNote) await services.media.delete(earlier);
+    const refused = await checkVoiceNote(parsed.value.voiceNoteKey);
+    if (refused) return refused;
+    const answers = { ...parsed.value, added: added.answers };
+    outcome = asDraft
+      ? await saveDraft(db, "harvest", userId, edition.id, sessionId, answers)
+      : (await saveHarvest(db, userId, edition.id, sessionId, answers)) ? "saved" : "not-found";
   }
-  if (!saved) throw data("Not found", { status: 404 });
-  throw redirect(`/members/feedback/${params.kind}?sent=1`);
-}
-
-const question = "block font-medium";
-const help = "block text-sm opacity-80";
-const errorText = "mt-1 block text-sm font-semibold text-[#B3261E] dark:text-[#F2B8B5]";
-const required = <span aria-hidden className="text-[#B3261E] dark:text-[#F2B8B5]"> *</span>;
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  return message ? <span id={id} className={errorText}>{message}</span> : null;
+  if (outcome === "not-found") throw data("Not found", { status: 404 });
+  if (outcome === "submitted") {
+    return fail({ form: "You've already submitted this form, so it can't go back to a draft. Use Save changes to update what you submitted." });
+  }
+  throw redirect(`/members/feedback/${kind}?${asDraft ? "draft" : "sent"}=1`);
 }
 
 export default function FeedbackFormPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { kind, session, when, host, harvest } = loaderData;
+  const { kind, wording, additions, session, when, submitted, draft, host, harvest, content } = loaderData;
   const errors: Record<string, string> = actionData?.errors ?? {};
   const [recording, setRecording] = useState(false);
-  const busy = useNavigation().state !== "idle";
-  const sent = kind === "host" ? host : harvest;
+  const navigation = useNavigation();
+  const busy = navigation.state !== "idle";
+  const savingDraft = busy && navigation.formData?.get("intent") === "draft";
   return (
     <div>
       <p className="text-sm">
@@ -102,210 +201,43 @@ export default function FeedbackFormPage({ loaderData, actionData }: Route.Compo
         <span className="font-semibold">{session.title}</span>
         <span className="block text-sm opacity-80">{when}</span>
       </p>
-      {sent && (
-        <p className="mt-2 text-sm">You sent this form. Change any answer and send it again to update it.</p>
-      )}
+      {submitted && <p className="mt-2 text-sm">You submitted this form. Change any answer, then save your changes.</p>}
+      {draft && <p className="mt-2 text-sm">This is your saved draft. It isn't submitted yet.</p>}
       {Object.keys(errors).length > 0 && (
-        <p role="alert" className="mt-4 font-semibold text-[#B3261E] dark:text-[#F2B8B5]">Some answers need a look. They're marked below.</p>
+        <p role="alert" className="mt-4 font-semibold text-[#B3261E] dark:text-[#F2B8B5]">
+          {errors.form ?? "Some answers need a look. They're marked below."}
+        </p>
       )}
-      {kind === "host" && <p className="mt-4 text-sm">{required} marks a question that needs an answer.</p>}
+      <p className="mt-4 text-sm">
+        {kind === "host" || hasRequired(additions) || anyRequired(FEEDBACK_FORM_IDS[kind], additions) ? <>{required} marks a question that needs an answer before you submit.</> : "Every question is optional."}
+      </p>
       <Form method="post" className="mt-6 grid gap-6" noValidate>
-        {kind === "host" ? <HostQuestions saved={host} errors={errors} /> : <HarvestQuestions saved={harvest} errors={errors} onBusy={setRecording} />}
-        <div>
-          <button type="submit" disabled={busy || recording} className={primaryButton}>
-            {busy ? "Sending…" : sent ? "Update my answers" : "Send"}
+        {kind === "content" ? (
+          <ContentQuestions
+            wording={wording}
+            additions={additions}
+            saved={content}
+            errors={errors}
+            onBusy={setRecording}
+            participantsOnly={session.privacy === "participants"}
+          />
+        ) : kind === "host" ? (
+          <HostQuestions wording={wording} additions={additions} saved={host} errors={errors} onBusy={setRecording} />
+        ) : (
+          <HarvestQuestions wording={wording} additions={additions} saved={harvest} errors={errors} onBusy={setRecording} />
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" name="intent" value="submit" disabled={busy || recording} className={primaryButton}>
+            {submitted ? (busy ? "Saving…" : "Save changes") : busy && !savingDraft ? "Submitting…" : "Submit"}
           </button>
-          {recording && <span className="ml-3 text-sm">Finish your voice note first.</span>}
+          {!submitted && (
+            <button type="submit" name="intent" value="draft" disabled={busy || recording} className={`${secondaryButton} py-2 disabled:opacity-50`}>
+              {savingDraft ? "Saving…" : "Save as draft"}
+            </button>
+          )}
+          {recording && <span className="text-sm">{kind === "content" ? "Wait for your file to finish uploading." : "Finish your voice note first."}</span>}
         </div>
       </Form>
     </div>
-  );
-}
-
-function CheckboxGroup({
-  name,
-  legend,
-  helpText,
-  options,
-  checked,
-  other,
-  error,
-}: {
-  name: string;
-  legend: string;
-  helpText?: string;
-  options: readonly { key: string; label: string }[];
-  checked: string[];
-  other: string | null;
-  error?: string;
-}) {
-  const [otherOn, setOtherOn] = useState(other !== null);
-  return (
-    <fieldset className={card} aria-describedby={error ? `${name}-error` : undefined}>
-      <legend className={`${question} float-left w-full`}>{legend}{required}</legend>
-      <div className="clear-left grid gap-2 pt-2">
-      <span className={help}>{helpText ?? "Check all that apply."}</span>
-      {options.map((option) => (
-        <label key={option.key} className="flex items-start gap-3">
-          <input type="checkbox" name={name} value={option.key} defaultChecked={checked.includes(option.key)} className="mt-1 size-4" />
-          <span>{option.label}</span>
-        </label>
-      ))}
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-3">
-          <input type="checkbox" name={`${name}OtherOn`} checked={otherOn} onChange={(event) => setOtherOn(event.target.checked)} className="size-4" />
-          <span>Other:</span>
-        </label>
-        <input
-          type="text"
-          name={`${name}Other`}
-          aria-label={`${legend} Other`}
-          defaultValue={other ?? ""}
-          maxLength={500}
-          onInput={(event) => setOtherOn(event.currentTarget.value.trim() !== "")}
-          className={`${inputClass} max-w-sm flex-1`}
-        />
-      </div>
-      <FieldError id={`${name}-error`} message={error} />
-      </div>
-    </fieldset>
-  );
-}
-
-function RadioGroup({
-  name,
-  legend,
-  helpText,
-  options,
-  value,
-  onChange,
-  error,
-}: {
-  name: string;
-  legend: string;
-  helpText?: string;
-  options: { value: string; label: string }[];
-  value: string | null;
-  onChange?: (value: string) => void;
-  error?: string;
-}) {
-  return (
-    <fieldset className={card} aria-describedby={error ? `${name}-error` : undefined}>
-      <legend className={`${question} float-left w-full`}>{legend}{required}</legend>
-      <div className="clear-left grid gap-2 pt-2">
-      {helpText && <span className={help}>{helpText}</span>}
-      {options.map((option) => (
-        <label key={option.value} className="flex items-start gap-3">
-          <input
-            type="radio"
-            name={name}
-            value={option.value}
-            defaultChecked={value === option.value}
-            onChange={() => onChange?.(option.value)}
-            className="mt-1 size-4"
-          />
-          <span>{option.label}</span>
-        </label>
-      ))}
-      <FieldError id={`${name}-error`} message={error} />
-      </div>
-    </fieldset>
-  );
-}
-
-function LongAnswer({ name, label, value, max = 10000 }: { name: string; label: string; value: string | null; max?: number }) {
-  return (
-    <label className={`${card} grid gap-2`}>
-      <span className={question}>{label}</span>
-      <textarea name={name} defaultValue={value ?? ""} rows={4} maxLength={max} className={inputClass} />
-    </label>
-  );
-}
-
-function HostQuestions({ saved, errors }: { saved: HostFeedback | null; errors: Record<string, string> }) {
-  const [hadTensions, setHadTensions] = useState<string | null>(saved ? (saved.hadTensions ? "yes" : "no") : null);
-  return (
-    <>
-      <label className={`${card} grid gap-2`}>
-        <span className={question}>{HOST_QUESTIONS.participantCount}</span>
-        <input
-          type="number"
-          name="participantCount"
-          min={0}
-          step={1}
-          inputMode="numeric"
-          defaultValue={saved?.participantCount ?? ""}
-          aria-invalid={errors.participantCount ? true : undefined}
-          aria-describedby={errors.participantCount ? "participantCount-error" : undefined}
-          className={`${inputClass} max-w-[10rem]`}
-        />
-        <FieldError id="participantCount-error" message={errors.participantCount} />
-      </label>
-
-      <h2 className="text-xl font-semibold">Feedback</h2>
-      <CheckboxGroup
-        name="experience"
-        legend={HOST_QUESTIONS.experience}
-        options={EXPERIENCE_OPTIONS}
-        checked={saved?.experience ?? []}
-        other={saved?.experienceOther ?? null}
-        error={errors.experience}
-      />
-      <LongAnswer name="howItWent" label={HOST_QUESTIONS.howItWent} value={saved?.howItWent ?? null} />
-      <LongAnswer name="organizerFeedback" label={HOST_QUESTIONS.organizerFeedback} value={saved?.organizerFeedback ?? null} />
-      <RadioGroup
-        name="hadTensions"
-        legend={HOST_QUESTIONS.hadTensions}
-        helpText={HOST_QUESTIONS.hadTensionsHelp}
-        options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
-        value={hadTensions}
-        onChange={setHadTensions}
-        error={errors.hadTensions}
-      />
-
-      {hadTensions === "yes" && (
-        <>
-          <h2 className="text-xl font-semibold">Tension</h2>
-          <CheckboxGroup
-            name="tensions"
-            legend={HOST_QUESTIONS.tensions}
-            options={TENSION_OPTIONS}
-            checked={saved?.tensions ?? []}
-            other={saved?.tensionsOther ?? null}
-            error={errors.tensions}
-          />
-          <LongAnswer name="tensionsDescription" label={HOST_QUESTIONS.tensionsDescription} value={saved?.tensionsDescription ?? null} />
-          <RadioGroup
-            name="wantsSupport"
-            legend={HOST_QUESTIONS.wantsSupport}
-            options={[{ value: "yes", label: HOST_QUESTIONS.supportYes }, { value: "no", label: HOST_QUESTIONS.supportNo }]}
-            value={saved?.wantsSupport == null ? null : saved.wantsSupport ? "yes" : "no"}
-            error={errors.wantsSupport}
-          />
-        </>
-      )}
-    </>
-  );
-}
-
-function HarvestQuestions({ saved, errors, onBusy }: { saved: Harvest | null; errors: Record<string, string>; onBusy: (busy: boolean) => void }) {
-  return (
-    <>
-      <VoiceNoteField
-        name="voiceNote"
-        label={HARVEST_QUESTIONS.voiceNote}
-        help={HARVEST_QUESTIONS.voiceNoteHelp}
-        initialKey={saved?.voiceNoteKey ?? null}
-        error={errors.voiceNote}
-        onBusy={onBusy}
-      />
-      <LongAnswer name="takeaway" label={HARVEST_QUESTIONS.takeaway} value={saved?.takeaway ?? null} />
-      <LongAnswer name="feedBack" label={HARVEST_QUESTIONS.feedBack} value={saved?.feedBack ?? null} />
-      <LongAnswer name="attractedRepelled" label={HARVEST_QUESTIONS.attractedRepelled} value={saved?.attractedRepelled ?? null} />
-      <label className={`${card} grid gap-2`}>
-        <span className={question}>{HARVEST_QUESTIONS.oneWord}</span>
-        <input type="text" name="oneWord" defaultValue={saved?.oneWord ?? ""} maxLength={60} className={`${inputClass} max-w-sm`} />
-      </label>
-    </>
   );
 }

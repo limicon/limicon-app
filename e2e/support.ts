@@ -13,7 +13,7 @@ export async function signIn(page: Page, request: APIRequestContext, email: stri
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   // Sending the email is the slow step: about 0.2s alone, but over 2.5s while several test
   // browsers start at once on a small machine, which crowds the default 5s.
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
   await page.goto(await signInLink(request, email));
   // Sign-in lands members in the Members area and everyone else on registration.
   await expect(page).toHaveURL(/\/(members|tickets)$/);
@@ -56,8 +56,30 @@ export async function createAccount(email: string) {
   `);
 }
 
-/** Gives the account for `email` a comp ticket for the current edition, in the local database. */
-export async function giveTicket(email: string) {
+/**
+ * Turns the Host a Session form on for the current edition, in the local database, so members
+ * see Host a session as a live link (CAL-9). Tests only ever turn it on, so they can run together.
+ */
+export async function openHostForm() {
+  await withDb((sql) => sql`
+    update public.editions set host_form_open = true where id = (select id from public.editions order by year desc limit 1)
+  `);
+}
+
+/**
+ * Gives the account for `email` a comp ticket for the current edition, in the local database. Its
+ * registration is already finished, unless `registered` is false, so the Members area opens.
+ */
+export async function giveTicket(email: string, { registered = true } = {}) {
+  if (registered) {
+    await withDb((sql) => sql`
+      insert into public.registrations (profile_id, edition_id, welcome_step)
+      select u.id, (select id from public.editions order by year desc limit 1), 'done'
+      from auth.users u
+      where u.email = ${email}
+      on conflict (profile_id, edition_id) do update set welcome_step = 'done'
+    `);
+  }
   await withDb((sql) => sql`
     insert into public.tickets (profile_id, edition_id, status)
     select u.id, (select id from public.editions order by year desc limit 1), 'comp'
@@ -81,7 +103,8 @@ export async function setName(email: string, first: string, last: string) {
 export async function publishSession(args: {
   hostEmail: string;
   title: string;
-  theme: string;
+  /** Session types; a dialog unless given. */
+  types?: string[];
   startsAt: string;
   minutes: number;
   timeZone: string;
@@ -89,8 +112,8 @@ export async function publishSession(args: {
 }) {
   return withDb(async (sql) => {
     const [row] = await sql<{ id: string }[]>`
-      insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, meeting_link, published)
-      values ((select id from public.editions order by year desc limit 1), ${args.title}, ${args.theme}, '{dialog}',
+      insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, meeting_link, published)
+      values ((select id from public.editions order by year desc limit 1), ${args.title}, ${args.types ?? ["dialog"]}::text[],
               ${args.startsAt}, ${args.startsAt}::timestamptz + ${`${args.minutes} minutes`}::interval, ${args.timeZone},
               ${args.meetingLink ?? null}, true)
       returning id

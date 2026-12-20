@@ -14,14 +14,14 @@ The Google sign-in provider's secret is under **Authentication → Sign In / Pro
 
 ## Changing the hosted database
 
-The hosted database holds real data, so follow `AGENTS.md` → Production safety: one command at a time, with a human's go-ahead before each write.
+Migrations reach the hosted database when their commit lands on `main`: CI applies them just before it deploys the code that needs them ([`process-deploy.md`](process-deploy.md)). Merging is the go-ahead, so review a migration in its pull request as a production write.
+
+By hand, for a hand deploy or a repair, follow `AGENTS.md` → Production safety: the hosted database holds real data, so run one command at a time, with a human's go-ahead before each write. A migration applied ahead of its code goes live before the code that needs it, and breaks the live app if the live code can't work with it.
 
 1. `npx supabase login` once per computer, then `npx supabase link --project-ref kgvkzvocadtlbntpmutq`.
 2. `npx supabase db push --remote --dry-run` lists the migrations that would run, without running them.
 3. After a go-ahead, `npx supabase db push --remote` applies them. Supabase asks for its own confirmation; an agent adds `--yes` only once the human has approved that exact push.
 4. Check the result with a read-only query: `npx supabase db query --remote --read-only "<sql>"`.
-
-Deploy app code that needs a new column only after the migration that adds it.
 
 `db push` applies every migration file in `supabase/migrations/`, committed or not, so read the dry run's list: another agent working in the same folder may have left an unfinished migration there. To apply one migration alone, after a go-ahead for it, run its file inside `begin;` and `commit;` with `npx supabase db query --remote -f <file>`, then record it with `npx supabase migration repair --status applied <version> --remote`, so the next push skips it.
 
@@ -54,10 +54,16 @@ alter role authenticator reset pgrst.db_schemas;
 notify pgrst;
 ```
 
+## Connection pooling
+
+The session pooler's pool size is 30, set in the dashboard's connection pooling settings. Each client of the session pooler holds one of its connections for as long as it stays connected, and the pooler refuses clients past the pool size with `EMAXCONNSESSION`, which the app logs as `write CONNECTION_CLOSED`.
+
+The pooler's clients are Hyperdrive, which may open 20 connections and briefly more ([`config-cloudflare.md`](config-cloudflare.md)), plus CI's migrations and any scripts. Keep the pool size about 10 above Hyperdrive's limit, and change the two together. The rest of the Nano compute's 60 connections serve Supabase's own Auth, Storage and Realtime; above 48, 80% of 60, Supabase warns of instability.
+
 ## Sign-in email
 
-Hosted Supabase's built-in email sends only to members of the Limicon Supabase organization, about two emails an hour. Other people can't sign in until Postmark is set up as Supabase's SMTP sender ([`config-postmark.md`](config-postmark.md)).
+Supabase sends sign-in links and email-change confirmations through Postmark's SMTP server, on the Sign-in stream, from team@limicon.org ([`config-postmark.md`](config-postmark.md#supabase-sign-in-email)). **Authentication → Rate Limits** caps these emails per hour. It's set to 200 an hour, which covers a registration rush and still limits abuse of the sign-in form. The app's other email doesn't count toward it.
 
 ## Changing the database password
 
-The password lives only in the Hyperdrive configuration. After resetting it in Supabase (**Project Settings → Database**), update Hyperdrive in your own Terminal with `npx wrangler hyperdrive update`, then clear the shell history. A password with only letters and numbers avoids quoting and URL-encoding problems.
+The password lives in the Hyperdrive configuration and in `SUPABASE_DB_URL`, the secret CI migrates with, in GitHub's `production` environment ([`config-github.md`](config-github.md) → Environments). That secret is the session pooler connection string from the dashboard's **Connect** panel, with the password filled in; GitHub's runners can't reach the IPv6-only direct connection. After resetting the password in Supabase (**Project Settings → Database**), update Hyperdrive in your own Terminal with `npx wrangler hyperdrive update`, then clear the shell history, and update the secret. A password with only letters and numbers avoids quoting and URL-encoding problems.

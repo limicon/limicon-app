@@ -6,7 +6,8 @@ import { RichTextEditor } from "~/components/rich-text-editor";
 import { CodeOfConduct, PrivacyPolicy } from "~/content/policies";
 import { servicesContext } from "~/context";
 import { readRichText, type RichDoc } from "~/lib/rich-text";
-import { getSiteDocument, isPolicySlug, saveSiteDocument } from "~/lib/site-documents.server";
+import { policyPath } from "~/lib/site-documents";
+import { getSiteDocument, saveSiteDocument } from "~/lib/site-documents.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/policy-edit";
 
@@ -18,7 +19,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 async function load(context: Route.LoaderArgs["context"], slug: string) {
-  if (!isPolicySlug(slug)) throw data("Not found", { status: 404 });
   const services = context.get(servicesContext);
   const doc = await getSiteDocument(services.db(), slug);
   if (!doc) throw data("Not found", { status: 404 });
@@ -50,16 +50,16 @@ export default function AdminPolicyEdit({ loaderData, actionData }: Route.Compon
         <Link to="/admin/policies" className="underline">Back to Policies</Link>
       </p>
       <div className="mt-4">
-        <PageHeading title={`Edit the ${title}`}>
+        <PageHeading title={`Edit ${title}`}>
           <p>
             Change the text as you would in a document. The "Last updated" date at the foot of the page changes to today by itself when you save.{" "}
-            <a href={`/${slug}`} className="underline" target="_blank" rel="noopener">See the public page</a> (opens in a new tab).
+            <a href={policyPath(slug)} className="underline" target="_blank" rel="noopener">See the public page</a> (opens in a new tab).
           </p>
         </PageHeading>
       </div>
       {actionData?.error && <Notice tone="problem">{actionData.error}</Notice>}
       <Form method="post" className="grid gap-4">
-        {body ? (
+        {body || !(slug in original) ? (
           <RichTextEditor name="body" initial={body} label={title} />
         ) : (
           <FromOriginal Original={original[slug as keyof typeof original]} title={title} />

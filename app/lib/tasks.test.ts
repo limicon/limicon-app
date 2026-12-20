@@ -1,0 +1,58 @@
+import { describe, expect, test } from "vitest";
+
+import { checkComment, checkTaskForm, dueState, formatDay, parseDueDate, taskAccess, todayIn } from "./tasks";
+
+const form = (entries: [string, string][]) => {
+  const data = new FormData();
+  for (const [k, v] of entries) data.append(k, v);
+  return data;
+};
+
+describe("tasks", () => {
+  const allowed = new Set(["ada", "bo"]);
+
+  test("a task with no one chosen is the viewer's own, and only people with roles can be chosen", () => {
+    expect(checkTaskForm(form([["title", "  Book the hall "]]), allowed, "me")).toEqual({
+      ok: true,
+      task: { title: "Book the hall", people: ["me"], dueOn: null },
+    });
+    expect(checkTaskForm(form([["title", "Book"], ["person", "ada"], ["person", "stranger"], ["person", "ada"], ["person", "bo"], ["dueOn", "2027-01-05"]]), allowed, "me")).toEqual({
+      ok: true,
+      task: { title: "Book", people: ["ada", "bo"], dueOn: "2027-01-05" },
+    });
+  });
+
+  test("a task needs a name of reasonable length and a real due date", () => {
+    expect(checkTaskForm(form([["title", " "]]), allowed, "me")).toEqual({ ok: false, errors: { title: "Give the task a name." } });
+    expect(checkTaskForm(form([["title", "x".repeat(201)]]), allowed, "me")).toMatchObject({ ok: false, errors: { title: expect.stringContaining("200") } });
+    expect(checkTaskForm(form([["title", "Book"], ["dueOn", "2027-02-30"]]), allowed, "me")).toMatchObject({ ok: false, errors: { dueOn: expect.any(String) } });
+    expect(parseDueDate("")).toBeNull();
+    expect(parseDueDate("tomorrow")).toBe("bad");
+    expect(parseDueDate("2028-02-29")).toBe("2028-02-29");
+  });
+
+  test("comments need words, except the optional note on completing", () => {
+    expect(checkComment("  done  ")).toEqual({ ok: true, body: "done" });
+    expect(checkComment(" ")).toEqual({ ok: false, error: "Write a comment first." });
+    expect(checkComment(" ", true)).toEqual({ ok: true, body: "" });
+    expect(checkComment("x".repeat(4001), true).ok).toBe(false);
+  });
+
+  test("due dates read as overdue, today or later in the viewer's own day", () => {
+    expect(dueState(null, "2026-12-16")).toBeNull();
+    expect(dueState("2026-12-15", "2026-12-16")).toBe("overdue");
+    expect(dueState("2026-12-16", "2026-12-16")).toBe("today");
+    expect(dueState("2026-12-17", "2026-12-16")).toBe("later");
+    // 03:00 UTC on the 17th is still the 16th in Los Angeles.
+    expect(todayIn("America/Los_Angeles", new Date("2026-12-17T03:00:00Z"))).toBe("2026-12-16");
+    expect(formatDay("2026-12-16")).toBe("Dec 16, 2026");
+  });
+});
+
+describe("task access", () => {
+  test("Admins see all tasks and email tasks; inbox roles see email tasks; other roles neither", () => {
+    expect(taskAccess(new Set(["admin"]))).toEqual({ isAdmin: true, canInbox: true });
+    expect(taskAccess(new Set(["inbox"]))).toEqual({ isAdmin: false, canInbox: true });
+    expect(taskAccess(new Set(["website"]))).toEqual({ isAdmin: false, canInbox: false });
+  });
+});

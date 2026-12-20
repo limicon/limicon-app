@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  between,
+  bottleSpots,
+  CAVE,
+  DOCK_PHOTO,
+  frameOf,
+  homeCamera,
+  onScreen,
+  SIGN_CUT,
+  signFontRange,
+  signHeight,
+  signMode,
+  signPlace,
+  tintPixels,
+} from "./dock";
+
+const SCREENS = [[1440, 860], [1920, 1080], [1280, 800], [1134, 607], [2560, 1080], [375, 812], [430, 932], [768, 1024]] as const;
+const homeFrame = (w: number, h: number) => frameOf(w, h, homeCamera(signMode(w, h), w, h));
+
+describe("frameOf", () => {
+  it("covers the screen with the photo, leaving no gap at an edge", () => {
+    for (const [w, h] of SCREENS) {
+      const f = homeFrame(w, h);
+      expect(f.x).toBeLessThanOrEqual(0.001);
+      expect(f.y).toBeLessThanOrEqual(0.001);
+      expect(f.x + DOCK_PHOTO.w * f.scale).toBeGreaterThanOrEqual(w - 0.001);
+      expect(f.y + DOCK_PHOTO.h * f.scale).toBeGreaterThanOrEqual(h - 0.001);
+    }
+  });
+
+  it("puts the camera's photo point at its place on screen when there's room", () => {
+    const f = frameOf(1000, 1000, { ix: 1040, iy: 470, z: 2, sx: 0.5, sy: 0.5 });
+    const [x, y] = onScreen(f, 1040, 470);
+    expect(x).toBeCloseTo(500);
+    expect(y).toBeCloseTo(500);
+  });
+});
+
+describe("signMode", () => {
+  it("lays the words on the photo's sign on wide screens, and along the bottom on upright ones", () => {
+    expect(signMode(1440, 860)).toBe("photo");
+    expect(signMode(1134, 607)).toBe("photo");
+    expect(signMode(375, 812)).toBe("tall");
+    expect(signMode(768, 1024)).toBe("tall");
+  });
+});
+
+describe("homeCamera", () => {
+  it("keeps the whole sign and the cave in view on wide screens", () => {
+    for (const [w, h] of SCREENS.filter(([w, h]) => signMode(w, h) === "photo")) {
+      const f = homeFrame(w, h);
+      const [left, top] = onScreen(f, SIGN_CUT[0], SIGN_CUT[1]);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(top).toBeGreaterThanOrEqual(0);
+      const [caveX] = onScreen(f, ...CAVE);
+      expect(caveX).toBeLessThan(w);
+    }
+  });
+
+  it("shows the bottles above the sign on upright screens", () => {
+    for (const [w, h] of [...SCREENS, [360, 640]].filter(([w, h]) => signMode(w, h) === "tall")) {
+      const f = homeFrame(w, h);
+      const place = signPlace(f, "tall", w, h);
+      const signTop = h - place.bottom - place.maxHeight;
+      for (const b of bottleSpots("tall")) {
+        const [x, y] = onScreen(f, b.hit.x, b.hit.y);
+        expect(x - (b.hit.w / 2) * f.scale).toBeGreaterThan(0);
+        expect(x + (b.hit.w / 2) * f.scale).toBeLessThan(w);
+        expect(y + (b.hit.h / 2) * f.scale).toBeLessThanOrEqual(signTop);
+      }
+    }
+  });
+});
+
+describe("signPlace", () => {
+  it("sits exactly on the photo's sign, growing only downward", () => {
+    const [w, h] = [1440, 860];
+    const f = homeFrame(w, h);
+    const place = signPlace(f, "photo", w, h);
+    const [left, top] = onScreen(f, SIGN_CUT[0], SIGN_CUT[1]);
+    expect(place.left).toBeCloseTo(left);
+    expect(place.top).toBeCloseTo(top);
+    expect(place.width).toBeCloseTo(SIGN_CUT[2] * f.scale);
+    expect(signHeight(place, 0)).toBeCloseTo(SIGN_CUT[3] * f.scale);
+    expect(signHeight(place, 1e6)).toBeLessThanOrEqual(SIGN_CUT[3] * f.scale * 1.45 + 0.001);
+    expect(place.top + signHeight(place, 1e6)).toBeLessThanOrEqual(h - 24 + 0.001);
+  });
+
+  it("runs the full width along the bottom of an upright phone", () => {
+    const [w, h] = [375, 812];
+    const place = signPlace(homeFrame(w, h), "tall", w, h);
+    expect(place.left).toBe(8);
+    expect(place.width).toBe(359);
+    expect(place.bottom).toBe(76);
+    expect(signHeight(place, 1e6)).toBeLessThanOrEqual(h * 0.56);
+  });
+
+  it("keeps the words a comfortable size", () => {
+    for (const [w, h] of SCREENS) {
+      const { min, max } = signFontRange(signPlace(homeFrame(w, h), signMode(w, h), w, h));
+      expect(min).toBe(11.5);
+      expect(max).toBeGreaterThanOrEqual(min);
+      expect(max).toBeLessThanOrEqual(15.5);
+    }
+  });
+});
+
+describe("between", () => {
+  it("runs from the first camera to the second", () => {
+    const a = { ix: 0, iy: 0, z: 1, sx: 0.5, sy: 0.5 };
+    const b = { ix: 100, iy: 50, z: 3, sx: 0.5, sy: 0.7 };
+    expect(between(a, b, 0)).toEqual(a);
+    expect(between(a, b, 1)).toEqual(b);
+    expect(between(a, b, 0.5)).toEqual({ ix: 50, iy: 25, z: 2, sx: 0.5, sy: 0.6 });
+  });
+});
+
+describe("tintPixels", () => {
+  it("dims by the brightness and leaves alpha alone", () => {
+    const px = new Uint8ClampedArray([200, 100, 50, 128]);
+    tintPixels(px, 0.5, 1);
+    expect([...px]).toEqual([100, 50, 25, 128]);
+  });
+
+  it("turns grey at no saturation", () => {
+    const px = new Uint8ClampedArray([255, 0, 0, 255]);
+    tintPixels(px, 1, 0);
+    expect(px[0]).toBe(px[1]);
+    expect(px[1]).toBe(px[2]);
+  });
+});

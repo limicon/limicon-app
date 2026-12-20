@@ -1,0 +1,727 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+
+import { EditableLine, EditablePlain } from "~/components/edit-in-place";
+import { PlainText } from "~/components/plain-text";
+import { glow, light, sparkle } from "~/components/star-light";
+import {
+  between,
+  BOTTLE,
+  bottleSpots,
+  CAVE,
+  CAVE_KNOT,
+  CAVE_OPEN,
+  CAVE_SPOT,
+  DIVE_CAMERAS,
+  DOCK_PHOTO,
+  frameOf,
+  homeCamera,
+  knotPulse,
+  MOON,
+  onScreen,
+  PAPER,
+  SIGN_EDGE,
+  SIGN_PAD,
+  signFontRange,
+  signHeight,
+  signMode,
+  signPlace,
+  tintPixels,
+  TITLE,
+  WATER,
+  type Frame,
+  type LitSpot,
+  type SignPlace,
+} from "~/lib/dock";
+import { REGISTER_PATH as REGISTER } from "~/lib/register-link";
+import { BOTTLE_MESSAGE_MAX, BOTTLE_TITLE_MAX, SIGN_MAX, type DockBottle, type Section } from "~/lib/site-pages";
+
+type DockSection = Extract<Section, { type: "dock" }>;
+
+/** The page editor's hold on the dock: its words change in place, and nothing dives. */
+export type DockEditing = {
+  onSign: (text: string) => void;
+  onBottle: (index: number, patch: Partial<DockBottle>) => void;
+};
+
+
+/** Asks the dock on this page, if there is one, to dive in to register: the menu's Register sends it. */
+export const DIVE_EVENT = "lc-dive";
+/** Navigation state that asks the dock to dive in as soon as it's shown: a Register link on another page sends it. */
+export const DIVE_STATE = "diveIn";
+
+/** The dive's two parts: rushing toward the cave, then plunging through its opening. */
+const DIVE_MS = [2000, 500] as const;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const TAU = Math.PI * 2;
+
+/** LIMICON's gilded lettering over the water, top to bottom. */
+const TITLE_GOLD = [
+  [0, "#fffaf0"], [0.3, "#fbefd6"], [0.47, "#ecd09a"], [0.49, "#b07a34"], [0.58, "#c8903e"], [0.78, "#f4e2bc"], [1, "#ffd9a6"],
+] as const;
+/** The site's wordmark font, which the menu and footer share (app.css → --lc-display). */
+const TITLE_FONT = "Marcellus, Georgia, serif";
+
+/** Whether a click on a link should open it as usual: in a new tab or window, say. */
+const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+/** A picture dimmed once, as CSS's saturate and brightness filters would. */
+function tinted(img: HTMLImageElement, brightness: number, saturate: number): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = img.naturalWidth;
+  cv.height = img.naturalHeight;
+  const x = cv.getContext("2d", { willReadFrequently: true })!;
+  x.drawImage(img, 0, 0);
+  const data = x.getImageData(0, 0, cv.width, cv.height);
+  tintPixels(data.data, brightness, saturate);
+  x.putImageData(data, 0, 0);
+  return cv;
+}
+
+/** Loads a picture, then hands back its dimmed copy (or the picture itself, untinted). */
+function picture(src: string, tint?: [brightness: number, saturate: number]) {
+  const p: { img: HTMLImageElement; ready: boolean; drawn: CanvasImageSource | null } = { img: new Image(), ready: false, drawn: null };
+  p.img.onload = () => {
+    try {
+      p.drawn = tint ? tinted(p.img, ...tint) : p.img;
+    } catch {
+      p.drawn = p.img;
+    }
+    p.ready = true;
+  };
+  p.img.src = src;
+  return p;
+}
+
+/**
+ * The home page's welcome: the lake at night, filling the screen. The dock and its sign stand at
+ * the left, the moon over the water, and an underwater cave at the right with a small knot glowing
+ * inside it. Visitors carry a light that shows the photo as it really is, at full brightness and
+ * colour; elsewhere it rests dim, while the moon, the cave's pulse, LIMICON and the bottles glow on
+ * their own. The sign's words shrink to fit it, down to a size that's still easy to read, and then
+ * scroll, so whatever admins write never breaks the layout. A bottle opens its message on a sheet
+ * of paper held out over a dark veil. The cave is the way in to register: the dive rushes toward it
+ * and plunges through its opening, then registration opens in the cave.
+ */
+export function DockScene({ section, editing }: { section: DockSection; editing?: DockEditing }) {
+  const wrap = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const limi = useRef<HTMLAnchorElement>(null);
+  const bottleEls = useRef<(HTMLButtonElement | null)[]>([]);
+  const sign = useRef<HTMLDivElement>(null);
+  const signBody = useRef<HTMLDivElement>(null);
+  const [read, setRead] = useState<number[]>([]);
+  const readRef = useRef(read);
+  readRef.current = read;
+  const [open, setOpen] = useState<number | null>(null);
+  const [hintGone, setHintGone] = useState(false);
+  const ripples = useRef<{ x: number; y: number; t0: number }[]>([]);
+  const clock = useRef(0);
+  const frameRef = useRef<Frame | null>(null);
+  const limiHover = useRef(0);
+  const placeRef = useRef<SignPlace | null>(null);
+  const spotsRef = useRef(bottleSpots("photo"));
+  const fitKey = useRef("");
+  const flash = useRef<HTMLDivElement>(null);
+  const diveStart = useRef<number | null>(null);
+  const [diving, setDiving] = useState(false);
+  const navigate = useNavigate();
+
+  // The sign is the photo's own, at its own width, taller if the words need it. Its words take the
+  // largest size that fits, never smaller than is comfortable to read; past that the sign scrolls.
+  const fitSign = useCallback(() => {
+    const sg = sign.current;
+    const body = signBody.current;
+    const place = placeRef.current;
+    if (!sg || !body || !place) return;
+    const px = (a: readonly number[]) => a.map((v) => `${v * place.k}px`).join(" ");
+    sg.style.left = `${place.left}px`;
+    sg.style.width = `${place.width}px`;
+    sg.style.borderWidth = px(SIGN_EDGE);
+    sg.style.top = place.mode === "photo" ? `${place.top}px` : "";
+    sg.style.bottom = place.mode === "photo" ? "" : `${place.bottom}px`;
+    body.style.margin = px(SIGN_PAD);
+    const need = () => {
+      const kids = body.children;
+      if (!kids.length) return 0;
+      return kids[kids.length - 1]!.getBoundingClientRect().bottom - kids[0]!.getBoundingClientRect().top + 4;
+    };
+    const { min, max } = signFontRange(place);
+    let size = max;
+    const fit = () => {
+      sg.style.fontSize = `${size}px`;
+      sg.style.height = "4000px";
+      sg.style.height = `${signHeight(place, need())}px`;
+    };
+    fit();
+    while (size > min && body.scrollHeight > body.clientHeight + 1) {
+      size -= 0.5;
+      fit();
+    }
+    sg.classList.toggle("lc-scrolls", body.scrollHeight > body.clientHeight + 1);
+    sg.classList.toggle("lc-at-end", body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
+  }, []);
+
+  // The words changed: fit them again.
+  useEffect(() => {
+    fitKey.current = "";
+  }, [section.sign]);
+
+  useEffect(() => {
+    const el = wrap.current!;
+    const cv = canvas.current!;
+    const c = cv.getContext("2d")!;
+    const mask = document.createElement("canvas");
+    const m = mask.getContext("2d")!;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The photo as it is, which the light and the glows show, and dimmed, which the night rests on.
+    const photo = picture(DOCK_PHOTO.src);
+    const dimPhoto = picture(DOCK_PHOTO.src, [0.74, 0.85]);
+    const bottle = picture(BOTTLE.src, [0.7, 1]);
+    const knot = picture(CAVE_KNOT, [1.15, 0.4]);
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+    const resize = () => {
+      dpr = Math.min(devicePixelRatio || 1, 1.5);
+      w = el.clientWidth;
+      h = el.clientHeight;
+      for (const k of [cv, mask]) {
+        k.width = Math.round(w * dpr);
+        k.height = Math.round(h * dpr);
+      }
+      fitKey.current = "";
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+
+    // Lets the photo, as it really is, through ellipses [x, y, rx, ry, strength].
+    const shine = (fr: Frame, spots: readonly LitSpot[]) => {
+      m.setTransform(1, 0, 0, 1, 0, 0);
+      m.clearRect(0, 0, mask.width, mask.height);
+      m.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.globalCompositeOperation = "lighter";
+      for (const [x, y, rx, ry, a] of spots) {
+        if (a <= 0) continue;
+        const [sx, sy] = onScreen(fr, x, y);
+        const r = rx * fr.scale;
+        m.save();
+        m.translate(sx, sy);
+        m.scale(1, ry / rx);
+        const g = m.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, `rgba(0,0,0,${a})`);
+        g.addColorStop(0.55, `rgba(0,0,0,${a * 0.8})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        m.fillStyle = g;
+        m.fillRect(-r, -r, r * 2, r * 2);
+        m.restore();
+      }
+      m.globalCompositeOperation = "source-in";
+      m.drawImage(photo.img, fr.x, fr.y, DOCK_PHOTO.w * fr.scale, DOCK_PHOTO.h * fr.scale);
+      m.globalCompositeOperation = "source-over";
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(mask, 0, 0);
+      c.restore();
+    };
+
+    // LIMICON over the water, drawn once per size into its own canvas, then mirrored in the lake.
+    const title = document.createElement("canvas");
+    const titleAt = { key: "", base: 0, pad: 0, per: 0 };
+    let fontReady = false;
+    void document.fonts?.load(`76px ${TITLE_FONT}`).then(() => {
+      fontReady = true;
+      titleAt.key = "";
+    });
+    const makeTitle = (scale: number) => {
+      const key = `${fontReady}|${scale.toFixed(3)}`;
+      if (key === titleAt.key) return;
+      titleAt.key = key;
+      const x = title.getContext("2d")!;
+      const fs = TITLE.size * scale;
+      const sp = fs * 0.16;
+      const word = [..."LIMICON"];
+      x.font = `400 ${fs}px ${TITLE_FONT}`;
+      const ws = word.map((ch) => x.measureText(ch).width);
+      const tw = ws.reduce((a, b) => a + b, 0) + sp * (word.length - 1);
+      const pad = fs * 0.6;
+      title.width = Math.ceil(tw + pad * 2);
+      title.height = Math.ceil(fs * 1.4 + pad * 2);
+      x.font = `400 ${fs}px ${TITLE_FONT}`;
+      x.textBaseline = "alphabetic";
+      const base = pad + fs * 1.05;
+      const g = x.createLinearGradient(0, base - fs * 0.75, 0, base);
+      for (const [at, col] of TITLE_GOLD) g.addColorStop(at, col);
+      x.shadowColor = "rgba(232,176,96,.55)";
+      x.shadowBlur = fs * 0.35;
+      x.fillStyle = g;
+      const write = () => {
+        let cx = pad;
+        word.forEach((ch, i) => {
+          x.fillText(ch, cx, base);
+          cx += ws[i]! + sp;
+        });
+      };
+      write();
+      x.shadowBlur = 0;
+      x.globalAlpha = 0.9;
+      write();
+      Object.assign(titleAt, { base, pad, per: (tw + pad * 2) / scale });
+    };
+    const drawTitle = (fr: Frame, t: number) => {
+      if (!titleAt.per) makeTitle(fr.scale);
+      makeTitle(Math.min(fr.scale, (w * 0.9) / titleAt.per));
+      const tw = title.width;
+      const [cx0, by] = onScreen(fr, TITLE.x, TITLE.y + Math.sin(t * 0.5) * 2);
+      const hw = tw / 2 - titleAt.pad;
+      const cx = Math.max(hw + 20, Math.min(w - hw - 20, cx0));
+      const x0 = cx - tw / 2;
+      const y0 = by - titleAt.base;
+      c.save();
+      c.globalAlpha = 0.94;
+      c.drawImage(title, x0, y0);
+      // The reflection: the word upside down about the water's surface, broken by gentle ripples.
+      const axis = onScreen(fr, 0, WATER)[1];
+      const rows = Math.ceil(titleAt.base);
+      const step = 2;
+      for (let r = 0; r < rows; r += step) {
+        const src = titleAt.base - r;
+        const dy = axis + (axis - (y0 + src));
+        const d = (dy - axis) / (rows * 1.2);
+        const a = 0.22 * (1 - Math.max(0, Math.min(1, d))) * (0.75 + 0.25 * Math.sin(t * 2 + r * 0.3));
+        if (a <= 0.01 || src < 0) continue;
+        c.globalAlpha = a;
+        c.drawImage(title, 0, src - step, tw, step, x0 + Math.sin(t * 1.7 + r * 0.22) * 3 * fr.scale, dy, tw, step);
+      }
+      c.restore();
+    };
+
+    // A bottle bobbing on the water, a little darker than the photo, in a soft warm glow that breathes.
+    const drawBottle = (fr: Frame, i: number, t: number) => {
+      const b = spotsRef.current[i]!;
+      if (!bottle.drawn) return;
+      const bob = Math.sin(t * 1.1 + b.phase) * 1.6;
+      const tilt = Math.sin(t * 0.8 + b.phase) * 0.022;
+      const [x, y] = onScreen(fr, b.x, b.y + bob);
+      const s = b.s * fr.scale;
+      const gl = 0.5 + 0.5 * Math.sin(t * 1.3 + b.phase);
+      const [gx, gy] = onScreen(fr, b.x + (b.flip ? -80 : 80) * b.s, b.y - 110 * b.s + bob);
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      glow(c, gx, gy, 330 * s, "255,200,120", 0.05 + 0.04 * gl);
+      c.restore();
+      c.save();
+      c.translate(x, y);
+      c.rotate(tilt);
+      c.scale(b.flip ? -s : s, s);
+      c.globalAlpha = readRef.current.includes(i) ? 0.82 : 0.95;
+      c.shadowColor = `rgba(255,205,130,${0.45 + 0.2 * gl})`;
+      c.shadowBlur = 14 + 6 * gl;
+      c.drawImage(bottle.drawn, -BOTTLE.waterline[0], -BOTTLE.waterline[1], BOTTLE.w, BOTTLE.h);
+      c.restore();
+    };
+
+    const place = (target: HTMLElement | null, x: number, y: number, width: number, height: number) => {
+      if (!target) return;
+      target.style.left = `${x}px`;
+      target.style.top = `${y}px`;
+      target.style.width = `${width}px`;
+      target.style.height = `${height}px`;
+      target.style.display = x < -20 || x > w + 20 || y < -20 || y > h + 20 ? "none" : "";
+    };
+
+    let last = performance.now();
+    let raf = 0;
+    const draw = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = (clock.current += dt);
+      const mode = signMode(w, h);
+      const spots = bottleSpots(mode);
+      spotsRef.current = spots;
+      // Diving: toward the cave while the night lifts, then through its opening.
+      let cam = homeCamera(mode, w, h);
+      let dark = 0.8;
+      let reach = 0.5;
+      let diveGlow = 0;
+      if (diveStart.current !== null) {
+        const ms = now - diveStart.current;
+        const p1 = smooth(Math.min(1, ms / DIVE_MS[0]));
+        const p2 = Math.max(0, Math.min(1, (ms - DIVE_MS[0]) / DIVE_MS[1]));
+        cam = p2 > 0 ? between(DIVE_CAMERAS[0], DIVE_CAMERAS[1], p2 * p2 * p2) : between(cam, DIVE_CAMERAS[0], p1);
+        dark = p2 > 0 ? 0.3 * (1 - p2) : 0.8 - 0.5 * p1;
+        reach = 0.5 + 0.2 * p1;
+        diveGlow = p1;
+        if (flash.current) flash.current.style.opacity = String(p2);
+      }
+      const fr = frameOf(w, h, cam);
+      frameRef.current = fr;
+      const box = el.getBoundingClientRect();
+      // Until the visitor moves, the light wanders the lake on its own.
+      if (!light.moved && !reduce && !document.querySelector(".lc-paper")) {
+        light.x = box.left + w * 0.5 + Math.sin(t * 0.45) * w * 0.26;
+        light.y = box.top + h * 0.55 + Math.sin(t * 0.7) * h * 0.16;
+        light.active = box.bottom > 0;
+        if (Math.random() < 0.4) sparkle(light.x, light.y, 1);
+      }
+      limiHover.current += ((limi.current?.matches(":hover, :focus-visible") ? 1 : 0) - limiHover.current) * Math.min(1, dt * 6);
+      const hv = Math.max(limiHover.current, diveGlow);
+
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = "#050817";
+      c.fillRect(0, 0, w, h);
+      if (photo.ready && dimPhoto.drawn) {
+        c.drawImage(dimPhoto.drawn, fr.x, fr.y, DOCK_PHOTO.w * fr.scale, DOCK_PHOTO.h * fr.scale);
+        // The night: darker away from the visitor's light.
+        const px = light.x - box.left;
+        const py = light.y - box.top;
+        if (dark > 0) {
+          const g = c.createRadialGradient(px, py, 0, px, py, Math.min(w, h) * reach);
+          g.addColorStop(0, "rgba(1,3,8,0)");
+          g.addColorStop(0.4, `rgba(1,3,8,${dark * 0.3})`);
+          g.addColorStop(1, `rgba(1,3,8,${dark})`);
+          c.fillStyle = g;
+          c.fillRect(0, 0, w, h);
+        }
+        shine(fr, [[MOON[0], MOON[1], 62, 62, 0.95]]);
+        // The cave's opening, lit by the knot's pulse, with a twinkle now and then somewhere in it.
+        const p = knotPulse(t);
+        shine(fr, [[...CAVE_OPEN, 0.15 + 0.85 * p]]);
+        {
+          const [x, y] = onScreen(fr, CAVE_OPEN[0], CAVE_OPEN[1]);
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          glow(c, x, y, CAVE_OPEN[2] * 1.1 * fr.scale, "90,180,190", 0.03 + 0.17 * p);
+          c.restore();
+        }
+        if (diveStart.current === null && !reduce && Math.random() < 0.07) {
+          const a = Math.random() * TAU;
+          const r = Math.sqrt(Math.random()) * 0.85;
+          const [sx, sy] = onScreen(fr, CAVE_OPEN[0] + Math.cos(a) * r * CAVE_OPEN[2], CAVE_OPEN[1] + Math.sin(a) * r * CAVE_OPEN[3]);
+          sparkle(box.left + sx, box.top + sy, 1, { v: 4, vy: 0, g: 0, max: 0.7 + Math.random() * 0.8, col: "200,245,245" });
+        }
+        // The light: the photo as it really is, at full brightness and colour, where it points.
+        if (light.active) {
+          const r = (Math.min(w, h) * 0.34) / fr.scale;
+          shine(fr, [[(px - fr.x) / fr.scale, (py - fr.y) / fr.scale, r, r, 1]]);
+        }
+        spots.forEach((_, i) => drawBottle(fr, i, t));
+        drawTitle(fr, t);
+        // The knot, just inside the cave: barely lit, enough to catch the eye.
+        if (knot.drawn) {
+          const [x, y] = onScreen(fr, ...CAVE);
+          const kw = 86 * fr.scale;
+          const kh = (kw * knot.img.naturalHeight) / knot.img.naturalWidth;
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          glow(c, x, y, 120 * fr.scale, "150,200,200", 0.04 + 0.11 * p + 0.05 * hv);
+          c.restore();
+          c.save();
+          c.globalAlpha = Math.min(1, 0.3 + 0.34 * p + 0.2 * hv);
+          c.drawImage(knot.drawn, x - kw / 2, y - kh / 2, kw, kh);
+          c.restore();
+        }
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        {
+          const [x, y] = onScreen(fr, ...MOON);
+          glow(c, x, y, 105 * fr.scale, "210,225,255", 0.08);
+        }
+        const isRead = readRef.current;
+        spots.forEach((b, i) => {
+          if (isRead.includes(i)) return;
+          const [x, y] = onScreen(fr, ...b.cork);
+          glow(c, x, y, Math.max(10, 22 * fr.scale), "220,230,255", 0.1 + 0.08 * Math.sin(t * 1.5 + b.phase));
+        });
+        for (const b of spots) {
+          const age = (t + b.phase * 1.3) % 5;
+          if (age > 3) continue;
+          const [x, y] = onScreen(fr, b.x, b.y);
+          const r = ((16 + age * 26) * fr.scale * b.s) / 0.15;
+          c.strokeStyle = `rgba(170,200,240,${0.12 * (1 - age / 3)})`;
+          c.lineWidth = 1;
+          c.beginPath();
+          c.ellipse(x, y, r, r * 0.22, 0, 0, TAU);
+          c.stroke();
+        }
+        const rs = ripples.current;
+        for (let i = rs.length - 1; i >= 0; i--) {
+          const r = rs[i]!;
+          const age = t - r.t0;
+          if (age > 3) {
+            rs.splice(i, 1);
+            continue;
+          }
+          const [x, y] = onScreen(fr, r.x, r.y);
+          for (let k = 0; k < 3; k++) {
+            const rr = age - k * 0.35;
+            if (rr < 0) continue;
+            const radius = rr * 70 * fr.scale;
+            c.strokeStyle = `rgba(170,210,240,${0.4 * (1 - age / 3)})`;
+            c.lineWidth = 1.3;
+            c.beginPath();
+            c.ellipse(x, y, radius, radius * 0.25, 0, 0, TAU);
+            c.stroke();
+          }
+        }
+        c.restore();
+      }
+
+      // What visitors can click, where the photo puts it.
+      {
+        const [x, y] = onScreen(fr, ...CAVE);
+        place(limi.current, x, y, CAVE_SPOT.w * fr.scale, CAVE_SPOT.h * fr.scale);
+      }
+      spots.forEach((b, i) => {
+        const [x, y] = onScreen(fr, b.hit.x, b.hit.y);
+        place(bottleEls.current[i] ?? null, x, y, Math.max(44, b.hit.w * fr.scale), Math.max(44, b.hit.h * fr.scale));
+      });
+      const sp = signPlace(fr, mode, w, h);
+      const key = JSON.stringify(sp, (_, v) => (typeof v === "number" ? Math.round(v) : v));
+      if (key !== fitKey.current) {
+        fitKey.current = key;
+        placeRef.current = sp;
+        fitSign();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, [fitSign]);
+
+  // The hint about the light fades a little after the visitor first moves it.
+  useEffect(() => {
+    const onMove = () => setTimeout(() => setHintGone(true), 2500);
+    addEventListener("pointermove", onMove, { once: true });
+    return () => removeEventListener("pointermove", onMove);
+  }, []);
+
+  // Dives in, then opens registration in the cave, which carries on from the water's flash.
+  const dive = useCallback(() => {
+    if (diveStart.current !== null) return;
+    setOpen(null);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void navigate(REGISTER, { state: { dived: true } });
+      return;
+    }
+    diveStart.current = performance.now();
+    setDiving(true);
+    document.documentElement.classList.add("lc-diving");
+    setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS[0] + DIVE_MS[1]);
+  }, [navigate]);
+
+  useEffect(() => {
+    if (editing) return;
+    addEventListener(DIVE_EVENT, dive);
+    return () => {
+      removeEventListener(DIVE_EVENT, dive);
+      document.documentElement.classList.remove("lc-diving");
+    };
+  }, [dive, editing]);
+
+  // Sent back here by a Register link elsewhere: dive in once the lake is showing. The request is
+  // wiped from this history entry as it dives, so coming Back here later doesn't dive again.
+  const diveRequested = !editing && !!(useLocation().state as Record<string, unknown> | null)?.[DIVE_STATE];
+  useEffect(() => {
+    if (!diveRequested) return;
+    const t = setTimeout(() => {
+      history.replaceState({ ...history.state, usr: null }, "");
+      dive();
+    }, 450);
+    return () => clearTimeout(t);
+  }, [diveRequested, dive]);
+
+  const openBottle = async (i: number) => {
+    const fr = frameRef.current;
+    const box = wrap.current?.getBoundingClientRect();
+    const spot = spotsRef.current[i]!;
+    if (fr && box) {
+      ripples.current.push({ x: spot.x, y: spot.y + 10, t0: clock.current });
+      const [cx, cy] = onScreen(fr, spot.cork[0], spot.cork[1]);
+      sparkle(box.left + cx, box.top + cy + 20, 14, { v: 120, vy: -60, g: 120, col: "190,245,245" });
+      setTimeout(() => sparkle(box.left + cx, box.top + cy, 16, { v: 170, vy: -50 }), 300);
+    }
+    await Promise.all([new Promise((r) => setTimeout(r, 550)), paperReady()]);
+    setRead((r) => (r.includes(i) ? r : [...r, i]));
+    setOpen(i);
+  };
+
+  return (
+    <section ref={wrap} aria-label="Welcome to Limicon" data-starlight className={`lc-dock ${diving ? "lc-dock-diving" : ""}`}>
+      <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
+      <Link
+        ref={limi}
+        to={REGISTER}
+        className="lc-on lc-limi"
+        aria-label="Dive in to register"
+        onClick={(e) => {
+          if (editing) return e.preventDefault();
+          if (!plainClick(e)) return;
+          e.preventDefault();
+          dive();
+        }}
+      >
+        <span className="lc-q" aria-hidden>{editing ? "Visitors dive in here to register" : "Dive in to register"}</span>
+      </Link>
+      {section.bottles.map((bottle, i) => (
+        <button
+          key={i}
+          ref={(el) => {
+            bottleEls.current[i] = el;
+          }}
+          type="button"
+          className={`lc-on lc-bottle ${read.includes(i) ? "lc-read" : ""}`}
+          aria-label={`Message in a bottle: ${bottle.title}`}
+          onClick={() => void openBottle(i)}
+        >
+          <span className="lc-q" aria-hidden>{bottle.title}</span>
+          {i === 0 && read.length === 0 && (
+            <span className="lc-tip" aria-hidden>
+              <span className="lc-fine-only">Click</span>
+              <span className="lc-touch-only">Tap</span> a bottle to read its message
+            </span>
+          )}
+        </button>
+      ))}
+      <p className={`lc-hint ${hintGone ? "lc-gone" : ""}`} aria-hidden>Move your light to look around</p>
+      <div className="lc-dock-ctas" data-no-light>
+        {section.bottles.length > 0 && (
+          <button type="button" className="lc-btn lc-btn-ghost lc-cta" onClick={() => void openBottle(0)}>
+            <span>Learn More</span>
+            <small>Read a message</small>
+          </button>
+        )}
+        <Link
+          to={REGISTER}
+          className="lc-btn lc-btn-gold lc-cta"
+          onClick={(e) => {
+            if (editing) return e.preventDefault();
+            if (!plainClick(e)) return;
+            e.preventDefault();
+            dive();
+          }}
+        >
+          <span>Dive In</span>
+          <small>Register</small>
+        </Link>
+      </div>
+      <div ref={sign} className="lc-sign" data-no-light>
+        <div ref={signBody} className="lc-sign-body" onScroll={fitSignEnd(sign)}>
+          {editing ? (
+            <EditablePlain value={section.sign} onChange={editing.onSign} label="The sign's words" maxLength={SIGN_MAX} className="my-auto">
+              <PlainText text={section.sign} />
+            </EditablePlain>
+          ) : (
+            <PlainText text={section.sign} />
+          )}
+        </div>
+      </div>
+      {open !== null && (
+        <BottleMessage
+          index={open}
+          bottles={section.bottles}
+          read={read}
+          onClose={() => setOpen(null)}
+          onNext={(i) => {
+            setOpen(null);
+            void openBottle(i);
+          }}
+          onDive={editing ? () => {} : dive}
+          editing={editing ? { onBottle: (patch) => editing.onBottle(open, patch) } : undefined}
+        />
+      )}
+      <div ref={flash} aria-hidden className="lc-tunnel-flash lc-dive-flash" />
+    </section>
+  );
+}
+
+
+/** Marks a scrolled sign as read to its end, which drops the fade at its foot. */
+const fitSignEnd = (sign: React.RefObject<HTMLDivElement | null>) => (event: React.UIEvent<HTMLDivElement>) => {
+  const body = event.currentTarget;
+  sign.current?.classList.toggle("lc-at-end", body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
+};
+
+let paperImage: HTMLImageElement | null = null;
+/** The paper is a large picture: the first bottle waits for it, up to eight seconds. */
+function paperReady(): Promise<void> {
+  if (!paperImage) {
+    paperImage = new Image();
+    paperImage.src = PAPER;
+  }
+  const img = paperImage;
+  if (img.complete && img.naturalWidth) return Promise.resolve();
+  return Promise.race([img.decode().catch(() => {}), new Promise<void>((r) => setTimeout(r, 8000))]);
+}
+
+/** A bottle's message on a sheet of paper, held out over a dark veil. */
+function BottleMessage({ index, bottles, read, onClose, onNext, onDive, editing }: {
+  index: number;
+  bottles: { title: string; message: string }[];
+  read: number[];
+  onClose: () => void;
+  onNext: (index: number) => void;
+  onDive: () => void;
+  editing?: { onBottle: (patch: Partial<DockBottle>) => void };
+}) {
+  const close = useRef<HTMLButtonElement>(null);
+  const bottle = bottles[index]!;
+  const next = bottles.findIndex((_, i) => i !== index && !read.includes(i));
+  useEffect(() => {
+    close.current?.focus();
+    // Escape while writing only leaves the words; another Escape puts the message away.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !(e.target as HTMLElement).closest?.("[data-edit]") && onClose();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lc-bottle-title"
+      className="lc-paper"
+      data-no-light
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="lc-sheet">
+        <button ref={close} type="button" className="lc-x lc-x-paper" aria-label="Put the message away" onClick={onClose}>×</button>
+        <div className="lc-words">
+          <p className="lc-eyebrow">A message in a bottle</p>
+          {editing ? (
+            <>
+              <EditableLine as="h2" value={bottle.title} onChange={(title) => editing.onBottle({ title })} label="The bottle's question" maxLength={BOTTLE_TITLE_MAX} />
+              <EditablePlain value={bottle.message} onChange={(message) => editing.onBottle({ message })} label="The bottle's message" maxLength={BOTTLE_MESSAGE_MAX}>
+                <PlainText text={bottle.message} />
+              </EditablePlain>
+            </>
+          ) : (
+            <>
+              <h2 id="lc-bottle-title">{bottle.title}</h2>
+              <PlainText text={bottle.message} />
+            </>
+          )}
+          <div className="lc-row">
+            {next >= 0 && (
+              <button type="button" className="lc-btn lc-btn-ghost" onClick={() => onNext(next)}>Next bottle</button>
+            )}
+            <Link
+              to={REGISTER}
+              className="lc-btn lc-btn-gold"
+              onClick={(e) => {
+                if (!plainClick(e)) return;
+                e.preventDefault();
+                onDive();
+              }}
+            >
+              Dive in
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

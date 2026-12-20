@@ -1,8 +1,10 @@
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Badge, card, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { isUuid, listAllSessions, unpublishSession, type AdminSession } from "~/lib/admin.server";
+import { takeOffNotice } from "~/lib/take-off";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/sessions";
 
@@ -64,7 +66,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const doneMessages: Record<string, string> = {
   deleted: "Session deleted.",
-  unpublished: "Taken off the calendar, and its RSVPs uninvited. Its hosts still have it as a draft.",
+  unpublished: "Taken off the calendar. Its hosts still have it as a draft.",
 };
 
 export default function AdminSessions({ loaderData }: Route.ComponentProps) {
@@ -86,10 +88,10 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
             key={filter.value}
             to={`?show=${filter.value}`}
             aria-current={show === filter.value ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 text-sm font-medium ${
+            className={`rounded-lg border px-3 py-1 text-sm font-medium ${
               show === filter.value
-                ? "border-[#15383F] bg-[#15383F] text-[#F3E6D7] dark:border-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]"
-                : "border-[#9DB5B9] hover:border-[#15383F] dark:border-[#3A5359]"
+                ? "border-brand-15383f bg-brand-15383f text-warm-f3e6d7 dark:border-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+                : "border-brand-9db5b9 hover:border-brand-15383f dark:border-brand-3a5359"
             }`}
           >
             {filter.label} <span className="tabular-nums opacity-80">{counts[filter.value]}</span>
@@ -113,7 +115,6 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                   </div>
                   <p className="mt-1 text-sm">
                     {session.startsAt ? sessionTime(session.startsAt, session.endsAt!, session.timeZone) : "No date yet"}
-                    {session.theme ? ` · ${session.theme}` : ""}
                   </p>
                   <p className="mt-1 text-sm opacity-80">Hosted by {session.hosts.length ? session.hosts.join(", ") : "nobody"}</p>
                 </div>
@@ -122,9 +123,9 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                   <Form method="post" className="contents">
                     <input type="hidden" name="sessionId" value={session.id} />
                     {session.published && (
-                      <button type="submit" name="intent" value="unpublish" disabled={busy} onClick={(event) => { if (!confirm(`Take “${session.title}” off the calendar? Its hosts keep it as a draft, and everyone who RSVPed is uninvited and notified that it was cancelled.`)) event.preventDefault(); }} className={secondaryButton}>
+                      <ConfirmButton name="intent" value="unpublish" disabled={busy} message={`Take “${session.title}” off the calendar? Its hosts keep it as a draft. ${takeOffNotice(session)}`} className={secondaryButton}>
                         Take off calendar
-                      </button>
+                      </ConfirmButton>
                     )}
                   </Form>
                 </div>

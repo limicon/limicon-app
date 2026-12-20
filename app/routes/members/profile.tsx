@@ -1,10 +1,14 @@
 import { data, Link } from "react-router";
 
 import { formatWhen, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ProfileMusicButton } from "~/components/profile-music";
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
+import { BANNER_CLASS, backgroundStyle } from "~/lib/profile-background";
 import { linkUrl, platformById } from "~/lib/profile-links";
-import { getProfileView, listRecentActivity } from "~/lib/profiles.server";
+import { fullTimeRange } from "~/lib/format-time";
+import { getProfileView, listProfileRsvps, listRecentActivity, type ProfileRsvp } from "~/lib/profiles.server";
+import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/profile";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -12,29 +16,62 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /** Any member may open a current member's profile. Profiles are never public. */
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ request, params, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const profile = await getProfileView(db, params.profileId);
   if (!profile) throw data("Profile not found", { status: 404 });
-  const activity = await listRecentActivity(db, profile.id);
-  return { profile, activity, isOwn: profile.id === services.viewer!.userId };
+  const userId = services.viewer!.userId;
+  const [activity, rsvps, viewerZone] = await Promise.all([
+    listRecentActivity(db, profile.id),
+    listProfileRsvps(db, profile.id),
+    getViewerZone(db, userId, request.headers.get("Cookie")),
+  ]);
+  return { profile, activity, rsvps, zone: viewerZone.zone, isOwn: profile.id === userId };
 }
 
 const sectionHeading = "text-xl font-semibold";
 
+/** Sessions linking to their pages, with times in the viewer's zone. */
+function RsvpList({ rsvps, zone }: { rsvps: ProfileRsvp[]; zone: string }) {
+  return (
+    <ul className="mt-2 grid gap-3">
+      {rsvps.map((rsvp) => (
+        <li key={rsvp.sessionId}>
+          <Link to={`/members/schedule/${rsvp.sessionId}`} className="font-medium underline">{rsvp.title}</Link>
+          <p className="text-sm opacity-80">{fullTimeRange(rsvp.startsAt, rsvp.endsAt, zone)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function ProfilePage({ loaderData }: Route.ComponentProps) {
-  const { profile, activity, isOwn } = loaderData;
+  const { profile, activity, rsvps, zone, isOwn } = loaderData;
+  const upcoming = rsvps.filter((rsvp) => !rsvp.past);
+  const past = rsvps.filter((rsvp) => rsvp.past);
   const links = profile.links
     .map((link) => ({ ...link, url: linkUrl(link.platform, link.value), platform: platformById(link.platform) }))
     .filter((link) => link.url && link.platform);
   const website = links.find((link) => link.platform!.id === "website");
+  // The first website has its own Visit website button, so it doesn't repeat as an icon.
+  const iconLinks = links.filter((link) => link !== website);
   const projectKeywords = (keywords: string) => keywords.split(",").map((k) => k.trim()).filter(Boolean);
 
   return (
     <article>
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
-        <Avatar name={profile.name} avatarKey={profile.avatarKey} className="size-32 text-4xl" />
+      {/* The member's banner. The text stays below it, so it reads on any photo or color. */}
+      {profile.background && (
+        <div aria-hidden="true" className={BANNER_CLASS} style={backgroundStyle(profile.background)} />
+      )}
+      <header className={`relative flex flex-col gap-5 sm:flex-row sm:items-start ${profile.musicKey ? "sm:pr-16" : ""} ${profile.background ? "mt-4 px-2 sm:px-6" : ""}`}>
+        {profile.musicKey && (
+          <ProfileMusicButton key={`${profile.id} ${profile.musicKey}`} musicKey={profile.musicKey} className="absolute top-0 right-0" />
+        )}
+        <Avatar name={profile.name} avatarKey={profile.avatarKey}
+          className={profile.background
+            ? "-mt-12 size-24 text-3xl ring-4 ring-brand-f4f7f7 sm:-mt-20 sm:size-32 sm:text-4xl dark:ring-brand-0b1417"
+            : "size-32 text-4xl"} />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-semibold">{profile.name}</h1>
           {profile.headline && <p className="mt-1 text-lg">{profile.headline}</p>}
@@ -60,9 +97,9 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
               <Link to="/members/profile" className={primaryButton}>Edit your profile</Link>
             ) : (
               profile.allowMessages && (
-                <button type="button" disabled className={`${primaryButton} inline-flex items-center gap-2`} aria-describedby="messages-soon">
+                <Link to={`/members/chats/${profile.id}`} className={`${primaryButton} inline-flex items-center gap-2`}>
                   <Icon name="message" className="size-4" /> Message
-                </button>
+                </Link>
               )
             )}
             {profile.email && (
@@ -76,20 +113,17 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
               </a>
             )}
           </div>
-          {!isOwn && profile.allowMessages && (
-            <p id="messages-soon" className="mt-2 text-sm opacity-75">Private messages between members are coming soon.</p>
-          )}
 
-          {links.length > 0 && (
+          {iconLinks.length > 0 && (
             <ul aria-label="Links" className="mt-4 flex flex-wrap gap-1">
-              {links.map((link, i) => (
+              {iconLinks.map((link, i) => (
                 <li key={i}>
                   <a
                     href={link.url!}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     title={link.platform!.id === "website" ? new URL(link.url!).hostname : link.platform!.label}
-                    className="grid size-10 place-items-center rounded-full hover:bg-[#15383F]/10 dark:hover:bg-white/10"
+                    className="grid size-10 place-items-center rounded-full hover:bg-brand-15383f/10 dark:hover:bg-white/10"
                   >
                     <Icon name={link.platform!.icon} className="size-6" />
                     <span className="sr-only">
@@ -104,7 +138,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       </header>
 
       {profile.bio && (
-        <section aria-labelledby="bio-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="bio-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="bio-heading" className={sectionHeading}>Bio</h2>
           <div className="mt-3 grid max-w-[68ch] gap-4">
             {profile.bio.split(/\n{2,}/).map((paragraph, i) => <p key={i} className="whitespace-pre-line">{paragraph}</p>)}
@@ -113,7 +147,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       )}
 
       {(profile.skills.length > 0 || profile.interests.length > 0) && (
-        <section aria-labelledby="skills-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="skills-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="skills-heading" className={sectionHeading}>Skills and interests</h2>
           <p className="mt-1 text-sm opacity-75">Choose one to see who else shares it.</p>
           {profile.skills.length > 0 && (
@@ -136,7 +170,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       )}
 
       {profile.projects.length > 0 && (
-        <section aria-labelledby="projects-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+        <section aria-labelledby="projects-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="projects-heading" className={sectionHeading}>Projects</h2>
           <ul className="mt-4 grid gap-6">
             {profile.projects.map((project, i) => (
@@ -151,7 +185,29 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
         </section>
       )}
 
-      <section aria-labelledby="activity-heading" className="mt-10 border-t border-[#C9DADC] pt-6 dark:border-[#24363B]">
+      {profile.showRsvps && (
+        <section aria-labelledby="rsvps-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
+          <h2 id="rsvps-heading" className={sectionHeading}>RSVPs</h2>
+          {rsvps.length === 0 && (
+            <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} RSVP'd to any sessions yet.</p>
+          )}
+          {upcoming.length > 0 && (
+            <>
+              <h3 className="mt-4 font-semibold">Upcoming</h3>
+              <RsvpList rsvps={upcoming} zone={zone} />
+            </>
+          )}
+          {past.length > 0 && (
+            <>
+              <h3 className="mt-4 font-semibold">Past</h3>
+              <RsvpList rsvps={past} zone={zone} />
+            </>
+          )}
+        </section>
+      )}
+
+      {profile.showActivity && (
+      <section aria-labelledby="activity-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
         <h2 id="activity-heading" className={sectionHeading}>Recent activity</h2>
         {activity.length === 0 ? (
           <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} posted or commented in Community yet.</p>
@@ -176,13 +232,14 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                   <span className="text-sm opacity-70"> · {formatWhen(item.at)}</span>
                 </p>
                 {item.excerpt && (
-                  <blockquote className="mt-1 line-clamp-3 border-l-2 border-[#9DB5B9] pl-3 opacity-90">{item.excerpt}</blockquote>
+                  <blockquote className="mt-1 line-clamp-3 border-l-2 border-brand-9db5b9 pl-3 opacity-90">{item.excerpt}</blockquote>
                 )}
               </li>
             ))}
           </ul>
         )}
       </section>
+      )}
     </article>
   );
 }

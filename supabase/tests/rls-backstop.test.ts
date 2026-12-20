@@ -42,7 +42,7 @@ describe("row-level security backstop", () => {
         returning id
       `;
       const [edition] = await tx<{ id: number }[]>`
-        insert into public.editions (year) values (2099) returning id
+        insert into public.editions (year) values (2107) returning id
       `;
       await tx`
         insert into public.admin_permissions (profile_id, permission)
@@ -56,6 +56,10 @@ describe("row-level security backstop", () => {
       await tx`
         insert into public.tickets (profile_id, edition_id, tier_id, status, amount_paid_cents)
         values (${user!.id}, ${edition!.id}, ${tier!.id}, 'paid', 5000)
+      `;
+      await tx`
+        insert into public.registrations (profile_id, edition_id, tier_id)
+        values (${user!.id}, ${edition!.id}, ${tier!.id})
       `;
       await tx`
         insert into public.admin_invitations (email, permission)
@@ -90,6 +94,7 @@ describe("row-level security backstop", () => {
         insert into public.admin_user_notes (profile_id, author_id, body)
         values (${user!.id}, ${user!.id}, 'A note')
       `;
+      await tx`insert into public.discount_codes (edition_id, code, kind, value) values (${edition!.id}, 'RLS-TEST', 'percent', 50)`;
       await tx`
         insert into public.orders (edition_id, buyer_id, tier_id, status, amount_cents)
         values (${edition!.id}, ${user!.id}, ${tier!.id}, 'pending', 5000)
@@ -117,6 +122,7 @@ describe("row-level security backstop", () => {
         insert into public.update_comment_edits (comment_id, previous_body, new_body)
         values (${comment!.id}, 'Hello', 'Hi')
       `;
+      await tx`insert into public.update_comment_likes (comment_id, profile_id) values (${comment!.id}, ${user!.id})`;
       await tx`insert into public.update_last_seen (profile_id) values (${user!.id})`;
       await tx`
         insert into public.admin_role_removals (profile_id, role_key, role_name, removed_by, reason)
@@ -132,13 +138,105 @@ describe("row-level security backstop", () => {
       const [communityComment] = await tx<{ id: string }[]>`
         insert into public.community_comments (post_id, author_id, body) values (${communityPost!.id}, ${user!.id}, 'Hi') returning id
       `;
+      await tx`insert into public.community_comment_likes (comment_id, profile_id) values (${communityComment!.id}, ${user!.id})`;
       await tx`insert into public.community_comment_versions (comment_id, body, written_at) values (${communityComment!.id}, 'Hello', now())`;
+      await tx`
+        insert into public.community_reports (kind, comment_id, body, written_at, subject_name, reporter_name)
+        values ('comment', ${communityComment!.id}, 'Hi', now(), 'Ada', 'Grace')
+      `;
+      await tx`
+        insert into public.incident_reports (
+          reporter_name, contact_by, occurred_on, occurred_zone, place, types, affected, affected_roles, others_roles,
+          description, resolution_attempted, resolved, preferences
+        )
+        values ('Grace', 'email', '2026-01-01', 'UTC', 'session', '{conflict}', 'me', '{host}', '{unsure}', 'Hi', 'no', 'no', '{unsure}')
+      `;
       await tx`insert into public.notifications (recipient_id, actor_id, kind, post_id) values (${user!.id}, ${user!.id}, 'mention', ${communityPost!.id})`;
       await tx`insert into public.host_feedback (session_id, profile_id, experience, had_tensions) values (${session!.id}, ${user!.id}, '{energizing}', false)`;
       await tx`insert into public.session_harvests (session_id, profile_id, one_word) values (${session!.id}, ${user!.id}, 'Alive')`;
-      await tx`insert into public.calendar_events (session_id, profile_id, email, content_hash) values (${session!.id}, ${user!.id}, 'rls-test@example.org', 'hash')`;
+      await tx`insert into public.session_content (session_id, profile_id, recording_link) values (${session!.id}, ${user!.id}, 'https://zoom.us/rec/x')`;
+      await tx`insert into public.content_progress (profile_id, content_key, position_seconds) values (${user!.id}, 'content/3f2a0000-0000-4000-8000-000000000001.mp4', 1)`;
+      await tx`insert into public.session_attendance (session_id, profile_id) values (${session!.id}, ${user!.id})`;
+      await tx`insert into public.session_series (id, repeat) values (gen_random_uuid(), 'weekly')`;
+      await tx`insert into public.contacts (email, source) values ('rls-list@example.org', 'signup')`;
+      await tx`insert into public.profile_matching (profile_id, source_hash, embedding) values (${user!.id}, 'hash', array_fill(0.1, array[1024])::extensions.vector)`;
+      await tx`insert into public.liminal_handoffs (code_hash, state_hash, profile_id, expires_at) values ('code', 'state', ${user!.id}, now())`;
+      await tx`insert into public.feedback_drafts (kind, session_id, profile_id, answers) values ('harvest', ${session!.id}, ${user!.id}, '{}')`;
+      await tx`insert into public.calendar_events (session_id, calendar, profile_id, email, content_hash) values (${session!.id}, 'invites', ${user!.id}, 'rls-test@example.org', 'hash')`;
       await tx`insert into public.comp_invitations (email, edition_id) values ('rls-comp@example.org', ${edition!.id})`;
+      await tx`insert into public.member_forms (id, texts) values ('harvest', '{"takeaway": "What stays with you?"}') on conflict (id) do nothing`;
+      const [customForm] = await tx<{ id: string }[]>`insert into public.custom_forms (slug, title) values ('rls-test-form', 'RLS test form') returning id`;
+      await tx`insert into public.custom_form_responses (form_id, profile_id) values (${customForm!.id}, ${user!.id})`;
+      await tx`insert into public.site_page_drafts (page_id, draft) select id, '{}' from public.site_pages where slug = 'home'`;
+      const [thread] = await tx<{ id: string }[]>`
+        insert into public.inbox_threads (subject, correspondent_email) values ('Hello', 'rls-inbox@example.org') returning id
+      `;
+      await tx`insert into public.inbox_messages (thread_id, direction, from_email, to_email, body) values (${thread!.id}, 'in', 'rls-inbox@example.org', 'team@limicon.org', 'Hi')`;
+      await tx`insert into public.inbox_stars (thread_id, profile_id) values (${thread!.id}, ${user!.id})`;
+      await tx`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${user!.id})`;
+      await tx`insert into public.inbox_signatures (profile_id, body) values (${user!.id}, 'Ada')`;
+      await tx`insert into public.inbox_drafts (profile_id) values (${user!.id})`;
+      await tx`insert into public.inbox_forwards (thread_id, forwarded_by, to_email) values (${thread!.id}, ${user!.id}, 'rls-fwd@example.org')`;
+      // inbox_groups has the two teams.
+      await tx`insert into public.inbox_group_people (group_id, email) select id, 'rls-group@example.org' from public.inbox_groups limit 1`;
+      const [task] = await tx<{ id: string }[]>`
+        insert into public.admin_tasks (title, thread_id, created_by) values ('Answer Hello', ${thread!.id}, ${user!.id}) returning id
+      `;
+      await tx`insert into public.admin_task_people (task_id, profile_id) values (${task!.id}, ${user!.id})`;
+      const [taskComment] = await tx<{ id: string }[]>`
+        insert into public.admin_task_comments (task_id, author_id, body) values (${task!.id}, ${user!.id}, 'On it') returning id
+      `;
+      await tx`insert into public.admin_task_comment_tags (comment_id, profile_id) values (${taskComment!.id}, ${user!.id})`;
+      // campaign_templates has its starting Newsletter template.
+      const [campaign] = await tx<{ id: string }[]>`
+        insert into public.email_campaigns (audience, audience_label, subject, body) values ('team', 'Team', 'Hi', '{}') returning id
+      `;
+      const [send] = await tx<{ id: number }[]>`
+        insert into public.email_sends (message_id, campaign_id, email) values ('rls-msg', ${campaign!.id}, 'rls-send@example.org') returning id
+      `;
+      await tx`insert into public.email_events (send_id, kind, at) values (${send!.id}, 'open', now())`;
+      await tx`insert into public.email_unsubscribes (email, reason) values ('rls-unsub@example.org', 'unsubscribe')`;
+      await tx`insert into public.email_automation_texts (id, subject, body) values ('ticket_confirmation', 'Hi', '{}') on conflict (id) do nothing`;
+      await tx`insert into public.admin_email_settings (profile_id, time_zone) values (${user!.id}, 'UTC')`;
+      const [talk] = await tx<{ id: string }[]>`insert into public.discussion_posts (author_id, body) values (${user!.id}, 'Hi') returning id`;
+      const [talkComment] = await tx<{ id: string }[]>`
+        insert into public.discussion_comments (post_id, author_id, body) values (${talk!.id}, ${user!.id}, 'Hi') returning id
+      `;
+      await tx`insert into public.discussion_post_likes (post_id, profile_id) values (${talk!.id}, ${user!.id})`;
+      await tx`insert into public.discussion_comment_likes (comment_id, profile_id) values (${talkComment!.id}, ${user!.id})`;
+      await tx`insert into public.discussion_reads (profile_id, post_id) values (${user!.id}, ${talk!.id})`;
+      const [device] = await tx<{ id: string }[]>`
+        insert into public.phone_alert_devices (profile_id, session_id, endpoint, p256dh, auth)
+        values (${user!.id}, gen_random_uuid(), 'https://push.test/rls', 'key', 'auth') returning id
+      `;
+      await tx`insert into public.phone_alerts (device_id, post_id, reason) values (${device!.id}, ${talk!.id}, 'any')`;
+      const [meeting] = await tx<{ id: string }[]>`
+        insert into public.admin_events (title, starts_at, ends_at, time_zone) values ('Meeting', now(), now() + interval '1 hour', 'UTC') returning id
+      `;
+      await tx`insert into public.admin_event_guests (event_id, profile_id) values (${meeting!.id}, ${user!.id})`;
+      await tx`insert into public.admin_event_sync (event_id) values (${meeting!.id})`;
+      await tx`insert into public.admin_event_sent (event_id, content_hash, guests, ends_at) values (${meeting!.id}, 'hash', '', now())`;
+      await tx`insert into public.app_calendars (key, calendar_id) values ('rls-test', 'calendar')`;
+      await tx`insert into public.admin_schedule_shows (profile_id) values (${user!.id})`;
+      await tx`insert into public.personal_calendars (profile_id, token_sealed) values (${user!.id}, 'sealed')`;
+      // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
+
+      const [other] = await tx<{ id: string }[]>`
+        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), 'rls-other@example.org', 'authenticated', 'authenticated') returning id
+      `;
+      const [chat] = await tx<{ id: string }[]>`
+        insert into public.chats (member_a, member_b)
+        values (least(${user!.id}::uuid, ${other!.id}::uuid), greatest(${user!.id}::uuid, ${other!.id}::uuid)) returning id
+      `;
+      const [chatMessage] = await tx<{ id: string }[]>`
+        insert into public.chat_messages (chat_id, sender_id, body) values (${chat!.id}, ${user!.id}, 'Hi') returning id
+      `;
+      await tx`insert into public.chat_message_reactions (message_id, profile_id, reaction) values (${chatMessage!.id}, ${user!.id}, '👍')`;
+      const [group] = await tx<{ id: string }[]>`insert into public.chats (name) values ('Gardeners') returning id`;
+      await tx`
+        insert into public.chat_group_members (chat_id, profile_id, joined_after_id, read_id) values (${group!.id}, ${user!.id}, 0, 0)
+      `;
 
       const tables = await tx<{ tablename: string }[]>`
         select tablename from pg_tables where schemaname = 'public'
@@ -163,7 +261,8 @@ describe("row-level security backstop", () => {
         }
       }
     });
-  });
+    // Several hundred round trips, one set per table, so it outgrows the default 5 seconds.
+  }, 30_000);
 });
 
 describe("new accounts", () => {

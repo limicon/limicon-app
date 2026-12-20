@@ -1,0 +1,60 @@
+import { describe, expect, test } from "vitest";
+
+import type { Db } from "./db.server";
+import { getDashboard, getWidgetOrder, saveWidgetOrder, startHomeVisit } from "./dashboard.server";
+import { connectTestDb } from "./test-db";
+
+const { inRolledBackTransaction } = connectTestDb();
+
+async function member(tx: Db, first: string) {
+  const [user] = await tx<{ id: string }[]>`
+    insert into auth.users (id, email, aud, role)
+    values (gen_random_uuid(), ${`u-${crypto.randomUUID()}@example.org`}, 'authenticated', 'authenticated')
+    returning id
+  `;
+  await tx`update public.profiles set first_name = ${first} where id = ${user!.id}`;
+  await tx`
+    insert into public.tickets (profile_id, edition_id, status)
+    select ${user!.id}, id, 'paid' from public.editions order by year desc limit 1
+  `;
+  return user!.id;
+}
+
+const editionId = async (tx: Db) => (await tx<{ id: number }[]>`select id from public.editions order by year desc limit 1`)[0]!.id;
+
+describe("the dashboard", () => {
+  test("counts a visit as over after an hour away", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await member(tx, "Ada");
+      expect(await startHomeVisit(tx, ada)).toBeNull();
+      // Moving around within a visit keeps it the first.
+      expect(await startHomeVisit(tx, ada)).toBeNull();
+      await tx`update public.profiles set home_seen_at = now() - interval '2 hours' where id = ${ada}`;
+      const previous = await startHomeVisit(tx, ada);
+      expect(previous).toBeInstanceOf(Date);
+      expect(Date.now() - previous!.getTime()).toBeGreaterThan(3600e3);
+    });
+  });
+
+  test("saves the member's widgets, hiding the ones left out", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await member(tx, "Ada");
+      expect(await getWidgetOrder(tx, ada)).toHaveLength(6);
+      await saveWidgetOrder(tx, ada, ["posts", "nonsense", "upcoming"]);
+      expect(await getWidgetOrder(tx, ada)).toEqual(["posts", "upcoming"]);
+    });
+  });
+
+  test("shows new posts and members from others, not the member's own", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await member(tx, "Ada");
+      const grace = await member(tx, "Grace");
+      await tx`insert into public.community_posts (author_id, body) values (${grace}, 'Hello all'), (${ada}, 'Mine')`;
+      const dashboard = await getDashboard(tx, ada, await editionId(tx), null);
+      expect(dashboard.posts.map((p) => p.text)).toContain("Hello all");
+      expect(dashboard.posts.map((p) => p.text)).not.toContain("Mine");
+      expect(dashboard.joined.items.map((p) => p.id)).toContain(grace);
+      expect(dashboard.joined.items.map((p) => p.id)).not.toContain(ada);
+    });
+  });
+});

@@ -1,3 +1,4 @@
+import { adminEventPath, eventKey, type AdminEvent } from "~/lib/admin-events";
 import type { Db } from "~/lib/db.server";
 import type { RichDoc } from "~/lib/rich-text";
 
@@ -5,27 +6,27 @@ import type { RichDoc } from "~/lib/rich-text";
  * The session's photo, and the creator's picture and name for when it has none. A session whose
  * creator's account is gone falls back to its current host.
  */
-const PHOTO_COLUMNS = `s.image_key as "imageKey", creator.avatar_key as "hostAvatarKey",
+export const PHOTO_COLUMNS = `s.image_key as "imageKey", creator.avatar_key as "hostAvatarKey",
   nullif(trim(concat_ws(' ', creator.first_name, creator.last_name)), '') as "hostName"`;
-const CREATOR_JOIN = `left join lateral (
+export const CREATOR_JOIN = `left join lateral (
   select p.avatar_key, p.first_name, p.last_name from public.profiles p
   where p.id = coalesce(s.created_by, (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1))
 ) creator on true`;
 
 /**
  * Whether a session repeats: it has another published date in its series. No part numbers, so
- * nobody reads a later date as needing the earlier ones.
+ * nobody reads a later date as needing the earlier ones. And whether it continues year round on
+ * Liminal Calendar.
  */
 const SERIES_COLUMNS = `exists (
   select 1 from public.sessions o
   where s.series_id is not null and o.series_id = s.series_id and o.id <> s.id and o.published
-) as "recurring"`;
+) as "recurring", s.year_round as "yearRound"`;
 
 /** A published session as members see it on the calendar. */
 export type ScheduledSession = {
   id: string;
   title: string;
-  theme: string | null;
   sessionTypes: string[];
   startsAt: Date;
   endsAt: Date;
@@ -39,18 +40,39 @@ export type ScheduledSession = {
   hostName: string | null;
   /** Whether it's one date of a repeating session, with others on the calendar. */
   recurring: boolean;
+  /** Whether it continues beyond Limicon on Liminal Calendar ("Offered Year Round"). */
+  yearRound: boolean;
   /** About this session: plain text for the card's preview, and the formatted document. */
   description: string | null;
   descriptionDoc: RichDoc | null;
   /** The viewer's RSVP, if they have one, or "hosting" when they host it (hosts are always going). */
   myRsvp: "registered" | "waitlisted" | "hosting" | null;
+  /** Set on an Organizing Team event the viewer is invited to, which My Schedule shows among their sessions. `href` is null for guests outside the team, who can't open its calendar. */
+  meeting?: { href: string | null; link: string | null };
+  /** What else the viewer is booked for at the same time, when they're going to this. */
+  clashes?: string[];
 };
+
+/** An Organizing Team event as an entry of My Schedule. `opens` is whether the viewer can open the team's calendar. */
+export function meetingEntry(event: AdminEvent, zone: string, opens: boolean): ScheduledSession {
+  return {
+    id: eventKey(event), title: event.title, sessionTypes: [], startsAt: event.startsAt, endsAt: event.endsAt, timeZone: zone, city: null, hosts: [],
+    imageKey: null, hostAvatarKey: null, hostName: null, recurring: false, yearRound: false, description: event.description, descriptionDoc: null, myRsvp: null,
+    meeting: { href: opens ? adminEventPath(event, zone) : null, link: event.meetingLink },
+  };
+}
 
 /** Everything a session's page shows to members (CAL-10). */
 export type SessionDetails = ScheduledSession & {
   intention: string | null;
   experience: string[];
-  meetingLink: string | null;
+  /**
+   * Whether the viewer gets its Join link: it has a meeting link, and they're going to it or host
+   * it. The meeting's own address never reaches the page; the Join link records who came.
+   */
+  canJoin: boolean;
+  /** Whether the host has added a meeting link, for members who can't see it yet. */
+  hasMeetingLink: boolean;
   venueNote: string | null;
   maxParticipants: number | null;
   privacy: "private" | "participants" | "members" | "public";
@@ -73,7 +95,6 @@ export type ScheduleFilters = {
    * first. Replaces the upcoming-or-past choice.
    */
   range?: { from: Date; to: Date } | null;
-  theme: string | null;
   sessionType: string | null;
   keyword: string | null;
 };
@@ -90,7 +111,7 @@ export async function listScheduledSessions(
 ): Promise<ScheduledSession[]> {
   const pattern = filters.keyword ? `%${filters.keyword.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   return sql<ScheduledSession[]>`
-    select s.id, s.title, s.theme, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
+    select s.id, s.title, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,
            coalesce((
              select array_agg(
@@ -117,7 +138,6 @@ export async function listScheduledSessions(
             ? sql`s.ends_at <= ${filters.now}`
             : sql`s.ends_at > ${filters.now}`
       }
-      and (${filters.theme}::text is null or s.theme = ${filters.theme})
       and (${filters.sessionType}::text is null or ${filters.sessionType} = any (s.session_types))
       and (
         ${pattern}::text is null
@@ -132,7 +152,11 @@ export async function listScheduledSessions(
   `;
 }
 
-/** A published session in the edition, for its page; null if there's no such session. */
+/**
+ * A published session in the edition, for its page; null if there's no such session. The
+ * meeting link stays on the server: the page gets the Join link instead, for members going to it
+ * and its hosts.
+ */
 export async function getSessionDetails(
   sql: Db,
   sessionId: string,
@@ -141,7 +165,7 @@ export async function getSessionDetails(
 ): Promise<SessionDetails | null> {
   if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return null;
   const [row] = await sql<SessionDetails[]>`
-    select s.id, s.title, s.theme, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
+    select s.id, s.title, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,
            coalesce((
              select array_agg(
@@ -151,7 +175,9 @@ export async function getSessionDetails(
              from public.session_hosts h join public.profiles p on p.id = h.profile_id
              where h.session_id = s.id
            ), '{}') as hosts,
-           s.description, s.description_doc as "descriptionDoc", s.intention, s.experience, s.meeting_link as "meetingLink",
+           s.description, s.description_doc as "descriptionDoc", s.intention, s.experience,
+           s.meeting_link is not null and (hosting.profile_id is not null or mine.status is not distinct from 'registered') as "canJoin",
+           s.meeting_link is not null as "hasMeetingLink",
            s.venue_note as "venueNote", s.max_participants as "maxParticipants", s.privacy,
            exists (
              select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewerId}

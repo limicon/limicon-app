@@ -7,7 +7,7 @@ import { listUsers } from "./admin-users.server";
 import type { Db } from "./db.server";
 import { getEventDetails, saveEventDetails } from "./event.server";
 import { countGuests, getOrderSummary } from "./orders.server";
-import { getSiteDocument, lastUpdatedLabel, saveSiteDocument } from "./site-documents.server";
+import { addSiteDocument, getSiteDocument, lastUpdatedLabel, listPolicyLinks, saveSiteDocument } from "./site-documents.server";
 import { getPage, listMenuPages, movePage, savePage } from "./site-pages.server";
 import { connectTestDb } from "./test-db";
 
@@ -25,7 +25,7 @@ async function person(tx: Db, first: string, last: string) {
 }
 
 async function edition(tx: Db) {
-  const [row] = await tx<{ id: string }[]>`insert into public.editions (year) values (2099) returning id`;
+  const [row] = await tx<{ id: string }[]>`insert into public.editions (year) values (2105) returning id`;
   return Number(row!.id);
 }
 
@@ -47,7 +47,8 @@ describe("orders on the Users page", () => {
   test("sum up, sort by any column, and filter to incomplete ones", async () => {
     await inRolledBackTransaction(async (tx) => {
       const id = await edition(tx);
-      const tag = crypto.randomUUID().slice(0, 6);
+      // All of it: the search covers emails too, and a short piece can match one left by the e2e tests.
+      const tag = crypto.randomUUID();
       const ada = await person(tx, "Ada", `Lovelace${tag}`);
       const bo = await person(tx, "Bo", `Zhang${tag}`);
       const cy = await person(tx, "Cy", `Adams${tag}`);
@@ -89,7 +90,7 @@ describe("orders on the Users page", () => {
 describe("active members and alumni", () => {
   test("members hold a ticket this year, alumni held one before and not now, with their address", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const [past] = await tx<{ id: string }[]>`insert into public.editions (year) values (2098) returning id`;
+      const [past] = await tx<{ id: string }[]>`insert into public.editions (year) values (2094) returning id`;
       const id = await edition(tx);
       const tag = crypto.randomUUID().slice(0, 6);
       const ada = await person(tx, "Ada", tag);
@@ -183,6 +184,20 @@ test("an edited policy replaces the built-in text", async () => {
   });
 });
 
+test("an added policy follows the built-in ones, and a repeated title gets its own address", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    const by = await person(tx, "Ada", "Lovelace");
+    await tx`delete from public.site_documents where slug not in ('privacy', 'conduct')`;
+    const body = { type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "Ask us first" }] }] };
+    expect(await addSiteDocument(tx, "Refund Policy", body, by)).toBe("refund-policy");
+    expect(await addSiteDocument(tx, "Refund Policy", body, by)).toBe("refund-policy-2");
+    // A title that would take a built-in policy's address leaves that policy alone.
+    expect(await addSiteDocument(tx, "Privacy", body, by)).toBe("privacy-2");
+    expect(await getSiteDocument(tx, "refund-policy")).toMatchObject({ title: "Refund Policy", body, updatedBy: "Ada Lovelace" });
+    expect((await listPolicyLinks(tx)).map((p) => p.slug)).toEqual(["privacy", "conduct", "privacy-2", "refund-policy", "refund-policy-2"]);
+  });
+});
+
 test("pages save, refuse a taken address, and fill the menu in order when published", async () => {
   await inRolledBackTransaction(async (tx) => {
     const by = await person(tx, "Ada", "Lovelace");
@@ -198,7 +213,7 @@ test("pages save, refuse a taken address, and fill the menu in order when publis
     expect((await listMenuPages(tx)).map((p) => p.slug)).toEqual(["contact", "history"]);
 
     // Renaming keeps the page, under its new address.
-    expect(await savePage(tx, "history", { ...meta("our-history"), menuLabel: "History" }, [{ id: "e", type: "event", background: "plain" }], by)).toBe("saved");
+    expect(await savePage(tx, "history", { ...meta("our-history"), menuLabel: "History" }, [{ id: "e", type: "event", background: { kind: "plain" }, effect: "none" }], by)).toBe("saved");
     expect(await getPage(tx, "history")).toBeNull();
     expect(await getPage(tx, "our-history")).toMatchObject({ menuLabel: "History", sections: [{ type: "event" }], updatedBy: "Ada Lovelace" });
     expect((await listMenuPages(tx)).map((p) => p.label)).toEqual(["contact", "History"]);

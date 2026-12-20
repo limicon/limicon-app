@@ -1,12 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { checkSessionForm, readSessionForm, repeatRows, sessionToFormInput, type SessionFormInput } from "./session-form";
+import { checkSessionForm, nextSeriesDate, readSessionForm, repeatRows, sessionHasEnded, sessionToFormInput, type SessionFormInput } from "./session-form";
 
 const complete: SessionFormInput = {
   title: "Thresholds and transitions",
   description: "We talk about the in-between.",
   intention: "", imageKey: "",
-  theme: "Personal Growth and Inner Work",
   sessionTypes: ["dialog"],
   experience: ["ok_to_listen"],
   date: "2027-03-17",
@@ -16,8 +15,6 @@ const complete: SessionFormInput = {
   meetingLink: "https://zoom.us/j/123",
   city: "",
   venueNote: "",
-  maxParticipants: "",
-  waitlist: false,
   recorded: "yes",
   recordingAudience: "members",
   aiAllowed: "no",
@@ -25,8 +22,9 @@ const complete: SessionFormInput = {
   coHosts: [],
   repeat: "",
   repeatUntil: "",
+  repeatNoEnd: false,
   extraDates: [],
-  extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+  extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: true,
 };
 
 const draft = (input: Partial<SessionFormInput>) =>
@@ -34,10 +32,10 @@ const draft = (input: Partial<SessionFormInput>) =>
 
 function emptyForm(): SessionFormInput {
   return {
-    title: "", description: "", intention: "", imageKey: "", theme: "", sessionTypes: [], experience: [],
+    title: "", description: "", intention: "", imageKey: "", sessionTypes: [], experience: [],
     date: "", start: "", lengthMinutes: "", timeZone: "America/Toronto", meetingLink: "",
-    city: "", venueNote: "", maxParticipants: "", waitlist: false, recorded: "",
-    recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [],
+    city: "", venueNote: "", recorded: "",
+    recordingAudience: "", aiAllowed: "", aiPermissions: [], coHosts: [], repeat: "", repeatUntil: "", repeatNoEnd: false, extraDates: [], extraStarts: [], sameDetails: true, repeatTitles: [], repeatDescriptions: [], yearRound: false,
   };
 }
 
@@ -71,11 +69,11 @@ describe("checkSessionForm", () => {
     expect(draft({ title: "x".repeat(60) }).ok).toBe(true);
   });
 
-  test("needs a theme, a session type, a time and a recording answer to publish", () => {
+  test("needs a session type, a time and a recording answer to publish", () => {
     const result = checkSessionForm({ ...emptyForm(), title: "An idea" }, { publish: true });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(Object.keys(result.errors).sort()).toEqual(["date", "lengthMinutes", "recorded", "sessionTypes", "start", "theme"]);
+    expect(Object.keys(result.errors).sort()).toEqual(["date", "lengthMinutes", "recorded", "sessionTypes", "start"]);
   });
 
   test("saves a draft with the form's default length but no date or start", () => {
@@ -130,13 +128,6 @@ describe("checkSessionForm", () => {
     expect(checkSessionForm({ ...complete, recordingAudience: "" }, { publish: true }).ok).toBe(false);
   });
 
-  test("keeps a waitlist only when there's a capacity", () => {
-    const noLimit = checkSessionForm({ ...complete, waitlist: true }, { publish: true });
-    expect(noLimit.ok && noLimit.values.waitlistEnabled).toBe(false);
-    const limited = checkSessionForm({ ...complete, waitlist: true, maxParticipants: "20" }, { publish: true });
-    expect(limited.ok && limited.values).toMatchObject({ maxParticipants: 20, waitlistEnabled: true });
-  });
-
   test("keeps AI permissions only when the assistant may attend", () => {
     const declined = checkSessionForm({ ...complete, aiAllowed: "no", aiPermissions: ["recording"] }, { publish: true });
     expect(declined.ok && declined.values.aiPermissions).toEqual([]);
@@ -145,8 +136,42 @@ describe("checkSessionForm", () => {
 
   test("rejects options that aren't on the form", () => {
     expect(checkSessionForm({ ...complete, sessionTypes: ["karaoke"] }, { publish: true }).ok).toBe(false);
-    expect(checkSessionForm({ ...complete, theme: "Anything" }, { publish: true }).ok).toBe(false);
+  });
+
+  test("needs a session type besides In-Person to publish on Limicon's schedule, but not on Liminal's", () => {
+    expect(checkSessionForm({ ...complete, sessionTypes: ["in_person"], city: "Toronto" }, { publish: true }).ok).toBe(false);
+    expect(checkSessionForm({ ...complete, sessionTypes: ["in_person", "fun"], city: "Toronto" }, { publish: true }).ok).toBe(true);
+    expect(checkSessionForm({ ...complete, sessionTypes: ["in_person"], city: "Toronto", recorded: "no" }, { publish: true, liminal: true }).ok).toBe(true);
     expect(checkSessionForm({ ...complete, timeZone: "Nowhere/Else" }, { publish: true }).ok).toBe(false);
+  });
+
+  test("won't publish a session dated in the past, but saves it as a draft", () => {
+    // `complete` starts at noon in Toronto on 2027-03-17, which is 16:00 UTC.
+    const errorsAt = (now: string, publish = true) => {
+      const result = checkSessionForm(complete, { publish, now: new Date(now) });
+      return result.ok ? null : result.errors;
+    };
+    expect(errorsAt("2027-03-17T15:59:00Z")).toBeNull();
+    expect(errorsAt("2027-03-18T12:00:00Z")).toMatchObject({ date: "The date needs to be in the future." });
+    expect(errorsAt("2027-03-17T16:00:00Z")).toMatchObject({ start: "The start time needs to be in the future." });
+    expect(errorsAt("2027-03-18T12:00:00Z", false)).toBeNull();
+    expect(checkSessionForm(complete, { publish: true }).ok).toBe(true);
+  });
+
+  test("a session on the calendar keeps its past date when edited, but can't move to another past date", () => {
+    const now = new Date("2027-03-20T12:00:00Z");
+    const savedStart = new Date("2027-03-17T16:00:00Z");
+    expect(checkSessionForm(complete, { publish: true, now, savedStart }).ok).toBe(true);
+    expect(checkSessionForm({ ...complete, date: "2027-03-16" }, { publish: true, now, savedStart }).ok).toBe(false);
+    expect(checkSessionForm({ ...complete, date: "2027-03-21" }, { publish: true, now, savedStart }).ok).toBe(true);
+  });
+
+  test("a session has ended once it's on the calendar and its end has passed", () => {
+    const now = new Date("2027-03-17T17:00:00Z").getTime();
+    expect(sessionHasEnded({ published: true, endsAt: new Date("2027-03-17T17:00:00Z") }, now)).toBe(true);
+    expect(sessionHasEnded({ published: true, endsAt: "2027-03-17T17:01:00Z" }, now)).toBe(false);
+    expect(sessionHasEnded({ published: false, endsAt: new Date("2027-03-01T00:00:00Z") }, now)).toBe(false);
+    expect(sessionHasEnded({ published: true, endsAt: null }, now)).toBe(false);
   });
 });
 
@@ -171,7 +196,7 @@ describe("readSessionForm and sessionToFormInput", () => {
 describe("repeating sessions", () => {
   const window = { first: "2027-03-07", last: "2027-04-03" };
   const check = (input: Partial<SessionFormInput>) =>
-    checkSessionForm({ ...complete, date: "2027-03-10", start: "12:00", lengthMinutes: "60", ...input }, { publish: true, eventWindow: window });
+    checkSessionForm({ ...complete, yearRound: false, date: "2027-03-10", start: "12:00", lengthMinutes: "60", ...input }, { publish: true, eventWindow: window, today: "2027-03-01" });
   const starts = (result: ReturnType<typeof check>) => {
     if (!result.ok) throw new Error(JSON.stringify(result.errors));
     return result.values.repeats.map((r) => r.startsAt.toISOString());
@@ -208,12 +233,50 @@ describe("repeating sessions", () => {
     expect(draft({ title: "An idea", repeat: "weekly" })).toMatchObject({ ok: false, errors: { repeat: expect.any(String) } });
   });
 
+  test("a year-round session may repeat past the event's last day, and those dates leave the event", () => {
+    const result = check({ yearRound: true, repeat: "biweekly", repeatUntil: "2027-04-21" });
+    expect(starts(result)).toEqual(["2027-03-24T16:00:00.000Z", "2027-04-07T16:00:00.000Z", "2027-04-21T16:00:00.000Z"]);
+    if (!result.ok) return;
+    expect(result.values.repeats.map((r) => r.afterEvent)).toEqual([false, true, true]);
+    expect(result.values.afterEvent).toBe(false);
+    expect(result.values.openSeries).toBeNull();
+  });
+
+  test("no end date makes 12 weeks of dates, and needs the year-round box", () => {
+    const result = check({ yearRound: true, repeat: "weekly", repeatNoEnd: true, sameDetails: false, repeatTitles: ["Part 2"] });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 12 weeks past the first date, 10 March, since it's after today.
+    expect(result.values.repeats).toHaveLength(12);
+    expect(result.values.repeats.at(-1)!.startsAt.toISOString()).toBe("2027-06-02T16:00:00.000Z");
+    expect(result.values.openSeries).toBe("weekly");
+    // A series with no end date shares one title, since later dates copy the latest.
+    expect(result.values.repeats.every((r) => r.title === undefined)).toBe(true);
+    expect(check({ repeat: "weekly", repeatNoEnd: true })).toMatchObject({ ok: false, errors: { repeatUntil: expect.stringContaining("continue beyond Limicon") } });
+  });
+
+  test("a year-round date may itself fall after the event", () => {
+    const result = check({ yearRound: true, date: "2027-05-05" });
+    expect(result).toMatchObject({ ok: true, values: { afterEvent: true } });
+    expect(check({ date: "2027-05-05" })).toMatchObject({ ok: false, errors: { date: expect.any(String) } });
+  });
+
+  test("a series' next date keeps the clock time, or moves an hour where the clocks skip it", () => {
+    const zone = "America/Toronto";
+    // 10 March 12:00 EST, then 17 March 12:00 EDT.
+    const noon = nextSeriesDate({ startsAt: new Date("2027-03-10T17:00:00Z"), endsAt: new Date("2027-03-10T18:00:00Z"), timeZone: zone }, "weekly");
+    expect(noon).toEqual({ startsAt: new Date("2027-03-17T16:00:00Z"), endsAt: new Date("2027-03-17T17:00:00Z") });
+    // 2:30 on 14 March doesn't exist in Toronto, so it's 3:30 EDT.
+    const early = nextSeriesDate({ startsAt: new Date("2027-02-28T07:30:00Z"), endsAt: new Date("2027-02-28T08:00:00Z"), timeZone: zone }, "biweekly");
+    expect(early.startsAt.toISOString()).toBe("2027-03-14T07:30:00.000Z");
+  });
+
   test("a session that doesn't repeat has no repeats", () => {
     expect(starts(check({}))).toEqual([]);
   });
 
   test("lists the dates the form shows a title and description box for, in order", () => {
-    const base = { date: "2027-03-10", start: "12:00", repeatUntil: "", extraDates: [], extraStarts: [] };
+    const base = { date: "2027-03-10", start: "12:00", repeatUntil: "", repeatNoEnd: false, extraDates: [], extraStarts: [] };
     expect(repeatRows({ ...base, repeat: "weekly" }, "2027-03-31")).toEqual([
       { date: "2027-03-17", start: "12:00" },
       { date: "2027-03-24", start: "12:00" },

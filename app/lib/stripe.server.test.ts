@@ -47,6 +47,17 @@ describe("createCheckoutSession", () => {
     expect(body.get("line_items[0][price_data][currency]")).toBe("usd");
     expect(body.get("client_reference_id")).toBe("42");
     expect(body.get("success_url")).toBe("https://app.example/tickets?session={CHECKOUT_SESSION_ID}");
+    expect(body.has("expires_at")).toBe(false);
+  });
+
+  test("sends when the page closes as Stripe's whole seconds", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ id: "cs_test_1" })));
+    vi.stubGlobal("fetch", fetch);
+    await createCheckoutSession("sk_test_x", {
+      orderId: 1, amountCents: 100, description: "x", email: null, successUrl: "https://a", cancelUrl: "https://a", expiresAt: new Date(1_800_000_000_900),
+    });
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(new URLSearchParams(init.body as string).get("expires_at")).toBe("1800000000");
   });
 
   test("reports Stripe's error", async () => {

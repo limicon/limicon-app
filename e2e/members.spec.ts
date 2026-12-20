@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, signIn } from "./support";
+import { giveTicket, newEmail, openHostForm, signIn } from "./support";
 
 const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -42,6 +42,7 @@ test("an account opens the Members area once it has a ticket", async ({ page, re
   await expect(mainMenu(page).getByRole("link", { name: "Schedule" })).toHaveCount(0);
 
   await giveTicket(email);
+  await openHostForm();
   await page.reload();
   await mainMenu(page).getByRole("link", { name: "Members" }).click();
 
@@ -51,4 +52,27 @@ test("an account opens the Members area once it has a ticket", async ({ page, re
   for (const section of ["Updates", "Schedule", "Host a session", "Community"]) {
     await expect(membersMenu.getByRole("link", { name: section })).toBeVisible();
   }
+});
+
+test("a member who chooses Immersive walks through doorways, and finds every page in the menu", async ({ page, request }) => {
+  const email = newEmail();
+  await signIn(page, request, email);
+  await giveTicket(email);
+  await page.request.post("/members/experience", { form: { experience: "immersive" } });
+
+  await page.goto("/members");
+  const doorways = page.getByRole("navigation", { name: "Doorways" });
+  await expect(page.getByRole("region", { name: "Your dashboard" }).getByRole("heading", { name: "Limicon Updates" })).toBeVisible();
+  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+  await doorways.getByRole("link", { name: /^Schedule/ }).click();
+  await expect(page).toHaveURL("/members/schedule");
+
+  await page.getByText("Menu", { exact: true }).click();
+  await page.getByRole("navigation", { name: "Members" }).getByRole("link", { name: "Content" }).click();
+  await expect(page).toHaveURL("/members/content");
+  await expect(page.getByRole("navigation", { name: "Members" })).toBeHidden();
+
+  await page.getByRole("link", { name: "← Members home" }).click();
+  await expect(page).toHaveURL("/members");
+  await expect(doorways.getByRole("link", { name: /^Community/ })).toBeVisible();
 });

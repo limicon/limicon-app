@@ -7,15 +7,19 @@
 /** The privileges a role can be given, shown as checkboxes when adding or editing a role. */
 export const PRIVILEGES = [
   { key: "orders", label: "See orders and money", help: "Orders, revenue, recent buyers and incomplete purchases, and downloading orders." },
-  { key: "settings", label: "Edit settings", help: "The event's details, the registration form, comp tickets, ticket tiers, switches and member links." },
-  { key: "inbox", label: "View and reply to team@limicon.org emails", help: "The team inbox, once it's built in the app." },
-  { key: "email", label: "Send emails from team@limicon.org", help: "Emails to members and lists, once sending is built in the app." },
+  { key: "settings", label: "Edit Limicon's settings", help: "The event's details, the registration form and the members' forms, comp tickets, ticket tiers, switches and member links." },
+  { key: "inbox", label: "View and reply to team@limicon.org emails", help: "Emails → Inbox: reading, replying to, forwarding and assigning the team's email, and its settings." },
+  { key: "email", label: "Send emails from team@limicon.org", help: "The Mailing list page, and Emails → Campaigns and Automations: sending emails to groups of people and editing the automated emails' wording." },
   { key: "website", label: "Edit website", help: "Website pages on the site and in the console, the FAQ and the policies, and uploading images and files." },
-  { key: "updates", label: "Post updates to the website", help: "Posts on the Members area's Updates page, such as the newsletter: adding and editing their own posts but not deleting any, and seeing when members edit comments." },
+  { key: "updates", label: "Post updates to the website", help: "Posts on the Members area's Updates page, such as the newsletter: adding and editing their own posts and templates but not deleting any, and seeing when members edit comments." },
 ] as const;
 
-/** `admin` belongs only to the Admin role: the people, sessions, roles and team pages. */
-export type Privilege = (typeof PRIVILEGES)[number]["key"] | "admin";
+/**
+ * `admin` belongs only to the Admin role: the people, sessions, roles and team pages. `organizing`
+ * belongs to no role: admins on the Organizing Team have it, for Discussions.
+ */
+export type Privilege = (typeof PRIVILEGES)[number]["key"] | "admin" | "organizing";
+/** Everything the Admin role gives. */
 export const ALL_PRIVILEGES: Privilege[] = ["admin", ...PRIVILEGES.map((p) => p.key)];
 
 export function isPrivilege(value: unknown): value is Privilege {
@@ -24,6 +28,26 @@ export function isPrivilege(value: unknown): value is Privilege {
 
 /** The built-in Admin role, which has every privilege, including ones added later. */
 export const ADMIN_ROLE = "full";
+
+/** The teams an admin can be on. Each has an inbox group that emails whoever is on it. */
+export const ADMIN_TEAMS = [
+  { key: "organizing", name: "Organizing Team" },
+  { key: "tech", name: "Tech Team" },
+] as const;
+export type AdminTeam = (typeof ADMIN_TEAMS)[number]["key"];
+
+/** Why someone else can't change who's on the Organizing Team: they could let themselves into its Discussions. */
+export const ORGANIZING_ONLY = "Only someone on the Organizing Team can change who's on it.";
+
+/**
+ * The teams ticked in a form, or undefined when the form didn't show them: an unticked box
+ * posts nothing, so the form says it has them with a hidden `teams` field.
+ */
+export function readTeams(form: FormData): AdminTeam[] | undefined {
+  if (!form.has("teams")) return undefined;
+  const ticked = form.getAll("team");
+  return ADMIN_TEAMS.map((t) => t.key).filter((key) => ticked.includes(key));
+}
 
 export type Role = { key: string; name: string; privileges: Privilege[]; builtIn: boolean; holders: number };
 

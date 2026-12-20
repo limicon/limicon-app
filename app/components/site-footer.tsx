@@ -1,0 +1,280 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Form, Link, useFetcher, useLocation } from "react-router";
+
+import { CONCERN_SUBJECT, CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
+import { policyPath } from "~/lib/site-documents";
+
+type FooterItem = { to: string; label: string };
+
+/**
+ * The foot of every public page: the contact lines from limicon.org's own footer, the Contact the
+ * Organizing Team pop-up, and the site map, the one place every policy is linked, including any
+ * that admins add. White on see-through black, in the dock's fonts and gold button (app.css → .lc-foot).
+ */
+export function SiteFooter({
+  signedIn,
+  isMember,
+  menuPages,
+  policies,
+}: {
+  signedIn: boolean;
+  isMember: boolean;
+  menuPages: { slug: string; label: string }[];
+  policies: { slug: string; title: string }[];
+}) {
+  const site: FooterItem[] = [
+    { to: "/", label: "Home" },
+    ...menuPages.map((p) => ({ to: `/${p.slug}`, label: p.label })),
+    { to: "/faq", label: "FAQ" },
+  ];
+  const members: FooterItem[] = [
+    { to: "/members", label: "Members area" },
+    ...(isMember ? [{ to: "/members/incident", label: "Incident Report" }] : []),
+    ...(signedIn ? [] : [{ to: "/sign-in", label: "Sign in" }]),
+  ];
+  const conduct = policies.find((p) => p.slug === "conduct");
+  const privacy = policies.find((p) => p.slug === "privacy");
+
+  return (
+    // Its own layer, above the night pages' background and darkness (app.css → .lc-night), and
+    // below an opened bottle message (z-50) and the star's sparks (z-60). The usual pointer, not the star.
+    <footer data-no-light className="lc-foot relative z-[45] mt-12 text-sm text-white">
+      <div className="mx-auto max-w-5xl px-4 py-10">
+        <h2 className="lc-wordmark lc-foot-title mb-8 w-fit">Limicon</h2>
+        <div className="grid gap-10 md:grid-cols-2">
+        <section aria-label="Contact" className="grid content-start gap-3">
+          <p>
+            Have a question not in the{" "}
+            <FooterLink to="/faq">FAQ</FooterLink>
+            {privacy && <>, <FooterLink to={policyPath(privacy.slug)}>{privacy.title}</FooterLink></>}
+            {conduct && <>, or <FooterLink to={policyPath(conduct.slug)}>{conduct.title}</FooterLink></>}?
+          </p>
+          <p>Want to share a suggestion, concern, or get involved?</p>
+          <p>Hesitant due to accessibility concerns?</p>
+          <p>Not sure who left that weird manuscript under your pillow?</p>
+          <ContactButton isMember={isMember} />
+        </section>
+
+        <div aria-label="Site map" role="group" className="grid content-start gap-8 sm:grid-cols-3">
+        <FooterColumn title="Site" links={site} />
+        <FooterColumn title="Members" links={members}>
+          {/* Members also sign out from their picture menu; this serves people without a ticket. */}
+          {signedIn && (
+            <li>
+              <Form method="post" action="/sign-out">
+                <button type="submit" className="hover:underline">Sign out</button>
+              </Form>
+            </li>
+          )}
+        </FooterColumn>
+        <FooterColumn title="Policies" links={policies.map((p) => ({ to: policyPath(p.slug), label: p.title }))} />
+        </div>
+        </div>
+      </div>
+      <div className="border-t border-white/20">
+        <p className="mx-auto max-w-5xl px-4 py-4">
+          © {new Date().getFullYear()} Limicon ·{" "}
+          <a href={`mailto:${TEAM_EMAIL}`} className="underline">{TEAM_EMAIL}</a>
+        </p>
+      </div>
+    </footer>
+  );
+}
+
+function FooterLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return <Link to={to} className="underline underline-offset-2 hover:opacity-85">{children}</Link>;
+}
+
+function FooterColumn({ title, links, children }: { title: string; links: FooterItem[]; children?: React.ReactNode }) {
+  const headingId = useId();
+  if (!links.length && !children) return null;
+  return (
+    <nav aria-labelledby={headingId}>
+      <h3 id={headingId}>{title}</h3>
+      <ul className="grid gap-2">
+        {links.map((l) => (
+          <li key={l.to}>
+            <Link to={l.to} className="hover:underline">{l.label}</Link>
+          </li>
+        ))}
+        {children}
+      </ul>
+    </nav>
+  );
+}
+
+type ContactResult = { sent: true } | { errors: ContactErrors } | { error: string };
+
+/** Opens the Contact the Organizing Team pop-up from anywhere on a public page, such as the FAQ. */
+export const CONTACT_EVENT = "lc-contact";
+
+/**
+ * Contact the Organizing Team: a letter written on the bottle messages' paper (app.css →
+ * .lc-letter), emailed to team@. Without JavaScript the button can't open it, so the email address
+ * below still works. /contact (limicon.org's old contact page) lands on the home page with it open.
+ */
+function ContactButton({ isMember }: { isMember: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const fetcher = useFetcher<ContactResult>();
+  const location = useLocation();
+  const [subject, setSubject] = useState("");
+  const [sentShown, setSentShown] = useState(false);
+  // The form is on the page only while the pop-up is open, so its fields never stand beside the
+  // page's own, such as sign-in's Email box.
+  const [isOpen, setIsOpen] = useState(false);
+  const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId(), note: useId() };
+
+  const result = fetcher.data;
+  const errors = result && "errors" in result ? result.errors : {};
+  const failed = result && "error" in result ? result.error : null;
+  const sending = fetcher.state !== "idle";
+
+  function open() {
+    setSentShown(false);
+    setIsOpen(true);
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }
+
+  useEffect(() => {
+    if (location.hash === "#contact") open();
+  }, [location.hash]);
+
+  useEffect(() => {
+    addEventListener(CONTACT_EVENT, open);
+    return () => removeEventListener(CONTACT_EVENT, open);
+  }, []);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && result && "sent" in result) {
+      form.current?.reset();
+      setSubject("");
+      setSentShown(true);
+    }
+  }, [fetcher.state, result]);
+
+  const close = () => dialog.current?.close();
+  const errorText = (id: string, text?: string) => (text ? <p id={id} className="lc-letter-error">{text}</p> : null);
+
+  return (
+    <>
+      <div>
+        <button type="button" aria-haspopup="dialog" onClick={open} className="lc-btn lc-btn-gold mt-2">
+          Contact the Organizing Team
+        </button>
+      </div>
+      <dialog
+        ref={dialog}
+        aria-labelledby={ids.title}
+        className="lc-contact"
+        onClose={() => setIsOpen(false)}
+        onClick={(event) => {
+          // A click on the veil around the paper lands on the dialog itself: close it.
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        {isOpen && (
+          <div className="lc-sheet" onClick={(event) => event.target === event.currentTarget && close()}>
+            <button type="button" className="lc-x lc-x-paper" aria-label="Put the letter away" onClick={close}>×</button>
+            <div className="lc-words lc-letter">
+              <p className="lc-eyebrow">A letter to the Organizing Team</p>
+              <h2 id={ids.title}>Contact the Organizing Team</h2>
+
+              {sentShown ? (
+                <>
+                  <p role="status">Thanks, your letter is on its way. We'll write back to the email address you gave.</p>
+                  <div className="lc-row">
+                    <button type="button" onClick={close} className="lc-btn lc-btn-gold">Close</button>
+                  </div>
+                </>
+              ) : (
+                <fetcher.Form ref={form} method="post" action="/contact" noValidate>
+                  <IncidentNote id={ids.note} isMember={isMember} prominent={subject === CONCERN_SUBJECT} />
+
+                  <div className="lc-letter-line">
+                    <label htmlFor={ids.subject}>About</label>
+                    <select id={ids.subject} name="subject" required value={subject} onChange={(e) => setSubject(e.target.value)}
+                      aria-invalid={!!errors.subject}
+                      aria-describedby={[errors.subject ? `${ids.subject}-error` : "", subject === CONCERN_SUBJECT ? ids.note : ""].filter(Boolean).join(" ") || undefined}>
+                      <option value="" disabled>choose a subject</option>
+                      {CONTACT_SUBJECTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    </select>
+                  </div>
+                  {errorText(`${ids.subject}-error`, errors.subject)}
+
+                  <label htmlFor={ids.message} className="lc-letter-dear">Dear Organizing Team,</label>
+                  <textarea id={ids.message} name="message" required rows={6} maxLength={CONTACT_LIMITS.message}
+                    aria-invalid={!!errors.message} aria-describedby={errors.message ? `${ids.message}-error` : undefined} />
+                  {errorText(`${ids.message}-error`, errors.message)}
+
+                  <div className="lc-letter-line">
+                    <label htmlFor={ids.name}>Signed,</label>
+                    <input id={ids.name} name="name" required autoComplete="name" maxLength={CONTACT_LIMITS.name} placeholder="your name"
+                      aria-invalid={!!errors.name} aria-describedby={errors.name ? `${ids.name}-error` : undefined} />
+                  </div>
+                  {errorText(`${ids.name}-error`, errors.name)}
+                  <div className="lc-letter-line">
+                    <label htmlFor={ids.email}>Write back to</label>
+                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder="your email address"
+                      aria-invalid={!!errors.email} aria-describedby={errors.email ? `${ids.email}-error` : undefined} />
+                  </div>
+                  {errorText(`${ids.email}-error`, errors.email)}
+
+                  {/* Only bots fill this in: it's off screen and skipped by keyboard and screen readers. */}
+                  <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                    <label>Website <input name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" /></label>
+                  </div>
+
+                  {failed && <p role="alert" className="lc-letter-error">{failed}</p>}
+
+                  <div className="lc-row">
+                    <button type="submit" disabled={sending} className="lc-btn lc-btn-gold">
+                      {sending ? "Sending…" : "Send"}
+                    </button>
+                    <button type="button" onClick={close} className="lc-btn lc-btn-ghost">Cancel</button>
+                  </div>
+                  <p className="lc-letter-small">
+                    Every line is needed. Or email us at <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>.
+                  </p>
+                </fetcher.Form>
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
+
+/**
+ * Tensions between people go to the Incident Report form, which only admins read and which keeps
+ * a record. It's in the Members area, so people without a ticket write here instead.
+ */
+function IncidentNote({ id, isMember, prominent }: { id: string; isMember: boolean; prominent: boolean }) {
+  return (
+    <p
+      id={id}
+      className={prominent ? "lc-letter-note lc-letter-strong" : "lc-letter-note"}
+    >
+      Is this about a tension or conflict with someone that needs to be addressed?{" "}
+      {isMember ? (
+        <>
+          Please use the{" "}
+          <Link
+            to="/members/incident"
+            onClick={(event) => event.currentTarget.closest("dialog")?.close()}
+            className="font-semibold underline"
+          >
+            Incident Report form
+          </Link>{" "}
+          instead, so the right people can follow up.
+        </>
+      ) : (
+        <>
+          Members can use the Incident Report form in the Members area. Without a ticket, tell us here and we'll
+          follow up.
+        </>
+      )}
+    </p>
+  );
+}

@@ -29,3 +29,21 @@ export function connectTestDb() {
 
   return { sql, inRolledBackTransaction };
 }
+
+/**
+ * Deletes earlier rows of a table inside a test's transaction, for one that counts everything in it.
+ * It skips rows another test holds rather than waiting for them, so files running at once don't
+ * block each other.
+ */
+export async function clearTable(tx: Db, table: string): Promise<void> {
+  await tx.unsafe(`delete from public.${table} where ctid in (select ctid from public.${table} for update skip locked)`);
+}
+
+/**
+ * Empties the email queue inside a test's transaction, for one that sends what's due. Files that do
+ * take turns, since sending holds rows that another would count; give them a longer `testTimeout`.
+ */
+export async function takeOutbox(tx: Db): Promise<void> {
+  await tx`select pg_advisory_xact_lock(hashtext('test:email_outbox'))`;
+  await tx`delete from public.email_outbox`;
+}

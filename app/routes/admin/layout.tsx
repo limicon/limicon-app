@@ -1,29 +1,78 @@
-import { Form, Link, NavLink, Outlet, useMatches } from "react-router";
+import type { CSSProperties } from "react";
+import { Form, Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
 
+import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
+import { firstEmailTab } from "~/components/email-tabs";
+import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
+import { countNewDiscussions } from "~/lib/discussions.server";
+import { countOpenIncidents } from "~/lib/incidents.server";
+import { countUnread } from "~/lib/inbox.server";
+import { countOpenReports } from "~/lib/reports.server";
+import { taskAccess } from "~/lib/tasks";
+import { countMyOpenTasks } from "~/lib/tasks.server";
 import { requireAdmin } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
 export const middleware: Route.MiddlewareFunction[] = [requireAdmin];
 
+/** Added to a phone's Home Screen, the console opens as an app, which iPhones need for its alerts (docs/feature-admin-console.md → Phone alerts). */
+export const links: Route.LinksFunction = () => [{ rel: "manifest", href: "/admin.webmanifest" }];
+
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
+  const db = services.db();
+  const viewer = services.viewer!.userId;
+  const [openReports, openIncidents, unread, tasks, talk] = await Promise.all([
+    privileges.has("admin") ? countOpenReports(db) : 0,
+    privileges.has("admin") ? countOpenIncidents(db, viewer) : 0,
+    privileges.has("admin") || privileges.has("inbox") ? countUnread(db, viewer) : 0,
+    countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
+    privileges.has("organizing") ? countNewDiscussions(db, viewer) : 0,
+  ]);
+  // How many each menu item has to address, shown as a bare number so the item stays on one line.
+  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks, "/admin/discussions": talk };
+  return { toAddress, emailsTo: firstEmailTab([...privileges]), editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
-/** The console's pages, each with the privileges that open it, any one of them (none for the Overview). */
-const sections: { to: string; label: string; end?: boolean; needs?: Privilege[] }[] = [
-  { to: "/admin", label: "Overview", end: true },
-  { to: "/admin/settings", label: "Settings", needs: ["settings"] },
-  { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
-  { to: "/admin/sessions", label: "Sessions", needs: ["admin"] },
-  { to: "/admin/website", label: "Website", needs: ["website"] },
-  { to: "/admin/faq", label: "FAQ", needs: ["website"] },
-  { to: "/admin/policies", label: "Policies", needs: ["website"] },
-  { to: "/admin/team", label: "Team", needs: ["admin"] },
-  { to: "/admin/archive", label: "Archive", needs: ["admin"] },
+/** `under` lists other addresses whose pages show the item as the current one. */
+type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[]; under?: string[] };
+
+/**
+ * The console's pages in groups, a short line between them: the Overview, Schedule, Tasks, Discussions and Emails, then people, then what
+ * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
+ * privileges that open it, any one of them (none for the Overview, Tasks and Settings).
+ */
+const groups: MenuItem[][] = [
+  [
+    { to: "/admin", label: "Overview", end: true },
+    { to: "/admin/schedule", label: "Schedule", needs: ["organizing"] },
+    { to: "/admin/tasks", label: "Tasks" },
+    { to: "/admin/discussions", label: "Discussions", needs: ["organizing"] },
+    // Emails has three tabs (components/email-tabs.tsx); /admin/emails opens the first the viewer's role opens.
+    { to: "/admin/emails", label: "Emails", needs: ["admin", "inbox", "email"], under: ["/admin/inbox", "/admin/campaigns", "/admin/automations"] },
+  ],
+  [
+    { to: "/admin/users", label: "Users", needs: ["admin", "orders"] },
+    { to: "/admin/mailing-list", label: "Mailing list", needs: ["admin", "email"] },
+    { to: "/admin/team", label: "Team", needs: ["admin"] },
+  ],
+  [
+    { to: "/admin/sessions", label: "Sessions", needs: ["admin"] },
+    { to: "/admin/website", label: "Website", needs: ["website"] },
+    { to: "/admin/faq", label: "FAQ", needs: ["website"] },
+    { to: "/admin/policies", label: "Policies", needs: ["website"] },
+    { to: "/admin/forms", label: "Forms", needs: ["settings"] },
+    { to: "/admin/reports", label: "Reports", needs: ["admin"] },
+    { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
+  ],
+  [
+    { to: "/admin/limicon", label: "Limicon", needs: ["settings"] },
+    { to: "/admin/archive", label: "Archive", needs: ["admin"] },
+    { to: "/admin/settings", label: "Settings" },
+  ],
 ];
 
 /** The admin console's shell (ADM-1): its own menu, apart from the public site and Members area. */
@@ -31,42 +80,52 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   // Every page shares one content width so right edges line up; a page that previews the public
   // site edge to edge opts out with `handle = { fullWidth: true }`.
+  const { pathname } = useLocation();
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
   return (
-    <div className="min-h-screen bg-[#F4F7F7] text-[#15383F] md:grid md:grid-cols-[15rem_1fr] dark:bg-[#0B1417] dark:text-[#E3EEF0]">
-      <aside className="bg-[#2A1E14] text-[#F3E6D7] md:min-h-screen">
+    <div
+      style={adminColorVars() as CSSProperties}
+      className="adm-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0"
+    >
+      <div className="adm-sky-lights" aria-hidden="true">
+        <i className="a" />
+        <i className="b" />
+        <i className="c" />
+        <i className="d" />
+        <b />
+      </div>
+      <aside className="adm-side text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
           <Link to="/admin" className="mr-auto md:mr-0">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
-            <span className="block text-xl font-semibold">{name}</span>
+            <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
           </Link>
           <nav aria-label="Admin" className="w-full md:mt-6">
             <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
-              {sections.filter((section) => !section.needs || section.needs.some((p) => loaderData.privileges.includes(p))).map((section) => (
-                <li key={section.to}>
+              {groups
+                .map((group) => group.filter((item) => !item.needs || item.needs.some((p) => loaderData.privileges.includes(p))))
+                .filter((group) => group.length > 0)
+                .flatMap((group, g) => group.map((section, i) => (
+                <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
                   <NavLink
-                    to={section.to}
+                    to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
                     end={section.end}
                     className={({ isActive }) =>
-                      `block rounded px-2 py-1.5 font-medium md:px-3 ${
-                        isActive ? "bg-[#F3E6D7] text-[#2A1E14]" : "hover:bg-white/10"
+                      `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${
+                        isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
                       }`
                     }
                   >
                     {section.label}
+                    {(loaderData.toAddress[section.to] ?? 0) > 0 && (
+                      <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
+                        {loaderData.toAddress[section.to]}
+                        <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : "to address"}</span>
+                      </span>
+                    )}
                   </NavLink>
                 </li>
-              ))}
-              {loaderData.privileges.includes("website") && (
-              <li className="md:mt-4 md:border-t md:border-white/15 md:pt-4">
-                <a
-                  href="/?edit=1"
-                  className="block rounded bg-[#F3E6D7] px-2 py-1.5 font-semibold text-[#2A1E14] hover:bg-white md:px-3"
-                >
-                  ✎ Edit website
-                </a>
-              </li>
-              )}
+              )))}
             </ul>
           </nav>
           <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mt-8 md:flex-col md:items-start">
@@ -85,8 +144,8 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </aside>
-      <main className="min-w-0 px-4 py-8 md:px-10 md:py-10">
-        <div className={fullWidth ? undefined : "max-w-5xl"}>
+      <main className="min-w-0 px-3 py-4 md:px-8 md:py-8">
+        <div className={`adm-sheet px-4 py-6 md:px-8 md:py-8 ${fullWidth ? "" : "max-w-5xl"}`}>
           <Outlet />
         </div>
       </main>

@@ -1,0 +1,36 @@
+/*
+ * The admin console's look: the Members area's Simple design (the Customization Mockup) with its
+ * colors turned around. Members see a dusk-blue sky warming to a gold dawn, with teal, blue and
+ * amber lights drifting behind ink-blue glass; the console sees an amber sky cooling to a
+ * teal-blue dawn, with amber, ember and teal lights behind bronze glass. Pages sit on one sheet of
+ * pale glass, so every page's own colors stay as readable as on a plain background.
+ */
+.adm-sky {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(farthest-corner circle at 50% 100%, #5fb3c8 0%, #3a96b4 7%, #9a9878 15%, #e2a54e 24%, #db8a34 38%, #c96a2c 56%, #a54a22 76%, #7a3016 95%);
+}
+.adm-sky-lights { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+.adm-sky-lights i { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; mix-blend-mode: screen; filter: blur(70px); animation: adm-drift 26s ease-in-out infinite alternate; }
+.adm-sky-lights .a { background: #f0a434; left: -14vmax; top: -20vmax; opacity: 0.6; }
+.adm-sky-lights .b { background: #2f9c9a; width: 38vmax; height: 38vmax; right: -8vmax; bottom: -22vmax; opacity: 0.45; animation-delay: -9s; }
+.adm-sky-lights .c { background: #d8642e; right: -16vmax; top: -14vmax; opacity: 0.6; animation-delay: -17s; }
+.adm-sky-lights .d { background: #3a9cc0; width: 44vmax; height: 44vmax; left: calc(50% - 24vmax); bottom: -30vmax; opacity: 0.6; animation: adm-rise 26s ease-in-out -5s infinite alternate; }
+.adm-sky-lights b { position: absolute; inset: 0; opacity: 0.18; mix-blend-mode: soft-light; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+@keyframes adm-drift { to { transform: translate(4vmax, 3vmax) scale(1.08); } }
+@keyframes adm-rise { to { transform: translateY(-3vmax) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .adm-sky-lights i { animation: none; } }
+
+/* The menu: bronze glass where the members' is ink-blue glass. */
+.adm-side { background: linear-gradient(180deg, rgba(110, 40, 10, 0.5), rgba(140, 60, 16, 0.32)); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); border-right: 1px solid rgba(255, 255, 255, 0.28); text-shadow: 0 1px 10px rgba(70, 24, 0, 0.45); }
+.adm-current { background: rgba(214, 238, 250, 0.95); color: #3a1f06; text-shadow: none; box-shadow: 0 0 18px rgba(70, 170, 190, 0.5); }
+
+/* A short, faint line between the menu's groups, inset from both sides. */
+@media (min-width: 768px) {
+  .adm-menu-break { position: relative; margin-top: 0.7rem; padding-top: 0.7rem; }
+  .adm-menu-break::before { content: ""; position: absolute; top: 0; left: 14%; right: 14%; border-top: 1px solid rgba(255, 255, 255, 0.28); }
+}
+
+/* The page: one sheet of pale blue glass, where the members' boxes are warm parchment glass. */
+.adm-sheet { border-radius: 22px; border: 1px solid rgba(214, 238, 250, 0.62); background: linear-gradient(160deg, rgba(244, 250, 253, 0.74), rgba(226, 241, 249, 0.64)); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: inset 0 1px 0 #fff, 0 14px 36px rgba(90, 30, 0, 0.22); }
+@media (prefers-color-scheme: dark) { .adm-sheet { border-color: rgba(214, 238, 250, 0.18); background: linear-gradient(160deg, rgba(16, 12, 8, 0.68), rgba(24, 16, 10, 0.6)); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4); } }

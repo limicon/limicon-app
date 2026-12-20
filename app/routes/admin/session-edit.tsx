@@ -1,12 +1,13 @@
-import { data, Form, Link } from "react-router";
+import { data, Link } from "react-router";
 
 import { Badge, card, formatWhen, Notice } from "~/components/admin-ui";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { getAdminSessionMeta, isUuid } from "~/lib/admin.server";
 import { saveSessionForm, type SessionPaths } from "~/lib/session-actions.server";
 import { sessionToFormInput } from "~/lib/session-form";
-import { getEditableSession } from "~/lib/sessions.server";
+import { getEditableSession, getTakeOffImpact } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/session-edit";
@@ -35,15 +36,18 @@ async function sessionForAdmin(context: Route.LoaderArgs["context"], sessionId: 
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
-  const { session, edition, meta } = await sessionForAdmin(context, params.sessionId);
+  const { services, session, edition, meta } = await sessionForAdmin(context, params.sessionId);
   const query = new URL(request.url).searchParams;
   return {
+    ...(await getMemberForm(services.db(), "host-session")),
     id: session.id,
     title: session.title,
     published: session.published,
     hostId: session.hostId,
     input: sessionToFormInput(session),
+    added: session.added,
     meta,
+    takeOff: await getTakeOffImpact(services.db(), session.id),
     year: edition.year,
     timeZones: timeZoneNames(),
     saved: query.get("saved"),
@@ -59,7 +63,6 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 const savedMessages: Record<string, string> = {
   published: "Saved, and on the calendar.",
   draft: "Saved as a draft. Only its hosts and admins can see it.",
-  kept: "Members had RSVPed, so the session is off the calendar but kept as a draft, with its RSVPs.",
 };
 
 /** The hosts' session editor, inside the console, with what only admins see and set. */
@@ -116,20 +119,13 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
-        going={meta.rsvps.registered + meta.rsvps.waitlisted}
+        takeOff={loaderData.takeOff}
+        deleteBy="admin"
+        wording={loaderData.wording}
+        additions={loaderData.additions}
+        addedErrors={actionData?.addedErrors}
+        added={loaderData.added}
       />
-      <details className="mt-10 rounded-lg border border-[#E8B4B0] p-4">
-        <summary className="cursor-pointer font-semibold">Delete this session</summary>
-        <p className="mt-3">
-          This removes the session for good, and it can't be undone. If members have RSVPed, it's taken off the
-          calendar and kept as a draft instead, so there's a record of who was going.
-        </p>
-        <Form method="post" className="mt-3">
-          <button type="submit" name="intent" value="delete" onClick={(event) => { if (!confirm("Delete this session for good? This can't be undone.")) event.preventDefault(); }} className="rounded bg-[#B3261E] px-4 py-2 font-semibold text-white">
-            Delete for good
-          </button>
-        </Form>
-      </details>
     </>
   );
 }

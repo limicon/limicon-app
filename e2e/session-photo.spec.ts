@@ -17,7 +17,6 @@ test("a session shows the logo, then its host's picture, then its own photo", as
   const id = await publishSession({
     hostEmail: email,
     title,
-    theme: "Personal Growth and Inner Work",
     startsAt: "2027-03-17T16:00:00Z",
     minutes: 60,
     timeZone: "America/Toronto",
@@ -64,14 +63,18 @@ test("a session shows the logo, then its host's picture, then its own photo", as
   await choose("Upload a photo", wide);
   await cropper.getByLabel("Zoom").fill("2");
   await cropper.getByRole("group", { name: "Photo position" }).press("ArrowLeft");
-  // A slow upload: saving before it finishes waits, rather than saving without the photo.
+  // An upload that lasts until the message has been seen: saving before it finishes waits, rather
+  // than saving without the photo.
+  let finishUpload = () => {};
+  const uploadHeld = new Promise<void>((resolve) => (finishUpload = resolve));
   await page.route("**/upload/photo", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await uploadHeld;
     await route.continue();
   });
   await cropper.getByRole("button", { name: "Use this photo" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("alert")).toHaveText("Wait for the photo to finish uploading, then save.");
+  finishUpload();
   await expect(page.getByRole("img", { name: `Photo for ${title}` })).toBeVisible();
   await expect(page.getByRole("alert")).toBeHidden();
   await page.unroute("**/upload/photo");

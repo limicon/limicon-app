@@ -3,6 +3,7 @@
  * calendar (docs/feature-calendaring.md → Google Calendar). Pure functions, shared by the sync
  * and the schedule page.
  */
+import { joinUrl } from "~/lib/attendance";
 
 /** A session as the calendar sync reads it. */
 export type CalendarSession = {
@@ -18,7 +19,14 @@ export type CalendarSession = {
   venueNote: string | null;
   /** Host names, the host first. */
   hosts: string[];
+  /** Continues beyond Limicon, so it's on the Liminal Calendar calendar too (LIM-17). */
+  yearRound: boolean;
+  /** Null for a date after Limicon, which is on Liminal Calendar only. */
+  editionId: number | null;
 };
+
+/** The Google calendars the sync writes to: two shared ones, and members' invites. */
+export type CalendarName = "schedule" | "liminal" | "invites";
 
 /** A member going to a session: registered, or hosting it. */
 export type CalendarGuest = { profileId: string; email: string; hosting: boolean };
@@ -31,8 +39,9 @@ export type GoogleEvent = {
   location?: string;
   start: { dateTime: string; timeZone: string };
   end: { dateTime: string; timeZone: string };
+  recurrence?: string[];
   source: { title: string; url: string };
-  attendees?: { email: string; responseStatus: "accepted" }[];
+  attendees?: { email: string; responseStatus?: "needsAction" | "declined" | "tentative" | "accepted" }[];
   guestsCanSeeOtherGuests?: boolean;
   guestsCanInviteOthers?: boolean;
   guestsCanModify?: boolean;
@@ -48,6 +57,7 @@ export const publicEventId = (sessionId: string) => sessionId.replaceAll("-", ""
 export const inviteEventId = (sessionId: string, profileId: string) => publicEventId(sessionId) + publicEventId(profileId);
 
 export const sessionPageUrl = (appUrl: string, sessionId: string) => `${appUrl.replace(/\/$/, "")}/members/schedule/${sessionId}`;
+export const liminalEventUrl = (liminalUrl: string, sessionId: string) => `${liminalUrl.replace(/\/$/, "")}/events/${sessionId}`;
 
 const times = (session: CalendarSession) => ({
   start: { dateTime: session.startsAt!.toISOString(), timeZone: session.timeZone },
@@ -83,18 +93,43 @@ export function publicEvent(session: CalendarSession, appUrl: string): GoogleEve
 }
 
 /**
- * A member's own invite to a session, with the meeting link. One event per member, so no member
- * sees another's address and adding one member emails no one else.
+ * The session's event on the public Liminal Calendar calendar (LIM-17). A date during Limicon is
+ * for ticket holders, so it says so and links to registration; a later one links to its page on
+ * Liminal Calendar, where people RSVP. Like Limicon Schedule's, it leaves out the meeting link.
+ */
+export function liminalEvent(session: CalendarSession, appUrl: string, liminalUrl: string): GoogleEvent {
+  const duringLimicon = session.editionId !== null;
+  const url = duringLimicon ? sessionPageUrl(appUrl, session.id) : liminalEventUrl(liminalUrl, session.id);
+  const lines = [
+    session.hosts.length ? `Hosted by ${session.hosts.join(", ")}.` : null,
+    duringLimicon
+      ? `Part of Limicon, for Limicon ticket holders. Register: ${appUrl.replace(/\/$/, "")}/tickets\n\nDetails, the meeting link and RSVPs, for Limicon members: ${url}`
+      : `Details, the meeting link and RSVPs: ${url}`,
+  ];
+  return {
+    id: publicEventId(session.id),
+    summary: session.title,
+    description: lines.filter(Boolean).join("\n\n"),
+    location: inPerson(session) ? (session.city ?? "In person") : "Online",
+    ...times(session),
+    source: { title: duringLimicon ? "Limicon" : "Liminal Calendar", url },
+    visibility: "public",
+  };
+}
+
+/**
+ * A member's own invite to a session, with its Join link. One event per member, so no member
+ * sees another's address and adding one member emails no one else. The Join link goes through
+ * the app, which records who came, so the meeting's own address isn't in it.
  */
 export function inviteEvent(session: CalendarSession, appUrl: string, guest: CalendarGuest): GoogleEvent {
   const url = sessionPageUrl(appUrl, session.id);
-  const where = inPerson(session)
-    ? [session.venueNote, session.city].filter(Boolean).join(", ") || null
-    : session.meetingLink;
+  const join = session.meetingLink ? joinUrl(appUrl, session.id) : null;
+  const where = inPerson(session) ? [session.venueNote, session.city].filter(Boolean).join(", ") || null : join;
   const lines = [
     inPerson(session)
       ? where ? `Where: ${where}` : "The venue isn't up yet. It will be on the session page."
-      : session.meetingLink ? `Join: ${session.meetingLink}` : "The meeting link isn't up yet. It will be on the session page.",
+      : join ? `Join: ${join}` : "The meeting link isn't up yet. It will be on the session page.",
     guest.hosting ? `Session page: ${url}` : `Session page, to see details or cancel your RSVP: ${url}`,
     guest.hosting
       ? "You're hosting this session. This invite updates when the session changes."
@@ -122,18 +157,20 @@ export async function contentHash(event: GoogleEvent): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** What was last sent for one event: `profileId` null for the Limicon Schedule calendar's. */
-export type SentEvent = { profileId: string | null; email: string | null; contentHash: string };
+/** What was last sent for one event: `profileId` null for a shared calendar's. */
+export type SentEvent = { calendar: CalendarName; profileId: string | null; email: string | null; contentHash: string };
 
 /** One change to make on Google. */
 export type CalendarChange =
-  | { kind: "upsert"; profileId: string | null; email: string | null; event: GoogleEvent; hash: string; existed: boolean }
-  | { kind: "remove"; profileId: string | null; eventId: string };
+  | { kind: "upsert"; calendar: CalendarName; profileId: string | null; email: string | null; event: GoogleEvent; hash: string; existed: boolean }
+  | { kind: "remove"; calendar: CalendarName; profileId: string | null; eventId: string };
 
 /**
  * The changes that bring a session's events from what was sent to what they should be. A session
  * off the calendar has no events; one that has ended keeps its invites as they are, so editing an
- * old session doesn't email everyone who went.
+ * old session doesn't email everyone who went. Limicon Schedule holds Limicon's dates, and
+ * Liminal Calendar every year-round date (LIM-17); `liminalUrl` null leaves Liminal Calendar alone,
+ * until it's set up.
  */
 export async function planChanges(args: {
   sessionId: string;
@@ -141,31 +178,37 @@ export async function planChanges(args: {
   guests: CalendarGuest[];
   sent: SentEvent[];
   appUrl: string;
+  liminalUrl?: string | null;
   now: Date;
 }): Promise<CalendarChange[]> {
-  const { sessionId, session, guests, sent, appUrl, now } = args;
+  const { sessionId, session, guests, sent, appUrl, liminalUrl = null, now } = args;
   const changes: CalendarChange[] = [];
-  const sentBy = new Map(sent.map((row) => [row.profileId, row]));
+  const key = (calendar: CalendarName, profileId: string | null) => `${calendar}:${profileId ?? ""}`;
+  const sentBy = new Map(sent.map((row) => [key(row.calendar, row.profileId), row]));
   const live = isOnCalendar(session) ? session : null;
 
-  const want = async (profileId: string | null, email: string | null, event: GoogleEvent) => {
+  const want = async (calendar: CalendarName, profileId: string | null, email: string | null, event: GoogleEvent) => {
     const hash = await contentHash(event);
-    const previous = sentBy.get(profileId);
+    const previous = sentBy.get(key(calendar, profileId));
     if (previous?.contentHash !== hash || previous.email !== email) {
-      changes.push({ kind: "upsert", profileId, email, event, hash, existed: Boolean(previous) });
+      changes.push({ kind: "upsert", calendar, profileId, email, event, hash, existed: Boolean(previous) });
     }
   };
+  const shared = async (calendar: "schedule" | "liminal", event: GoogleEvent | null) => {
+    if (event) await want(calendar, null, null, event);
+    else if (sentBy.has(key(calendar, null))) changes.push({ kind: "remove", calendar, profileId: null, eventId: publicEventId(sessionId) });
+  };
 
-  if (live) await want(null, null, publicEvent(live, appUrl));
-  else if (sentBy.has(null)) changes.push({ kind: "remove", profileId: null, eventId: publicEventId(sessionId) });
+  await shared("schedule", live && live.editionId !== null ? publicEvent(live, appUrl) : null);
+  if (liminalUrl) await shared("liminal", live?.yearRound ? liminalEvent(live, appUrl, liminalUrl) : null);
 
   if (live && live.endsAt! <= now) return changes;
   const going = live ? guests : [];
-  for (const guest of going) await want(guest.profileId, guest.email, inviteEvent(live!, appUrl, guest));
+  for (const guest of going) await want("invites", guest.profileId, guest.email, inviteEvent(live!, appUrl, guest));
   const goingIds = new Set(going.map((guest) => guest.profileId));
   for (const row of sent) {
-    if (row.profileId !== null && !goingIds.has(row.profileId)) {
-      changes.push({ kind: "remove", profileId: row.profileId, eventId: inviteEventId(sessionId, row.profileId) });
+    if (row.calendar === "invites" && row.profileId !== null && !goingIds.has(row.profileId)) {
+      changes.push({ kind: "remove", calendar: "invites", profileId: row.profileId, eventId: inviteEventId(sessionId, row.profileId) });
     }
   }
   return changes;

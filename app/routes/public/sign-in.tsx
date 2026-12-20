@@ -1,8 +1,11 @@
-import { data, Form, redirect, useNavigation } from "react-router";
+import { data, redirect } from "react-router";
 
+import { SignInForm } from "~/components/sign-in-form";
 import { servicesContext } from "~/context";
+import { joinPath, joinReturnCookie, joinSessionId } from "~/lib/attendance";
+import { RETURN_COOKIE } from "~/lib/liminal";
 import { landingPath } from "~/lib/membership";
-import { normalizeEmail } from "~/lib/validation";
+import { startSignIn } from "~/lib/sign-in.server";
 import type { Route } from "./+types/sign-in";
 
 export function meta({}: Route.MetaArgs) {
@@ -11,55 +14,34 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { viewer, settings, membership } = context.get(servicesContext);
-  if (viewer) throw redirect(landingPath((await membership()).status));
-  return {
-    googleEnabled: settings.googleSignInEnabled,
-    linkFailed: new URL(request.url).searchParams.has("error"),
-  };
+  const query = new URL(request.url).searchParams;
+  // A session's Join link sends visitors here first, and signing in goes on to the meeting.
+  const join = joinSessionId(query.get("join"));
+  if (viewer) throw redirect(join ? joinPath(join) : landingPath((await membership()).status));
+  // Signing in here lands in Limicon, even after starting to sign in on Liminal Calendar.
+  const headers = new Headers();
+  headers.append("Set-Cookie", `${RETURN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+  headers.append("Set-Cookie", joinReturnCookie(join));
+  return data(
+    {
+      googleEnabled: settings.googleSignInEnabled,
+      linkFailed: query.has("error"),
+      deactivated: query.has("deactivated"),
+      joining: Boolean(join),
+    },
+    { headers },
+  );
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { supabase } = context.get(servicesContext);
-  const form = await request.formData();
-  // Supabase sends people back here after Google or the email link, with a one-time code.
-  const callbackUrl = new URL("/auth/callback", request.url).toString();
-
-  if (form.get("intent") === "google") {
-    const result = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: callbackUrl },
-    });
-    if (result.error || !result.data.url) {
-      return data({ error: "Google sign-in isn't available right now.", sentTo: null }, { status: 503 });
-    }
-    throw redirect(result.data.url);
-  }
-
-  const email = normalizeEmail(form.get("email"));
-  if (!email) {
-    return data({ error: "Enter a valid email address.", sentTo: null }, { status: 400 });
-  }
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: callbackUrl },
-  });
-  if (error) {
-    return data(
-      { error: "We couldn't send the link. Wait a minute and try again.", sentTo: null },
-      { status: 502 },
-    );
-  }
-  return { error: null, sentTo: email };
+  return startSignIn(request, await request.formData(), context.get(servicesContext).supabase);
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {
-  const navigation = useNavigation();
-  const busy = navigation.state !== "idle";
-
   if (actionData?.sentTo) {
     return (
       <main className="mx-auto max-w-md p-4 pt-16">
-        <h1 className="text-2xl font-semibold">Check your email</h1>
+        <h1 className="text-2xl font-semibold">Check Your Email</h1>
         <p className="mt-4">
           We sent a sign-in link to <strong>{actionData.sentTo}</strong>. Open it in this browser,
           on this device, to finish signing in.
@@ -70,7 +52,14 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
 
   return (
     <main className="mx-auto max-w-md p-4 pt-16">
-      <h1 className="text-2xl font-semibold">Sign in or create an account</h1>
+      <h1 className="text-2xl font-semibold">Sign In or Create an Account</h1>
+      {loaderData.joining && <p className="mt-4">Sign in to join your session. We'll take you straight there.</p>}
+      {loaderData.deactivated && (
+        <p role="status" className="mt-4">
+          Your account is deactivated, and you're signed out. The Organizing Team has kept its information. To
+          reactivate it, email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
+        </p>
+      )}
       {loaderData.linkFailed && (
         <p role="alert" className="mt-4 text-red-700 dark:text-red-400">
           That sign-in link didn't work. Links expire after an hour and only work in the browser
@@ -78,48 +67,11 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
         </p>
       )}
 
-      <Form method="post" className="mt-6 space-y-3">
-        <label htmlFor="email" className="block font-medium">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          aria-describedby={actionData?.error ? "sign-in-error" : undefined}
-          className="w-full rounded border border-gray-400 px-3 py-2"
-        />
-        {actionData?.error && (
-          <p id="sign-in-error" role="alert" className="text-red-700 dark:text-red-400">
-            {actionData.error}
-          </p>
-        )}
-        <button
-          type="submit"
-          name="intent"
-          value="email"
-          disabled={busy}
-          className="w-full rounded bg-gray-900 px-3 py-2 text-white disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900"
-        >
-          Email me a sign-in link
-        </button>
-      </Form>
-
-      {loaderData.googleEnabled && (
-        <Form method="post" className="mt-4">
-          <button
-            type="submit"
-            name="intent"
-            value="google"
-            disabled={busy}
-            className="w-full rounded border border-gray-400 px-3 py-2 disabled:opacity-60"
-          >
-            Continue with Google
-          </button>
-        </Form>
-      )}
+      <SignInForm
+        googleEnabled={loaderData.googleEnabled}
+        error={actionData?.error ?? null}
+        submitLabel="Email me a sign-in link"
+      />
     </main>
   );
 }

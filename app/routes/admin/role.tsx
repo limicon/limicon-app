@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { dangerButton, FieldError, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { checkRoleForm, ADMIN_ROLE, PRIVILEGES, ROLE_NAME_MAX } from "~/lib/admin-roles";
 import { createRole, deleteRole, getRole, updateRole } from "~/lib/admin-roles.server";
@@ -84,7 +85,7 @@ export default function AdminRole({ loaderData, actionData }: Route.ComponentPro
           <FieldError id="privileges-error" message={errors.privileges} />
           <div className="mt-2 grid gap-3">
             {PRIVILEGES.map((p) => (
-              <label key={p.key} className="flex gap-3 rounded border border-[#C9DADC] bg-white p-3 dark:border-[#24363B] dark:bg-[#12201F]">
+              <label key={p.key} className="flex gap-3 rounded-lg border border-brand-c9dadc bg-white p-3 dark:border-brand-24363b dark:bg-brand-12201f">
                 <input type="checkbox" name="privilege" value={p.key} defaultChecked={input.privileges.includes(p.key)} className="mt-1 size-4 shrink-0" />
                 <span>
                   <span className="block font-semibold">{p.label}</span>
@@ -99,18 +100,15 @@ export default function AdminRole({ loaderData, actionData }: Route.ComponentPro
           <button type="submit" disabled={busy} className={primaryButton}>{isNew ? "Add role" : "Save role"}</button>
           <Link to="/admin/team" className={secondaryButton}>Cancel</Link>
           {!isNew && (
-            <button
-              type="submit"
+            <ConfirmButton
+              message={`Delete the role “${loaderData.name}”?`}
               name="intent"
               value="delete"
               disabled={busy}
-              onClick={(event) => {
-                if (!window.confirm(`Delete the role “${loaderData.name}”?`)) event.preventDefault();
-              }}
               className={`${dangerButton} ml-auto`}
             >
               Delete role
-            </button>
+            </ConfirmButton>
           )}
         </div>
       </Form>

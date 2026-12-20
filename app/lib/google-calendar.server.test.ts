@@ -17,6 +17,7 @@ const config: GoogleCalendarConfig = {
   scheduleCalendarId: "schedule@group.calendar.google.com",
   invitesCalendarId: "invites@group.calendar.google.com",
   appUrl: "https://app.example.org",
+  liminal: null,
 };
 
 async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
@@ -38,13 +39,13 @@ async function account(tx: Db) {
 
 async function session(tx: Db) {
   const [edition] = await tx<{ id: number }[]>`
-    insert into public.editions (year) values (2098)
+    insert into public.editions (year) values (2102)
     on conflict (year) do update set year = excluded.year
     returning id
   `;
   const [row] = await tx<{ id: string }[]>`
-    insert into public.sessions (edition_id, title, theme, session_types, starts_at, ends_at, time_zone, published, meeting_link)
-    values (${edition!.id}, 'Calendar test', 'Consciousness Exploration', '{dialog}', '2099-03-17T12:00:00Z',
+    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published, meeting_link)
+    values (${edition!.id}, 'Calendar test', '{dialog}', '2099-03-17T12:00:00Z',
             '2099-03-17T13:00:00Z', 'UTC', true, 'https://zoom.example/j/1')
     returning id
   `;
@@ -78,6 +79,26 @@ function fakeGoogle() {
 }
 
 describe("runCalendarSync", () => {
+  test("puts a year-round session on the Liminal Calendar calendar too, and takes it off when unticked", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const calls = fakeGoogle();
+      const sessionId = await session(tx);
+      await tx`update public.sessions set year_round = true where id = ${sessionId}`;
+      const withLiminal = { ...config, liminal: { calendarId: "liminal@group.calendar.google.com", url: "https://liminal.example.org" } };
+      await runCalendarSync(tx, withLiminal);
+      expect(calls.map((c) => [c.method, decodeURIComponent(new URL(c.url).pathname)])).toEqual([
+        ["POST", "/calendar/v3/calendars/schedule@group.calendar.google.com/events"],
+        ["POST", "/calendar/v3/calendars/liminal@group.calendar.google.com/events"],
+      ]);
+      await tx`update public.sessions set year_round = false where id = ${sessionId}`;
+      await runCalendarSync(tx, withLiminal);
+      expect(calls.slice(2).map((c) => [c.method, decodeURIComponent(new URL(c.url).pathname)])).toEqual([
+        ["DELETE", `/calendar/v3/calendars/liminal@group.calendar.google.com/events/${publicEventId(sessionId)}`],
+      ]);
+      expect(await tx`select calendar from public.calendar_events where session_id = ${sessionId}`).toEqual([{ calendar: "schedule" }]);
+    });
+  });
+
   test("puts a published session on the schedule calendar, and invites a member who RSVPs", async () => {
     await inRolledBackTransaction(async (tx) => {
       const calls = fakeGoogle();

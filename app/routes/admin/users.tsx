@@ -1,10 +1,12 @@
-import { data, Form, Link, redirect, useSearchParams } from "react-router";
+import { data, Form, Link, redirect, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { DownloadPanel, SortHeading } from "~/components/download-panel";
+import { EmailStoppedFlag } from "~/components/email-stopped-flag";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
 import { formatDollars } from "~/lib/admin-forms";
+import { readTeams } from "~/lib/admin-roles";
 import { listRoles, setUserRoles } from "~/lib/admin-roles.server";
 import { sortLink } from "~/lib/admin-tables";
 import {
@@ -26,6 +28,11 @@ import type { Route } from "./+types/users";
 /** Admins, and roles that see orders and money (app/lib/admin-roles.ts). Only admins change roles. */
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin", "orders")];
 
+/** Resubscribing from a red flag reloads the list when its pop-up closes, not while it's open. */
+export function shouldRevalidate({ formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return formAction === "/admin/users/resubscribe" ? false : defaultShouldRevalidate;
+}
+
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Users · Admin · Limicon" }];
 }
@@ -41,6 +48,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     filters,
     roles: roles.map(({ key, name }) => ({ key, name })),
     isAdmin: privileges.has("admin"),
+    canResubscribe: privileges.has("admin") || privileges.has("email"),
     viewerId: services.viewer!.userId,
     done: query.get("done"),
   };
@@ -62,7 +70,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 /**
- * Sets a person's roles from the list, for admins only. Admins can give anyone Admin but remove
+ * Sets a person's roles, and an admin's teams, from the list, for admins only. Admins can give anyone Admin but remove
  * it only from themselves, and removing any role needs a reason.
  */
 export async function action({ context, request }: Route.ActionArgs) {
@@ -73,7 +81,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   if (!isUuid(profileId)) throw data("Not found", { status: 404 });
   const roles = form.getAll("role").filter((r): r is string => typeof r === "string");
   const reason = form.get("reason");
-  const result = await setUserRoles(services.db(), profileId, roles, services.viewer!.userId, typeof reason === "string" ? reason : undefined);
+  const result = await setUserRoles(services.db(), profileId, roles, services.viewer!.userId, typeof reason === "string" ? reason : undefined, readTeams(form));
   if (!result.ok) return data({ problem: result.problem }, { status: 409 });
   const back = new URL(request.url).searchParams;
   back.set("done", "role");
@@ -85,7 +93,7 @@ const statusLook: Record<TicketStatus, { label: string; className: string }> = {
   paid: { label: "Paid", className: "bg-[#CDEBE3] text-[#0F4A3C]" },
   pending: { label: "Incomplete", className: "bg-[#F8D7D4] text-[#7A1C14]" },
   comp: { label: "Comped", className: "bg-[#D6E6F5] text-[#173A5C]" },
-  refunded: { label: "Refunded", className: "bg-[#E2E8E9] text-[#2F4447]" },
+  refunded: { label: "Refunded", className: "bg-brand-e2e8e9 text-brand-2f4447" },
 };
 
 /**
@@ -93,7 +101,7 @@ const statusLook: Record<TicketStatus, { label: string; className: string }> = {
  * sortable, and downloadable with a checkbox per column. It covers ticket holders and orders too.
  */
 export default function AdminUsers({ loaderData, actionData }: Route.ComponentProps) {
-  const { users, total, filters, year, roles, isAdmin, viewerId, done, tiers, summary } = loaderData;
+  const { users, total, filters, year, roles, isAdmin, canResubscribe, viewerId, done, tiers, summary } = loaderData;
   const roleFilters = [...ROLE_FILTERS, ...roles.map((r) => ({ value: `r:${r.key}`, label: `Role: ${r.name}` }))];
   const [params] = useSearchParams();
   const pages = Math.max(1, Math.ceil(total / USERS_PER_PAGE));
@@ -172,22 +180,23 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
       {users.length === 0 ? (
         <p>Nobody matches.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[#C9DADC] bg-white dark:border-[#24363B] dark:bg-[#12201F]">
+        <div className="overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#EEF3F3] dark:bg-[#16262A]">
+            <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>
                 {heading(filters.sort === "last" ? "last" : "first", filters.sort === "last" ? "Person (last name)" : "Person")}
                 {heading("ticket", "Ticket")}
                 {heading("price", "Price")}
                 {heading("ordered", "Order date")}
                 <th scope="col" className="px-3 py-2 font-semibold">Roles</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Emails</th>
                 {heading("newest", "Joined")}
                 {heading("signin", "Last sign-in")}
               </tr>
             </thead>
             <tbody>
               {users.map((user) => (
-                <tr key={user.id} className="border-t border-[#E2E8E9] dark:border-[#24363B]">
+                <tr key={user.id} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
                   <td className="px-3 py-2">
                     {isAdmin ? (
                       <Link to={`/admin/users/${user.id}`} className="font-semibold underline">
@@ -222,11 +231,18 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                   <td className="px-3 py-2 whitespace-nowrap">{user.orderedAt && user.ticketStatus ? formatWhen(user.orderedAt) : "—"}</td>
                   <td className="px-3 py-2">
                     {isAdmin ? (
-                      <RolePicker profileId={user.id} person={user.name ?? user.email ?? "this person"} current={user.permissions} roles={roles} isSelf={user.id === viewerId} compact />
+                      <RolePicker profileId={user.id} person={user.name ?? user.email ?? "this person"} current={user.permissions} teams={user.teams} roles={roles} isSelf={user.id === viewerId} compact />
                     ) : (
-                      <RoleBadges current={user.permissions} roles={roles} />
+                      <RoleBadges current={user.permissions} teams={user.teams} roles={roles} />
                     )}
                     {user.hostedSessions > 0 && <span className="mt-1 block"><Badge tone="gray">Host ({user.hostedSessions})</Badge></span>}
+                  </td>
+                  <td className="px-3 py-2">
+                    {user.email && user.emailStopped.length > 0 ? (
+                      <EmailStoppedFlag email={user.email} person={user.name ?? user.email} stopped={user.emailStopped} canChange={canResubscribe} />
+                    ) : (
+                      <span className="opacity-60">—</span>
+                    )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">{formatWhen(user.joinedAt)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{user.lastSignInAt ? formatWhen(user.lastSignInAt) : "—"}</td>

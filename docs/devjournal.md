@@ -6,6 +6,251 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-19 | Lauren (with Opus 5.5) | The Organizing Team has a calendar
+
+Admin → Schedule holds the team's meetings, repeating ones too. Google invites guests from a Limicon Admin calendar the app makes. Limicon's, Liminal's and one's own calendar can show beside it. Anyone going to two things at once, sessions included, sees "Double booked" in red.
+
+## 2026-12-19 | Lauren (with Opus 5.5) | Discussions alerts phones, with no email
+
+Organizing Team admins can turn on notifications for each phone or computer, sent through the browsers' own push services as soon as something is posted. They need the `PUSH_KEY` Worker secret; iPhones need the site on the Home Screen.
+
+## 2026-12-19 | Lauren (with Opus 5.5) | Discussions is the Organizing Team's, and comments become tasks
+
+Tech Team admins no longer see Discussions, so only the Organizing Team changes who's on it. Make a task turns a post or comment into a task, with its words suggested.
+
+## 2026-12-18 | Lauren (with Opus 5.5) | Admins are on the Organizing Team, the Tech Team or both
+
+A dropdown under the Admin role says which team an admin is on. The inbox's two team groups read their people from them, so adding or removing someone in one place is enough.
+
+## 2026-12-18 | Lauren (with Opus 5.5) | Discussions: the admins' own group in the console
+
+Admin → Discussions replaces the team's Signal chat: posts with their own comments, replies and reactions, a badge for what's new, and Ignore for posts that aren't relevant to someone. Only the Admin role sees it, and it isn't archived, so deleting deletes.
+
+## 2026-12-18 | Lauren (with Opus 5.5) | The console's Settings becomes Limicon; Settings is each admin's own
+
+The event's settings moved to Admin → Limicon (`/admin/limicon`). Settings now holds each person's email notifications, sent as things happen or as scheduled updates at up to ten times a day, and their inbox signature. A new kind of alert joins `ADMIN_ALERTS` in `app/lib/admin-alerts.ts`.
+
+## 2026-12-18 | Lauren (with Opus 5.5) | Inbox groups and an Admin-only subject
+
+The inbox's To box sends to groups by name: Limicon Organizing Team, Limicon Tech Team, and any made in its settings' Groups tab; each person gets their own email. Emails filed under Admin show to every admin and nobody else. The inbox's queries enforce that, so new ones reading `inbox_threads` need `canSee`.
+
+## 2026-12-17 | Lauren (with Opus 5.5) | Automated emails start sending
+
+Ticket, notification, Updates post, host reminder and thank-you, support alert and incident report emails send; the team's carry the form attached. Events queue `email_outbox` rows the every-minute cron sends. No session change emails: Google's invites already tell people. Users flags stopped addresses for resubscribing.
+
+## 2026-12-17 | Lauren (with Opus 5.5) | An AI integration slider replaces the AI on/off
+
+Settings' slider (No integration, Privacy protected, Full integration by default) replaces the AI checkbox and the Filter's Disable AI, listing every AI feature with the left-out ones crossed off. Only Full lets AI read a profile (`profiles.ai_integration`); new AI features join `AI_FEATURES`.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | Inbox becomes Emails, with Campaigns and Automations
+
+The console's Emails has Inbox, Campaigns (an email to a group, from templates, with preview, an are-you-sure count and an unsubscribe footer through Postmark) and Automations (editable wording of the app's automated emails). Postmark's webhook at `/postmark/events` counts deliveries, opens, clicks and unsubscribes.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | Tasks: a to-do list for everyone with a role
+
+Admin → Tasks lists each person's tasks (Open, In progress, Completed; Admins can view all), with New task, responsible people chosen by name, due dates, and comments that tag people. Completing asks for last comments first. Flagging an email in the inbox makes it a task (`admin_tasks.thread_id`).
+
+## 2026-12-16 | Lauren (with Opus 5.5) | Required field on built-in questions; Tag admins hides a report
+
+Admins tick Required field on optional built-in questions of every form, and on Incident Report questions either way (`additions.required`, `form-required.ts`), checked only to submit or publish. The Incident Report's new Tag admins question suggests current admins and hides the report from every one tagged.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | The team inbox sends formatted email and suggests recipients
+
+New emails and replies use the formatting editor and go out as HTML with a plain-text part (`email-html.ts`); the document is kept in `body_rich` beside the words in `body`. The To box suggests active members and mailing list addresses as a name or address is typed.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | Admins delete built-in form sections; the Incident Report is one list
+
+Built-in sections whose heading members see have Delete section (`additions.deletedSections`, `memberHeading`): the heading goes, the questions stay. The Incident Report has no section headings (`untitled`). Deleted questions can't be brought back in the editor.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | Admins delete Incident Report questions
+
+In Admin → Forms, any Incident Report question but "What happened?" can be deleted (and brought back), with its hints and choices (`deletable` in `form-wording.ts`). Deleted keys share `additions.hidden` with hidden questions. Its required columns on `incident_reports` now allow null; earlier reports keep their answers.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | Members choose Simple, Dreamy or Immersive
+
+The Members area takes the mockup's design: a dusk sky with glass panels (Simple), Lauren's day or night photo by the member's own sun (Dreamy), or doorways with a photo per page (Immersive, not on phones). The choice and the home dashboard's widget order are saved on the profile, so they follow the member.
+
+## 2026-12-16 | Lauren (with Opus 5.5) | The home page is a lake with an underwater cave
+
+The dock scene uses Lauren's lake photo (`home.jpg`): its own sign carries the welcome, the light shows the photo at full colour, and the knot in the cave dives in. Registration swims through her cave photo and comes up at the cave's exit. Pictures are dimmed in code (`tintPixels`), since some browsers ignore the canvas `filter`.
+
+## 2026-12-15 | Lauren (with Opus 5.5) | The admin console has a team inbox
+
+Admin → Inbox (`inbox` privilege) keeps team@ mail like Gmail: contact form messages land there too. Replying or Assign to me owns an email (a subject's lone watcher owns it on arrival); owned email shows only to its people; status is shared. Replies come back through Postmark's inbound webhook (`/postmark/inbound`), which needs `POSTMARK_INBOUND_ADDRESS` and `POSTMARK_INBOUND_SECRET`.
+
+## 2026-12-15 | Lauren (with Opus 5.5) | Members choose whether AI reads their profile; My matches
+
+Settings' "Include me in AI matching and AI search" (`profiles.ai_matching`, on by default) keeps a member out of everything that sends profiles to AI; any new AI feature must check it. All members' Filter has an exact-words, no-AI box, and View my matches ranks pgvector similarity of Workers AI embeddings (`WORKERS_AI_TOKEN`).
+
+## 2026-12-15 | Lauren (with Opus 5.5) | The website editor edits pages in place
+
+The editor draws the page with the visitors' own code (`SiteSections` `editing`, `DockScene` `editing`), words change where they sit (`edit-in-place.tsx`), and its controls float over the page, so nothing moves. Existing pages are edited only on the page. The theme adds text styles and button styles.
+
+## 2026-12-15 | Lauren (with Opus 5.5) | Admins read every form's answers under Forms → Submissions
+
+Host feedback, harvests and session content now have admin pages (FRM-5, admins only), reached from Forms → Submissions with the Incident Report and the forms admins made. `formAnswers` in `app/lib/feedback-answers.ts` words them for both admins and the member who sent them. LIMICON shares one glass lettering, `.lc-wordmark`.
+
+## 2026-12-15 | Lauren (with Opus 5.5) | Phones get their own dock photo and a Menu button
+
+Phones held upright get a tall dock photo (`TALL_VIEW` in `app/lib/dock.ts`, chosen by `dockView`); a photo's bottles, LIMICON and glow live in its view, so a new photo needs its own. Below 1024 pixels the public menu folds into a Menu button. The footer is white on see-through black in the dock's fonts.
+
+## 2026-12-15 | Lauren (with Opus 5.5) | Hosting and the Schedule close by themselves when Limicon ends
+
+Once the event's end time in Settings passes, members can't start sessions even with the Host a Session switch on, and Schedule and Host a session are grayed out; the Members home page points to Liminal Calendar for year-round events. Community, Content and chats stay open. Admins keep both. Check `membership().ended`.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | Tickets are paid through Transdisciplinary Leadership Review's Stripe account
+
+By the team's choice Limicon has no Stripe account of its own, so the payment step and thank-you page tell buyers that name will show on Stripe's page and receipt. Ticket holders who open the tickets page are told they already have one; a payment made anyway asks them to email for a refund.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | Participants-only recordings go to the people who came
+
+Members now join online sessions through the app's Join link, on the session page and in invites, which records them before opening the meeting; hosts tick off anyone it missed. Participants-only recordings open for them, not every RSVP, and not for admins who didn't come. In person, an RSVP still counts. Upcoming invites get the Join link once.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | The public site opens on the dock at night
+
+The front page is now the mockup's night dock (sign, bottles, star light) and About and the FAQ sit on paper scrolls over the same night, with a white menu; admins edit them in the website builder with two new section kinds, Dock at night and Steps. The old front page is in the Archive.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | The mailing list lives in the app
+
+Between Limicons the home page has a Join the Mailing List box (PUB-3) for visitors without a ticket, and the console a Mailing list page to search, add, remove and download addresses. Postmark keeps no lists, so `contacts` holds them. Newsletters go to ticket holders only, never to this list.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | A footer with a site map and a contact form
+
+Every public page ends with a footer: limicon.org's contact lines, a site map in columns, and a Contact the Organizing Team pop-up that emails team@ through Postmark as "Contact Form: <subject>", pointing tensions to the Incident Report form. It's the app's first own email, and needs the `POSTMARK_SERVER_TOKEN` Worker secret.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | The admin console is amber gold with teal blue highlights
+
+The console no longer follows the site theme's colors: it's always the Members area's Simple design (sky, drifting lights, glass menu) with its colors turned around: amber gold where members see teal and blue, teal blue where they see gold, so admins can tell at a glance which side they're on (`app/lib/admin-theme.ts`). It still uses the theme's fonts.
+
+## 2026-12-14 | Lauren (with Opus 5.5) | Wix-style website editing and a site-wide theme
+
+Pages can have free-layout sections: text boxes, images, buttons and shapes dragged anywhere, with snapping, per-device layouts for tablets and phones, effects and photo or gradient backgrounds. The editor undoes, autosaves drafts and publishes. A Theme panel recolors and refonts the whole site through color tokens. Details: `docs/feature-admin-console.md`.
+
+## 2026-12-11 | Lauren (with Opus 5.5) | Sessions have session types, no themes
+
+Sessions no longer have a theme: the Host a Session form, schedule, session pages, Content page and admin list drop it, and `sessions.theme` is gone. Publishing on Limicon now needs a session type besides In-Person, since that is how the app tells Limicon's sessions from Liminal Calendar's events (`isLimiconSession`).
+
+## 2026-12-11 | Lauren (with Opus 5.5) | Content search, and the playlist: newest first with watch progress
+
+The Content page's playlist lists recordings by when hosts added them, newest first, with YouTube-style rows: the session's picture (its photo, else its host's profile picture), and the member's own progress, shown as Play, Resume or a grayed-out Start over. Progress is saved per member in `content_progress`, so it follows them between devices; it isn't archived, since it's rewritten every few seconds. Recording files carry their `addedAt` in `session_content.recording_files`, and a link's is in `recording_link_added_at`. The page also gained a search bar (title and host names) and the schedule's Theme and Session type filters.
+
+## 2026-12-11 | Lauren (with Opus 5.5) | Content page and Submit your session content
+
+Hosts share files and Zoom recordings after each session with a third after-session form, and members find them on `/members/content` with a playlist. Uploads go to R2 in 10 MB parts, so recordings up to 5 GB fit. A "Session participants only" recording opens only for its hosts, registered RSVPs and admins; others get a pop-up, and no waitlisted member is moved up once a session ends. Details: `docs/feature-content.md`.
+
+## 2026-12-09 | James (with Opus 5.5) | Handling old code after new deploys
+
+After a deploy, open tabs keep their old code but send loaders and actions to the new Worker. Never give a form field, `intent` or loader field a new meaning: use a new name, and reject input you don't recognize. Stale tabs now show a new-version banner and load their next page whole.
+
+## 2026-12-09 | Lauren (with Opus 5.5) | Liminal hosts add events again
+
+Hosts need to add events between Limicons, so Liminal Calendar's Add an event is back (`/liminal/host/new`, `createLiminalEvent`). Added events have no edition, theme or session types, so they stay on Liminal only. Events from Limicon with "continue beyond Limicon" ticked still show on both and are edited the same way.
+
+## 2026-12-09 | Lauren (with Opus 5.5) | Email choices for Updates, newsletters and tracking
+
+Each Updates post chooses its email: by members' settings (Updates stream), or to all members regardless (Account and sessions stream, for notices everyone needs). Newsletters are emailed from team@limicon.org. The app tracks opens and clicks on every email it sends; Supabase's sign-in links stay untracked. Details: `docs/config-postmark.md`.
+
+## 2026-12-08 | Lauren (with Opus 5.5) | Sign-in email goes through Postmark
+
+Postmark's account is approved and limicon.org verified, and Supabase sends sign-in links through the Sign-in stream's SMTP, so email sign-in works for any address. The app's own email (notifications, Updates, newsletters) still needs its sending code, and the bulk API needs Postmark support to enable it. Details: `docs/config-postmark.md`.
+
+## 2026-12-09 | Lauren (with Opus 5.5) | One-click sign-in to Liminal Calendar uses Supabase's secret key
+
+Browsers keep sign-ins apart per address, so on liminalcalendar.com "Continue with your Limicon account" hands a Limicon sign-in over with a one-time code (`app/lib/liminal-handoff.ts`). Making a session without an email needs Supabase's secret key (`SUPABASE_SECRET_KEY`), which can act as any account; only `signInAs` uses it, after the code checks out. Lauren approved adding it.
+
+## 2026-12-09 | Lauren (with Opus 5.5) | Liminal Calendar edits Limicon's sessions, and doesn't create its own
+
+Events on Liminal begin at Limicon. Hosts edit them on Liminal between Limicons, and since it's the same session row, the edit shows on Limicon's schedule; Limicon's own fields stay as saved (`mergeLiminalEdit`). An edit can carry to a series' later dates (`applyToSeriesDates`). Erik's View members chart at `/liminal/members` replaces Manage hosts.
+
+## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar's site runs under /liminal
+
+Liminal Calendar's pages are routes under `/liminal` with their own layout (`app/routes/liminal/`), and its rules are in `app/lib/liminal.ts`. When liminalcalendar.com points at the Worker, `workers/app.ts` sends that domain's home page to `/liminal` and Limicon's pages to Limicon's address, so no route needs to know which domain it's on. Events created there have no edition, theme or session types, and never join Limicon's schedule; publishing needs a theme and types only for sessions with an edition. `LIMINAL_URL` is Liminal's home page address.
+
+## 2026-12-08 | Lauren (with Opus 5.5) | Liminal Calendar is planned, starting with year-round sessions
+
+liminalcalendar.com will run on this app, with shared accounts (`docs/feature-liminal-calendar.md`). "This event will continue beyond Limicon" sets `sessions.year_round` on the whole series and shows "Offered Year Round". Publishing a Limicon session makes its hosts Liminal hosts (`profiles.liminal_role`), a role apart from Limicon's.
+
+## 2026-12-07 | Lauren (with Opus 5.5) | Admins can hide a whole form from members
+
+Each form's editor has Show and Hide (`member_forms.shown`, `custom_forms.shown`). Shown forms appear on Home when they apply, as before; a hidden one appears nowhere and its address sends members to Home. Serve a form through `getShownForm`. Host a Session can't be hidden. New Add New Form forms start hidden. Details: `docs/feature-admin-console.md`.
+
+## 2026-12-07 | Lauren (with Opus 5.5) | Incident reports can tag people and be hidden from them
+
+The Incident Report's names answers take `@` tags, which notify nobody. A reporter can tick a box to hide the report from everyone they tagged (`incident_reports.hidden_from`). Anything that shows reports to an admin, the bell and Archive included, must leave out the ones hidden from them. Details: `docs/feature-incident-reports.md`.
+
+## 2026-12-07 | Lauren (with Opus 5.5) | Admins edit the members' forms from a Forms page
+
+Admin → Forms lets admins reword, hide optional questions, and add questions and sections that show after chosen answers. Built-in questions stay in code; added answers keep their wording in `added_answers`. A new built-in question needs its text in `app/lib/form-wording.ts` (`optional` if hideable). Details: `docs/feature-admin-console.md`.
+
+## 2026-12-07 | Lauren (with Opus 5.5) | The calendar switch now opens the Host a Session form
+
+`editions.calendar_open` is now `host_form_open`, labelled "Turn Host a Session form on". The schedule is always visible; the switch only lets members start new sessions, and admins always can. Check `membership().canHost` before showing or serving the form. Details: `docs/feature-sessions.md`.
+
+## 2026-12-02 | James (with Opus 5.5) | Security fixes wait out the 3-day quarantine
+
+Keeping the 3-day quarantine for security fixes (Dependabot's security PRs skip it): those PRs are off. A weekly `npm audit fix` PR clears in-range advisories on Tuesdays, and critical runtime alerts still get a Dependabot PR at once. The weekly PR's CI waits for **Approve workflows to run**.
+
+## 2026-12-01 | Lauren (with Opus 5.5) | Emoji reactions, pictures in comments and chats, and group chats
+
+Community and Updates likes are now emoji reactions, on comments and chat messages too. Chat pictures are private: never use `/media/` for them. Groups are `chats` rows with a name, and people added see only later messages. As with all chats, admins can't read them. Details: `docs/feature-community.md`.
+
+## 2026-12-01 | Lauren (with Opus 5.5) | Registration goes step by step, from email to a welcome tour
+
+`/tickets` goes email, details and ticket, questions, payment, then the profile and a tour. `registrations` keeps each person's place (`nextStep`). Agreements are made again each edition. Comp holders do every step but choosing a ticket and paying, before the Members area opens. Update `TOUR_STOPS` when it changes. See `docs/feature-tickets.md`.
+
+## 2026-12-01 | Lauren (with Opus 5.5) | Updates templates are saved, updated and deleted in the app
+
+Templates moved from code to `update_templates`. Anyone who can post saves templates and updates their own; admins update and delete any. The Archive keeps every version and deleted templates, and admins can bring either back. Details: `docs/feature-updates.md`.
+
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Coupon codes, and one open Stripe page per buyer
+
+Admins add coupon codes in Settings, in $ or % off with an optional limit, and buyers apply one at `/tickets`. Checkout holds a limited use for 35 minutes. Starting checkout again first closes the buyer's earlier Stripe page (`closeEarlierCheckout`). `docs/feature-tickets.md` covers the rules.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Members deactivate their own accounts, and nothing is deleted
+
+Settings has "Deactivate my account", not "Delete", because the team keeps all of the account's data and only admins can reactivate it. Any deactivation also removes their roles, takes sessions they host off the calendar and cancels their RSVPs, except for ended sessions (`deactivateAccount`). Never delete an account in Supabase: most of their rows go too.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Buttons that ask first wait for the page to load
+
+Submit buttons that ask "are you sure" use `ConfirmButton` (`app/components/confirm-button.tsx`). It stays off until React takes over the page, since an earlier click would skip the question. Use it for any new one. A `type="button"` that only changes the form can call `confirm()` itself.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Members send incident reports
+
+The Incident Report form shows the Code of Conduct. Its types of incident are in `app/lib/incidents.ts` and don't change when the policy is edited. Reports stay in `incident_reports`; every admin can read each one at /admin/incidents, including one about them, and the form says so. Notifications hold none of the answers.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Private chats, notification pop-ups and formatted Community posts
+
+Chats are one to one, readable only by the two members (never admins, and not in `change_log`), and messages can't be edited or deleted. The bell opens a pop-up; `/members/notifications` is gone. Posts and comments keep plain text in `body` and formatting in `body_doc`. Posts sort by latest comment.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Members report posts and comments under the Code of Conduct
+
+Reports notify every admin and stay in `community_reports`, with the text, a post's photo and names copied in. Admins record how each was addressed at /admin/reports, and the first to do so is the one recorded.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Admins can add policies
+
+**Add New Policy** on the console's Policies page publishes a policy at `/policies/<address>` as soon as it's saved, with no draft step, and links it in the site map. Registrants still agree only to the Privacy Policy and Code of Conduct. The console can't rename or delete a policy yet.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Feedback forms save drafts, list submitted forms, and both take voice notes
+
+Host Feedback and Harvest share one layout: forms to complete, then submitted forms with View and Edit. Drafts keep the badge on and live in `feedback_drafts`, left out of the Archive because only their author may see them. Both forms must say how answers are used once the team decides (`docs/todo-lauren.md`).
+
+## 2026-11-30 | Lauren (with Opus 5.5) | The Archive keeps what members edit and delete
+
+Members' edited and deleted posts, comments, feedback, harvests, answers and profile details stay in the admins' Archive, in full and read-only. Sent voice notes stay in storage. Add triggers for any new table of members' writing. Tests that insert an edition use a year of their own: `editions.year` is unique, so test files sharing one wait on each other.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Meeting links need an RSVP; hosts see and email their RSVPs
+
+Session pages send the meeting link only to members with a place and hosts; from 15 minutes before the start, RSVP and Join does both. Hosts can view RSVPs and email everyone going in BCC, which shows hosts their addresses. Published sessions can't be edited by hosts once ended. The form has no participant limit, and existing limits stay.
+
+## 2026-11-30 | Lauren (with Opus 5.5) | Member matching uses Claude Haiku 5.5
+
+Every search sends all listed profiles, so member matching uses the low-cost model, with no limit on how often members search. It can't fall back to another model, so a declined search matches words instead. Prompts over 100,000 tokens cost five times the rate.
+
+## 2026-11-28 | James (with Opus 5.5) | Auto-deploy: every push to main that passes CI goes live
+
+Once the test jobs pass, CI applies the push's new migrations to the hosted database, then deploys the Worker, so schema and code change together. Merging a migration is now a production write. Deploy by hand only when CI can't.
+
 ## 2026-11-28 | Lauren (with Opus 5.5) | Ticket checkout through Stripe
 
 Members pick a tier on /tickets; the app records a pending order at the tier's price and sends only that total to Stripe Checkout. The return page and the signed webhook at /stripe/webhook each complete the order once. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (test mode first).
@@ -28,7 +273,7 @@ The schedule colors sessions by type instead of theme; theme stays a filter. Sea
 
 ## 2026-11-28 | Lauren (with Opus 5.5) | Co-creation flag removed; taking a session off uninvites
 
-The session form drops "This is a co-creation meeting", with its badge, filters and the `sessions.is_cocreation_meeting` column. Session type, participant experience and repeat are drop-downs. "Take off the calendar" warns first, then removes the RSVPs, so members get Google's cancellation and a re-publish re-invites no one.
+The session form drops "This is a co-creation meeting", with its badge, filters and the `sessions.is_cocreation_meeting` column. Session type, participant experience and repeat are drop-downs. "Take off the calendar" warns first, then removes the RSVPs, so Google emails those with invites (not the waitlist) and a re-publish doesn't re-invite them.
 
 ## 2026-11-25 | James (with Opus 5.5) | Local Supabase ports moved up by 50
 
@@ -60,7 +305,11 @@ Hosting shows a Drafts section when the member has unpublished sessions, each wi
 
 ## 2026-11-20 | Lauren (with Opus 5.5) | Every remove or delete asks first
 
-Each button that removes, deletes, cancels or unpublishes something, from a photo or keyword to a session or account, now opens an "are you sure" box before it acts. New removal buttons should do the same, with `confirm()` as the existing ones do.
+Each button that removes, deletes, cancels or unpublishes something, from a photo or keyword to a session or account, now opens an "are you sure" box before it acts. New removal buttons should do the same.
+
+## 2026-11-20 | Lauren (with Opus 5.5) | Members and admin pages share one content width
+
+The Members and admin layouts set the width (`max-w-5xl`), so every page's right edge lines up. Don't give a page or its main blocks a narrower width; short text can keep `max-w-[68ch]`. A console page that must run edge to edge, like the website page editor, exports `handle = { fullWidth: true }`.
 
 ## 2026-11-20 | Lauren (with Opus 5.5) | Repeating sessions can have their own titles, and show as recurring
 

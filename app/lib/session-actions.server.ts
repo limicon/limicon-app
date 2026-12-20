@@ -1,8 +1,19 @@
 import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
-import { checkSessionForm, readSessionForm, sessionToFormInput } from "~/lib/session-form";
-import { createSession, deleteSession, getEditableSession, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
+import { readAddedAnswers, valuesOf } from "~/lib/form-builder";
+import { missingSessionAnswers } from "~/lib/form-required";
+import { getMemberForm } from "~/lib/form-wording.server";
+import { checkSessionForm, readSessionForm, sessionToFormInput, type SessionFormInput } from "~/lib/session-form";
+import { createSession, deleteSession, endSeries, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
+
+const HOST_DEACTIVATED =
+  "This session's host has a deactivated account, so it can't go on the calendar. To run it without them, host it as a new session.";
+
+/** Whether publishing would put a deactivated member's session that hasn't ended on the calendar. */
+async function lacksActiveHost(services: RequestServices, sessionId: string, endsAt: Date | null) {
+  return (!endsAt || endsAt > new Date()) && (await hostIsDeactivated(services.db(), sessionId));
+}
 
 /**
  * Puts a draft on the calendar as it was saved, for a member who may edit it. It passes the same
@@ -17,16 +28,32 @@ export async function publishDraft(
   const db = services.db();
   const session = await getEditableSession(db, sessionId, { userId: services.viewer!.userId, isAdmin });
   if (!session) throw data("Session not found", { status: 404 });
-  const result = checkSessionForm(sessionToFormInput(session), {
+  if (await lacksActiveHost(services, sessionId, session.endsAt)) return { ok: false, problems: [HOST_DEACTIVATED] };
+  const input = sessionToFormInput(session);
+  const result = checkSessionForm(input, {
     publish: true,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
+    now: new Date(),
   });
   if (!result.ok) return { ok: false, problems: [...new Set(Object.values(result.errors).filter((e): e is string => Boolean(e)))] };
+  const { additions } = await getMemberForm(db, "host-session");
+  if (
+    Object.keys(missingSessionAnswers(additions, input)).length ||
+    Object.keys(readAddedAnswers("host-session", additions, savedValues(input, session.added ?? [])).errors).length
+  ) {
+    return { ok: false, problems: ["Some questions need an answer to publish. Open Edit to answer them."] };
+  }
   if ((await ineligibleCoHosts(db, edition.id, result.values.coHostIds)).length) {
     return { ok: false, problems: ["A co-host isn't registered for this Limicon. Open Edit to change the co-hosts."] };
   }
-  await updateSession(db, sessionId, result.values, true);
+  await updateSession(db, sessionId, result.values, true, edition.id);
   return { ok: true, title: session.title };
+}
+
+/** A saved session's answers, as the form would post them, for checking added questions. */
+function savedValues(input: SessionFormInput, added: Parameters<typeof valuesOf>[1]) {
+  const { sessionTypes, experience, recorded, aiAllowed, aiPermissions } = input;
+  return valuesOf({ sessionTypes, experience, recorded, aiAllowed, aiPermissions }, added);
 }
 
 /** Where the editor's pages live: the Members area's for hosts, the admin console's for admins. */
@@ -51,32 +78,55 @@ export async function saveSessionForm(
   if (!edition) throw data("No Limicon edition is set up yet.", { status: 409 });
 
   if (intent === "delete" && sessionId) {
-    const result = await deleteSession(services.db(), sessionId);
-    throw redirect(result === "deleted" ? `${paths.list}?deleted=1` : `${paths.session(sessionId)}?saved=kept`);
+    await deleteSession(services.db(), sessionId);
+    throw redirect(`${paths.list}?deleted=1`);
+  }
+  if (intent === "endSeries" && sessionId) {
+    const lastDate = String(form.get("lastDate") ?? "");
+    const { removed, keptThis } = await endSeries(services.db(), sessionId, lastDate);
+    throw redirect(keptThis ? `${paths.session(sessionId)}?ended=${removed}` : `${paths.list}?deleted=1`);
   }
 
   const publish = intent === "publish";
   const input = readSessionForm(form);
+  // A published session may keep its saved start, which admins may edit after it happens; any
+  // other start must be in the future.
+  const { isAdmin } = await services.membership();
+  const saved = sessionId ? await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin }) : null;
   const result = checkSessionForm(input, {
     publish,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
+    today: new Date().toISOString().slice(0, 10),
+    now: new Date(),
+    savedStart: saved?.published ? saved.startsAt : null,
   });
-  if (!result.ok) return data({ input, errors: result.errors }, { status: 400 });
+  // Added questions need answers only to publish, like the built-in ones.
+  const { additions } = await getMemberForm(services.db(), "host-session");
+  const added = readAddedAnswers("host-session", additions, form, { draft: !publish });
+  const addedErrors = added.errors;
+  const missing = publish ? missingSessionAnswers(additions, input) : {};
+  if (!result.ok || Object.keys(addedErrors).length || Object.keys(missing).length) {
+    return data({ input, errors: { ...missing, ...(result.ok ? {} : result.errors) }, addedErrors }, { status: 400 });
+  }
+  result.values.added = added.answers;
 
   const db = services.db();
+  if (publish && sessionId && (await lacksActiveHost(services, sessionId, result.values.endsAt))) {
+    return data({ input, errors: { coHosts: HOST_DEACTIVATED }, addedErrors }, { status: 400 });
+  }
   // Co-hosts must be registered for this edition (SES-5).
   const ineligible = await ineligibleCoHosts(db, edition.id, result.values.coHostIds);
   if (ineligible.length) {
     const names = input.coHosts.filter((person) => ineligible.includes(person.id)).map((person) => person.name || "Someone");
     const coHosts = input.coHosts.filter((person) => !ineligible.includes(person.id));
     const errors = { coHosts: `${names.join(", ")} ${names.length === 1 ? "isn't" : "aren't"} registered for Limicon ${edition.year}, so we took them out. Co-hosts need a ticket.` };
-    return data({ input: { ...input, coHosts }, errors }, { status: 400 });
+    return data({ input: { ...input, coHosts }, errors, addedErrors }, { status: 400 });
   }
 
   const id =
     sessionId ??
     (await createSession(db, { userId: services.viewer!.userId, editionId: edition.id, values: result.values, publish }));
-  if (sessionId) await updateSession(db, sessionId, result.values, publish);
+  if (sessionId) await updateSession(db, sessionId, result.values, publish, edition.id);
 
   const params = new URLSearchParams({ saved: publish ? "published" : "draft" });
   if (!sessionId && result.values.repeats.length) params.set("repeats", String(result.values.repeats.length));

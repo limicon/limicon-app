@@ -31,7 +31,7 @@ async function newAccount(tx: Db, firstName = "Pat") {
 
 /** A fresh edition of its own, so counts don't depend on what else is in the database. */
 async function newEdition(tx: Db) {
-  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2099) returning id`;
+  const [edition] = await tx<{ id: string }[]>`insert into public.editions (year) values (2090) returning id`;
   return Number(edition!.id);
 }
 
@@ -91,7 +91,7 @@ describe("inviteAdmin", () => {
 
       const team = await listTeam(tx);
       expect(team.members.find((m) => m.profileId === pat.id)?.permissions).toEqual([
-        { permission: "full", grantedBy: "Inviter", grantedAt: expect.any(Date) },
+        { permission: "full", teams: [], grantedBy: "Inviter", grantedAt: expect.any(Date) },
       ]);
       expect(team.invitations.find((i) => i.email === stranger)).toMatchObject({ permission: "full", invitedBy: "Inviter" });
     });
@@ -104,19 +104,26 @@ describe("sessions", () => {
       const editionId = await newEdition(tx);
       const host = await newAccount(tx, "Hostie");
       const [session] = await tx<{ id: string }[]>`
-        insert into public.sessions (edition_id, title, time_zone, theme, session_types, starts_at, ends_at, published)
-        values (${editionId}, 'Morning circle', 'UTC', 'Personal Growth and Inner Work', '{dialog}',
+        insert into public.sessions (edition_id, title, time_zone, session_types, starts_at, ends_at, published)
+        values (${editionId}, 'Morning circle', 'UTC', '{dialog}',
                 '2099-03-10T15:00Z', '2099-03-10T16:00Z', true)
         returning id
       `;
       await tx`insert into public.session_hosts (session_id, profile_id, role) values (${session!.id}, ${host.id}, 'host')`;
       await tx`insert into public.sessions (edition_id, title, time_zone) values (${editionId}, 'Unfinished', 'UTC')`;
 
+      for (const [name, status] of [["Going", "registered"], ["Waiting", "waitlisted"]] as const) {
+        const member = await newAccount(tx, name);
+        await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${session!.id}, ${member.id}, ${status})`;
+      }
+
       const sessions = await listAllSessions(tx, editionId);
       expect(sessions.map((s) => [s.title, s.published, s.hosts])).toEqual([
         ["Morning circle", true, ["Hostie"]],
         ["Unfinished", false, []],
       ]);
+      expect(sessions[0]).toMatchObject({ registered: 1, waitlisted: 1, ended: false });
+      expect(sessions[1]).toMatchObject({ registered: 0, waitlisted: 0, ended: false });
 
       await unpublishSession(tx, editionId, session!.id);
       expect((await getOverview(tx, editionId)).sessions).toMatchObject({ published: 0, drafts: 2, hosts: 1 });

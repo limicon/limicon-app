@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import { giveTicket, newEmail, signIn } from "./support";
+import { createAccount, giveTicket, newEmail, openHostForm, publishSession, rsvpTo, signIn, withDb } from "./support";
+
+test.beforeAll(openHostForm);
 
 test("a member accepts the guidelines, then drafts, publishes and deletes a session", async ({ page, request }) => {
   const email = newEmail();
@@ -32,10 +34,8 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
 
   // Publishing asks for what's missing.
   await page.getByRole("button", { name: "Publish to the calendar" }).click();
-  await expect(page.getByText("Choose a theme to publish.")).toBeVisible();
-  await expect(page.getByText("Choose at least one session type to publish.")).toBeVisible();
+  await expect(page.getByText("Choose at least one session type besides In-Person to publish.")).toBeVisible();
 
-  await page.getByLabel("Theme").selectOption("Personal Growth and Inner Work");
   await page.getByRole("button", { name: /^Session type/ }).click();
   await page.getByRole("checkbox", { name: /Dialog\/Inquiry/ }).check();
   await page.getByLabel("Date").fill("2027-03-17");
@@ -56,21 +56,63 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
 
   await listed.click();
 
+  // A published session's Delete points to Take off the calendar for keeping a draft.
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const deletePublished = page.getByRole("dialog", { name: "Delete this session?" });
+  await expect(deletePublished).toContainText("Your session will be removed from the calendar. You won't be able to undo this.");
+  await expect(deletePublished).toContainText("No members have RSVPed. Google will also email any hosts and co-hosts who have a calendar invite.");
+  await expect(deletePublished).not.toContainText("Archive");
+  await expect(deletePublished).toContainText("click the Take off the calendar button instead");
+  await deletePublished.getByRole("button", { name: "Cancel" }).click();
+  await expect(deletePublished).toBeHidden();
+
   // Taking it off the calendar warns first, and Keep leaves it published.
   await page.getByRole("button", { name: "Take off the calendar" }).click();
   const warning = page.getByRole("dialog", { name: "Take this session off the calendar?" });
   await expect(warning).toContainText("saved as a draft");
+  await expect(warning).toContainText("No members have RSVPed. Google will also email any hosts and co-hosts who have a calendar invite.");
   await warning.getByRole("button", { name: "Keep it on the calendar" }).click();
   await expect(warning).toBeHidden();
   await page.getByRole("button", { name: "Take off the calendar" }).click();
   await warning.getByRole("button", { name: "Take it off" }).click();
   await expect(page.getByText("Saved as a draft. Only you can see it.")).toBeVisible();
 
-  await page.getByText("Delete this session").click();
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Delete for good" }).click();
+  // A draft's Delete asks first, and Cancel keeps it.
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirmDelete = page.getByRole("dialog", { name: "Delete this session?" });
+  await expect(confirmDelete).toContainText("Your draft will be deleted. You won't be able to undo this.");
+  await confirmDelete.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmDelete).toBeHidden();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await confirmDelete.getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/\/members\/host/);
   await expect(page.getByText("You haven't created a session yet.")).toBeVisible();
+});
+
+test("the take-off warning tells members with a place and the waitlist apart", async ({ page, request }) => {
+  const email = newEmail();
+  await signIn(page, request, email);
+  await giveTicket(email);
+  const id = await publishSession({
+    hostEmail: email, title: "Waitlisted circle",
+    startsAt: "2027-03-17T16:00:00Z", minutes: 60, timeZone: "America/Toronto",
+  });
+  const going = newEmail();
+  const waiting = newEmail();
+  for (const member of [going, waiting]) {
+    await createAccount(member);
+    await rsvpTo(member, id);
+  }
+  await withDb((sql) => sql`
+    update public.session_rsvps set status = 'waitlisted'
+    where session_id = ${id} and profile_id = (select id from auth.users where email = ${waiting})
+  `);
+
+  await page.goto(`/members/host/${id}`);
+  await page.getByRole("button", { name: "Take off the calendar" }).click();
+  const warning = page.getByRole("dialog", { name: "Take this session off the calendar?" });
+  await expect(warning).toContainText("The 1 member with a place will be uninvited.");
+  await expect(warning).toContainText("The 1 member on the waitlist will lose their spot, but won't get an email.");
 });
 
 test("a host publishes a series in parts, each with its own title, and the schedule marks them recurring", async ({ page, request }) => {
@@ -84,7 +126,6 @@ test("a host publishes a series in parts, each with its own title, and the sched
   await expect(page).toHaveURL("/members/host/new");
 
   await page.getByLabel("Session title").fill(`Part 1 ${run}`);
-  await page.getByLabel("Theme").selectOption("Personal Growth and Inner Work");
   await page.getByRole("button", { name: /^Session type/ }).click();
   await page.getByRole("checkbox", { name: /Dialog\/Inquiry/ }).check();
   await page.getByLabel("Date", { exact: true }).fill("2027-03-17");

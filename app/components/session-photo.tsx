@@ -7,11 +7,15 @@ import { sessionPhoto } from "~/lib/photos";
 export function SessionPhoto({
   session,
   className,
+  noLogo = false,
 }: {
   session: { title: string; imageKey: string | null; hostAvatarKey: string | null; hostName: string | null };
   className: string;
+  /** Shows nothing instead of Limicon's logo, as on Liminal Calendar. */
+  noLogo?: boolean;
 }) {
   const photo = sessionPhoto(session);
+  if (noLogo && photo.kind === "logo") return null;
   return (
     <img
       src={photo.src}
@@ -21,7 +25,7 @@ export function SessionPhoto({
       decoding="async"
       width={192}
       height={192}
-      className={`${className} shrink-0 rounded-md border border-[#C9DADC] bg-[#0B1417] object-cover dark:border-[#24363B]`}
+      className={`${className} shrink-0 rounded-lg border border-brand-c9dadc bg-brand-0b1417 object-cover dark:border-brand-24363b`}
     />
   );
 }

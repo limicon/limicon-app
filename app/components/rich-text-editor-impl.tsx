@@ -1,9 +1,11 @@
 import Image from "@tiptap/extension-image";
 import TextAlign from "@tiptap/extension-text-align";
+import { BackgroundColor, Color, TextStyle } from "@tiptap/extension-text-style";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useRef, useState } from "react";
 
+import { EMOJI } from "~/lib/emoji";
 import { FILE_ACCEPT, IMAGE_ACCEPT } from "~/lib/media";
 import type { RichDoc } from "~/lib/rich-text";
 
@@ -15,7 +17,13 @@ import type { RichDoc } from "~/lib/rich-text";
  *
  * `initial` is a saved document, or HTML to start from (such as a policy's built-in text).
  * `basic` keeps to text formatting, lists, quotes, links and emoji, for members: no headings,
- * alignment or uploads, which go through the admin console.
+ * alignment, colors or uploads, which go through the admin console.
+ *
+ * `onChange` hears every change, for editors that keep the document themselves. `inline` draws
+ * the text in place, in the surrounding font and color, with the toolbar floating above it, for
+ * text boxes in the page editor. `contentClass` gives the writing area the classes the saved text
+ * is drawn with, so editing a section's words in place looks just like the page; `toolbarOnFocus`
+ * shows the floating toolbar only while the words are being edited.
  */
 export default function RichTextEditorImpl({
   name,
@@ -23,15 +31,30 @@ export default function RichTextEditorImpl({
   label,
   describedBy,
   basic = false,
+  onChange,
+  inline = false,
+  autoFocus = false,
+  contentClass,
+  toolbarOnFocus = false,
 }: {
-  name: string;
+  name?: string;
   initial: RichDoc | string | null;
   label: string;
   describedBy?: string;
   basic?: boolean;
+  onChange?: (doc: RichDoc) => void;
+  inline?: boolean;
+  /** Puts the cursor in the text: at its end, or at "start", above a signature. */
+  autoFocus?: boolean | "start";
+  contentClass?: string;
+  toolbarOnFocus?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   const [json, setJson] = useState(() => (initial && typeof initial !== "string" ? JSON.stringify(initial) : ""));
   const [problem, setProblem] = useState<string | null>(null);
+  // The editor keeps the options it was made with, so it calls the latest onChange through this.
+  const changed = useRef(onChange);
+  changed.current = onChange;
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -41,14 +64,15 @@ export default function RichTextEditorImpl({
         codeBlock: false,
         link: { openOnClick: false, autolink: true, protocols: ["mailto"], HTMLAttributes: { rel: "noopener noreferrer" } },
       }),
-      ...(basic ? [] : [Image, TextAlign.configure({ types: ["heading", "paragraph"] })]),
+      ...(basic ? [] : [Image, TextAlign.configure({ types: ["heading", "paragraph"] }), TextStyle, Color, BackgroundColor]),
     ],
+    autofocus: autoFocus === "start" ? "start" : autoFocus ? "end" : false,
     content: initial ?? "",
     // The server can't run the editor, so it draws on the client only.
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class: `rich-text-editor ${basic ? "min-h-32" : "min-h-48"} px-3 py-2 focus:outline-none`,
+        class: inline ? `${contentClass ?? "cv-rich"} focus:outline-none` : `rich-text-editor ${basic ? "min-h-32" : "min-h-48"} px-3 py-2 focus:outline-none`,
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": label,
@@ -56,13 +80,37 @@ export default function RichTextEditorImpl({
       },
     },
     onCreate: ({ editor }) => setJson(JSON.stringify(editor.getJSON())),
-    onUpdate: ({ editor }) => setJson(JSON.stringify(editor.getJSON())),
+    onUpdate: ({ editor }) => {
+      setJson(JSON.stringify(editor.getJSON()));
+      changed.current?.(editor.getJSON() as RichDoc);
+    },
   });
 
+  if (inline) {
+    return (
+      <div
+        className="relative"
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+        }}
+      >
+        {editor && (!toolbarOnFocus || focused) && (
+          // The toolbar keeps the console's own look, whatever the text box's font and size.
+          <div className="absolute bottom-full left-0 z-40 mb-2 w-max max-w-[min(90vw,44rem)] rounded-lg border border-brand-9db5b9 bg-white text-left font-sans text-sm leading-normal font-normal tracking-normal text-brand-15383f normal-case not-italic shadow-lg">
+            <Toolbar editor={editor} onProblem={setProblem} blocks media />
+            {problem && <p role="alert" className="px-3 py-2 text-sm text-[#5C1712]">{problem}</p>}
+          </div>
+        )}
+        <EditorContent editor={editor} />
+      </div>
+    );
+  }
+
   return (
-    <div className="rounded border border-[#9DB5B9] bg-white dark:border-[#3A5359] dark:bg-[#0F1C1E]">
-      <input type="hidden" name={name} value={json} />
-      {editor ? <Toolbar editor={editor} onProblem={setProblem} basic={basic} /> : <div className="h-11 border-b border-[#C9DADC] dark:border-[#24363B]" />}
+    <div className="rounded-lg border border-brand-9db5b9 bg-white dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
+      {name && <input type="hidden" name={name} value={json} />}
+      {editor ? <Toolbar editor={editor} onProblem={setProblem} blocks={!basic} media={!basic} /> : <div className="h-11 border-b border-brand-c9dadc dark:border-brand-24363b" />}
       {problem && (
         <p role="alert" className="border-b border-[#E8B4B0] bg-[#FCEDEC] px-3 py-2 text-sm text-[#5C1712]">
           {problem}
@@ -74,9 +122,13 @@ export default function RichTextEditorImpl({
   );
 }
 
-const EMOJI = "😀 😊 🙂 😍 🥰 🤗 🤩 😎 🤔 😮 🙏 👏 🙌 👋 💪 ❤️ 🧡 💛 💚 💙 💜 ✨ 🌟 ⭐ 🔥 🌱 🌿 🌸 🌻 🌍 🌎 🌏 ☀️ 🌙 🌈 🎉 🎊 🎁 📅 ⏰ 📍 📣 💡 📚 ✍️ 🎨 🎵 🧘 🤝 ✅ ❗ ❓ ➡️".split(" ");
-
-function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (message: string | null) => void; basic: boolean }) {
+/** The formatting buttons. `blocks` adds headings and alignment; `media` adds uploads and lines, for admins. */
+export function Toolbar({ editor, onProblem, blocks, media }: {
+  editor: Editor;
+  onProblem?: (message: string | null) => void;
+  blocks: boolean;
+  media: boolean;
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -104,7 +156,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
   const chain = () => editor.chain().focus();
 
   async function upload(file: File, images: boolean) {
-    onProblem(null);
+    onProblem?.(null);
     setUploading(true);
     try {
       const body = new FormData();
@@ -116,7 +168,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
       if (images) chain().setImage({ src: result.url, alt: "" }).run();
       else chain().insertContent({ type: "text", text: result.name ?? "Download", marks: [{ type: "link", attrs: { href: result.url } }] }).insertContent(" ").run();
     } catch (error) {
-      onProblem((error as Error).message);
+      onProblem?.((error as Error).message);
     } finally {
       setUploading(false);
     }
@@ -134,14 +186,14 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
   }
 
   return (
-    <div className="border-b border-[#C9DADC] dark:border-[#24363B]">
+    <div className="border-b border-brand-c9dadc dark:border-brand-24363b">
       <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 p-1">
         <Tool label="Bold" active={state.bold} onClick={() => chain().toggleBold().run()}><b>B</b></Tool>
         <Tool label="Italic" active={state.italic} onClick={() => chain().toggleItalic().run()}><i>I</i></Tool>
         <Tool label="Underline" active={state.underline} onClick={() => chain().toggleUnderline().run()}><u>U</u></Tool>
         <Tool label="Strikethrough" active={state.strike} onClick={() => chain().toggleStrike().run()}><s>S</s></Tool>
         <Divider />
-        {!basic && (
+        {blocks && (
           <>
             <Tool label="Heading" active={state.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H1</Tool>
             <Tool label="Subheading" active={state.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()}>H2</Tool>
@@ -151,7 +203,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
         <Tool label="Numbered list" active={state.ordered} onClick={() => chain().toggleOrderedList().run()}>1. List</Tool>
         <Tool label="Quote" active={state.quote} onClick={() => chain().toggleBlockquote().run()}>❝</Tool>
         <Divider />
-        {!basic && (
+        {blocks && (
           <>
             <Tool label="Align left" active={!state.center && !state.right} onClick={() => chain().setTextAlign("left").run()}>⇤</Tool>
             <Tool label="Center" active={state.center} onClick={() => chain().setTextAlign("center").run()}>↔</Tool>
@@ -170,11 +222,15 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
           🔗 Link
         </Tool>
         <Tool label="Emoji" active={panel === "emoji"} onClick={() => setPanel(panel === "emoji" ? null : "emoji")}>😊</Tool>
-        {!basic && (
+        {media && (
           <>
             <Tool label="Add image" disabled={uploading} onClick={() => imageInput.current?.click()}>🖼 Image</Tool>
             <Tool label="Attach file" disabled={uploading} onClick={() => fileInput.current?.click()}>📎 File</Tool>
             <Tool label="Line" onClick={() => chain().setHorizontalRule().run()}>―</Tool>
+            <Divider />
+            <ColorTool label="Text color" symbol="A" value={(editor.getAttributes("textStyle").color as string | undefined) ?? "#15383f"} onPick={(c) => chain().setColor(c).run()} />
+            <ColorTool label="Highlight" symbol="▇" value={(editor.getAttributes("textStyle").backgroundColor as string | undefined) ?? "#fff1c2"} onPick={(c) => chain().setBackgroundColor(c).run()} />
+            <Tool label="Clear colors" onClick={() => chain().unsetColor().unsetBackgroundColor().run()}>⌀</Tool>
           </>
         )}
         <Divider />
@@ -183,7 +239,7 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
         {uploading && <span className="px-2 text-sm" role="status">Uploading…</span>}
       </div>
       {panel === "link" && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8E9] p-2 dark:border-[#24363B]">
+        <div className="flex flex-wrap items-center gap-2 border-t border-brand-e2e8e9 p-2 dark:border-brand-24363b">
           <label htmlFor={`${editor.instanceId}-href`} className="text-sm font-medium">Link to</label>
           <input
             id={`${editor.instanceId}-href`}
@@ -196,9 +252,9 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
               }
             }}
             placeholder="https://… or an email address"
-            className="min-w-60 flex-1 rounded border border-[#9DB5B9] px-2 py-1 text-sm dark:border-[#3A5359] dark:bg-[#0F1C1E]"
+            className="min-w-60 flex-1 rounded-lg border border-brand-9db5b9 px-2 py-1 text-sm dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
           />
-          <button type="button" onClick={applyLink} className="rounded bg-[#15383F] px-3 py-1 text-sm font-semibold text-[#F3E6D7]">
+          <button type="button" onClick={applyLink} className="rounded-lg bg-brand-15383f px-3 py-1 text-sm font-semibold text-warm-f3e6d7">
             Apply
           </button>
           {state.link && (
@@ -209,14 +265,14 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
         </div>
       )}
       {panel === "emoji" && (
-        <div className="flex flex-wrap gap-0.5 border-t border-[#E2E8E9] p-2 dark:border-[#24363B]">
+        <div className="flex flex-wrap gap-0.5 border-t border-brand-e2e8e9 p-2 dark:border-brand-24363b">
           {EMOJI.map((emoji) => (
             <button
               key={emoji}
               type="button"
               aria-label={`Insert ${emoji}`}
               onClick={() => chain().insertContent(emoji).run()}
-              className="rounded px-1.5 py-1 text-lg hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded-lg px-1.5 py-1 text-lg hover:bg-black/5 dark:hover:bg-white/10"
             >
               {emoji}
             </button>
@@ -249,6 +305,22 @@ function Toolbar({ editor, onProblem, basic }: { editor: Editor; onProblem: (mes
   );
 }
 
+/** A color for the selected words, picked with the browser's color picker. */
+function ColorTool({ label, symbol, value, onPick }: { label: string; symbol: string; value: string; onPick: (color: string) => void }) {
+  return (
+    <label title={label} className="relative flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-1.5 hover:bg-black/5">
+      <span aria-hidden className="font-semibold" style={{ borderBottom: `4px solid ${value}` }}>{symbol}</span>
+      <span className="sr-only">{label}</span>
+      <input
+        type="color"
+        value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#15383f"}
+        onChange={(event) => onPick(event.target.value)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      />
+    </label>
+  );
+}
+
 function Tool({
   label,
   active = false,
@@ -272,8 +344,8 @@ function Tool({
       // Keeps the editor's selection when a button is clicked.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`min-w-8 rounded px-2 py-1 text-sm disabled:opacity-40 ${
-        active ? "bg-[#15383F] text-[#F3E6D7] dark:bg-[#F3E6D7] dark:text-[#15383F]" : "hover:bg-black/5 dark:hover:bg-white/10"
+      className={`min-w-8 rounded-lg px-2 py-1 text-sm disabled:opacity-40 ${
+        active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"
       }`}
     >
       {children}
@@ -282,5 +354,5 @@ function Tool({
 }
 
 function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-[#C9DADC] dark:bg-[#3A5359]" />;
+  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-brand-c9dadc dark:bg-brand-3a5359" />;
 }
