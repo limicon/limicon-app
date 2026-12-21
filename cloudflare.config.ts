@@ -11,14 +11,19 @@ import { bindings, defineConfig, triggers } from "cf/config";
  */
 export default defineConfig(({ mode }) => {
   const hosted = mode === "hosted";
-  // A value only local runs read, from `.dev.vars`. That file reaches the app only through these.
+  // A public setting. A hosted build carries the value written here. `.dev.vars` can fill only
+  // bindings declared as secrets, so every other build declares the setting as one.
+  const setting = (value: string) => (hosted ? bindings.text(value) : bindings.secret());
+  // An optional value that only local runs read here, also from `.dev.vars`.
   const local = !hosted && bindings.secret();
 
   return {
     // The Limicon Cloudflare account, so deploys can't land in anyone's personal account.
     accountId: "6db426201c07f3bf300a732d251ebbc8",
     worker: {
-      name: "limicon-app",
+      // Only a hosted build has the live Worker's name, so deploying any other by mistake can't
+      // replace the site.
+      name: hosted ? "limicon-app" : "limicon-app-local",
       compatibilityDate: "2026-11-10",
       // postgres.js needs Node's net, tls and crypto APIs.
       compatibilityFlags: ["nodejs_compat"],
@@ -42,14 +47,14 @@ export default defineConfig(({ mode }) => {
         // Served by the app at /media/<key>. Locally, the bucket is kept on disk under .cloudflare.
         MEDIA: bindings.r2({ name: "limicon-media" }),
         // The Supabase project, for sign-in. Both hosted values are public.
-        SUPABASE_URL: hosted ? bindings.text<string>("https://kgvkzvocadtlbntpmutq.supabase.co") : bindings.secret(),
-        SUPABASE_PUBLISHABLE_KEY: hosted ? bindings.text<string>("sb_publishable_E7ge_wNZO9PsY12pjYEl9Q_YMUN4bdA") : bindings.secret(),
-        GOOGLE_SIGN_IN_ENABLED: hosted ? bindings.text<string>("true") : bindings.secret(),
+        SUPABASE_URL: setting("https://kgvkzvocadtlbntpmutq.supabase.co"),
+        SUPABASE_PUBLISHABLE_KEY: setting("sb_publishable_E7ge_wNZO9PsY12pjYEl9Q_YMUN4bdA"),
+        GOOGLE_SIGN_IN_ENABLED: setting("true"),
         // "on" lets search engines list the site. Off while it's a test site shared by link;
         // switch it on when limicon.org points here.
-        SEARCH_INDEXING: hosted ? bindings.text<string>("off") : bindings.secret(),
+        SEARCH_INDEXING: setting("off"),
         // The app's address, for links to session pages in Google Calendar events.
-        APP_URL: bindings.text<string>(hosted ? "https://limicon-app.limicon.workers.dev" : "http://localhost:5173"),
+        APP_URL: bindings.text(hosted ? "https://limicon-app.limicon.workers.dev" : "http://localhost:5173"),
         // team@limicon.org's Google calendars, from `npm run calendar:connect`
         // (docs/feature-calendaring.md → Google Calendar): the public Limicon Schedule calendar
         // members subscribe to, and the one holding members' RSVP invites. The sync also needs the

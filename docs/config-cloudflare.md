@@ -13,6 +13,22 @@ Where limicon-app runs on Cloudflare, and who can open it. [`process-deploy.md`]
 
 The Supabase address and publishable key are in `cloudflare.config.ts`, with `GOOGLE_SIGN_IN_ENABLED` and `SEARCH_INDEXING`. All are public. Hyperdrive keeps the database password, and Worker secrets hold the rest ([`strategy-security.md`](strategy-security.md) → Secrets).
 
+## Settings and modes
+
+`.dev.vars` can fill only the settings `cloudflare.config.ts` declares as secrets; a text value written there always wins. So the config declares each public setting, such as `SUPABASE_URL`, by build mode:
+
+| Mode | Used by | Public settings come from |
+|---|---|---|
+| `hosted` | `npm run build:hosted`, `npm run deploy`, CI's deploy | The values in `cloudflare.config.ts` |
+| `production` | `npm run build`, `npm run preview`, `npm run test:e2e` | `.dev.vars` |
+| `development` | `npm run dev` | `.dev.vars` |
+
+- **Adding a public setting:** declare it with `setting(...)` and add it to `.dev.vars.example`. A plain `bindings.text(...)` gives local runs the hosted value.
+- **Adding a secret:** save it with `npm run secret:put NAME`. To use one locally, list it as `local` too, and add it to `.dev.vars.example`; names the config doesn't list never reach the app.
+- **Keeping the two apart:** deploys refuse any build but a hosted one, only a hosted build is named `limicon-app`, and `vite preview` refuses to serve one. The e2e suite also checks which Supabase the running app uses.
+
+`cf` commands that manage storage and other resources, such as `cf r2 objects delete`, act on the live account unless you add `--local`.
+
 ## Deploy token
 
 CI deploys with `CLOUDFLARE_API_TOKEN`, a secret in GitHub's `production` environment ([`config-github.md`](config-github.md) → Environments). It's an account-owned API token, `limicon-app GitHub deploy` (**Manage Account → Account API Tokens**), from the **Edit Cloudflare Workers** template plus **Hyperdrive Read**. With no expiry and no IP filter, it holds:
