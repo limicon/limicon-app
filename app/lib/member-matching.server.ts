@@ -4,6 +4,8 @@
  * `profile_matching` and made again only when the profile changes. Claude Haiku places each
  * location on the map, for sorting by distance, and writes a sentence on each match. Members who
  * turned AI matching off are never read, embedded, placed or shown, and their rows are deleted.
+ * Each member's result is saved in `member_match_results` and shown again for the rest of their
+ * day (docs/feature-network-map.md → Daily matches).
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -12,8 +14,12 @@ import { z } from "zod";
 import { readsProfile } from "~/lib/ai-integration";
 import type { Db } from "~/lib/db.server";
 import { describeCandidate } from "~/lib/member-match.server";
-import { matchingText, milesBetween, pickMatches, similarityPercent, textHash, type MyMatch, type MyMatches } from "~/lib/member-matching";
+import {
+  freshenSaved, isWorthSaving, matchingText, milesBetween, pickMatches, similarityPercent, textHash,
+  type MyMatch, type MyMatches, type SavedMatches,
+} from "~/lib/member-matching";
 import { aiLevelOf, listMatchingProfiles, type MatchCandidate } from "~/lib/profiles.server";
+import { instantToZoned } from "~/lib/zoned-time";
 
 /** Limicon's Cloudflare account, which runs Workers AI (as in wrangler.jsonc). */
 const CLOUDFLARE_ACCOUNT_ID = "6db426201c07f3bf300a732d251ebbc8";
@@ -29,13 +35,47 @@ export type MatchKeys = {
 
 class EmbeddingFailed extends Error {}
 
-/** The signed-in member's most and least alike members. Callers pass the signed-in member's id. */
-export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys): Promise<MyMatches> {
+type Today =
+  | { status: "opted-out" | "empty-profile" }
+  | { status: "ready"; profiles: MatchCandidate[]; viewer: MatchCandidate; day: string; hash: string; saved: SavedMatches | null };
+
+/**
+ * What matching needs for the viewer today: everyone who may be matched, the viewer's day in their
+ * own time zone, the hash of their profile text, and the result saved today for that text, if any.
+ */
+async function today(sql: Db, viewerId: string, zone: string): Promise<Today> {
   if (!readsProfile(await aiLevelOf(sql, viewerId))) return { status: "opted-out" };
   const profiles = await listMatchingProfiles(sql, viewerId);
   const viewer = profiles.find((p) => p.id === viewerId);
-  if (!viewer || !matchingText(viewer)) return { status: "empty-profile" };
+  const text = viewer ? matchingText(viewer) : "";
+  if (!viewer || !text) return { status: "empty-profile" };
+  const day = instantToZoned(new Date(), zone).date;
+  const hash = await textHash(text);
+  const [row] = await sql<{ result: SavedMatches }[]>`
+    select result from public.member_match_results where profile_id = ${viewerId} and day = ${day} and source_hash = ${hash}
+  `;
+  return { status: "ready", profiles, viewer, day, hash, saved: row ? freshenSaved(row.result, profiles) : null };
+}
+
+/**
+ * The result saved today, or null when matching hasn't run today (or the viewer has edited their
+ * profile since). Runs nothing, so the Matches tab's loader can show it at once.
+ */
+export async function savedMatchesForToday(sql: Db, viewerId: string, zone: string): Promise<SavedMatches | null> {
+  const t = await today(sql, viewerId, zone);
+  return t.status === "ready" ? t.saved : null;
+}
+
+/**
+ * The signed-in member's most and least alike members, run at most once a day: a result saved
+ * today, in the member's time zone `zone`, is shown again. Callers pass the signed-in member's id.
+ */
+export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys, zone: string): Promise<MyMatches> {
+  const t = await today(sql, viewerId, zone);
+  if (t.status !== "ready") return { status: t.status };
+  if (t.saved) return t.saved;
   if (!keys.workersAiToken) return { status: "unavailable" };
+  const { profiles, viewer } = t;
 
   try {
     await refreshVectors(sql, profiles, keys.workersAiToken);
@@ -67,7 +107,15 @@ export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys):
   };
   const result = { most: most.map(toMatch), least: least.map(toMatch) };
   if (keys.anthropicApiKey) await addReasons(keys.anthropicApiKey, viewer, result, byId);
-  return { status: "ok", ...result, placed: here?.latitude != null };
+  const matches: SavedMatches = { status: "ok", ...result, placed: here?.latitude != null };
+  if (isWorthSaving(matches, keys.anthropicApiKey != null)) {
+    await sql`
+      insert into public.member_match_results (profile_id, day, source_hash, result)
+      values (${viewerId}, ${t.day}, ${t.hash}, ${sql.json(matches)})
+      on conflict (profile_id) do update set day = excluded.day, source_hash = excluded.source_hash, result = excluded.result, created_at = now()
+    `;
+  }
+  return matches;
 }
 
 /**

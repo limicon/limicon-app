@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { Db } from "./db.server";
-import { findMyMatches } from "./member-matching.server";
+import { findMyMatches, savedMatchesForToday } from "./member-matching.server";
 import { saveOwnSettings, saveProfile, getOwnSettings } from "./profiles.server";
 import type { ProfileEdit } from "./profile-form";
 import { connectTestDb } from "./test-db";
@@ -48,6 +48,12 @@ function fakeWorkersAi() {
 afterEach(() => vi.unstubAllGlobals());
 
 const keys = { workersAiToken: "token", anthropicApiKey: null };
+const ZONE = "UTC";
+
+/** Moves the member's saved matches to yesterday, as if a day had passed. */
+async function newDay(tx: Db, profileId: string) {
+  await tx`update public.member_match_results set day = day - 1 where profile_id = ${profileId}`;
+}
 
 describe("My matches", () => {
   test("ranks the most and least alike, embeds only changed profiles, and leaves out members who opted out", async () => {
@@ -59,25 +65,78 @@ describe("My matches", () => {
       const private_ = await member(tx, { headline: "Private zqfarming person" });
       await saveOwnSettings(tx, private_, { ...(await getOwnSettings(tx, private_))!, aiIntegration: "private" });
 
-      const result = await findMyMatches(tx, me, keys);
+      const result = await findMyMatches(tx, me, keys, ZONE);
       if (result.status !== "ok") throw new Error(result.status);
       expect(result.most[0]).toMatchObject({ id: soil, miles: null, reason: null });
       expect(result.most[0]!.percent).toBeGreaterThan(95);
       expect([...result.most, ...result.least].some((m) => m.id === private_ || m.id === me)).toBe(false);
       expect(sent.some((t) => t.includes("Private"))).toBe(false);
 
-      // Nothing changed, so nothing is embedded again; a changed profile is.
+      // A new day with nothing changed embeds nothing again; a changed profile is embedded.
       sent.length = 0;
-      await findMyMatches(tx, me, keys);
+      await newDay(tx, me);
+      await findMyMatches(tx, me, keys, ZONE);
       expect(sent).toEqual([]);
       await tx`update public.profiles set headline = 'Zqsoftware and zqfarming' where id = ${coder}`;
-      await findMyMatches(tx, me, keys);
+      await newDay(tx, me);
+      await findMyMatches(tx, me, keys, ZONE);
       expect(sent).toEqual(["Zqsoftware and zqfarming"]);
 
-      // Choosing no AI deletes the member's vector and stops their own matches.
+      // Choosing no AI deletes the member's vector and saved matches, and stops their own matches.
       await saveOwnSettings(tx, me, { ...(await getOwnSettings(tx, me))!, aiIntegration: "none" });
       expect(await tx`select 1 from public.profile_matching where profile_id = ${me}`).toHaveLength(0);
-      expect(await findMyMatches(tx, me, keys)).toEqual({ status: "opted-out" });
+      expect(await tx`select 1 from public.member_match_results where profile_id = ${me}`).toHaveLength(0);
+      expect(await findMyMatches(tx, me, keys, ZONE)).toEqual({ status: "opted-out" });
+    });
+  });
+
+  test("runs once a day, and again the same day when the member edits their profile", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const sent = fakeWorkersAi();
+      const me = await member(tx, { headline: "Regenerative zqfarming" });
+      const soil = await member(tx, { firstName: "Sol", headline: "Zqsoil health and zqfarming" });
+      expect(await savedMatchesForToday(tx, me, ZONE)).toBeNull();
+      const first = await findMyMatches(tx, me, keys, ZONE);
+      if (first.status !== "ok") throw new Error(first.status);
+      expect(await savedMatchesForToday(tx, me, ZONE)).toEqual(first);
+
+      // The same day, a changed profile isn't embedded, since nothing runs, but the saved result
+      // shows the member's new name.
+      sent.length = 0;
+      await tx`update public.profiles set headline = 'Zqsoil and zqfarming', first_name = 'Solveig' where id = ${soil}`;
+      const again = await findMyMatches(tx, me, keys, ZONE);
+      if (again.status !== "ok") throw new Error(again.status);
+      expect(sent).toEqual([]);
+      expect(again.most.find((m) => m.id === soil)?.name).toMatch(/^Solveig/);
+
+      // A member who leaves the directory drops out of the saved result.
+      await tx`update public.profiles set show_in_directory = false where id = ${soil}`;
+      expect((await savedMatchesForToday(tx, me, ZONE))?.most.some((m) => m.id === soil)).toBe(false);
+      await tx`update public.profiles set show_in_directory = true where id = ${soil}`;
+
+      // Editing their own profile runs matching again, which embeds what changed.
+      await tx`update public.profiles set headline = 'Regenerative zqfarming and zqsoil' where id = ${me}`;
+      expect(await savedMatchesForToday(tx, me, ZONE)).toBeNull();
+      await findMyMatches(tx, me, keys, ZONE);
+      expect(sent.sort()).toEqual(["Regenerative zqfarming and zqsoil", "Zqsoil and zqfarming"]);
+    });
+  });
+
+  test("doesn't save a run whose sentences failed, so the next opening tries again", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      fakeWorkersAi();
+      const me = await member(tx, { headline: "Regenerative zqfarming" });
+      await member(tx, { headline: "Zqsoil health and zqfarming" });
+      // A bad key makes Claude fail; matches still show, without sentences.
+      const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+      const fetchStub = globalThis.fetch;
+      vi.stubGlobal("fetch", async (url: unknown, init: RequestInit) =>
+        String(url).includes("anthropic") ? new Response("{}", { status: 401 }) : fetchStub(url as string, init),
+      );
+      const result = await findMyMatches(tx, me, { ...keys, anthropicApiKey: "bad" }, ZONE);
+      quiet.mockRestore();
+      expect(result.status).toBe("ok");
+      expect(await savedMatchesForToday(tx, me, ZONE)).toBeNull();
     });
   });
 
@@ -85,12 +144,12 @@ describe("My matches", () => {
     await inRolledBackTransaction(async (tx) => {
       fakeWorkersAi();
       const empty = await member(tx, { location: "London" });
-      expect(await findMyMatches(tx, empty, keys)).toEqual({ status: "empty-profile" });
+      expect(await findMyMatches(tx, empty, keys, ZONE)).toEqual({ status: "empty-profile" });
       const me = await member(tx, { headline: "Zqfarming" });
-      expect(await findMyMatches(tx, me, { ...keys, workersAiToken: null })).toEqual({ status: "unavailable" });
+      expect(await findMyMatches(tx, me, { ...keys, workersAiToken: null }, ZONE)).toEqual({ status: "unavailable" });
       vi.stubGlobal("fetch", async () => new Response("no", { status: 500 }));
       const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-      expect(await findMyMatches(tx, me, keys)).toEqual({ status: "unavailable" });
+      expect(await findMyMatches(tx, me, keys, ZONE)).toEqual({ status: "unavailable" });
       quiet.mockRestore();
     });
   });

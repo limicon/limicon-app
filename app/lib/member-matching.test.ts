@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { distanceLabel, matchingText, milesBetween, orderMatches, pickMatches, similarityPercent, textHash, type MyMatch } from "./member-matching";
+import { distanceLabel, freshenSaved, isWorthSaving, matchingText, milesBetween, orderMatches, pickMatches, similarityPercent, textHash, type MyMatch } from "./member-matching";
 import type { MatchCandidate } from "./profiles.server";
 
 const candidate = (overrides: Partial<MatchCandidate> = {}): MatchCandidate => ({
@@ -52,5 +52,21 @@ describe("My matches", () => {
     expect(orderMatches(list, "match").map((m) => m.id)).toEqual(["d", "b", "c", "a"]);
     expect(orderMatches(list, "match", true).map((m) => m.id)).toEqual(["a", "c", "b", "d"]);
     expect(orderMatches(list, "distance").map((m) => m.id)).toEqual(["c", "b", "d", "a"]);
+  });
+
+  test("a saved result drops members who are gone and shows the rest as they are now", () => {
+    const saved = { status: "ok" as const, placed: true, most: [match("a", 90, 5), match("b", 80, null)], least: [match("c", 10, null)] };
+    const now = freshenSaved(saved, [candidate({ id: "a", name: "Ada King", headline: "Countess" }), candidate({ id: "c", name: "Cy" })]);
+    expect(now.most).toEqual([{ ...match("a", 90, 5), name: "Ada King", headline: "Countess" }]);
+    expect(now.least.map((m) => m.name)).toEqual(["Cy"]);
+    expect(now.placed).toBe(true);
+  });
+
+  test("saves a run only when every sentence was written, or none was asked for", () => {
+    const written = { ...match("a", 90, null), reason: "You both weave." };
+    const result = (m: MyMatch[]) => ({ status: "ok" as const, placed: false, most: m, least: [] });
+    expect(isWorthSaving(result([written]), true)).toBe(true);
+    expect(isWorthSaving(result([written, match("b", 80, null)]), true)).toBe(false);
+    expect(isWorthSaving(result([match("b", 80, null)]), false)).toBe(true);
   });
 });

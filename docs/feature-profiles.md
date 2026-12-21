@@ -8,7 +8,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | --- | --- |
 | `/members/people` | The Members page's **Directory** tab: all members, A to Z by first name, from Community's **View all members**, under the Filter bar |
 | `/members/people?q=…` | The members who best fit a search, matched by AI, or by exact words for members who chose no AI ([Finding members](#finding-members)) |
-| `/members/people/matches` | The **Matches** tab: the signed-in member's most and least alike members ([My matches](#my-matches)). It loads them from `/members/people/matches/data` |
+| `/members/people/matches` | The **Matches** tab: the signed-in member's most and least alike members ([My matches](#my-matches)), saved for the day. When nothing is saved yet, it runs matching through `/members/people/matches/data` |
 | `/members/people/map` | The **Network map** tab ([`feature-network-map.md`](feature-network-map.md)) |
 | `/members/people?keyword=…` | Everyone with that skill, interest or project keyword |
 | `/members/people/:profileId` | A member's profile |
@@ -57,12 +57,14 @@ Members can search as often as they like. AI search needs the Worker secret `ANT
 
 The Members page has three tabs under its heading: Directory, Matches and Network map. Each is a page of its own (`app/components/people-tabs.tsx`). The **Matches** tab shows the five members whose profiles are most like the member's own and the five least like it, each with a percentage match, a sentence from Claude on what they share or what the other brings, and roughly how far away they live. **Order by** switches between Best match and Closest to me (members whose distance is unknown go last). The least alike come with a few words on Limicon as a chance to break out of your comfort zone and get to know people different from you. Members below Full integration see a link to Settings instead, and aren't anyone's match.
 
-The tab opens at once and then runs matching through `/members/people/matches/data` (`app/lib/member-matching.server.ts`):
+Matching runs once a day per member. The first opening each day, in the member's time zone, runs it and saves the result in `member_match_results`; later openings that day show the saved result at once, with members who have since left, stopped being listed or chosen less AI taken out, and everyone's current name and picture. Editing one's own profile runs it again the same day. A run whose sentences from Claude failed is shown but not saved, so the next opening tries again.
+
+When nothing is saved for today, the tab opens at once with a progress bar, **Calculating your best matches…**, and runs matching through `/members/people/matches/data` (`app/lib/member-matching.server.ts`). Matching can't say how far along it is, so the bar eases toward 90% over the usual few seconds, slowing as it goes, then fills and gives way to the results. Screen readers hear only that it's working; under reduced motion it steps once a second instead of gliding.
 
 - Each profile is a vector from Workers AI's Qwen3 embedding model (`@cf/qwen/qwen3-embedding-0.6b`, 1,024 numbers), made from the headline, titles, business, skills, interests, projects and bio, but not the name or location (`matchingText` in `app/lib/member-matching.ts`). `profile_matching` stores the vectors with pgvector, with a hash of the text, so only changed profiles are embedded again.
 - The percentage is the cosine similarity of the two vectors, times 100.
 - Claude Haiku places each location on a map, once per change, and the distance is the straight line between the two, in miles. Locations it can't place, such as "remote", have no distance.
-- Every opening also deletes the vectors of members who stopped being listed or matched.
+- Every run also deletes the vectors of members who stopped being listed or matched.
 
 Matching needs the Worker secret `WORKERS_AI_TOKEN`, a Cloudflare API token with **Workers AI: Read** on Limicon's account; without it, or when Workers AI fails, the section says matching isn't working. Without `ANTHROPIC_API_KEY` matches have no sentence and no distance.
 
@@ -77,7 +79,7 @@ Settings asks "How much do you want to integrate AI into your Limicon experience
 | The Matches tab | | | ✓ |
 | Why each match fits, and matches by distance | | | ✓ |
 
-Only Full integration lets AI read a member's profile. Below it, their stored vector and map place are deleted at once, and other members find them only through exact words and keywords. `profiles.ai_integration` holds the choice (`none`, `private`, `full`), and `app/lib/ai-integration.ts` lists the levels and features; every query and feature that feeds AI asks it (`readsProfile`, `searchesWithAi`, `listMatchCandidates`, `listMatchingProfiles`). A new AI feature joins the list there with the lowest level that includes it, so the slider shows it.
+Only Full integration lets AI read a member's profile. Below it, their stored vector, map place and saved matches are deleted at once, and other members find them only through exact words and keywords. `profiles.ai_integration` holds the choice (`none`, `private`, `full`), and `app/lib/ai-integration.ts` lists the levels and features; every query and feature that feeds AI asks it (`readsProfile`, `searchesWithAi`, `listMatchCandidates`, `listMatchingProfiles`). A new AI feature joins the list there with the lowest level that includes it, so the slider shows it.
 
 ## Privacy choices
 

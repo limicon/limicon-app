@@ -103,6 +103,31 @@ export function orderMatches(matches: MyMatch[], order: MatchOrder, least = fals
   });
 }
 
+export type SavedMatches = Extract<MyMatches, { status: "ok" }>;
+
+/**
+ * A result saved earlier in the day, as it stands now: members who have since left, stopped being
+ * listed or turned AI matching down are dropped, and the rest show their current name, picture,
+ * headline and location.
+ */
+export function freshenSaved(saved: SavedMatches, current: MatchCandidate[]): SavedMatches {
+  const byId = new Map(current.map((c) => [c.id, c]));
+  const freshen = (list: MyMatch[]) =>
+    list.flatMap((m) => {
+      const c = byId.get(m.id);
+      return c ? [{ ...m, name: c.name, avatarKey: c.avatarKey, isAdmin: c.isAdmin, headline: c.headline, location: c.location }] : [];
+    });
+  return { ...saved, most: freshen(saved.most), least: freshen(saved.least) };
+}
+
+/**
+ * Whether a run is worth keeping for the day: Claude wrote every sentence, or wasn't asked to.
+ * A run whose sentences failed is shown but not saved, so the next opening tries again.
+ */
+export function isWorthSaving(result: SavedMatches, wroteReasons: boolean): boolean {
+  return !wroteReasons || [...result.most, ...result.least].every((m) => m.reason != null);
+}
+
 /** "12 miles away", or "Nearby" under one mile. */
 export function distanceLabel(miles: number | null): string | null {
   if (miles == null) return null;

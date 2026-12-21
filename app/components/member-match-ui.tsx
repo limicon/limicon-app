@@ -1,7 +1,41 @@
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 
 import { AdminTag, Avatar } from "~/components/profile-ui";
+import { easedProgress } from "~/lib/eased-progress";
 import { distanceLabel, type MyMatch } from "~/lib/member-matching";
+
+/** About how long a run of matching takes, for pacing the progress bar. */
+const TYPICAL_MATCHING_MS = 6000;
+
+/**
+ * The bar shown while matching runs. Matching can't say how far along it is, so the bar eases
+ * toward 90% and fills when `done`. It has no value for screen readers, which hear only that it's
+ * working. Under reduced motion it steps once a second instead of gliding.
+ */
+export function MatchingProgress({ done }: { done: boolean }) {
+  const labelId = useId();
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (done) return;
+    const start = performance.now();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setInterval(() => setElapsed(performance.now() - start), reduce ? 1000 : 200);
+    return () => clearInterval(timer);
+  }, [done]);
+  const percent = done ? 100 : easedProgress(elapsed, TYPICAL_MATCHING_MS);
+  return (
+    <div role="progressbar" aria-labelledby={labelId}>
+      <p id={labelId} className="font-medium">Calculating your best matches…</p>
+      <div className="mt-3 h-2.5 w-full max-w-md overflow-hidden rounded-full bg-brand-c9dadc dark:bg-brand-24363b">
+        <div
+          className="h-full rounded-full bg-brand-15383f transition-[width] duration-200 ease-linear motion-reduce:transition-none dark:bg-brand-e3eef0"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 /** The "72% match" pill on AI search results and on the Matches tab. */
 export const matchBadge = "rounded-full bg-brand-15383f px-3 py-0.5 text-sm font-semibold text-white dark:bg-brand-e3eef0 dark:text-brand-15383f";
