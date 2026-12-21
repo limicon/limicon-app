@@ -84,6 +84,7 @@ Each entry names the work that calls for reading the doc.
 
 ## Production safety
 
+- Local runs use local services; a hosted one takes a deliberate opt-in. After changing configuration, environment handling or build tools, check which services the app points at before running anything that submits forms or writes.
 - Never read `.env.prod` or other files holding live secrets, even through a redacting pipe. Ask whether a key is set, or run the script that loads the file.
 - Smoke-test a script only in a safe mode: `--dry-run`, a cleared credential variable (`API_TOKEN= node …`), or a deliberately bad target. A loaded credential turns a destructive default into a real prod write.
 - Run prod data operations one command at a time: state what it writes, wait for an explicit go-ahead, inspect the result before the next step. After a safety block, only an explicit "run it" authorizes a retry.
