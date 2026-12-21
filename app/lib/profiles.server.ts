@@ -214,8 +214,11 @@ export async function saveOwnSettings(sql: Db, userId: string, settings: MemberS
         ai_integration = ${settings.aiIntegration}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
     where id = ${userId}
   `;
-  // Below full integration, AI may not read their profile, so its stored vector goes at once.
-  if (!readsProfile(settings.aiIntegration)) await sql`delete from public.profile_matching where profile_id = ${userId}`;
+  // Below full integration, AI may not read their profile, so its stored vector and saved matches go at once.
+  if (!readsProfile(settings.aiIntegration)) {
+    await sql`delete from public.profile_matching where profile_id = ${userId}`;
+    await sql`delete from public.member_match_results where profile_id = ${userId}`;
+  }
 }
 
 /** Whether this song is on a current member's profile, so other members may play it. */

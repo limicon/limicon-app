@@ -1,6 +1,6 @@
 # Network map and the Members tabs
 
-Status: **being built.** Step 1 (the tabs) is done. The rest is a plan.
+Status: **being built.** Steps 1 (the tabs) and 2 (daily matches) are done. The rest is a plan.
 
 The Members page (`/members/people`) becomes three tabs:
 
@@ -71,7 +71,7 @@ New migration:
   - `created_at`, `updated_at`
   - unique `(from_profile_id, to_profile_id)`, and an index on `to_profile_id`
 - A `connection` kind for `public.notifications`, pointing at the member who shared. The dashboard's feed query (`app/lib/dashboard.server.ts`) adds it to the kinds it shows.
-- `public.member_match_results`: one row per member with the day's result (JSON) and when it ran. A run on a new day in the member's own time zone replaces it.
+- `public.member_match_results` (built): one row per member with the day's result (JSON), the day in the member's own time zone, and the hash of their own profile text. A run on a new day, or after they edit their profile, replaces it.
 
 Row-level security stays on with no policies, like every table (`strategy-security.md`). Server code checks permissions itself:
 
@@ -86,7 +86,7 @@ Row-level security stays on with no policies, like every table (`strategy-securi
 Each step ends with its tests green and can ship by itself.
 
 1. **Tabs.** Add the tab bar to `people.tsx`. Turn `/members/people/matches` from a data endpoint into the Matches tab page, and add an empty Network map tab. Update the welcome tour and `feature-profiles.md` where they mention View my matches.
-2. **Daily matches.** The `member_match_results` table. `findMyMatches` returns today's saved result when there is one, and otherwise runs and saves it. The tab still loads it after the page opens. While a run is under way, the tab shows a progress bar labeled **Calculating your best matches…** in place of today's "Comparing your profile…" sentence. Matching can't report how far along it is, so the bar eases toward about 90% over the usual run time, slowing as it goes, then fills and gives way to the results when they arrive. It's a `role="progressbar"` with no exact value, so screen readers hear that it's working, and it doesn't animate under `prefers-reduced-motion`. A saved result skips the bar. Tests for the same-day hit, the new-day rerun and the AI-off delete.
+2. **Daily matches** (done). `member_match_results` holds each member's result for the day. The Matches tab's loader shows today's saved result at once (`savedMatchesForToday`); otherwise the tab shows the **Calculating your best matches…** progress bar (`MatchingProgress`, eased by `app/lib/eased-progress.ts`) while `findMyMatches` runs and saves. Editing one's own profile runs it again the same day, a saved result drops members who have since left the directory or chosen less AI, and a run whose sentences failed isn't saved. [`feature-profiles.md`](feature-profiles.md#my-matches) describes it as built.
 3. **Message pop-up.** A shared `MessageDialog` (native `<dialog>`, like the existing dialogs) with the person's picture and name above a plain text box. It posts to the existing chat action at `/members/chats/:profileId` with a fetcher, so blocks and "Let members send me private messages" still apply. It shows a sent message with a link to the chat, or the reason it wasn't sent. Add **Message** to Directory cards, AI search results and both match lists. Hide it on the member's own card.
 4. **Connections data.** The migration, `connections.server.ts` and its tests: permissions, no self-connections, averaging, the notification, and a member who leaves the directory dropping off the map.
 5. **Share connection pop-up.** A `ConnectionDialog` with the strength select, the line that previews its width, and the reason box, posting to a new `/members/people/connections` action. The Directory loader returns the viewer's own connections, so the card reads **Update connection** and the dialog opens filled in. It also has **Remove connection**. The notification shows in the bell and the dashboard feed, and links to the sharer's profile.

@@ -2,33 +2,52 @@ import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
 import { card } from "~/components/admin-ui";
-import { MatchList } from "~/components/member-match-ui";
+import { MatchingProgress, MatchList } from "~/components/member-match-ui";
 import { PeopleHeader } from "~/components/people-tabs";
 import { servicesContext } from "~/context";
 import { orderMatches, type MatchOrder, type MyMatches } from "~/lib/member-matching";
+import { savedMatchesForToday } from "~/lib/member-matching.server";
+import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/people-matches";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Matches · Members · Limicon" }];
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
-  return { userId: context.get(servicesContext).viewer!.userId };
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const services = context.get(servicesContext);
+  const sql = services.db();
+  const userId = services.viewer!.userId;
+  const { zone } = await getViewerZone(sql, userId, request.headers.get("Cookie"));
+  return { userId, saved: await savedMatchesForToday(sql, userId, zone) };
 }
+
+/** How long the full progress bar shows before the results replace it. */
+const FILLED_PAUSE_MS = 300;
 
 /**
  * The Matches tab: the five members most like the viewer and the five least like them. Matching
- * takes a few seconds, so the page opens at once and loads them from `/members/people/matches/data`.
+ * runs once a day: a result saved today shows at once. Otherwise matching takes a few seconds, so
+ * the page opens with a progress bar and loads them from `/members/people/matches/data`.
  */
 export default function Matches({ loaderData }: Route.ComponentProps) {
+  const { saved } = loaderData;
   const fetcher = useFetcher<MyMatches>();
   const [order, setOrder] = useState<MatchOrder>("match");
-  const result = fetcher.data;
+  const fetched = fetcher.data;
+  const [showFetched, setShowFetched] = useState(false);
 
   const { load } = fetcher;
   useEffect(() => {
-    load("/members/people/matches/data");
-  }, [load]);
+    if (!saved) load("/members/people/matches/data");
+  }, [load, saved]);
+  // Let the bar show full for a moment, so it's seen to finish, before the results replace it.
+  useEffect(() => {
+    if (!fetched) return;
+    const timer = setTimeout(() => setShowFetched(true), FILLED_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [fetched]);
+  const result = saved ?? (showFetched ? fetched : undefined);
 
   return (
     <div>
@@ -36,9 +55,9 @@ export default function Matches({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="matches-heading" className={card}>
         <h2 id="matches-heading" className="sr-only">Your matches</h2>
-        <div aria-live="polite" aria-busy={fetcher.state !== "idle"}>
-          {fetcher.state !== "idle" || !result ? (
-            <p role="status">Comparing your profile with everyone else’s. This takes a few seconds…</p>
+        <div aria-live="polite" aria-busy={!result}>
+          {!result ? (
+            <MatchingProgress done={fetched != null} />
           ) : result.status === "opted-out" ? (
             <p>
               Your AI setting keeps AI away from your profile, so it isn’t compared with anyone’s. Choose Full integration in{" "}
