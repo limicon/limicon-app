@@ -21,6 +21,7 @@ Thumbs.db
 # Cloudflare
 .mf
 .wrangler
+.cloudflare/
 .dev.vars*
 worker-configuration.d.ts
 

@@ -58,13 +58,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Local-development values only; they type the Worker's environment for the typecheck.
-      - run: cp .dev.vars.example .dev.vars
       - run: npm run typecheck
       # Postgres alone, with the migrations applied, for the database tests.
       - run: npx supabase db start
       - run: npm test
-      - run: npm run build
+      - run: npm run build:hosted
+      # Checks the build and cloudflare.config.ts as a deploy would, without contacting Cloudflare.
+      - run: npx cf deploy --prebuilt --mode hosted --dry-run
 
   e2e:
     name: End-to-end tests
@@ -87,7 +87,7 @@ jobs:
       # The services sign-in needs: Postgres, auth, the API gateway and Mailpit. Skipping the rest
       # saves pulling their images.
       - run: npx supabase start -x realtime,storage-api,imgproxy,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-      # The build copies .dev.vars into its output, so it needs the local Supabase's address and key first.
+      # The app reads .dev.vars as it runs, so it needs the local Supabase's address and key first.
       - run: |
           grep -v '^SUPABASE_' .dev.vars.example > .dev.vars
           npx supabase status -o env --override-name api.url=SUPABASE_URL --override-name auth.publishable_key=SUPABASE_PUBLISHABLE_KEY | grep '^SUPABASE_' >> .dev.vars
@@ -122,7 +122,7 @@ jobs:
       - run: npm ci
       # Built before the migrations, so the old code meets the new schema only for the upload. No
       # secret is in reach of the build's dependency code.
-      - run: npm run build
+      - run: npm run build:hosted
       # A newer commit on main has its own run, which deploys it. Skipping here also stops a re-run
       # of an older run from putting older code live.
       - id: latest
@@ -141,6 +141,8 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - if: ${{ steps.latest.outputs.latest == 'true' }}
-        run: npx wrangler deploy
+        # --force: this commit's config wins over changes made in the dashboard or through the API,
+        # which would otherwise stop the deploy after its migrations have run.
+        run: npx cf deploy --prebuilt --mode hosted --force
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

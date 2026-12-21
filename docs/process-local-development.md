@@ -8,7 +8,7 @@ How to run limicon-app on your own computer, with a local Supabase in Docker sta
 - Docker Desktop, running
 - git
 
-The Supabase CLI and Wrangler (Cloudflare's tool) come with the project's packages, so `npx supabase` and `npx wrangler` work after `npm install`.
+The Supabase CLI and Cloudflare's CLI come with the project's packages, so `npx supabase` and `npx cf` work after `npm install`.
 
 ## First run
 
@@ -29,7 +29,7 @@ The Supabase CLI and Wrangler (Cloudflare's tool) come with the project's packag
 | `npm test` | Runs the tests. The database tests need the local Supabase running. |
 | `npm run test:e2e` | Builds the app and runs the Playwright tests in `e2e/` against it in Chromium, at http://localhost:4173. Starts the local Supabase if it isn't running, and stops it afterwards. Run `npx playwright install chromium` once first. |
 
-Run one e2e suite at a time in a folder. Every run there shares `build/`, `test-results/` and port 4173, and locally Playwright reuses a server already on that port. An overlapping run can replace the files another run's server is using, so pages show but don't respond to clicks, or remove its traces. First check that `lsof -nP -iTCP:4173 -sTCP:LISTEN` prints nothing, and that no other agent is building or testing there.
+Run one e2e suite at a time in a folder. Every run there shares `.cloudflare/`, `test-results/` and port 4173, and locally Playwright reuses a server already on that port. An overlapping run can replace the files another run's server is using, so pages show but don't respond to clicks, or remove its traces. First check that `lsof -nP -iTCP:4173 -sTCP:LISTEN` prints nothing, and that no other agent is building or testing there.
 
 The e2e suite refuses to start unless the app it's testing uses the local Supabase, since its made-up sign-ups would otherwise create accounts and send email on the hosted one. If it refuses, check `SUPABASE_URL` in `.dev.vars`.
 
@@ -39,10 +39,11 @@ Studio, Supabase's database browser, is off in `supabase/config.toml`. It's the 
 
 ## How the pieces connect locally
 
+- **Settings** for local runs come from `.dev.vars`, and only the names `cloudflare.config.ts` lists reach the app. The hosted Supabase's address is only in builds made with `npm run build:hosted`, for deploys, so without a `.dev.vars` nothing local can sign anyone in.
 - **Pages and server code** run in Cloudflare's Workers runtime through its Vite plugin, so local behaviour matches production.
-- **Data** goes through the `HYPERDRIVE` binding in `wrangler.jsonc`. Locally, its `localConnectionString` points straight at the Supabase database on port 54372, with no Hyperdrive in between, so there's no read cache.
+- **Data** goes through the `HYPERDRIVE` binding in `cloudflare.config.ts`. Locally, its `dev.connectionString` points straight at the Supabase database on port 54372, with no Hyperdrive in between, so there's no read cache.
 - **Sign-in** uses the local Supabase API on port 54371. Sign-in emails land in Mailpit, not a real inbox.
-- **Uploads** go to the `MEDIA` R2 binding, which Wrangler keeps on disk under `.wrangler` locally, so local images never reach the hosted bucket.
+- **Uploads** go to the `MEDIA` R2 binding, which is kept on disk under `.cloudflare` locally, so local images never reach the hosted bucket.
 - **Admin access** locally: sign in, then give your account the Admin role in the local database: `insert into public.admin_permissions (profile_id, permission) select id, 'full' from auth.users where email = '<your address>';`, run with `docker exec supabase_db_limicon-app psql -U postgres -c "<sql>"`.
 
 ## Google sign-in

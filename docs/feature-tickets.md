@@ -53,7 +53,7 @@ Use test mode first: test keys start `sk_test_`, and test cards such as 4242 424
 
 1. In Transdisciplinary Leadership Review's Stripe dashboard, turn on **Test mode** (or open its **Sandbox**) and copy the **Secret key** from **API keys**. Newer dashboards hide **Developers**: type "API keys" in the dashboard's search bar, or open `dashboard.stripe.com/test/apikeys`.
 2. For local development, put it in `.dev.vars` as `STRIPE_SECRET_KEY`. To get webhooks locally, run `stripe listen --forward-to localhost:5173/stripe/webhook` and put the `whsec_` secret it prints in `.dev.vars` as `STRIPE_WEBHOOK_SECRET`.
-3. For the hosted app: `npx wrangler secret put STRIPE_SECRET_KEY`. Then in **Developers → Webhooks**, add an endpoint at `https://<app address>/stripe/webhook` for the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, reveal its signing secret, and `npx wrangler secret put STRIPE_WEBHOOK_SECRET`.
+3. For the hosted app: `npm run secret:put STRIPE_SECRET_KEY`. Then in **Developers → Webhooks**, add an endpoint at `https://<app address>/stripe/webhook` for the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, reveal its signing secret, and `npm run secret:put STRIPE_WEBHOOK_SECRET`.
 4. Going live repeats step 3 with a live-mode key and a live-mode endpoint (Snapshot payloads, the account's default API version). The hosted app uses a restricted key (`rk_live_`) named "Limicon tickets" with only **Checkout Sessions: Write**, since the account belongs to another business and the app only creates, reads and expires Checkout Sessions.
 
 ## Code

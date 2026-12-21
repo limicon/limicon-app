@@ -24,7 +24,7 @@ export default {
     return requestHandler(request);
   },
 
-  // Every minute (wrangler.jsonc `triggers`): adds the next dates of series with no end date,
+  // Every minute (cloudflare.config.ts `triggers`): adds the next dates of series with no end date,
   // which does nothing while each has 12 weeks ahead, erases the team inbox's threads deleted more
   // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
   // that failed after a form post, sends the Organizing Team's events the same way, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated

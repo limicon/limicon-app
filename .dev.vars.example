@@ -16,6 +16,9 @@ SEARCH_INDEXING=off
 # A Claude API key from the Claude Console. Without it, the search matches words instead.
 ANTHROPIC_API_KEY=
 
+# A Workers AI token, for View my matches (docs/feature-profiles.md → My matches).
+WORKERS_AI_TOKEN=
+
 # Opens ticket sales through Stripe Checkout (docs/feature-tickets.md). Use test-mode keys here:
 # the secret key starts sk_test_. The webhook secret (whsec_) comes from `stripe listen`.
 STRIPE_SECRET_KEY=
@@ -23,9 +26,10 @@ STRIPE_WEBHOOK_SECRET=
 
 # One-click sign-in to Liminal Calendar (docs/feature-liminal-calendar.md, LIM-10a): the secret
 # key that `npx supabase status` prints. The local key only works against the local Supabase.
-# To try it, also set APP_URL=http://localhost:5173 and LIMINAL_URL=http://127.0.0.1:5173/liminal,
-# so the two sites have separate addresses, and start on http://127.0.0.1:5173/liminal/sign-in.
+# To try it, also set LIMINAL_URL=http://127.0.0.1:5173/liminal, so the two sites have separate
+# addresses, and start on http://127.0.0.1:5173/liminal/sign-in.
 SUPABASE_SECRET_KEY=
+LIMINAL_URL=
 
 # Sends the footer's contact form to team@limicon.org through Postmark (docs/config-postmark.md).
 # Leave it empty locally: with a real token, every test message reaches the team's inbox.

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-21 | James (with Opus 5.6) | Cloudflare's `cf` CLI replaces Wrangler
+
+Selecting `cf`, Cloudflare's new CLI (its Vite plugin no longer works with Wrangler), for builds, deploys and secrets (`npm run secret:put NAME`). Settings move to `cloudflare.config.ts`; only `npm run build:hosted` uses the hosted Supabase. After pulling, run `npm ci`; to keep pictures uploaded locally, move `.wrangler/state` to `.cloudflare/state`.
+
 ## 2026-12-19 | Lauren (with Opus 5.5) | The Organizing Team has a calendar
 
 Admin → Schedule holds the team's meetings, repeating ones too. Google invites guests from a Limicon Admin calendar the app makes. Limicon's, Liminal's and one's own calendar can show beside it. Anyone going to two things at once, sessions included, sees "Double booked" in red.

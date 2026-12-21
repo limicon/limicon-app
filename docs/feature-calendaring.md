@@ -44,16 +44,16 @@ The sync does nothing until all of these are set. Locally they're unset, so it s
 
 | Setting | Where | Holds |
 |---|---|---|
-| `GOOGLE_CALENDAR_ID`, `GOOGLE_INVITES_CALENDAR_ID` | `wrangler.jsonc` vars | The two calendars' ids. Not secret: the first is the public calendar's address. |
-| `GOOGLE_LIMINAL_CALENDAR_ID`, `LIMINAL_URL` | `wrangler.jsonc` vars | Liminal Calendar's calendar, and its home page's address, for event links and Limicon's home page note (default: `APP_URL` + `/liminal`). Empty leaves Liminal Calendar out of the sync. |
-| `APP_URL` | `wrangler.jsonc` vars | The app's address, for session page links |
+| `GOOGLE_CALENDAR_ID`, `GOOGLE_INVITES_CALENDAR_ID` | `cloudflare.config.ts` | The two calendars' ids. Not secret: the first is the public calendar's address. |
+| `GOOGLE_LIMINAL_CALENDAR_ID`, `LIMINAL_URL` | `cloudflare.config.ts` | Liminal Calendar's calendar, and its home page's address, for event links and Limicon's home page note (default: `APP_URL` + `/liminal`). Empty leaves Liminal Calendar out of the sync. |
+| `APP_URL` | `cloudflare.config.ts` | The app's address, for session page links |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REFRESH_TOKEN` | Worker secrets | The OAuth client and team@'s refresh token |
 
-`npm run calendar:connect` (`scripts/connect-google-calendar.mjs`) sets them all. It asks for the OAuth client's ID and secret ([`config-googlecloud.md`](config-googlecloud.md) → Calendar client), opens Google to sign in as team@limicon.org, finds or creates all three calendars, makes Limicon Schedule and Liminal Calendar public, writes the ids into `wrangler.jsonc`, and saves the secrets with `wrangler secret put`. `--dry-run` stops before creating or saving anything. **Every run except `--dry-run` makes Limicon Schedule public again**, so if it's being kept private, turn that off again afterwards. When the sync first runs, it adds every published session, and invites everyone already going to an upcoming one.
+`npm run calendar:connect` (`scripts/connect-google-calendar.mjs`) sets them all. It asks for the OAuth client's ID and secret ([`config-googlecloud.md`](config-googlecloud.md) → Calendar client), opens Google to sign in as team@limicon.org, finds or creates all three calendars, makes Limicon Schedule and Liminal Calendar public, writes the ids into `cloudflare.config.ts`, and saves the secrets with `npm run secret:put`. `--dry-run` stops before creating or saving anything. **Every run except `--dry-run` makes Limicon Schedule public again**, so if it's being kept private, turn that off again afterwards. When the sync first runs, it adds every published session, and invites everyone already going to an upcoming one.
 
 ### Who can see Limicon Schedule
 
-Its sharing is set in Google Calendar, not the app: signed in as team@limicon.org, **Limicon Schedule → Settings and sharing → Access permissions for events → Make available to public**. While it's on, anyone with the calendar's id can read every published session's title, time, hosts and city, practice ones included. The id is in `wrangler.jsonc`, in this public repository, so it isn't hidden.
+Its sharing is set in Google Calendar, not the app: signed in as team@limicon.org, **Limicon Schedule → Settings and sharing → Access permissions for events → Make available to public**. While it's on, anyone with the calendar's id can read every published session's title, time, hosts and city, practice ones included. The id is in `cloudflare.config.ts`, in this public repository, so it isn't hidden.
 
 With it off, the sync and RSVP invites don't need public access, but members can't subscribe. The app shows the subscribe link whenever `GOOGLE_CALENDAR_ID` is set, whether or not the calendar is public. To check from outside, open the calendar's public iCal address signed out: it loads only while the calendar is public.
 

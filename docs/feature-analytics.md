@@ -253,7 +253,7 @@ RSVPs, posts, likes, comments, sent forms, profile saves and tickets aren't even
 
 ### Totals and deletion
 
-A daily job rolls yesterday's events into `analytics_totals` (recounting the last three days, so a missed run repairs itself), then deletes raw events past their date. It also stores each funnel step's people, as `funnel_registration`, `funnel_hosting` and `funnel_attending` with the step and its outcome (reached, stopped or in progress) as the dimension, because steps that need events can't be worked out once those are gone. A period whose raw events have been deleted is never recounted. It runs as a second Cron Trigger in `wrangler.jsonc`; `scheduled` in `workers/app.ts` picks the job by `controller.cron`, and stops returning early when the calendar isn't set up, which would skip this job too.
+A daily job rolls yesterday's events into `analytics_totals` (recounting the last three days, so a missed run repairs itself), then deletes raw events past their date. It also stores each funnel step's people, as `funnel_registration`, `funnel_hosting` and `funnel_attending` with the step and its outcome (reached, stopped or in progress) as the dimension, because steps that need events can't be worked out once those are gone. A period whose raw events have been deleted is never recounted. It runs as a second Cron Trigger in `cloudflare.config.ts`; `scheduled` in `workers/app.ts` picks the job by `controller.cron`, and stops returning early when the calendar isn't set up, which would skip this job too.
 
 ### Size and cost
 

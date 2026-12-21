@@ -86,7 +86,7 @@ Members don't see the member links yet either. Checkout ([`feature-tickets.md`](
 - **Who gets them** is checked again as each is sent: not someone who has already seen it, left the team, was deactivated, or signed out on that device. Signing in again there and opening Discussions brings them back.
 - **iPhones and iPads** allow alerts only for a site on the Home Screen (iOS 16.4 or later), which keeps its own sign-in; Settings gives the steps. The console's `public/admin.webmanifest` makes it open as **Limicon Team**, on Discussions. Continue with Google signs in there; an emailed link opens in Safari, so it can't.
 - **How it works.** Web Push: the browser gives an address at its maker's push service (Apple, Google, Mozilla or Microsoft), and `app/lib/web-push.server.ts` sends that address a message only that browser can decrypt. `public/phone-alerts-worker.js` shows it. Alerts queue in `phone_alerts` with the post, go out right after it's saved, and are tried again by the every-minute cron, up to five times. `phone_alert_devices` holds the devices. The rest is in `app/lib/phone-alerts.server.ts`.
-- **Turning it on.** The Worker secret `PUSH_KEY` signs the messages; until it's set, nothing about phone alerts shows. Set it with `node scripts/make-push-key.mjs | npx wrangler secret put PUSH_KEY`. Replacing it stops alerts on every device until each person turns them on again.
+- **Turning it on.** The Worker secret `PUSH_KEY` signs the messages; until it's set, nothing about phone alerts shows. Set it with `node scripts/make-push-key.mjs | npm run secret:put PUSH_KEY`. Replacing it stops alerts on every device until each person turns them on again.
 
 ## The team inbox
 

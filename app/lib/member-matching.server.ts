@@ -15,7 +15,7 @@ import { describeCandidate } from "~/lib/member-match.server";
 import { matchingText, milesBetween, pickMatches, similarityPercent, textHash, type MyMatch, type MyMatches } from "~/lib/member-matching";
 import { aiLevelOf, listMatchingProfiles, type MatchCandidate } from "~/lib/profiles.server";
 
-/** Limicon's Cloudflare account, which runs Workers AI (as in wrangler.jsonc). */
+/** Limicon's Cloudflare account, which runs Workers AI (as in cloudflare.config.ts). */
 const CLOUDFLARE_ACCOUNT_ID = "6db426201c07f3bf300a732d251ebbc8";
 const EMBEDDING_MODEL = "@cf/qwen/qwen3-embedding-0.6b";
 /** The most texts Workers AI embeds in one request. */

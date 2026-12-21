@@ -8,18 +8,20 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
-    "typecheck": "wrangler types && react-router typegen && tsc -b",
+    "build:hosted": "react-router build --mode hosted",
+    "typecheck": "cf workers types && react-router typegen && tsc -b",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build:hosted && cf deploy --prebuilt --mode hosted",
+    "secret:put": "cf workers secrets update --worker limicon-app --type secret_text",
     "calendar:connect": "node scripts/connect-google-calendar.mjs",
     "push:key": "node scripts/make-push-key.mjs",
     "preview": "npm run build && vite preview",
-    "cf-typegen": "wrangler types",
-    "postinstall": "wrangler types"
+    "cf-typegen": "cf workers types",
+    "postinstall": "cf workers types"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
@@ -56,19 +58,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.2",
+    "@cloudflare/vite-plugin": "^2.2.0",
     "@playwright/test": "^1.66.1",
     "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.2.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.7",
+    "cf": "^1.2.0",
     "supabase": "^3.7.0",
     "tailwindcss": "^4.2.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.176.0"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild": false,

@@ -5,8 +5,8 @@
 // page to sign in as team@limicon.org, then:
 // - finds or creates the public "Limicon Schedule" calendar, the "Limicon" invites calendar and
 //   the public "Liminal Calendar" calendar of year-round sessions,
-// - puts their ids in wrangler.jsonc,
-// - saves the client and refresh token as Worker secrets, through `wrangler secret put`, so no
+// - puts their ids in cloudflare.config.ts,
+// - saves the client and refresh token as Worker secrets, through `npm run secret:put`, so no
 //   secret is printed or written to a file.
 //
 // --dry-run stops after signing in and finding the calendars: nothing is created or saved.
@@ -114,17 +114,17 @@ async function findOrCreate(token, calendars, { summary, marker }, description) 
 
 function putSecret(name, value) {
   return new Promise((resolve, reject) => {
-    const child = spawn("npx", ["wrangler", "secret", "put", name], { stdio: ["pipe", "inherit", "inherit"] });
-    child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`wrangler secret put ${name} failed`))));
+    const child = spawn("npm", ["run", "--silent", "secret:put", "--", name], { stdio: ["pipe", "inherit", "inherit"] });
+    child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`npm run secret:put ${name} failed`))));
     child.stdin.end(value);
   });
 }
 
 function setVar(name, value) {
-  const path = new URL("../wrangler.jsonc", import.meta.url);
+  const path = new URL("../cloudflare.config.ts", import.meta.url);
   const text = readFileSync(path, "utf8");
-  const next = text.replace(new RegExp(`("${name}":\\s*)"[^"]*"`), `$1${JSON.stringify(value)}`);
-  if (next === text && !text.includes(`"${name}": ${JSON.stringify(value)}`)) throw new Error(`${name} isn't in wrangler.jsonc`);
+  const next = text.replace(new RegExp(`(\\b${name}: bindings\\.text\\()"[^"]*"`), `$1${JSON.stringify(value)}`);
+  if (next === text && !text.includes(`${name}: bindings.text(${JSON.stringify(value)}`)) throw new Error(`${name} isn't in cloudflare.config.ts`);
   writeFileSync(path, next);
 }
 
@@ -177,7 +177,7 @@ for (const [calendar, id] of [[SCHEDULE, scheduleId], [LIMINAL, liminalId]]) {
 setVar("GOOGLE_CALENDAR_ID", scheduleId);
 setVar("GOOGLE_INVITES_CALENDAR_ID", invitesId);
 setVar("GOOGLE_LIMINAL_CALENDAR_ID", liminalId);
-console.log("Saved the three calendar ids in wrangler.jsonc. Commit and deploy that change.");
+console.log("Saved the three calendar ids in cloudflare.config.ts. Commit and deploy that change.");
 
 const save = await ask("\nSave the client and refresh token as the live app's secrets now? (y/n) ");
 if (save.toLowerCase().startsWith("y")) {

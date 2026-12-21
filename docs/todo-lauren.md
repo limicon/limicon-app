@@ -28,7 +28,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 ## Members
 
 - [x] **Make a Cloudflare API token for My matches,** with only **Workers AI: Read** on Limicon's account, and save it as the `WORKERS_AI_TOKEN` Worker secret. Until then the Matches tab says matching isn't working. Details: [`feature-profiles.md`](feature-profiles.md#my-matches).
-- [ ] **Set up a Claude Console account for Limicon and save its API key.** Sign up at platform.claude.com with a Limicon address such as team@limicon.org (not a personal account), add Limicon's card with a monthly spend limit, create a key, and have an agent run `npx wrangler secret put ANTHROPIC_API_KEY` for you to paste it into. Until then the Filter's AI search uses exact words, and the Matches tab has no sentence on each person and no distances. Details: [`feature-profiles.md`](feature-profiles.md#finding-members).
+- [ ] **Set up a Claude Console account for Limicon and save its API key.** Sign up at platform.claude.com with a Limicon address such as team@limicon.org (not a personal account), add Limicon's card with a monthly spend limit, create a key, and have an agent run `npm run secret:put ANTHROPIC_API_KEY` for you to paste it into. Until then the Filter's AI search uses exact words, and the Matches tab has no sentence on each person and no distances. Details: [`feature-profiles.md`](feature-profiles.md#finding-members).
 - [ ] **Have the team's Privacy Policy say what AI matching sends where:** profiles of members who allow it go to Anthropic (Claude) and Cloudflare (Workers AI), and Settings turns it off. Details: [`feature-profiles.md`](feature-profiles.md#ai-matching).
 
 ## Community

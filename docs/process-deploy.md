@@ -4,7 +4,7 @@ How changes reach the hosted app. [`config-cloudflare.md`](config-cloudflare.md)
 
 ## Automatic deploys
 
-Every push to `main` that passes CI goes live. The CI workflow's **Migrate and deploy** job runs after the test jobs pass: it builds the app, applies the commit's new migrations to the hosted database with `supabase db push`, then uploads the build with `wrangler deploy`. Migrations aren't yet required to work with the code already live, so the schema and the code that needs it go out together, seconds apart.
+Every push to `main` that passes CI goes live. The CI workflow's **Migrate and deploy** job runs after the test jobs pass: it builds the app, applies the commit's new migrations to the hosted database with `supabase db push`, then uploads the build with `cf deploy`, Cloudflare's CLI. The upload replaces the Worker's settings with `cloudflare.config.ts`, including any changed in the dashboard, and keeps the Worker's secrets. Migrations aren't yet required to work with the code already live, so the schema and the code that needs it go out together, seconds apart.
 
 CI runs for `main` go one at a time, in push order. A newer push replaces a run still waiting, and its deploy applies the skipped commits' migrations too. A run whose commit is no longer `main`'s latest skips its migrations and deploy, since the newer commit's run deploys it.
 
@@ -16,21 +16,21 @@ If an out-of-order migration reaches `main` anyway, its deploy fails at `db push
 
 ### Cron Triggers
 
-After a push that adds or changes a Cron Trigger (`triggers` in `wrangler.jsonc`), check that it runs: `npx wrangler tail` shows each run. It can take several minutes to start. If it doesn't, `npx wrangler triggers deploy` sends the triggers again without a new version of the app. That command reads the last build, so run it from a clean copy of the deployed commit, after `npm run build`.
+After a push that adds or changes a Cron Trigger (`triggers` in `cloudflare.config.ts`), check that it runs: `npx cf observability tail --worker limicon-app` shows each run. It can take several minutes to start. If it doesn't, `npx cf workers triggers deploy --prebuilt --mode hosted` sends the triggers again without a new version of the app. That command reads the last build, so run it from a clean copy of the deployed commit, after `npm run build:hosted`.
 
 ### When things go wrong
 
 - **A failed deploy.** When the migrations applied but the deploy failed, the old code is serving the new schema. Fix the cause and re-run the job: `db push` skips migrations already applied. Re-run only the latest `main` run: an older run's deploy skips, and re-running it while a newer run waits cancels the newer one.
-- **Rolling back.** `npx wrangler rollback` restores earlier code but not the earlier schema, so after a migration that breaks the old code, fix forward with a new commit.
+- **Rolling back.** The Worker's **Deployments** tab in the Cloudflare dashboard has **Rollback** in each version's menu. It restores earlier code but not the earlier schema, so after a migration that breaks the old code, fix forward with a new commit.
 
-`npx wrangler deployments list`, or the Worker's **Deployments** tab, shows what's live.
+`npx cf workers deployments list --worker limicon-app`, or the Worker's **Deployments** tab, shows what's live.
 
 ## Deploying by hand
 
 For when CI can't deploy. Nothing checks the commit first, so run the tests.
 
-1. `npx wrangler login` once per computer, choosing the Limicon account.
+1. `npx cf auth login` once per computer, with an account that can deploy to Limicon's.
 2. Check `git status`: the deploy builds the working tree, so uncommitted app changes, including another agent's in the same folder, would go live. Deploy from a tree that matches `origin/main`, apart from files outside `app/` such as tests and docs. When the folder holds other work, deploy from a clean copy instead: `git archive origin/main | tar -x -C <empty folder>`, with a link to this folder's `node_modules`.
-3. Run `npx wrangler deployments list` to see what's live. Deploy `origin/main`'s latest commit, never an older one: a deploy replaces the whole Worker, so an older commit takes away whatever someone else deployed since.
+3. Run `npx cf workers deployments list --worker limicon-app` to see what's live. Deploy `origin/main`'s latest commit, never an older one: a deploy replaces the whole Worker, so an older commit takes away whatever someone else deployed since.
 4. Apply any new migrations first ([`config-supabase.md`](config-supabase.md) → Changing the hosted database).
 5. `npm run deploy` builds the app and uploads it. The new version serves immediately.
