@@ -30,7 +30,7 @@ test("All members has one Filter bar for finding people, with no keyword list", 
 
 
   // Matching isn't set up on the e2e Worker either.
-  await page.getByText("View my matches").click();
+  await page.getByRole("navigation", { name: "Members tabs" }).getByRole("link", { name: "Matches" }).click();
   await expect(page.getByText("There isn’t enough on your profile to match yet.")).toBeVisible();
 });
 
@@ -77,7 +77,7 @@ test("members choose how much AI they want on a slider in Settings, and see what
   await page.getByLabel("Filter:").fill(surname.slice(0, -2));
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page.getByText("No members have those words on their profiles.")).toBeVisible();
-  await page.getByText("View my matches").click();
+  await page.getByRole("navigation", { name: "Members tabs" }).getByRole("link", { name: "Matches" }).click();
   await expect(page.getByText("Your AI setting keeps AI away from your profile")).toBeVisible();
 });
 
