@@ -97,7 +97,8 @@
 
 /* Members home: the member's widgets on the sky. White headings, warm parchment glass boxes. */
 .mem-home { color: #0b2a46; }
-.mem-head { display: flex; align-items: flex-start; gap: 16px; }
+/* The button drops under the heading when a narrow or zoomed-in screen can't hold both. */
+.mem-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 .mem-head h1 { flex: 1; margin: 0; font-size: clamp(1.8rem, 3.2vw, 2.4rem); font-weight: 300; line-height: 1.15; color: #fff; text-shadow: 0 2px 16px rgba(0, 30, 60, 0.35); }
 /* Dreamy's day photo puts the sun behind the heading, so a soft shade sits between them. */
 .mem-photo ~ * .mem-head { position: relative; isolation: isolate; }

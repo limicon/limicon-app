@@ -16,7 +16,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Tips({ heading, items }: { heading: string; items: [string, string][] }) {
   return (
     <div>
-      <h4 className="font-semibold">{heading}</h4>
+      <h3 className="font-semibold">{heading}</h3>
       <ul className="mt-1 list-disc space-y-1 pl-5">
         {items.map(([label, text]) => (
           <li key={label + text}>

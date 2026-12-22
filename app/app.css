@@ -721,6 +721,12 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-x-paper { position: absolute; top: 16.5%; right: 25%; background: none; border: 0; box-shadow: none; color: #3b2a14; font-size: 34px; }
 .lc-x-paper:hover { background: rgba(59, 42, 20, 0.1); }
 
+/* Skip to main content (components/skip-link.tsx): off the top of the page until Tab reaches it, then over everything. */
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px 18px; border-radius: 8px; background: #fffaf3; color: #1a0f03; font-weight: 600; text-decoration: underline; outline: 3px solid #1a0f03; outline-offset: -6px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); }
+.skip-link:not(:focus) { transform: translateY(-200%); }
+/* It moves focus to the whole page area, where a ring would only frame the screen. */
+main:focus { outline: none; }
+
 /* The add-a-picture icon (components/message-field.tsx): burnt orange, and blue in the admin console. Both show on light and dark. */
 :root { --photo-icon: #c2611a; }
 .adm-sky { --photo-icon: #3b82a6; }

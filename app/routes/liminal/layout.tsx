@@ -78,7 +78,9 @@ export default function LiminalLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </section>
       )}
-      <Outlet />
+      <div id="content">
+        <Outlet />
+      </div>
     </div>
   );
 }

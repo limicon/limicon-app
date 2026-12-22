@@ -55,6 +55,11 @@ export function SitePage({
         </div>
       )}
       <main>
+        {/* Every page has one main heading for screen readers. The dock draws LIMICON as a picture, and
+            other pages may show no title, so theirs is there to be read out, not seen. */}
+        {!night && !page.sections.some((section) => section.type === "event") && (
+          <h1 className="sr-only">{page.slug === "home" ? (event?.name ?? "Limicon") : page.title}</h1>
+        )}
         {/* A page on the night writes its title on its first paper scroll, or else over the photo. */}
         {night && !titleOnPaper(page.sections) && (
           <div className="lc-night lc-night-pad">

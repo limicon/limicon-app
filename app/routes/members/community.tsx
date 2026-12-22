@@ -224,7 +224,8 @@ export default function Community({ loaderData }: Route.ComponentProps) {
     <div>
       <header className={`${card} flex flex-wrap items-center gap-4`}>
         <img src={LOGO_SRC} alt="" width={80} height={80} className="size-20 rounded-lg bg-brand-0b1417 object-contain" />
-        <div className="min-w-0 flex-1">
+        {/* No min-w-0: on a narrow screen the heading drops under the logo instead of running off the side. */}
+        <div className="flex-1">
           <h1 className="text-3xl font-semibold">Community Discussions</h1>
           <p className="mt-1">Share news, ask questions and meet each other.</p>
         </div>

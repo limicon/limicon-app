@@ -12,6 +12,7 @@ import {
 import { useEffect } from "react";
 
 import { NewVersionBanner } from "~/components/new-version-banner";
+import { SkipLink } from "~/components/skip-link";
 import { StaleErrorNotice } from "~/components/stale-error-notice";
 import { useStaleErrorPage, useStaleTabCheck } from "~/components/use-stale-tab";
 import type { Route } from "./+types/root";
@@ -70,6 +71,7 @@ export default function App() {
   useStaleTabCheck();
   return (
     <>
+      <SkipLink />
       <Outlet />
       <NewVersionBanner />
     </>

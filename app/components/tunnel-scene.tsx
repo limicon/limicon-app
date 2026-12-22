@@ -230,16 +230,16 @@ export function TunnelPage({ step, progress, wide = false, fadeToExit = false, c
 }) {
   const dived = !!(useLocation().state as { dived?: boolean } | null)?.dived;
   const [shown, setShown] = useState(!dived);
-  const pane = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
   useKeptAnswers(pane, step);
   return (
     <div className="lc-tunnel">
       <TunnelScene step={step} arrive={dived} fadeToExit={fadeToExit} onSettled={() => setShown(true)} />
-      <div ref={pane} className={`lc-reg ${wide ? "lc-reg-wide" : ""} ${shown ? "" : "lc-reg-out"}`}>
+      <main ref={pane} className={`lc-reg ${wide ? "lc-reg-wide" : ""} ${shown ? "" : "lc-reg-out"}`}>
         {/* Steps already saved stay saved; what's typed on this page is kept in the browser. */}
         <Link to="/" className="lc-x" aria-label="Leave registration and go to the home page" onClick={() => keepAnswers(pane.current, step)}>×</Link>
         {children}
-      </div>
+      </main>
       {progress && <div className={`lc-reg-path ${shown ? "" : "lc-reg-out"}`}>{progress}</div>}
     </div>
   );
@@ -276,7 +276,7 @@ function keepAnswers(pane: HTMLElement | null, step: TunnelStep) {
 }
 
 /** Puts back the answers kept for this step, once, and forgets them when the page is saved. */
-function useKeptAnswers(pane: React.RefObject<HTMLDivElement | null>, step: TunnelStep) {
+function useKeptAnswers(pane: React.RefObject<HTMLElement | null>, step: TunnelStep) {
   useEffect(() => {
     const form = pane.current?.querySelector("form");
     if (!form) return;

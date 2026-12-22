@@ -143,7 +143,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </aside>
-      <main className="min-w-0 px-3 py-4 md:px-8 md:py-8">
+      <main id="content" className="min-w-0 px-3 py-4 md:px-8 md:py-8">
         <div className={`adm-sheet px-4 py-6 md:px-8 md:py-8 ${fullWidth ? "" : "max-w-5xl"}`}>
           <Outlet />
         </div>

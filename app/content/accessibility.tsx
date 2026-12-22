@@ -182,7 +182,7 @@ export function AccessibilityGuide({ onContact }: { onContact?: () => void }) {
         <Tips
           tips={[
             { name: "Screen readers", text: "Most pages have headings and landmarks to jump between, and buttons, form fields and menus have names. Messages such as a sent form or an error are announced." },
-            { name: "Keyboard", text: "You can use menus, forms and pop-ups without a mouse. Escape closes menus and pop-ups, and lists you can drag into order also move with the arrow keys." },
+            { name: "Keyboard", text: "You can use menus, forms and pop-ups without a mouse. Press Tab when a page opens for a link that skips past the menu. Escape closes menus and pop-ups, and lists you can drag into order also move with the arrow keys." },
             { name: "Less motion", text: "If your device is set to reduce motion, our moving backgrounds and effects stop. Search your device's settings for “reduce motion” (“animation effects” on Windows)." },
             { name: "Zoom and small screens", text: "Pages rearrange to fit phones and enlarged text, and nothing stops you from zooming in." },
             { name: "Light and dark", text: "The Members area follows your device's light or dark setting." },

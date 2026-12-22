@@ -121,7 +121,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </nav>
       </header>
-      <div className="flex-1">
+      <div id="content" className="flex-1">
         <Outlet />
       </div>
       <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
