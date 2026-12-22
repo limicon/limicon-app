@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => {
       // to the visitor instead of one per query. Static files are still served from the nearest
       // data centre.
       placement: { mode: "targeted", region: "aws:us-east-1" },
+      // Without this, every past version stays open at an address of its own, running old code on the
+      // live database and secrets (docs/config-cloudflare.md).
+      previewUrls: false,
       observability: { enabled: true },
       // Retries Google Calendar syncs that didn't finish after a form post.
       triggers: [triggers.scheduled({ schedule: "* * * * *" })],
