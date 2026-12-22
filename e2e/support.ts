@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 
 /** A new address each run, so earlier runs' emails and accounts never match. */
@@ -11,25 +12,38 @@ export function newEmail() {
  * sign-in would. It opens no page and sends no email; `e2e/sign-in.spec.ts` covers the emailed link.
  */
 export async function signIn(page: Page, request: APIRequestContext, email: string) {
-  const password = crypto.randomUUID();
+  // A sign-in link's token, saved as Supabase Auth saves one it emails.
+  const token = createHash("sha224").update(crypto.randomUUID()).digest("hex");
   // The local auth server reads these columns as text, and fails on the nulls a plain insert leaves.
-  await withDb((sql) => sql`
-    with account as (
-      insert into auth.users (instance_id, id, email, aud, role, encrypted_password, email_confirmed_at,
+  await withDb(async (sql) => {
+    await sql`
+      insert into auth.users (instance_id, id, email, aud, role, email_confirmed_at,
         confirmation_token, recovery_token, email_change_token_new, email_change, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
       select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), ${email}, 'authenticated', 'authenticated',
-        extensions.crypt(${password}, extensions.gen_salt('bf', 4)), now(), '', '', '', '', '{"provider":"email","providers":["email"]}', '{}', now(), now()
+        now(), '', '', '', '', '{"provider":"email","providers":["email"]}', '{}', now(), now()
       where not exists (select 1 from auth.users where email = ${email})
-    )
-    update auth.users set encrypted_password = extensions.crypt(${password}, extensions.gen_salt('bf', 4)) where email = ${email}
-  `);
-  const response = await request.post(`${process.env.SUPABASE_API_URL}/auth/v1/token?grant_type=password`, {
+    `;
+    await sql`
+      with account as (
+        update auth.users set recovery_token = ${token}, recovery_sent_at = now() where email = ${email} returning id
+      )
+      insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to)
+      select gen_random_uuid(), id, 'recovery_token', ${token}, ${email} from account
+      on conflict (user_id, token_type) do update set token_hash = excluded.token_hash, created_at = now(), updated_at = now()
+    `;
+  });
+  const response = await request.post(`${process.env.SUPABASE_API_URL}/auth/v1/verify`, {
     headers: { apikey: process.env.SUPABASE_ANON_KEY! },
-    data: { email, password },
+    data: { type: "email", token_hash: token },
   });
   expect(response.ok(), await response.text()).toBe(true);
+  await useSession(page, await response.text());
+}
+
+/** Gives the browser the session Supabase Auth answered a sign-in with. */
+export async function useSession(page: Page, session: string) {
   // The cookie `@supabase/ssr` keeps the session in (app/lib/supabase.server.ts), named for the host.
-  const value = `base64-${Buffer.from(await response.text()).toString("base64url")}`;
+  const value = `base64-${Buffer.from(session).toString("base64url")}`;
   const name = `sb-${new URL(process.env.SUPABASE_API_URL!).hostname.split(".")[0]}-auth-token`;
   const chunks = value.match(/.{1,3180}/g)!;
   await page.context().addCookies(chunks.map((chunk, i) => ({
@@ -83,8 +97,8 @@ export async function withDb<T>(work: (sql: postgres.Sql) => Promise<T>): Promis
 /** Makes an account for `email` that never signs in, such as another member hosting a session. */
 export async function createAccount(email: string) {
   await withDb((sql) => sql`
-    insert into auth.users (id, email, aud, role)
-    values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated')
+    insert into auth.users (id, email, aud, role, email_confirmed_at)
+    values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated', now())
   `);
 }
 

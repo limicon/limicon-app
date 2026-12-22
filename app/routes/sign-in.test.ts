@@ -51,6 +51,15 @@ describe("signing in", () => {
   }));
 });
 
+describe("a session made with a password", () => {
+  test("counts as signed out", () => inApp(async (app) => {
+    const ada = await app.member();
+    app.auth.getClaims.mockResolvedValueOnce({ data: { claims: { sub: ada.id, email: ada.email, session_id: ada.sessionId, amr: [{ method: "password", timestamp: 1 }] } }, error: null } as never);
+    expect((await app.as(ada).get("/members")).location).toBe("/members-only");
+    expect((await app.as(ada).get("/members")).status).toBe(200);
+  }));
+});
+
 describe("an emailed link", () => {
   test("opened by a mail scanner spends nothing; posting it signs in, once", () => inApp(async (app) => {
     const ada = await app.member();

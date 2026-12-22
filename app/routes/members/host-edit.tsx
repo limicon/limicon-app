@@ -7,7 +7,7 @@ import { getMemberForm } from "~/lib/form-wording.server";
 import { saveSessionForm, sessionEditor } from "~/lib/session-actions.server";
 import { sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
-import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates } from "~/lib/sessions.server";
+import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates, mayEndSeries } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -44,6 +44,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
     openEnded: await isOpenSeries(services.db(), session.id),
+    canEndSeries: await mayEndSeries(services.db(), session.id, await sessionEditor(services)),
     takeOff: await getTakeOffImpact(services.db(), session.id),
     repeats: Number(query.get("repeats")) || 0,
     ended: query.has("ended") ? Number(query.get("ended")) || 0 : null,
@@ -104,7 +105,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
               </li>
             ))}
           </ul>
-          <EndSeries defaultDate={loaderData.input.date} openEnded={openEnded} />
+          {loaderData.canEndSeries && <EndSeries defaultDate={loaderData.input.date} openEnded={openEnded} />}
         </section>
       )}
       <SessionEditor

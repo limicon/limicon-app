@@ -13,6 +13,7 @@ import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
 import { sendDuePhoneAlerts } from "~/lib/phone-alerts.server";
 import { applySecurityHeaders, createNonce } from "~/lib/security-headers";
+import { signedInByPassword } from "~/lib/sign-in.server";
 import { describeError } from "~/lib/log-error";
 import { createSupabaseClient } from "~/lib/supabase.server";
 
@@ -37,7 +38,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
 
   // Verifies the session token, refreshing it when it has expired.
   const { data } = await supabase.auth.getClaims();
-  const viewer: Viewer = data
+  const viewer: Viewer = data && !signedInByPassword(data.claims)
     ? { userId: data.claims.sub, email: data.claims.email ?? null, sessionId: data.claims.session_id ?? null }
     : null;
 

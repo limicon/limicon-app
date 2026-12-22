@@ -220,6 +220,49 @@ describe("editing an event", () => {
   }));
 });
 
+describe("a role other than Admin, such as Bookkeeper", () => {
+  test("gives nothing on Liminal Calendar", () => inApp(async (app) => {
+    const book = await app.helper(["orders"]);
+    const host = await liminal(app, "host");
+    const id = await liminalEvent(app, { host });
+    expect((await app.as(book).get("/liminal/members")).status).toBe(403);
+    expect((await app.as(book).post("/liminal/members", { profileId: book.id, role: "manager" })).status).toBe(403);
+    for (const page of [await app.as(book).get(`/liminal/host/${id}`), await app.as(book).post(`/liminal/host/${id}`, { intent: "delete" })]) expect([403, 404]).toContain(page.status);
+    expect(await app.db`select 1 from public.sessions where id = ${id}`).toHaveLength(1);
+    expect(await app.db`select liminal_role as role from public.profiles where id = ${book.id}`).toEqual([{ role: null }]);
+  }));
+});
+
+describe("someone who co-hosts only some dates of a series", () => {
+  test("changes those dates, and can't end the series", () => inApp(async (app) => {
+    const [owner, guest, other] = [await liminal(app, "host", "Owen"), await liminal(app, "host", "Gia"), await liminal(app, "host", "Olu")];
+    const series = crypto.randomUUID();
+    const make = async (days: number, coHosts: Person[]) => {
+      const id = await liminalEvent(app, { host: owner, coHosts, title: "Circle", startsAt: `${dateIn(days)}T15:00:00Z` });
+      await app.db`update public.sessions set series_id = ${series} where id = ${id}`;
+      return id;
+    };
+    const [first, second, third] = [await make(10, [guest]), await make(17, [other]), await make(24, [guest, other])];
+    const dates = async () => (await app.db`
+      select s.title, s.meeting_link as link, array(select h.profile_id::text from public.session_hosts h where h.session_id = s.id and h.role = 'co-host') as "coHosts"
+      from public.sessions s where s.series_id = ${series} order by s.starts_at`).map((r) => ({ ...r }));
+    const page = await app.as(guest).get(`/liminal/host/${first}`);
+    expect(page.data()).toMatchObject({ laterDates: 1, canEndSeries: false });
+    expect(page.text).not.toContain("End this series");
+
+    const saved = await app.as(guest).post(`/liminal/host/${first}`, { ...FORM, title: "Mine now", applyToLater: true, coHosts: JSON.stringify({ id: guest.id, name: "Gia" }) });
+    expect(saved.location).toContain("later=1");
+    const mine = { title: "Mine now", link: FORM.meetingLink, coHosts: [guest.id] };
+    expect(await dates()).toEqual([mine, { title: "Circle", link: "https://meet.example.org/room", coHosts: [other.id] }, mine]);
+
+    expect((await app.as(guest).post(`/liminal/host/${first}`, { intent: "endSeries", lastDate: dateIn(11) })).status).toBe(403);
+    expect(await dates()).toHaveLength(3);
+    expect((await app.as(owner).get(`/liminal/host/${second}`)).data()).toMatchObject({ canEndSeries: true });
+    expect((await app.as(owner).post(`/liminal/host/${first}`, { intent: "endSeries", lastDate: dateIn(11) })).location).toContain("ended=2");
+    expect(third).toBeTruthy();
+  }));
+});
+
 describe("finding people", () => {
   test("is for hosts and managers, and hides addresses", () => inApp(async (app) => {
     const name = `Zed${crypto.randomUUID().slice(0, 8)}`;

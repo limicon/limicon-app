@@ -37,3 +37,13 @@ export async function startSignIn(request: Request, form: FormData, supabase: Su
   }
   return data({ error: null, sentTo: email });
 }
+
+/**
+ * Whether a session began with a password, by its token's `amr` claim. Limicon signs people in by
+ * emailed link or Google only, so such a session isn't accepted: Supabase Auth lets anyone start an
+ * account for any address with a password of their own, which still works once its owner confirms it.
+ */
+export function signedInByPassword(claims: { amr?: unknown }): boolean {
+  if (!Array.isArray(claims.amr)) return false;
+  return claims.amr.some((entry) => (typeof entry === "string" ? entry : (entry as { method?: unknown } | null)?.method) === "password");
+}

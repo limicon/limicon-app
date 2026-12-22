@@ -173,7 +173,7 @@ describe("the team inbox", () => {
       expect(await getThread(tx, sent.id, ada)).toMatchObject({ readAt: null, repliedAt: null });
       expect((await listThreads(tx, { viewer: ada, folder: "inbox", all: true })).map((t) => t.id)).toContain(sent.id);
 
-      const gmail = parseInbound({ MessageID: "pm-2", From: "team@limicon.org", TextBody: "From Gmail", MailboxHash: sent.replyToken })!;
+      const gmail = parseInbound({ MessageID: "pm-2", From: "team@limicon.org", TextBody: "From Gmail", MailboxHash: sent.replyToken, Headers: [{ Name: "X-Spam-Tests", Value: "DKIM_SIGNED,DKIM_VALID,DKIM_VALID_AU" }] })!;
       await receiveInbound(tx, gmail);
       const messages = await listMessages(tx, sent.id);
       expect(messages[0]!.bodyRich).toEqual(plainToRichText("Hi Bo"));

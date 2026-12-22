@@ -36,6 +36,19 @@ describe("cleanRichText", () => {
     );
   });
 
+  test("keeps each kind of mark once, and refuses thousands of levels, which would crash a browser", () => {
+    const text = (marks: object[]) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hi", marks }] }] });
+    const many = [...Array(13_000).fill({ type: "bold" }), { type: "italic" }, { type: "link", attrs: { href: "https://a.example" } }, { type: "link", attrs: { href: "https://b.example" } }];
+    expect(cleanRichText(text(many))).toEqual(text([{ type: "bold" }, { type: "italic" }, { type: "link", attrs: { href: "https://a.example" } }]));
+    const nested = (levels: number) => {
+      let node: object = { type: "paragraph", content: [{ type: "text", text: "hi" }] };
+      for (let i = 0; i < levels; i++) node = { type: "blockquote", content: [node] };
+      return { type: "doc", content: [node] };
+    };
+    expect(cleanRichText(nested(30))).toEqual(nested(30));
+    for (const levels of [40, 1000, 5000]) expect(cleanRichText(nested(levels)), String(levels)).toBeNull();
+  });
+
   test("an empty document is no document", () => {
     expect(cleanRichText(doc({ type: "paragraph", content: [] }, { type: "paragraph", content: [text("   ")] }))).toBeNull();
     expect(cleanRichText({ type: "paragraph" })).toBeNull();

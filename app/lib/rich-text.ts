@@ -31,6 +31,8 @@ const ALIGNS = new Set(["left", "center", "right"]);
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike"]);
 const CONTAINERS = new Set(["bulletList", "orderedList", "listItem", "blockquote"]);
 const MAX_NODES = 20_000;
+/** Blocks inside blocks. A list in a list takes two levels, and thousands of levels crash browsers. */
+const MAX_DEPTH = 40;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 /** An address a link may point to: the web, email, or a page or file of this site. */
@@ -51,21 +53,28 @@ export function safeImageSrc(value: unknown): string | null {
 
 /**
  * Keeps what the renderer supports from an untrusted document, dropping anything else. Returns
- * null for something that isn't a document at all, or one with no text or images.
+ * null for something that isn't a document at all, one with no text or images, or one too big or
+ * too deeply nested to draw.
  */
 export function cleanRichText(input: unknown): RichDoc | null {
   let count = 0;
-  const clean = (node: unknown): RichNode | null => {
-    if (++count > MAX_NODES || !node || typeof node !== "object") return null;
+  let tooDeep = false;
+  const clean = (node: unknown, depth: number): RichNode | null => {
+    if (depth > MAX_DEPTH) tooDeep = true;
+    if (++count > MAX_NODES || tooDeep || !node || typeof node !== "object") return null;
     const n = node as { type?: unknown; attrs?: Record<string, unknown>; content?: unknown; text?: unknown; marks?: unknown };
-    const children = () => (Array.isArray(n.content) ? n.content.map(clean).filter((c): c is RichNode => c !== null) : []);
+    const children = () => (Array.isArray(n.content) ? n.content.map((child) => clean(child, depth + 1)).filter((c): c is RichNode => c !== null) : []);
     const align = () => (ALIGNS.has(n.attrs?.textAlign as string) && n.attrs?.textAlign !== "left" ? { textAlign: n.attrs!.textAlign as Align } : undefined);
     switch (n.type) {
       case "text": {
         if (typeof n.text !== "string" || !n.text) return null;
         const marks: RichMark[] = [];
         if (Array.isArray(n.marks)) {
+          // Each kind once: every mark draws an element inside the last, and thousands crash browsers.
+          const seen = new Set<unknown>();
           for (const m of n.marks as { type?: unknown; attrs?: { href?: unknown; color?: unknown; backgroundColor?: unknown } }[]) {
+            if (seen.has(m?.type)) continue;
+            seen.add(m?.type);
             if (SIMPLE_MARKS.has(m?.type as string)) marks.push({ type: m.type as "bold" });
             else if (m?.type === "link") {
               const href = safeHref(m.attrs?.href);
@@ -108,8 +117,8 @@ export function cleanRichText(input: unknown): RichDoc | null {
     }
   };
   if (!input || typeof input !== "object" || (input as { type?: unknown }).type !== "doc") return null;
-  const doc = { type: "doc" as const, content: ((input as { content?: unknown }).content as unknown[] | undefined ?? []).map(clean).filter((c): c is RichNode => c !== null) };
-  if (count > MAX_NODES) return null;
+  const doc = { type: "doc" as const, content: ((input as { content?: unknown }).content as unknown[] | undefined ?? []).map((child) => clean(child, 1)).filter((c): c is RichNode => c !== null) };
+  if (count > MAX_NODES || tooDeep) return null;
   return hasSubstance(doc) ? doc : null;
 }
 

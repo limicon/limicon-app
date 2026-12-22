@@ -22,8 +22,8 @@ const { inRolledBackTransaction } = connectTestDb();
 async function newAccount(tx: Db, firstName = "Pat") {
   const email = `admin-test-${crypto.randomUUID()}@example.org`;
   const [user] = await tx<{ id: string }[]>`
-    insert into auth.users (id, email, aud, role, raw_user_meta_data)
-    values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated', ${tx.json({ given_name: firstName })})
+    insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data)
+    values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated', now(), ${tx.json({ given_name: firstName })})
     returning id
   `;
   return { id: user!.id, email };

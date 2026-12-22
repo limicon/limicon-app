@@ -136,8 +136,23 @@ describe("inbound email", () => {
       .toEqual({ messageId: "m1", fromName: "Ada L", fromEmail: "ada@example.org", subject: "Re: Hi", body: "just the reply", token, fromTeam: false });
   });
 
+  const signed = [{ Name: "X-Spam-Tests", Value: "DKIM_SIGNED,DKIM_VALID,DKIM_VALID_AU,SPF_PASS" }];
+
+  test("takes team@ as the team only with its own domain's signature", () => {
+    const from = (Headers: unknown) => parseInbound({ From: "team@limicon.org", TextBody: "Approved", Headers: Headers as typeof signed })!;
+    expect(from(signed)).toMatchObject({ fromTeam: true, body: "Approved" });
+    const forged = [undefined, [], [{ Name: "X-Spam-Tests", Value: "DKIM_SIGNED,DKIM_VALID,SPF_PASS" }], [{ Name: "Received-SPF", Value: "pass" }],
+      [{ Name: "x-spam-tests", Value: "SPF_FAIL" }, ...signed], [null], "DKIM_VALID_AU"];
+    for (const headers of forged) {
+      const email = from(headers);
+      expect(email.fromTeam, JSON.stringify(headers)).toBe(false);
+      expect(email.body, JSON.stringify(headers)).toMatch(/^\[This says it's from team@limicon\.org, but we couldn't confirm that\..*\]\n\nApproved$/);
+    }
+    expect(parseInbound({ From: "ada@example.org", TextBody: "Hi", Headers: signed })).toMatchObject({ fromTeam: false, body: "Hi" });
+  });
+
   test("falls back to the HTML as text, notes attachments, and knows team@", () => {
-    const parsed = parseInbound({ From: "team@limicon.org", HtmlBody: "<p>Hi &amp; bye</p><script>x()</script>", Attachments: [{}, {}], MailboxHash: "not-a-token" });
+    const parsed = parseInbound({ From: "team@limicon.org", HtmlBody: "<p>Hi &amp; bye</p><script>x()</script>", Attachments: [{}, {}], MailboxHash: "not-a-token", Headers: signed });
     expect(parsed).toMatchObject({ fromTeam: true, token: null, subject: "(no subject)", messageId: null });
     expect(parsed!.body).toBe("Hi & bye\n\n[2 attachments not shown here: see team@ in Gmail.]");
     expect(parseInbound({ From: "nobody" })).toBeNull();

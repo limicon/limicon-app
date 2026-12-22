@@ -19,6 +19,13 @@ describe("parseSignup", () => {
     expect(parseSignup(form({ email: "ada" }))).toMatchObject({ ok: false, errors: { email: expect.stringMatching(/such as/) } });
   });
 
+  it("takes names, but not links, since campaigns greet people by name", () => {
+    for (const name of ["J.R. Smith", "Dr. Ada", "Zoë O'Neil-Lee", "李小龍", "Ada (she)"]) expect(parseSignup(form({ email: "a@b.co", name })), name).toMatchObject({ ok: true });
+    for (const name of ["https://evil.example/claim", "evil.example", "Ada evil.co", "a@evil.example", "//evil", "<b>Ada</b>"]) {
+      expect(parseSignup(form({ email: "a@b.co", name })), name).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+    }
+  });
+
   it("caps the name", () => {
     expect(parseSignup(form({ email: "a@b.co", name: "x".repeat(101) }))).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
   });

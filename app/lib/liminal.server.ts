@@ -27,7 +27,8 @@ export async function getLiminalAccess(services: RequestServices): Promise<Limin
       signedIn: true,
       deactivated: membership.status === "deactivated",
       role: row?.role ?? null,
-      limiconAdmin: membership.isAdmin,
+      // The Admin role only: `membership.isAdmin` is true for every role, such as Bookkeeper.
+      limiconAdmin: (await services.privileges()).has("admin"),
       limiconMember: membership.status === "member",
     }),
     userId: viewer.userId,

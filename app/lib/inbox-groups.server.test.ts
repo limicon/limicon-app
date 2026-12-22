@@ -13,7 +13,7 @@ const { inRolledBackTransaction } = connectTestDb();
 async function account(tx: Db, first: string) {
   const email = `group-test-${crypto.randomUUID()}@example.org`;
   const [user] = await tx<{ id: string }[]>`
-    insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated') returning id
+    insert into auth.users (id, email, aud, role, email_confirmed_at) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated', now()) returning id
   `;
   await tx`update public.profiles set first_name = ${first} where id = ${user!.id}`;
   return { id: user!.id, email };
@@ -57,7 +57,7 @@ test("the two teams are there from the start, found by any part of their name, a
     expect(await inviteAdmin(tx, { email: invited, permission: "full", invitedBy: org.id, teams: ["organizing"] })).toBe("already");
     expect(await emails()).toContain(invited);
     const [joined] = await tx<{ id: string }[]>`
-      insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${invited}, 'authenticated', 'authenticated') returning id
+      insert into auth.users (id, email, aud, role, email_confirmed_at) values (gen_random_uuid(), ${invited}, 'authenticated', 'authenticated', now()) returning id
     `;
     expect((await emails()).filter((e) => e === invited)).toEqual([invited]);
     // Adding an admin again with another team puts them on both.

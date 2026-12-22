@@ -54,7 +54,7 @@ export async function publishDraft(
   if ((await ineligibleCoHosts(db, edition.id, result.values.coHostIds)).length) {
     return { ok: false, problems: ["A co-host isn't registered for this Limicon. Open Edit to change the co-hosts."] };
   }
-  await updateSession(db, sessionId, result.values, true, edition.id);
+  await updateSession(db, sessionId, result.values, true, edition.id, await sessionEditor(services));
   return { ok: true, title: session.title };
 }
 
@@ -91,7 +91,7 @@ export async function saveSessionForm(
   }
   if (intent === "endSeries" && sessionId) {
     const lastDate = String(form.get("lastDate") ?? "");
-    const { removed, keptThis } = await endSeries(services.db(), sessionId, lastDate);
+    const { removed, keptThis } = await endSeries(services.db(), sessionId, lastDate, await sessionEditor(services));
     throw redirect(keptThis ? `${paths.session(sessionId)}?ended=${removed}` : `${paths.list}?deleted=1`);
   }
 
@@ -135,7 +135,7 @@ export async function saveSessionForm(
   const id =
     sessionId ??
     (await createSession(db, { userId: services.viewer!.userId, editionId: edition.id, values: result.values, publish }));
-  if (sessionId) await updateSession(db, sessionId, result.values, publish, edition.id);
+  if (sessionId) await updateSession(db, sessionId, result.values, publish, edition.id, await sessionEditor(services));
 
   const params = new URLSearchParams({ saved: publish ? "published" : "draft" });
   if (!sessionId && result.values.repeats.length) params.set("repeats", String(result.values.repeats.length));

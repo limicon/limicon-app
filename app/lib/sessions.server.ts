@@ -65,6 +65,14 @@ export async function listHostedSessions(sql: Db, userId: string, editionId: num
   `;
 }
 
+/** Someone editing sessions: hosts reach the dates they host or co-host, and admins every one. */
+export type SessionEditor = { userId: string; isAdmin: boolean };
+
+/** Whether `editor` may change the session `o`, one date of a series. */
+const mayChange = (sql: Db, editor: SessionEditor) => sql`(
+  ${editor.isAdmin} or exists (select 1 from public.session_hosts mine where mine.session_id = o.id and mine.profile_id = ${editor.userId})
+)`;
+
 /**
  * A session the viewer may edit: one they host or co-host, or any session for an admin.
  * Returns null otherwise, including for ids that don't exist.
@@ -72,7 +80,7 @@ export async function listHostedSessions(sql: Db, userId: string, editionId: num
 export async function getEditableSession(
   sql: Db,
   sessionId: string,
-  viewer: { userId: string; isAdmin: boolean },
+  viewer: SessionEditor,
 ): Promise<EditableSession | null> {
   if (!isUuid(sessionId)) return null;
   const [row] = await sql<EditableSession[]>`
@@ -184,26 +192,31 @@ export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: 
  * limit and waitlist already on the session stay as they are. A year-round date moved past the
  * event's last day leaves the edition, and one moved back into it joins `editionId`. Callers
  * check permission first. Liminal Calendar passes a null `editionId`, so its events never join one.
+ * What it changes on the series' other dates reaches only those `editor` may change.
  */
-export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number | null) {
+export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number | null, editor: SessionEditor) {
   const v = values;
   await sql.begin(async (tx) => {
     if (!publish) await uninviteOnTakeOff(tx as unknown as Db, sessionId);
     await updateColumns(tx as unknown as Db, sessionId, v, publish, editionId);
     await saveCoHosts(tx as unknown as Db, sessionId, v.coHostIds);
-    await saveYearRound(tx as unknown as Db, sessionId, v.yearRound);
+    await saveYearRound(tx as unknown as Db, sessionId, v.yearRound, editor);
     if (publish) await makeLiminalHosts(tx as unknown as Db, sessionId);
   });
 }
 
-/** Sets whether a session is year round on every date of its series, since the box describes the series (LIM-2). */
-async function saveYearRound(sql: Db, sessionId: string, yearRound: boolean) {
+/**
+ * Sets whether a session is year round on every date of its series, since the box describes the
+ * series (LIM-2). Someone who hosts only some of the dates sets it on those.
+ */
+async function saveYearRound(sql: Db, sessionId: string, yearRound: boolean, editor: SessionEditor) {
   await sql`
     update public.sessions o set year_round = ${yearRound}, updated_at = now()
     from public.sessions s
     where s.id = ${sessionId}
       and (o.id = s.id or (s.series_id is not null and o.series_id = s.series_id))
       and o.year_round <> ${yearRound}
+      and (o.id = s.id or ${mayChange(sql, editor)})
   `;
 }
 
@@ -290,11 +303,12 @@ export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
  * kept. Callers check that the member may edit `sessionId`; that covers its whole series, which
  * shares its hosts.
  */
-export async function endSeries(sql: Db, sessionId: string, lastDate: string): Promise<{ removed: number; keptThis: boolean }> {
+export async function endSeries(sql: Db, sessionId: string, lastDate: string, editor: SessionEditor): Promise<{ removed: number; keptThis: boolean }> {
   if (!isUuid(sessionId) || !parseDate(lastDate)) return { removed: 0, keptThis: true };
   return sql.begin(async (tx) => {
     const [own] = await tx<{ seriesId: string | null }[]>`select series_id as "seriesId" from public.sessions where id = ${sessionId}`;
     if (!own?.seriesId) return { removed: 0, keptThis: true };
+    if (!(await mayEndSeries(tx as unknown as Db, sessionId, editor))) throw new Response("Only someone hosting every upcoming date can end this series.", { status: 403 });
     await tx`delete from public.session_series where id = ${own.seriesId}`;
     const removed = await tx`
       delete from public.sessions
@@ -304,6 +318,17 @@ export async function endSeries(sql: Db, sessionId: string, lastDate: string): P
     `;
     return { removed: removed.length, keptThis: !removed.some((row) => row.id === sessionId) };
   }) as Promise<{ removed: number; keptThis: boolean }>;
+}
+
+/** Whether `editor` may end a session's series: they host or co-host every date still to come, or are an admin. */
+export async function mayEndSeries(sql: Db, sessionId: string, editor: SessionEditor): Promise<boolean> {
+  if (!isUuid(sessionId)) return false;
+  const others = await sql`
+    select 1 from public.sessions s join public.sessions o on o.series_id = s.series_id
+    where s.id = ${sessionId} and (o.starts_at is null or o.starts_at > now()) and not ${mayChange(sql, editor)}
+    limit 1
+  `;
+  return others.length === 0;
 }
 
 /** Whether a session belongs to a series with no end date, which End this series can stop. */
@@ -379,12 +404,12 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
 }
 
 /** The dates of a session's series that start after it, for applying an edit to all of them. */
-export async function laterSeriesDates(sql: Db, sessionId: string): Promise<string[]> {
+export async function laterSeriesDates(sql: Db, sessionId: string, editor: SessionEditor): Promise<string[]> {
   if (!isUuid(sessionId)) return [];
   const rows = await sql<{ id: string }[]>`
     select o.id from public.sessions s
     join public.sessions o on o.series_id = s.series_id and o.id <> s.id and o.starts_at > s.starts_at
-    where s.id = ${sessionId}
+    where s.id = ${sessionId} and ${mayChange(sql, editor)}
   `;
   return rows.map((row) => row.id);
 }

@@ -129,6 +129,7 @@ export type InboundPayload = {
   HtmlBody?: string;
   MailboxHash?: string;
   Attachments?: unknown[];
+  Headers?: { Name?: string; Value?: string }[];
 };
 
 export type InboundEmail = {
@@ -139,9 +140,23 @@ export type InboundEmail = {
   body: string;
   /** The thread token from the address's mailbox hash, when it is one. */
   token: string | null;
-  /** From team@ itself: a reply someone sent from Gmail. */
+  /** From team@ itself, by its domain's signature: a reply someone sent from Gmail. */
   fromTeam: boolean;
 };
+
+/**
+ * Whether an inbound email carries a valid DKIM signature from the domain in its From address, by
+ * Postmark's SpamAssassin check. SPF and DKIM_VALID aren't enough: they pass for whatever domain the
+ * sender controls. Postmark leaves the header out when it couldn't scan the email, and a sender can
+ * write one of their own, so none or several counts as unsigned.
+ */
+export function signedByAuthor(headers: InboundPayload["Headers"]): boolean {
+  if (!Array.isArray(headers)) return false;
+  const tests = headers.filter((h) => typeof h?.Name === "string" && h.Name.toLowerCase() === "x-spam-tests");
+  return tests.length === 1 && String(tests[0]!.Value ?? "").split(",").some((test) => test.trim() === "DKIM_VALID_AU");
+}
+
+const UNVERIFIED_TEAM = `[This says it's from ${TEAM_EMAIL}, but we couldn't confirm that. Check with the team before trusting it.]`;
 
 /** Plain text from an HTML body, for mail that came without a text part. Shown as text, never as HTML. */
 export function htmlToText(html: string): string {
@@ -172,14 +187,18 @@ export function parseInbound(p: InboundPayload): InboundEmail | null {
   const attachments = p.Attachments?.length ?? 0;
   const note = attachments ? `\n\n[${attachments === 1 ? "1 attachment" : `${attachments} attachments`} not shown here: see team@ in Gmail.]` : "";
   const hash = p.MailboxHash?.trim() ?? "";
+  // Anyone can write team@ as the sender, so without its signature the email is filed as incoming.
+  const claimsTeam = fromEmail === TEAM_EMAIL;
+  const fromTeam = claimsTeam && signedByAuthor(p.Headers);
+  const warning = claimsTeam && !fromTeam ? `${UNVERIFIED_TEAM}\n\n` : "";
   return {
     messageId: p.MessageID?.trim() || null,
     fromName: name || null,
     fromEmail,
     subject: (storable(p.Subject ?? "").replace(/\s+/g, " ").trim() || "(no subject)").slice(0, INBOX_LIMITS.subject),
-    body: ((text || "(no message)") + note).slice(0, 100000),
+    body: (warning + (text || "(no message)") + note).slice(0, 100000),
     token: isUuid(hash) ? hash.toLowerCase() : null,
-    fromTeam: fromEmail === TEAM_EMAIL,
+    fromTeam,
   };
 }
 

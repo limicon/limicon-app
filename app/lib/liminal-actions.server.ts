@@ -10,6 +10,7 @@ import { data, redirect } from "react-router";
 import type { RequestServices } from "~/context";
 import { mergeLiminalEdit, newLiminalEvent } from "~/lib/liminal";
 import { inactiveLiminalPeople, sessionEditionWindow } from "~/lib/liminal.server";
+import { sessionEditor } from "~/lib/session-actions.server";
 import { checkSessionForm, isLimiconSession, readSessionForm, sessionToFormInput } from "~/lib/session-form";
 import { applyToSeriesDates, createSession, deleteSession, endSeries, getEditableSession, laterSeriesDates, updateSession } from "~/lib/sessions.server";
 
@@ -43,13 +44,14 @@ export async function saveLiminalEvent(request: Request, services: RequestServic
   const form = await request.formData();
   const intent = form.get("intent");
   const db = services.db();
+  const editor = await sessionEditor(services);
 
   if (intent === "delete") {
     await deleteSession(db, sessionId);
     throw redirect("/liminal/host?deleted=1");
   }
   if (intent === "endSeries") {
-    const { removed, keptThis } = await endSeries(db, sessionId, String(form.get("lastDate") ?? ""));
+    const { removed, keptThis } = await endSeries(db, sessionId, String(form.get("lastDate") ?? ""), editor);
     throw redirect(keptThis ? `/liminal/host/${sessionId}?ended=${removed}` : "/liminal/host?deleted=1");
   }
 
@@ -79,8 +81,8 @@ export async function saveLiminalEvent(request: Request, services: RequestServic
   }
 
   // "This and later dates": found before the edit, since it may move this date.
-  const later = form.get("applyToLater") === "on" ? await laterSeriesDates(db, sessionId) : [];
-  await updateSession(db, sessionId, result.values, saved.published, window.editionId);
+  const later = form.get("applyToLater") === "on" ? await laterSeriesDates(db, sessionId, editor) : [];
+  await updateSession(db, sessionId, result.values, saved.published, window.editionId, editor);
   if (later.length) {
     const dayShift = Math.round((Date.parse(input.date) - Date.parse(base.date)) / DAY) || 0;
     await applyToSeriesDates(db, later, result.values, { dayShift, start: input.start, lengthMinutes: Number(input.lengthMinutes) });

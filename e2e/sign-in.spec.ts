@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { newEmail, signInByEmail, signInLink } from "./support";
+import { newEmail, signInByEmail, signInLink, useSession } from "./support";
 
 /** Asks for a link from the sign-in page at `path`, and returns it unopened. */
 async function requestLink(page: Page, request: APIRequestContext, path: string, email: string) {
@@ -136,4 +136,18 @@ test("a link edited to go on to another page goes to the usual one", async ({ pa
   });
   expect(post.status()).toBe(303);
   expect(post.headers().location).toBe("/tickets");
+});
+
+test("a session made with a password straight from Supabase opens nothing", async ({ page, request }) => {
+  const response = await request.post(`${process.env.SUPABASE_API_URL}/auth/v1/signup`, {
+    headers: { apikey: process.env.SUPABASE_ANON_KEY! },
+    data: { email: newEmail(), password: crypto.randomUUID() },
+  });
+  const session = await response.text();
+  expect(JSON.parse(session).access_token).toBeTruthy();
+  await useSession(page, session);
+  // Someone signed in would go straight on from here.
+  await page.goto("/sign-in");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByLabel("Email")).toBeVisible();
 });

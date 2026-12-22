@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | James (with Opus 5.6) | Stricter sign-in, invitations and roles
+
+People still sign in by emailed link or Google. Supabase also allows passwords, which Limicon never used, and the app now refuses them. Invitations wait until the address is confirmed. On Liminal Calendar, only Admins have admin powers. After pulling, restart the local Supabase and run `npx supabase migration up`. Test accounts need `email_confirmed_at`.
+
 ## 2026-12-22 | Lauren (with Opus 5.6) | The Limicon Admin Google calendar works both ways
 
 Events added, changed or deleted there show on Admin → Calendar within a minute or two, and the later change wins. The app reads Google's list of changes every minute and never sends back what it read. Events can also be all day and have a place.

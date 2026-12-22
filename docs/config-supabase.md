@@ -29,7 +29,7 @@ By hand, for a hand deploy or a repair, follow `AGENTS.md` → Production safety
 
 Admins manage roles in the console: the Users, Roles and Team pages ([`feature-admin-console.md`](feature-admin-console.md)). A role is a row in `admin_roles`; a person holds a role through a row in `admin_permissions`, whose `permission` names the role's key. The built-in Admin role's key is `full`. Holding any role lets a person into the Members area without a ticket.
 
-The Team page invites by email, and the first time that address signs in, the new-account trigger turns the invitation into the role and removes it. The same invitation in SQL, a production write that needs a go-ahead like any other, with the address in lowercase:
+The Team page invites by email, and the first time that address signs in, which confirms it, a trigger turns the invitation into the role and removes it. The same invitation in SQL, a production write that needs a go-ahead like any other, with the address in lowercase:
 
 ```sql
 insert into public.admin_invitations (email, permission) values ('name@example.org', 'full');

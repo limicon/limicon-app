@@ -302,13 +302,14 @@ export type CompResult = "issued" | "no-account" | "has-ticket" | "bad-tier";
 
 /**
  * Gives the account with this email a comp ticket for the edition (REG-9). The person needs an
- * account first: anyone can make one by signing in once.
+ * account first: anyone can make one by signing in once. An account nobody has confirmed doesn't
+ * count, since anyone can start one for any address.
  */
 export async function issueCompTicket(
   sql: Db,
   args: { editionId: number; email: string; tierId: number | null },
 ): Promise<CompResult> {
-  const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email}`;
+  const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email} and email_confirmed_at is not null`;
   if (!user) return "no-account";
   if (args.tierId !== null) {
     const tiers = await sql`select 1 from public.ticket_tiers where id = ${args.tierId} and edition_id = ${args.editionId}`;
@@ -452,7 +453,7 @@ export async function listTeam(sql: Db): Promise<{ members: TeamMember[]; invita
 }
 
 /**
- * Gives a role by email (AUTH-5): straight away when the address has an account,
+ * Gives a role by email (AUTH-5): straight away when the address has a confirmed account,
  * otherwise as an invitation that the first sign-in with that address turns into the role.
  * A deactivated account can't be given one. `permission` names the role, and `teams` the teams
  * of an Admin; someone who already has the role, or an invitation to it, is put on any of them
@@ -465,7 +466,7 @@ export async function inviteAdmin(
   const teams = args.permission === ADMIN_ROLE ? (args.teams ?? []) : [];
   // Adding here never takes anyone off a team, so only adding to one is checked.
   if (!(await mayChangeTeams(sql, args.invitedBy, [], teams))) return "organizing-only";
-  const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email}`;
+  const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${args.email} and email_confirmed_at is not null`;
   if (user) {
     // Locked until the form post ends, so a deactivation can't slip in before the role is given.
     const [active] = await sql`select 1 from public.profiles where id = ${user.id} and deactivated_at is null for no key update`;

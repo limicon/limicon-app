@@ -16,8 +16,8 @@ const { inRolledBackTransaction } = connectTestDb();
 
 async function person(tx: Db, first: string, last: string) {
   const [user] = await tx<{ id: string }[]>`
-    insert into auth.users (id, email, aud, role, raw_user_meta_data)
-    values (gen_random_uuid(), ${`${first.toLowerCase()}-${crypto.randomUUID().slice(0, 6)}@example.org`}, 'authenticated', 'authenticated',
+    insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data)
+    values (gen_random_uuid(), ${`${first.toLowerCase()}-${crypto.randomUUID().slice(0, 6)}@example.org`}, 'authenticated', 'authenticated', now(),
             ${tx.json({ given_name: first, family_name: last })})
     returning id
   `;
@@ -133,7 +133,7 @@ describe("comp tickets", () => {
 
       // Their first sign-in makes the account, which takes the ticket.
       const [user] = await tx<{ id: string }[]>`
-        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${fresh}, 'authenticated', 'authenticated') returning id
+        insert into auth.users (id, email, aud, role, email_confirmed_at) values (gen_random_uuid(), ${fresh}, 'authenticated', 'authenticated', now()) returning id
       `;
       const tickets = await tx`select status from public.tickets where profile_id = ${user!.id} and edition_id = ${id}`;
       expect([...tickets]).toEqual([{ status: "comp" }]);

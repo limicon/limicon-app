@@ -37,8 +37,8 @@ describe("row-level security backstop", () => {
     await inRolledBackTransaction(async (tx) => {
       // Gives every table at least one row, so an empty result means access was blocked.
       const [user] = await tx<{ id: string }[]>`
-        insert into auth.users (id, email, aud, role)
-        values (gen_random_uuid(), 'rls-test@example.org', 'authenticated', 'authenticated')
+        insert into auth.users (id, email, aud, role, email_confirmed_at)
+        values (gen_random_uuid(), 'rls-test@example.org', 'authenticated', 'authenticated', now())
         returning id
       `;
       const [edition] = await tx<{ id: number }[]>`
@@ -225,7 +225,7 @@ describe("row-level security backstop", () => {
       // change_log fills itself: the triggers logged the rows above.
 
       const [other] = await tx<{ id: string }[]>`
-        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), 'rls-other@example.org', 'authenticated', 'authenticated') returning id
+        insert into auth.users (id, email, aud, role, email_confirmed_at) values (gen_random_uuid(), 'rls-other@example.org', 'authenticated', 'authenticated', now()) returning id
       `;
       const [chat] = await tx<{ id: string }[]>`
         insert into public.chats (member_a, member_b)
@@ -272,8 +272,8 @@ describe("new accounts", () => {
     await inRolledBackTransaction(async (tx) => {
       const metadata = { given_name: "Ada", family_name: "Lovelace" };
       const [user] = await tx<{ id: string }[]>`
-        insert into auth.users (id, email, aud, role, raw_user_meta_data)
-        values (gen_random_uuid(), 'new-member@example.org', 'authenticated', 'authenticated',
+        insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data)
+        values (gen_random_uuid(), 'new-member@example.org', 'authenticated', 'authenticated', now(),
                 ${tx.json(metadata)})
         returning id
       `;
@@ -290,8 +290,8 @@ describe("new accounts", () => {
         insert into public.admin_invitations (email, permission) values ('invited-admin@example.org', 'full')
       `;
       const [user] = await tx<{ id: string }[]>`
-        insert into auth.users (id, email, aud, role)
-        values (gen_random_uuid(), 'Invited-Admin@Example.org', 'authenticated', 'authenticated')
+        insert into auth.users (id, email, aud, role, email_confirmed_at)
+        values (gen_random_uuid(), 'Invited-Admin@Example.org', 'authenticated', 'authenticated', now())
         returning id
       `;
 
@@ -304,14 +304,40 @@ describe("new accounts", () => {
     });
   });
 
+  test("get what they were invited to only once their address is confirmed", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const [edition] = await tx<{ id: string }[]>`select id from public.editions order by year desc limit 1`;
+      const email = "started-by-anyone@example.org";
+      await tx`insert into public.admin_invitations (email, permission) values (${email}, 'full')`;
+      await tx`insert into public.comp_invitations (email, edition_id) values (${email}, ${edition!.id})`;
+      const [user] = await tx<{ id: string }[]>`
+        insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated') returning id
+      `;
+      const held = async () => {
+        const [row] = await tx`
+          select (select count(*)::int from public.admin_permissions where profile_id = ${user!.id}) as roles,
+                 (select count(*)::int from public.tickets where profile_id = ${user!.id}) as tickets,
+                 (select count(*)::int from public.admin_invitations where email = ${email}) + (select count(*)::int from public.comp_invitations where email = ${email}) as waiting
+        `;
+        return row;
+      };
+      expect(await held()).toEqual({ roles: 0, tickets: 0, waiting: 2 });
+      await tx`update auth.users set email_confirmed_at = now() where id = ${user!.id}`;
+      expect(await held()).toEqual({ roles: 1, tickets: 1, waiting: 0 });
+      // Confirming again, as each later sign-in may, gives nothing twice.
+      await tx`update auth.users set email_confirmed_at = now() where id = ${user!.id}`;
+      expect(await held()).toEqual({ roles: 1, tickets: 1, waiting: 0 });
+    });
+  });
+
   test("get no admin permissions without an invitation", async () => {
     await inRolledBackTransaction(async (tx) => {
       await tx`
         insert into public.admin_invitations (email, permission) values ('someone-else@example.org', 'full')
       `;
       const [user] = await tx<{ id: string }[]>`
-        insert into auth.users (id, email, aud, role)
-        values (gen_random_uuid(), 'not-invited@example.org', 'authenticated', 'authenticated')
+        insert into auth.users (id, email, aud, role, email_confirmed_at)
+        values (gen_random_uuid(), 'not-invited@example.org', 'authenticated', 'authenticated', now())
         returning id
       `;
 

@@ -6,8 +6,9 @@ import { servicesContext, type RequestServices } from "~/context";
 import { fullTimeRange } from "~/lib/format-time";
 import { saveLiminalEvent } from "~/lib/liminal-actions.server";
 import { canEditLiminalEvent, requireLiminalAccount } from "~/lib/liminal.server";
+import { sessionEditor } from "~/lib/session-actions.server";
 import { isLimiconSession, sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
-import { getEditableSession, isOpenSeries, laterSeriesDates, listOtherDates } from "~/lib/sessions.server";
+import { getEditableSession, isOpenSeries, laterSeriesDates, listOtherDates, mayEndSeries } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/host-edit";
 
@@ -35,11 +36,13 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   const { services, ended } = await requireEditor(context, request, params.sessionId);
   if (ended) throw redirect(`/liminal/events/${params.sessionId}`);
   const db = services.db();
-  const [session, otherDates, openEnded, later] = await Promise.all([
+  const editor = await sessionEditor(services);
+  const [session, otherDates, openEnded, later, canEndSeries] = await Promise.all([
     getEditableSession(db, params.sessionId, { userId: services.viewer!.userId, isAdmin: true }),
     listOtherDates(db, params.sessionId, false),
     isOpenSeries(db, params.sessionId),
-    laterSeriesDates(db, params.sessionId),
+    laterSeriesDates(db, params.sessionId, editor),
+    mayEndSeries(db, params.sessionId, editor),
   ]);
   if (!session) throw data("Event not found", { status: 404 });
   const query = new URL(request.url).searchParams;
@@ -52,6 +55,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     hostId: session.hostId ?? services.viewer!.userId,
     otherDates,
     openEnded,
+    canEndSeries,
     timeZones: timeZoneNames(),
     saved: query.has("saved"),
     added: query.has("added"),
@@ -69,7 +73,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 }
 
 export default function LiminalHostEdit({ loaderData, actionData }: Route.ComponentProps) {
-  const { id, input, hostId, otherDates, openEnded, timeZones, saved, added, repeats, changedLater, warning, ended, laterDates, onLimicon } = loaderData;
+  const { id, input, hostId, otherDates, openEnded, canEndSeries, timeZones, saved, added, repeats, changedLater, warning, ended, laterDates, onLimicon } = loaderData;
   const initial = actionData?.input ?? input;
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
@@ -122,9 +126,11 @@ export default function LiminalHostEdit({ loaderData, actionData }: Route.Compon
               </li>
             ))}
           </ul>
-          <div className="mt-3">
-            <EndSeries defaultDate={input.date} openEnded={openEnded} />
-          </div>
+          {canEndSeries && (
+            <div className="mt-3">
+              <EndSeries defaultDate={input.date} openEnded={openEnded} />
+            </div>
+          )}
         </section>
       )}
       <LiminalEventForm key={id} initial={initial} errors={actionData?.errors ?? {}} timeZones={timeZones} hostId={hostId} laterDates={laterDates} />

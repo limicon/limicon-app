@@ -33,7 +33,7 @@ export function factories(tx: Db) {
   async function person({ first = "Pat", last = "Example", email = `t-${crypto.randomUUID()}@example.org` }: PersonOptions = {}): Promise<Person> {
     await edition();
     const [user] = await tx<{ id: string }[]>`
-      insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated') returning id
+      insert into auth.users (id, email, aud, role, email_confirmed_at) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated', now()) returning id
     `;
     await tx`update public.profiles set first_name = ${first}, last_name = ${last} where id = ${user!.id}`;
     return { id: user!.id, email, sessionId: crypto.randomUUID(), name: `${first} ${last}`.trim() };

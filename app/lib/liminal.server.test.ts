@@ -82,7 +82,7 @@ describe("Liminal Calendar's events", () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId: null, values: liminalValues({ repeat: "weekly", repeatUntil: "2105-02-27" }), publish: true });
-      const later = await laterSeriesDates(tx, id);
+      const later = await laterSeriesDates(tx, id, { userId: id, isAdmin: true });
       expect(later).toHaveLength(3);
       // Wednesday 6 PM becomes Thursday 7:30 PM for 90 minutes, with a new title and a co-host.
       const values = liminalValues({ title: `Thursdays ${tag}`, date: "2105-02-07", start: "19:30", lengthMinutes: "90", coHosts: [{ id: other, name: "" }] });
