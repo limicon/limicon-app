@@ -87,7 +87,7 @@ export async function attachCheckoutSession(sql: Db, orderId: number, sessionId:
   await sql`update public.orders set stripe_checkout_session_id = ${sessionId} where id = ${orderId} and status = 'pending'`;
 }
 
-export type CompleteResult = "completed" | "already" | "has-ticket" | "unpaid" | "unknown-order";
+export type CompleteResult = "completed" | "already" | "has-ticket" | "unpaid" | "unknown-order" | "other-session";
 
 /**
  * Marks an order paid and gives its buyer the ticket. `amountCents` is what was actually paid.
@@ -130,10 +130,16 @@ export async function completeOrder(sql: Db, args: { orderId: number; amountCent
   }) as Promise<CompleteResult>;
 }
 
-/** Completes the order a Checkout Session paid for. Sessions come only from Stripe's API or a signed webhook. */
+/**
+ * Completes the order a Checkout Session paid for. Sessions come only from Stripe's API or a signed
+ * webhook, but the Stripe account takes another business's payments too, and a payment link lets the
+ * payer set its reference. So the session must be the one this app opened for the order; any other is "other-session".
+ */
 export async function completeCheckout(sql: Db, session: CheckoutSession): Promise<CompleteResult> {
   if (session.status !== "complete" || session.payment_status === "unpaid") return "unpaid";
   const orderId = Number(session.client_reference_id ?? session.metadata?.order_id);
   if (!Number.isInteger(orderId) || orderId <= 0) return "unknown-order";
+  const [opened] = await sql`select 1 from public.orders where id = ${orderId} and stripe_checkout_session_id = ${session.id}`;
+  if (!opened) return "other-session";
   return completeOrder(sql, { orderId, amountCents: session.amount_total ?? 0, sessionId: session.id });
 }

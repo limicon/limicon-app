@@ -19,6 +19,7 @@ import {
 import { listTiers } from "~/lib/admin.server";
 import { attachCheckoutSession, closeEarlierCheckout, completeCheckout, completeOrder, startOrder } from "~/lib/checkout.server";
 import { normalizeCode } from "~/lib/discount-codes";
+import { describeError } from "~/lib/log-error";
 import { findUsableCode, LIMITED_CHECKOUT_MINUTES, type UsableCode } from "~/lib/discount-codes.server";
 import {
   getEarlierContact,
@@ -243,9 +244,13 @@ async function checkout(
     cancelUrl: `${origin}/tickets?cancelled=1`,
     // Closes before the buyer's hold on a limited coupon ends.
     expiresAt: coupon?.limited ? new Date(Date.now() + LIMITED_CHECKOUT_MINUTES * 60_000) : undefined,
+  }).catch((error) => {
+    console.error({ message: "Couldn't open a checkout page", error: describeError(error) });
+    return null;
   });
-  await attachCheckoutSession(db, order.orderId, session.id);
-  if (!session.url) return data({ checkoutError: "Stripe didn't open a checkout page. Try again in a moment." }, { status: 502 });
+  if (session) await attachCheckoutSession(db, order.orderId, session.id);
+  // The 502 also takes back the order.
+  if (!session?.url) return data({ checkoutError: "Stripe didn't open a checkout page. Try again in a moment." }, { status: 502 });
   throw redirect(session.url, 303);
 }
 

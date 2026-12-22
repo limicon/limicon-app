@@ -45,6 +45,7 @@ test("a tier becomes one pending order at its price, and paying gives the ticket
     // Coming back and choosing another tier reuses the unfinished order.
     const again = await startOrder(tx, { editionId, userId, tierId: abundant });
     expect(again).toMatchObject({ orderId: first!.orderId, amountCents: 10000 });
+    await attachCheckoutSession(tx, again!.orderId, paid(again!.orderId, 10000).id);
     expect(await tx`select count(*)::int as n from public.orders where buyer_id = ${userId}`).toEqual([{ n: 1 }]);
 
     expect(await completeCheckout(tx, { ...paid(again!.orderId, 10000), payment_status: "unpaid", status: "open" })).toBe("unpaid");
@@ -61,6 +62,7 @@ test("a payment for someone who already holds a ticket leaves the order pending 
   await inRolledBackTransaction(async (tx) => {
     const { userId, editionId, standard } = await setup(tx);
     const order = await startOrder(tx, { editionId, userId, tierId: standard });
+    await attachCheckoutSession(tx, order!.orderId, paid(order!.orderId, 5000).id);
     await tx`insert into public.tickets (profile_id, edition_id, status) values (${userId}, ${editionId}, 'comp')`;
     expect(await completeCheckout(tx, paid(order!.orderId, 5000))).toBe("has-ticket");
     expect(await tx`select status from public.orders where id = ${order!.orderId}`).toEqual([{ status: "pending" }]);

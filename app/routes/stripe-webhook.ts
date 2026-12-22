@@ -23,6 +23,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (PAID.has(event.type)) {
     const result = await completeCheckout(services.db(), event.data.object);
     if (result === "has-ticket") console.warn("Paid order for someone who already holds a ticket", event.data.object.id);
+    // Only this app's own checkout sets the metadata, so this isn't one of the other business's payments.
+    if (result === "other-session" && event.data.object.metadata?.order_id) console.warn("Payment for an order that isn't waiting for it", event.data.object.id);
   }
   return new Response("ok");
 }

@@ -161,12 +161,15 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+/** Text without NUL characters, which Postgres refuses. */
+const storable = (text: string) => text.replaceAll("\0", "");
+
 /** Reads an inbound email; null when it has no usable sender. */
 export function parseInbound(p: InboundPayload): InboundEmail | null {
   const fromEmail = normalizeEmail(p.FromFull?.Email ?? p.From);
   if (!fromEmail) return null;
-  const name = (p.FromFull?.Name ?? p.FromName ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-  const text = p.StrippedTextReply?.trim() || p.TextBody?.trim() || (p.HtmlBody ? htmlToText(p.HtmlBody) : "");
+  const name = storable(p.FromFull?.Name ?? p.FromName ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const text = storable(p.StrippedTextReply?.trim() || p.TextBody?.trim() || (p.HtmlBody ? htmlToText(p.HtmlBody) : ""));
   const attachments = p.Attachments?.length ?? 0;
   const note = attachments ? `\n\n[${attachments === 1 ? "1 attachment" : `${attachments} attachments`} not shown here: see team@ in Gmail.]` : "";
   const hash = p.MailboxHash?.trim() ?? "";
@@ -174,7 +177,7 @@ export function parseInbound(p: InboundPayload): InboundEmail | null {
     messageId: p.MessageID?.trim() || null,
     fromName: name || null,
     fromEmail,
-    subject: (p.Subject?.replace(/\s+/g, " ").trim() || "(no subject)").slice(0, INBOX_LIMITS.subject),
+    subject: (storable(p.Subject ?? "").replace(/\s+/g, " ").trim() || "(no subject)").slice(0, INBOX_LIMITS.subject),
     body: ((text || "(no message)") + note).slice(0, 100000),
     token: UUID.test(hash) ? hash.toLowerCase() : null,
     fromTeam: fromEmail === TEAM_EMAIL,

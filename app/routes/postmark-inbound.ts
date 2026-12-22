@@ -1,4 +1,5 @@
 import { servicesContext } from "~/context";
+import type { Db } from "~/lib/db.server";
 import { checkBasicAuth, parseInbound, type InboundPayload } from "~/lib/inbox";
 import { receiveInbound } from "~/lib/inbox.server";
 import type { Route } from "./+types/postmark-inbound";
@@ -26,7 +27,8 @@ export async function action({ request, context }: Route.ActionArgs) {
     console.warn("Inbound email without a usable sender", payload.MessageID);
     return new Response("ok");
   }
-  await receiveInbound(services.db(), email);
+  // All or nothing, so a failed delivery leaves no empty thread for each of Postmark's retries.
+  await services.db().begin((tx) => receiveInbound(tx as unknown as Db, email));
   return new Response("ok");
 }
 
