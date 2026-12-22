@@ -2,13 +2,13 @@
 
 Status: **being built.** Steps 1 (the tabs) and 2 (daily matches) are done. The rest is a plan.
 
-The Members page (`/members/people`) becomes three tabs:
+The Members page (`/members/people`) has three tabs:
 
 | Tab | Address | What it shows |
 | --- | --- | --- |
-| **Directory** | `/members/people` | Today's All members page: the Filter bar (AI or exact-word search), keyword links and the member list. Each member card gets **Message** and **Share connection** buttons. |
-| **Matches** | `/members/people/matches` | Today's View my matches, now a full tab instead of a closed section. Each match gets a **Message** button. |
+| **Members** (the directory) | `/members/people` | The Filter bar (AI or exact-word search), keyword links and the member list. Each member card gets **Message** and **Share connection** buttons. |
 | **Network map** | `/members/people/map` | A force-directed map of members and the connections they've shared, adapted from the CHSF Platform. |
+| **My matches** | `/members/people/matches` | The members most and least like the viewer. Each match has a chat icon. |
 
 `/members/people/:profileId` stays the profile page, so `matches` and `map` are fixed addresses that win over it, as today.
 

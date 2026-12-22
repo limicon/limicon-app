@@ -12,7 +12,7 @@ import { aiLevelOf, listDirectory, listMatchCandidates, type DirectoryEntry } fr
 import type { Route } from "./+types/people";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Directory · Members · Limicon" }];
+  return [{ title: "Members · Limicon" }];
 }
 
 type Search =

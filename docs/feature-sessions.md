@@ -61,6 +61,12 @@ A new session's form asks whether it repeats: no, weekly, every two weeks, or on
 - **Limits.** Up to 30 extra dates, all within the event, unless the session continues beyond Limicon: then dates may run past the last day, and weekly or two-weekly repeats can have **No end date**, with **End this series** on each date's edit page ([`feature-liminal-calendar.md`](feature-liminal-calendar.md)).
 - **Duplicate (not built).** A Duplicate action on any session the host can edit would open the editor filled in from the original, co-hosts included, with the date left empty.
 
+## Overlapping sessions
+
+Overlaps are allowed, but hosts hear about them. When the date and time on the Host a Session form overlap a session already on the calendar, a pop-up names each one with its time and says they can continue or choose another time; **OK** and the X both just close it (`app/components/overlap-alert.tsx`, `app/lib/session-overlap.ts`). A draft is checked as soon as it opens, since something may have been published at its time in the meantime. A session already on the calendar is checked only once its time changes. The same news isn't repeated until the page is loaded afresh.
+
+The check covers the session's own date, not the further dates of a repeating one, and never drafts, which only their hosts see. `/members/host/overlaps` answers it.
+
 ## Co-hosts
 
 Hosts add co-hosts in the editor (SES-5) by typing @ and a name, then choosing the person, as an email app picks recipients; a comma, Enter or Tab takes the highlighted match. Only tags are posted, so typed text never becomes a co-host. The search (`/members/host/people`, `findMembers`) finds members who can co-host: current-edition ticket holders and admins, not deactivated, by name or a whole email address, with a masked email to tell apart people of the same name. On save the server checks every id again (`ineligibleCoHosts`). Co-hosts can edit the session like its host; the host who created it can't be removed.

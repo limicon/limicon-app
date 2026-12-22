@@ -25,6 +25,8 @@ export type MyMatch = {
   miles: number | null;
   /** A sentence from Claude on what they share or how they differ, when it could write one. */
   reason: string | null;
+  /** Whether they take private messages, looked up fresh each time the match is shown. */
+  allowMessages: boolean;
 };
 
 export type MyMatches =
@@ -108,14 +110,14 @@ export type SavedMatches = Extract<MyMatches, { status: "ok" }>;
 /**
  * A result saved earlier in the day, as it stands now: members who have since left, stopped being
  * listed or turned AI matching down are dropped, and the rest show their current name, picture,
- * headline and location.
+ * headline and location, and whether they take messages.
  */
 export function freshenSaved(saved: SavedMatches, current: MatchCandidate[]): SavedMatches {
   const byId = new Map(current.map((c) => [c.id, c]));
   const freshen = (list: MyMatch[]) =>
     list.flatMap((m) => {
       const c = byId.get(m.id);
-      return c ? [{ ...m, name: c.name, avatarKey: c.avatarKey, isAdmin: c.isAdmin, headline: c.headline, location: c.location }] : [];
+      return c ? [{ ...m, name: c.name, avatarKey: c.avatarKey, isAdmin: c.isAdmin, headline: c.headline, location: c.location, allowMessages: c.allowMessages }] : [];
     });
   return { ...saved, most: freshen(saved.most), least: freshen(saved.least) };
 }

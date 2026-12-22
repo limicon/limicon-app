@@ -38,16 +38,15 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 /** `under` lists other addresses whose pages show the item as the current one. */
-type MenuItem = { to: string; label: string; end?: boolean; needs?: Privilege[]; under?: string[] };
+type MenuItem = { to: string; label: string; needs?: Privilege[]; under?: string[] };
 
 /**
- * The console's pages in groups, a short line between them: the Overview, Schedule, Tasks, Discussions and Emails, then people, then what
+ * The console's pages in groups, a short line between them: Schedule, Tasks, Discussions and Emails, then people, then what
  * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
- * privileges that open it, any one of them (none for the Overview, Tasks and Settings).
+ * privileges that open it, any one of them (none for Tasks and Settings). The Overview opens from the Limicon name above them.
  */
 const groups: MenuItem[][] = [
   [
-    { to: "/admin", label: "Overview", end: true },
     { to: "/admin/schedule", label: "Schedule", needs: ["organizing"] },
     { to: "/admin/tasks", label: "Tasks" },
     { to: "/admin/discussions", label: "Discussions", needs: ["organizing"] },
@@ -95,13 +94,14 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         <b />
       </div>
       <aside className="adm-side text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-6">
-          <Link to="/admin" className="mr-auto md:mr-0">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-4">
+          <Link to="/admin" title="Admin overview" className="mr-auto md:mr-0 md:px-3">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
             <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
           </Link>
-          <nav aria-label="Admin" className="w-full md:mt-6">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
+          {/* Spaced to show whole, sign-out included, on a laptop's screen without scrolling. */}
+          <nav aria-label="Admin" className="w-full">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-0">
               {groups
                 .map((group) => group.filter((item) => !item.needs || item.needs.some((p) => loaderData.privileges.includes(p))))
                 .filter((group) => group.length > 0)
@@ -109,9 +109,8 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                 <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
                   <NavLink
                     to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
-                    end={section.end}
                     className={({ isActive }) =>
-                      `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${
+                      `block rounded-lg px-2 py-1.5 font-medium md:px-3 md:py-1 md:leading-snug ${
                         isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
                       }`
                     }
@@ -128,7 +127,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
               )))}
             </ul>
           </nav>
-          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mt-8 md:flex-col md:items-start">
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mx-3 md:w-auto md:flex-col md:items-start md:gap-y-1 md:pt-3">
             {loaderData.email && <span className="opacity-80">{loaderData.email}</span>}
             <Link to="/members" className="underline">
               Members area

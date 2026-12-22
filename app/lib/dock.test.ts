@@ -2,27 +2,32 @@ import { describe, expect, it } from "vitest";
 
 import {
   between,
-  bottleSpots,
   CAVE,
+  diveFrame,
   DOCK_PHOTO,
+  frameBetween,
   frameOf,
-  homeCamera,
+  homeFrame,
+  lakeScene,
   onScreen,
   SIGN_CUT,
   signFontRange,
   signHeight,
   signMode,
   signPlace,
+  signTop,
   tintPixels,
 } from "./dock";
 
 const SCREENS = [[1440, 860], [1920, 1080], [1280, 800], [1134, 607], [2560, 1080], [375, 812], [430, 932], [768, 1024]] as const;
-const homeFrame = (w: number, h: number) => frameOf(w, h, homeCamera(signMode(w, h), w, h));
+const frameAt = (w: number, h: number) => homeFrame(signMode(w, h), w, h);
+const wide = SCREENS.filter(([w, h]) => signMode(w, h) === "photo");
+const upright = [...SCREENS, [360, 640], [390, 664], [1100, 1000]].filter(([w, h]) => signMode(w!, h!) === "tall") as [number, number][];
 
 describe("frameOf", () => {
   it("covers the screen with the photo, leaving no gap at an edge", () => {
-    for (const [w, h] of SCREENS) {
-      const f = homeFrame(w, h);
+    for (const [w, h] of wide) {
+      const f = frameAt(w, h);
       expect(f.x).toBeLessThanOrEqual(0.001);
       expect(f.y).toBeLessThanOrEqual(0.001);
       expect(f.x + DOCK_PHOTO.w * f.scale).toBeGreaterThanOrEqual(w - 0.001);
@@ -39,7 +44,7 @@ describe("frameOf", () => {
 });
 
 describe("signMode", () => {
-  it("lays the words on the photo's sign on wide screens, and along the bottom on upright ones", () => {
+  it("lays the words on the photo's sign on wide screens, and shows the upright photo on upright ones", () => {
     expect(signMode(1440, 860)).toBe("photo");
     expect(signMode(1134, 607)).toBe("photo");
     expect(signMode(375, 812)).toBe("tall");
@@ -47,10 +52,10 @@ describe("signMode", () => {
   });
 });
 
-describe("homeCamera", () => {
+describe("homeFrame", () => {
   it("keeps the whole sign and the cave in view on wide screens", () => {
-    for (const [w, h] of SCREENS.filter(([w, h]) => signMode(w, h) === "photo")) {
-      const f = homeFrame(w, h);
+    for (const [w, h] of wide) {
+      const f = frameAt(w, h);
       const [left, top] = onScreen(f, SIGN_CUT[0], SIGN_CUT[1]);
       expect(left).toBeGreaterThanOrEqual(0);
       expect(top).toBeGreaterThanOrEqual(0);
@@ -59,17 +64,40 @@ describe("homeCamera", () => {
     }
   });
 
-  it("shows the bottles above the sign on upright screens", () => {
-    for (const [w, h] of [...SCREENS, [360, 640]].filter(([w, h]) => signMode(w, h) === "tall")) {
-      const f = homeFrame(w, h);
-      const place = signPlace(f, "tall", w, h);
-      const signTop = h - place.bottom - place.maxHeight;
-      for (const b of bottleSpots("tall")) {
+  it("fills an upright screen's width and foot, with the sign, the cave and the bottles in view and room for the buttons", () => {
+    for (const [w, h] of upright) {
+      const f = frameAt(w, h);
+      const { photo, sign, cave, bottles } = lakeScene("tall");
+      expect(f.x).toBeLessThanOrEqual(0.001);
+      expect(f.x + photo.w * f.scale).toBeGreaterThanOrEqual(w - 0.001);
+      expect(f.y + photo.h * f.scale).toBeGreaterThanOrEqual(h - 0.001);
+      const [left] = onScreen(f, sign.cut[0], 0);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left + sign.cut[2] * f.scale).toBeLessThanOrEqual(w);
+      expect(onScreen(f, ...cave)[0]).toBeLessThan(w);
+      expect(onScreen(f, ...cave)[1]).toBeGreaterThan(0);
+      const place = signPlace(f, "tall", h);
+      expect(place.foot).toBeLessThan(h - 80);
+      for (const b of bottles) {
         const [x, y] = onScreen(f, b.hit.x, b.hit.y);
-        expect(x - (b.hit.w / 2) * f.scale).toBeGreaterThan(0);
-        expect(x + (b.hit.w / 2) * f.scale).toBeLessThan(w);
-        expect(y + (b.hit.h / 2) * f.scale).toBeLessThanOrEqual(signTop);
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(w);
+        expect(y + (b.hit.h / 2) * f.scale).toBeLessThanOrEqual(place.ceiling + 1);
       }
+    }
+  });
+});
+
+describe("diving", () => {
+  it("goes from the resting lake to the cave without jumping at either end", () => {
+    for (const [w, h] of [[1440, 860], [375, 812]] as const) {
+      const scene = lakeScene(signMode(w, h));
+      const [a, b] = [frameAt(w, h), diveFrame(scene, w, h, "near")];
+      for (const [p, end] of [[0, a], [1, b]] as const) {
+        const f = frameBetween(a, b, scene.cave, p);
+        for (const key of ["scale", "x", "y"] as const) expect(f[key]).toBeCloseTo(end[key]);
+      }
+      expect(diveFrame(scene, w, h, "in").scale).toBeGreaterThan(b.scale);
     }
   });
 });
@@ -77,29 +105,32 @@ describe("homeCamera", () => {
 describe("signPlace", () => {
   it("sits exactly on the photo's sign, growing only downward", () => {
     const [w, h] = [1440, 860];
-    const f = homeFrame(w, h);
-    const place = signPlace(f, "photo", w, h);
+    const f = frameAt(w, h);
+    const place = signPlace(f, "photo", h);
     const [left, top] = onScreen(f, SIGN_CUT[0], SIGN_CUT[1]);
     expect(place.left).toBeCloseTo(left);
     expect(place.top).toBeCloseTo(top);
     expect(place.width).toBeCloseTo(SIGN_CUT[2] * f.scale);
     expect(signHeight(place, 0)).toBeCloseTo(SIGN_CUT[3] * f.scale);
     expect(signHeight(place, 1e6)).toBeLessThanOrEqual(SIGN_CUT[3] * f.scale * 1.45 + 0.001);
-    expect(place.top + signHeight(place, 1e6)).toBeLessThanOrEqual(h - 24 + 0.001);
+    expect(place.top + signHeight(place, 1e6)).toBeLessThanOrEqual(h - 80);
   });
 
-  it("runs the full width along the bottom of an upright phone", () => {
+  it("covers the upright photo's sign, then rises to its ceiling, then grows down over the dock", () => {
     const [w, h] = [375, 812];
-    const place = signPlace(homeFrame(w, h), "tall", w, h);
-    expect(place.left).toBe(8);
-    expect(place.width).toBe(359);
-    expect(place.bottom).toBe(76);
-    expect(signHeight(place, 1e6)).toBeLessThanOrEqual(h * 0.56);
+    const place = signPlace(frameAt(w, h), "tall", h);
+    const short = signHeight(place, 0);
+    expect(signTop(place, short)).toBeCloseTo(place.top);
+    const taller = short + 20;
+    expect(signTop(place, taller) + taller).toBeCloseTo(place.foot);
+    const tallest = signHeight(place, 1e6);
+    expect(signTop(place, tallest)).toBeCloseTo(place.ceiling);
+    expect(place.ceiling + tallest).toBeLessThan(h - 80);
   });
 
   it("keeps the words a comfortable size", () => {
     for (const [w, h] of SCREENS) {
-      const { min, max } = signFontRange(signPlace(homeFrame(w, h), signMode(w, h), w, h));
+      const { min, max } = signFontRange(signPlace(frameAt(w, h), signMode(w, h), h));
       expect(min).toBe(11.5);
       expect(max).toBeGreaterThanOrEqual(min);
       expect(max).toBeLessThanOrEqual(15.5);

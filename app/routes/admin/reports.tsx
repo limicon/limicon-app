@@ -48,7 +48,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
     <>
       <PageHeading title="Reports">
         <p>
-          Community posts and comments members reported as violating the{" "}
+          Community Discussions posts and comments members reported as violating the{" "}
           <a href="/conduct" target="_blank" rel="noopener" className="underline">
             Code of Conduct<span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -186,9 +186,9 @@ function Details({ report }: { report: Report }) {
       )}
       <p className="mt-1 text-sm">
         {report.postId && (report.kind === "post" || report.commentId) ? (
-          <Link to={`/members/community?post=${report.postId}${report.commentId ? `#comment-${report.commentId}` : ""}`} className="underline">See it in Community</Link>
+          <Link to={`/members/community?post=${report.postId}${report.commentId ? `#comment-${report.commentId}` : ""}`} className="underline">See it in Community Discussions</Link>
         ) : (
-          <span className="opacity-80">Deleted from Community</span>
+          <span className="opacity-80">Deleted from Community Discussions</span>
         )}
       </p>
     </>

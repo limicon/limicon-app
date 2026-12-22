@@ -90,7 +90,7 @@ export async function alertWords(db: Db, row: AlertRow): Promise<AlertWords | nu
     }
     case "report_new": {
       const [open] = await db`select 1 from public.community_reports where id = ${row.reportId} and addressed_at is null`;
-      return open ? { what: "A member reported something in Community", details: "Read it, and say how it was addressed, in the console.", path: "/admin/reports" } : null;
+      return open ? { what: "A member reported something in Community Discussions", details: "Read it, and say how it was addressed, in the console.", path: "/admin/reports" } : null;
     }
     case "host_support": {
       const [session] = await db<{ title: string }[]>`select title from public.sessions where id = ${row.sessionId}`;
@@ -173,7 +173,7 @@ export async function updateParts(db: Db, profileId: string): Promise<UpdatePart
     },
     part("Emails that need attention", "/admin/inbox", emails, (t) => `${t.correspondentName ?? t.correspondentEmail}: ${t.subject}`),
     { title: "Incident reports to address", path: "/admin/incidents", count: incidents, items: [] },
-    { title: "Community reports to address", path: "/admin/reports", count: reports, items: [] },
+    { title: "Community Discussions reports to address", path: "/admin/reports", count: reports, items: [] },
     { title: "Unread notifications in the Members area", path: "/members", count: unread!.count, items: [] },
   ].filter((p) => p.count > 0);
 }

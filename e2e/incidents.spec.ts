@@ -18,7 +18,9 @@ test("a member sends an incident report, and an admin is notified and records ho
   const what = `They kept shouting ${crypto.randomUUID()}`;
 
   await page.goto("/members");
-  await page.getByRole("navigation", { name: "Members" }).getByRole("link", { name: /^Incident Report/ }).click();
+  await expect(page.getByRole("navigation", { name: "Members" }).getByRole("link", { name: /^Incident Report/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Your account/ }).click();
+  await page.getByRole("link", { name: "Incident Report" }).click();
   await expect(page.getByRole("heading", { name: "Incident Report", level: 1 })).toBeVisible();
   await expect(page.getByText("harassment of participants in any form is not tolerated")).toBeVisible();
   await page.locator("html[data-hydrated]").waitFor();
@@ -43,7 +45,7 @@ test("a member sends an incident report, and an admin is notified and records ho
   await page.getByLabel("Time of the incident").fill("15:30");
   // Nobody is a host in Community, so that role is offered only elsewhere.
   const host = page.getByLabel("Host or co-host of that session or gathering");
-  await group("Where did it happen?").getByLabel("In Community or Updates").check();
+  await group("Where did it happen?").getByLabel("In Community Discussions or Updates").check();
   await expect(host).toHaveCount(0);
   await group("Where did it happen?").getByRole("textbox").fill("On Miro");
   await expect(host).toHaveCount(2);

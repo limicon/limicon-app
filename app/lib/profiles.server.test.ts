@@ -31,7 +31,7 @@ const edit = (overrides: Partial<ProfileEdit> = {}): ProfileEdit => ({
   businessName: null, titles: ["Analyst"], showEmail: false, showRsvps: false, showActivity: true, musicKey: null, background: null,
   links: [{ platform: "website", value: "ada.example" }, { platform: "instagram", value: "@ada" }],
   skills: ["Maths", "Poetry"], interests: ["Looms"],
-  projects: [{ keywords: "Analytical engine, notes", description: "The first program." }],
+  projects: [{ keywords: "Analytical engine, notes", description: "The first program.", link: "https://ada.example/engine" }],
   ...overrides,
 });
 

@@ -4,6 +4,8 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { KeywordInput } from "~/components/keyword-input";
+import { GripDots, useReorder } from "~/components/use-reorder";
+import { moveItem } from "~/lib/reorder";
 import { ProfileBackgroundField } from "~/components/profile-background-field";
 import { ProfileMusicField } from "~/components/profile-music";
 import { Icon } from "~/components/profile-ui";
@@ -109,6 +111,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
   const [titles, setTitles] = useState(() => withKeys((profile.titles.length ? profile.titles : [""]).map((value) => ({ value }))));
   const [links, setLinks] = useState(() => withKeys(profile.links));
   const [projects, setProjects] = useState(() => withKeys(profile.projects));
+  const reorder = useReorder<HTMLOListElement>("column", projects.length, (from, to) => setProjects((current) => moveItem(current, from, to)));
   const describe = (id: string, hint?: string) => [hint, errors[id] && `${id}-error`].filter(Boolean).join(" ") || undefined;
 
   return (
@@ -292,7 +295,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
 
         <fieldset className={fieldset}>
           <legend className={legend}>Skills and interests</legend>
-          <p className={help}>Each one becomes a keyword. Members can choose a keyword to find everyone who shares it.</p>
+          <p className={help}>Each one becomes a keyword. Members can choose a keyword to find everyone who shares it. Drag them into the order you'd like.</p>
           <KeywordInput name="skill" label="Skills" help="What you're good at or could offer others, such as facilitation or grant writing."
             initial={profile.skills} error={errors.skills} />
           <KeywordInput name="interest" label="Interests" help="What you're curious about or care for, such as permaculture or deep listening."
@@ -301,11 +304,17 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
 
         <fieldset className={fieldset}>
           <legend className={legend}>Projects</legend>
-          <p className={help}>What you're working on now. Up to {LIMITS.projects}.</p>
+          <p className={help}>What you're working on now. Up to {LIMITS.projects}.{projects.length > 1 && " Drag them into the order you'd like."}</p>
+          {projects.length > 0 && <ol ref={reorder.list} className="grid gap-5">
           {projects.map((project, i) => {
             const error = errors[`project-${i}`];
             return (
-              <div key={project.key} className="grid gap-3 border-t border-brand-c9dadc pt-4 first:border-t-0 first:pt-0 dark:border-brand-24363b">
+              <li key={project.key} {...reorder.item(i)} className={`grid gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b ${reorder.dragging === i ? "opacity-70 ring-2 ring-brand-1f6f86" : ""}`}>
+                {projects.length > 1 && (
+                  <button {...reorder.handle(i, `project ${i + 1}`)} className="inline-flex cursor-grab touch-none items-center gap-1 justify-self-start rounded-lg px-2 py-1 text-sm font-medium opacity-80 hover:bg-black/5 dark:hover:bg-white/10">
+                    <GripDots /> Drag to move
+                  </button>
+                )}
                 <div>
                   <label htmlFor={`project-${i}-keywords`} className={label}>Project {i + 1}: a few keywords</label>
                   <p id={`project-${i}-help`} className={help}>Separate them with commas, such as "community garden, food sovereignty".</p>
@@ -318,18 +327,26 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
                   <textarea id={`project-${i}-description`} name="projectDescription" defaultValue={project.description} rows={5}
                     maxLength={LIMITS.projectDescription} className={inputClass} />
                 </div>
+                <div>
+                  <label htmlFor={`project-${i}-link`} className={label}>Link <span className="font-normal opacity-80">(optional)</span></label>
+                  <p id={`project-${i}-link-help`} className={help}>Where members can explore it, such as its website.</p>
+                  <input id={`project-${i}-link`} name="projectLink" defaultValue={project.link ?? ""} maxLength={300} inputMode="url" placeholder="https://example.com"
+                    aria-describedby={[`project-${i}-link-help`, error && `project-${i}-error`].filter(Boolean).join(" ")} className={inputClass} />
+                </div>
                 <FieldError id={`project-${i}-error`} message={error} />
                 <div>
                   <button type="button" className={dangerButton} onClick={() => confirm(`Remove project ${i + 1}?`) && setProjects(projects.filter((p) => p.key !== project.key))}>
                     Remove project {i + 1}
                   </button>
                 </div>
-              </div>
+              </li>
             );
           })}
+          </ol>}
+          {reorder.announcement}
           {projects.length < LIMITS.projects && (
             <div>
-              <button type="button" className={secondaryButton} onClick={() => setProjects([...projects, ...withKeys([{ keywords: "", description: "" }])])}>
+              <button type="button" className={secondaryButton} onClick={() => setProjects([...projects, ...withKeys([{ keywords: "", description: "", link: null }])])}>
                 Add a project
               </button>
             </div>
@@ -353,7 +370,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
             <input type="checkbox" name="showActivity" defaultChecked={profile.showActivity} className="mt-1 size-4" />
             <span>
               <span className={label}>Show my recent activity on my profile</span>
-              <span className={`block ${help}`}>Members will see your latest posts and comments in Community and on Updates. When this is off, they can
+              <span className={`block ${help}`}>Members will see your latest posts and comments in Community Discussions and on Updates. When this is off, they can
                 still see them where you posted them. You can also change this in Settings.</span>
             </span>
           </label>

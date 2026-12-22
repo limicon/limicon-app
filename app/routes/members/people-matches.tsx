@@ -1,37 +1,60 @@
 import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
-import { card } from "~/components/admin-ui";
+import { card, primaryButton } from "~/components/admin-ui";
 import { MatchingProgress, MatchList } from "~/components/member-match-ui";
 import { PeopleHeader } from "~/components/people-tabs";
 import { servicesContext } from "~/context";
+import { readsProfile } from "~/lib/ai-integration";
 import { orderMatches, type MatchOrder, type MyMatches } from "~/lib/member-matching";
 import { savedMatchesForToday } from "~/lib/member-matching.server";
+import { aiLevelOf } from "~/lib/profiles.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/people-matches";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Matches · Members · Limicon" }];
+  return [{ title: "My matches · Members · Limicon" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const sql = services.db();
   const userId = services.viewer!.userId;
+  // Members whose AI setting keeps AI off their profile aren't matched, and are told so at once.
+  if (!readsProfile(await aiLevelOf(sql, userId))) return { userId, optedOut: true, saved: null };
   const { zone } = await getViewerZone(sql, userId, request.headers.get("Cookie"));
-  return { userId, saved: await savedMatchesForToday(sql, userId, zone) };
+  return { userId, optedOut: false, saved: await savedMatchesForToday(sql, userId, zone) };
+}
+
+/** The whole tab for a member whose AI setting keeps AI off their profile. */
+function OptedOut({ userId }: { userId: string }) {
+  return (
+    <div>
+      <PeopleHeader userId={userId} intro="The members whose profiles are most like yours, and the ones least like yours." />
+      <section aria-labelledby="opted-out-heading" className={`${card} grid justify-items-center gap-4 py-12 text-center`}>
+        <h2 id="opted-out-heading" className="text-xl font-semibold">You’re not in My matches</h2>
+        <p className="max-w-[60ch]">
+          AI finds matches by reading members’ profiles, and your AI setting keeps it from reading yours. So you don’t have
+          matches here, and you aren’t shown in anyone else’s.
+        </p>
+        <p className="max-w-[60ch]">If you’d like to be matched, choose Full integration in your AI settings and save.</p>
+        <Link to="/members/settings#ai" className={primaryButton}>Go to my AI settings</Link>
+      </section>
+    </div>
+  );
 }
 
 /** How long the full progress bar shows before the results replace it. */
 const FILLED_PAUSE_MS = 300;
 
 /**
- * The Matches tab: the five members most like the viewer and the five least like them. Matching
+ * The My matches tab: the five members most like the viewer and the five least like them. Matching
  * runs once a day: a result saved today shows at once. Otherwise matching takes a few seconds, so
- * the page opens with a progress bar and loads them from `/members/people/matches/data`.
+ * the page opens with a progress bar and loads them from `/members/people/matches/data`. Members
+ * who opted out in Settings get only why they aren't matched, and a way to that setting.
  */
 export default function Matches({ loaderData }: Route.ComponentProps) {
-  const { saved } = loaderData;
+  const { saved, optedOut } = loaderData;
   const fetcher = useFetcher<MyMatches>();
   const [order, setOrder] = useState<MatchOrder>("match");
   const fetched = fetcher.data;
@@ -39,8 +62,8 @@ export default function Matches({ loaderData }: Route.ComponentProps) {
 
   const { load } = fetcher;
   useEffect(() => {
-    if (!saved) load("/members/people/matches/data");
-  }, [load, saved]);
+    if (!saved && !optedOut) load("/members/people/matches/data");
+  }, [load, saved, optedOut]);
   // Let the bar show full for a moment, so it's seen to finish, before the results replace it.
   useEffect(() => {
     if (!fetched) return;
@@ -48,6 +71,7 @@ export default function Matches({ loaderData }: Route.ComponentProps) {
     return () => clearTimeout(timer);
   }, [fetched]);
   const result = saved ?? (showFetched ? fetched : undefined);
+  if (optedOut || result?.status === "opted-out") return <OptedOut userId={loaderData.userId} />;
 
   return (
     <div>
@@ -58,11 +82,6 @@ export default function Matches({ loaderData }: Route.ComponentProps) {
         <div aria-live="polite" aria-busy={!result}>
           {!result ? (
             <MatchingProgress done={fetched != null} />
-          ) : result.status === "opted-out" ? (
-            <p>
-              Your AI setting keeps AI away from your profile, so it isn’t compared with anyone’s. Choose Full integration in{" "}
-              <Link to="/members/settings" className="underline">Settings</Link> to see your matches.
-            </p>
           ) : result.status === "empty-profile" ? (
             <p>
               There isn’t enough on your profile to match yet. Add a headline, skills, interests, projects or a bio on{" "}

@@ -187,7 +187,8 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
         </label>
       </section>
 
-      <section className={`${card} grid gap-4`} aria-labelledby="ai-heading">
+      {/* My matches links straight here for members who opted out of it. */}
+      <section id="ai" className={`${card} grid scroll-mt-20 gap-4`} aria-labelledby="ai-heading">
         <h2 id="ai-heading" className="text-xl font-semibold">AI</h2>
         <p className={help}>
           AI never reads your email or links. Below full integration, nothing made from your profile is kept, and members

@@ -107,7 +107,7 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword, 'key', k.key) order by k.position)
                      from public.profile_keywords k where k.profile_id = p.id), '[]') as keywords,
-           coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description) order by pr.position)
+           coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description, 'link', pr.link) order by pr.position)
                      from public.profile_projects pr where pr.profile_id = p.id), '[]') as projects
     from public.profiles p
     join auth.users u on u.id = p.id
@@ -133,7 +133,7 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword) order by k.position)
                      from public.profile_keywords k where k.profile_id = p.id), '[]') as keywords,
-           coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description) order by pr.position)
+           coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description, 'link', pr.link) order by pr.position)
                      from public.profile_projects pr where pr.profile_id = p.id), '[]') as projects
     from public.profiles p
     where p.id = ${userId}
@@ -153,7 +153,7 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
     const changed = (pick: (p: ProfileEdit) => unknown) => !before || JSON.stringify(pick(before)) !== JSON.stringify(pick(edit));
     const newLinks = changed((p) => p.links.map((l) => [l.platform, l.value]));
     const newKeywords = changed((p) => [p.skills, p.interests]);
-    const newProjects = changed((p) => p.projects.map((r) => [r.keywords, r.description]));
+    const newProjects = changed((p) => p.projects.map((r) => [r.keywords, r.description, r.link]));
     const background = backgroundColumns(edit.background);
     await tx`
       update public.profiles set
@@ -177,7 +177,7 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
     ].map((k) => ({ profile_id: userId, ...k, key: k.keyword.toLowerCase() }));
     if (newKeywords && keywords.length) await tx`insert into public.profile_keywords ${tx(keywords)}`;
     if (newProjects && edit.projects.length) {
-      await tx`insert into public.profile_projects ${tx(edit.projects.map((p, position) => ({ profile_id: userId, keywords: p.keywords, description: p.description, position })))}`;
+      await tx`insert into public.profile_projects ${tx(edit.projects.map((p, position) => ({ profile_id: userId, keywords: p.keywords, description: p.description, link: p.link, position })))}`;
     }
   });
 }
@@ -349,7 +349,9 @@ export type MatchCandidate = {
   titles: string[];
   skills: string[];
   interests: string[];
-  projects: ProfileProject[];
+  projects: Pick<ProfileProject, "keywords" | "description">[];
+  /** Whether members can message them, so a match shows its chat link. Never sent to AI. */
+  allowMessages: boolean;
 };
 
 /**
@@ -378,7 +380,7 @@ export async function aiLevelOf(sql: Db, userId: string): Promise<AiLevel> {
 async function selectMatchCandidates(sql: Db, where: Fragment): Promise<MatchCandidate[]> {
   return sql<MatchCandidate[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
-           p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
+           p.headline, p.bio, p.location, p.business_name as "businessName", p.titles, p.allow_messages as "allowMessages",
            coalesce((select array_agg(k.keyword order by k.position) from public.profile_keywords k where k.profile_id = p.id and k.kind = 'skill'), '{}') as skills,
            coalesce((select array_agg(k.keyword order by k.position) from public.profile_keywords k where k.profile_id = p.id and k.kind = 'interest'), '{}') as interests,
            coalesce((select json_agg(json_build_object('keywords', pr.keywords, 'description', pr.description) order by pr.position)

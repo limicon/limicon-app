@@ -1,12 +1,15 @@
 import { useState } from "react";
 
 import { inputClass } from "~/components/admin-ui";
+import { GripDots, useReorder } from "~/components/use-reorder";
 import { cleanKeyword, LIMITS, splitKeywords } from "~/lib/profile-form";
+import { moveItem } from "~/lib/reorder";
 
 /**
  * Free-typed keywords as removable chips. Enter or a comma turns what's typed into a chip; each
  * chip posts as `name`, and anything still in the box posts as `${name}Draft`, so nothing typed
- * is lost when the member saves without pressing Enter.
+ * is lost when the member saves without pressing Enter. Chips drag into any order, and the order
+ * is saved.
  */
 export function KeywordInput({
   name,
@@ -24,6 +27,7 @@ export function KeywordInput({
   const [keywords, setKeywords] = useState(initial);
   const [draft, setDraft] = useState("");
   const id = `${name}-input`;
+  const reorder = useReorder<HTMLUListElement>("row", keywords.length, (from, to) => setKeywords((current) => moveItem(current, from, to)));
 
   function add(value: string) {
     setKeywords((current) => splitKeywords([...current, value]).slice(0, LIMITS.keywords));
@@ -35,9 +39,16 @@ export function KeywordInput({
       <label htmlFor={id} className="font-medium">{label}</label>
       <p id={`${id}-help`} className="text-sm opacity-80">{help}</p>
       {keywords.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Your ${label.toLowerCase()}`}>
-          {keywords.map((keyword) => (
-            <li key={keyword.toLowerCase()} className="inline-flex items-center gap-1 rounded-full bg-brand-e1eef0 py-1 pr-1 pl-3 text-sm font-medium text-brand-15383f dark:bg-brand-1c3238 dark:text-brand-e3eef0">
+        <ul ref={reorder.list} className="mt-2 flex flex-wrap gap-2" aria-label={`Your ${label.toLowerCase()}`}>
+          {keywords.map((keyword, i) => (
+            <li
+              key={keyword.toLowerCase()}
+              {...reorder.item(i)}
+              className={`inline-flex cursor-grab items-center gap-1 rounded-full bg-brand-e1eef0 p-1 text-sm font-medium text-brand-15383f select-none dark:bg-brand-1c3238 dark:text-brand-e3eef0 ${reorder.dragging === i ? "cursor-grabbing opacity-70 ring-2 ring-brand-1f6f86" : ""}`}
+            >
+              <button {...reorder.handle(i, keyword)} className="grid size-6 cursor-grab touch-none place-items-center rounded-full opacity-70 hover:bg-black/10 dark:hover:bg-white/10">
+                <GripDots />
+              </button>
               <input type="hidden" name={name} value={keyword} />
               {keyword}
               <button
@@ -52,6 +63,7 @@ export function KeywordInput({
           ))}
         </ul>
       )}
+      {reorder.announcement}
       <input
         id={id}
         name={`${name}Draft`}

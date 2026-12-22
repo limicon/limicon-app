@@ -1,12 +1,10 @@
 /**
  * The home page's lake at night (components/dock-scene.tsx): where things are in its photo, and
  * how the photo and the sign fit any screen. Everything here is in the photo's own pixels
- * (public/images/dock/home.jpg) unless it says screen.
+ * (public/images/dock/home.jpg, and home-phone.jpg on a screen held upright) unless it says screen.
  */
 
 export const DOCK_PHOTO = { src: "/images/dock/home.jpg", w: 1672, h: 941 } as const;
-/** The photo's own sign, cut out of it, whose frame stretches around the words. */
-export const SIGN_IMAGE = "/images/dock/home-sign.webp";
 export const PAPER = "/images/dock/paper.png";
 /** A real bottle with its own ripples; its waterline sits at (330, 322) and its cork at (715, 40). */
 export const BOTTLE = { src: "/images/dock/bottle.webp", w: 820, h: 460, waterline: [330, 322], cork: [715, 40] } as const;
@@ -37,12 +35,6 @@ const bottleAt = (x: number, y: number, s: number, flip: boolean, phase: number)
 
 /** The three bottles on the water, left to right. */
 export const BOTTLE_SPOTS = [bottleAt(900, 600, 0.13, false, 0), bottleAt(1000, 780, 0.19, true, 2.1), bottleAt(1130, 630, 0.13, false, 4.2)] as const;
-/** On a screen held upright, nearer the far shore, so they float above the sign along the bottom. */
-export const TALL_BOTTLE_SPOTS = [bottleAt(870, 545, 0.11, false, 0), bottleAt(985, 585, 0.14, true, 2.1), bottleAt(1100, 552, 0.11, false, 4.2)] as const;
-/** Their feet, where an upright screen's sign may begin. */
-const TALL_BOTTLES_FOOT = 610;
-
-export const bottleSpots = (mode: SignMode): readonly BottleSpot[] => (mode === "tall" ? TALL_BOTTLE_SPOTS : BOTTLE_SPOTS);
 
 /** The knot just inside the underwater cave, which is the way in to register. */
 export const CAVE = [1405, 722] as const;
@@ -63,6 +55,57 @@ export const SIGN_EDGE = [38, 38, 35, 44] as const;
 export const SIGN_PAD = [22, 30, 24, 30] as const;
 /** The sign grows downward, never wider, up to this much taller than the photo's. */
 const SIGN_GROWS = 1.45;
+/** Room kept for Learn More and Register on the dock, with a gap above and below them, on screen. */
+const CTA_ROOM = 88;
+
+/** One of the two photos of the lake, and where everything is in it. Which one shows goes by the screen's shape. */
+export type LakeScene = {
+  photo: { src: string; w: number; h: number };
+  /** The sign in the photo, and its frame and the space inside that, as SIGN_CUT, SIGN_EDGE and SIGN_PAD. */
+  sign: { cut: readonly [number, number, number, number]; edge: readonly [number, number, number, number]; pad: readonly [number, number, number, number] };
+  moon: readonly [x: number, y: number, r: number];
+  title: { x: number; y: number; size: number };
+  water: number;
+  bottles: readonly BottleSpot[];
+  cave: readonly [number, number];
+  caveOpen: readonly [number, number, number, number];
+  caveSpot: { w: number; h: number };
+  /** How wide the cave's knot is. */
+  knot: number;
+};
+
+const WIDE_SCENE: LakeScene = {
+  photo: DOCK_PHOTO,
+  sign: { cut: SIGN_CUT, edge: SIGN_EDGE, pad: SIGN_PAD },
+  moon: [...MOON, 62],
+  title: TITLE,
+  water: WATER,
+  bottles: BOTTLE_SPOTS,
+  cave: CAVE,
+  caveOpen: CAVE_OPEN,
+  caveSpot: CAVE_SPOT,
+  knot: 86,
+};
+
+/** The upright photo: the sign stands in the middle of the dock, with the cave above it at the right. */
+const TALL_SCENE: LakeScene = {
+  photo: { src: "/images/dock/home-phone.jpg", w: 1024, h: 1536 },
+  sign: { cut: [133, 917, 758, 361], edge: [40, 47, 38, 47], pad: [16, 20, 16, 20] },
+  moon: [520, 214, 56],
+  title: { x: 512, y: 560, size: 92 },
+  water: 568,
+  bottles: [bottleAt(200, 730, 0.2, false, 0), bottleAt(440, 795, 0.22, true, 2.1), bottleAt(565, 685, 0.17, false, 4.2)],
+  cave: [834, 758],
+  caveOpen: [832, 746, 150, 82],
+  caveSpot: { w: 290, h: 170 },
+  knot: 84,
+};
+/** How high the upright sign may grow, just under the bottles and the cave's floor. */
+const TALL_CEILING = 822;
+/** The photo's width an upright screen always shows, the sign and a little beside it. */
+const TALL_SHOWN = 790;
+
+export const lakeScene = (mode: SignMode): LakeScene => (mode === "tall" ? TALL_SCENE : WIDE_SCENE);
 
 /** The knot's slow pulse, 0 to 1, sharp at the peak. */
 export const knotPulse = (t: number) => Math.pow(0.5 + 0.5 * Math.sin(t * 2.2), 3);
@@ -85,11 +128,21 @@ export function frameOf(w: number, h: number, cam: Camera, photo: { w: number; h
   };
 }
 
-/** Where the camera dives: toward the cave, then down through its opening. */
-export const DIVE_CAMERAS = [
-  { ix: CAVE[0], iy: CAVE[1] - 10, z: 2.6, sx: 0.5, sy: 0.5 },
-  { ix: CAVE[0], iy: CAVE[1], z: 5.5, sx: 0.5, sy: 0.5 },
-] as const;
+/** Where the dive ends up: rushing up to the cave (`near`), then down through its opening (`in`). */
+export function diveFrame(scene: LakeScene, w: number, h: number, to: "near" | "in"): Frame {
+  const [x, y] = scene.cave;
+  // The upright photo shows less of itself, so its cave is already nearer.
+  const far = scene === TALL_SCENE ? 1.5 : 1;
+  return frameOf(w, h, to === "near" ? { ix: x, iy: y - 10, z: 2.6 * far, sx: 0.5, sy: 0.5 } : { ix: x, iy: y, z: 5.5 * far, sx: 0.5, sy: 0.5 }, scene.photo);
+}
+
+/** A frame part of the way (0 to 1) from one to another, keeping a photo point moving straight between its two places. */
+export function frameBetween(a: Frame, b: Frame, [x, y]: readonly [number, number], p: number): Frame {
+  const scale = a.scale * Math.pow(b.scale / a.scale, p);
+  const [ax, ay] = onScreen(a, x, y);
+  const [bx, by] = onScreen(b, x, y);
+  return { scale, x: ax + (bx - ax) * p - x * scale, y: ay + (by - ay) * p - y * scale };
+}
 
 /** A camera part of the way (0 to 1) from one to another. */
 export function between(a: Camera, b: Camera, p: number): Camera {
@@ -103,20 +156,19 @@ export function onScreen(frame: Frame, x: number, y: number): [number, number] {
 }
 
 /**
- * How the sign is shown. "photo" lays the words on the photo's own sign. On a screen held upright
- * ("tall") that sign would be too small to read, so the same sign sits along the bottom, full width.
+ * How the sign is shown. "photo" is the wide photo, whose sign grows downward. A screen held
+ * upright ("tall") has its own photo, whose sign grows upward and then down over the dock.
  */
 export type SignMode = "photo" | "tall";
 
 export const signMode = (w: number, h: number): SignMode => (w / h < 1.15 ? "tall" : "photo");
 
 /**
- * The camera for the lake. Upright screens look at the bottles. Wider ones trim the empty sky: zoomed
+ * The camera for the wide lake. It trims the empty sky: zoomed
  * in a little (less on narrower screens, so the cave stays in view), the photo sits on the screen's
  * bottom edge, losing up to 120 photo pixels at the top and about 90 at the left (the sign starts at 106).
  */
-export function homeCamera(mode: SignMode, w: number, h: number): Camera {
-  if (mode === "tall") return { ix: 960, iy: 600, z: 1.05, sx: 0.5, sy: 0.42 };
+export function homeCamera(w: number, h: number): Camera {
   const z = w / h >= 1.7 ? 1.08 : 1.04;
   const scale = Math.max(w / DOCK_PHOTO.w, h / DOCK_PHOTO.h) * z;
   const y = Math.max(h - DOCK_PHOTO.h * scale, -120 * scale);
@@ -124,24 +176,41 @@ export function homeCamera(mode: SignMode, w: number, h: number): Camera {
 }
 
 /**
- * Where the sign sits on screen: its left edge and width, its top ("photo") or how far above the
- * screen's foot it ends ("tall"), the tallest it may grow, and `k`, how much the cut is scaled.
+ * The lake at rest. The upright photo covers the screen unless that would crop its sign: a long,
+ * narrow phone shows it whole across, standing on the screen's foot, with sky above it (`y` is
+ * then past 0, and the scene carries the sky up over the gap). A squarer screen crops it, from
+ * the top as little as keeps the sign and the buttons under it in view.
  */
-export type SignPlace = { mode: SignMode; left: number; width: number; top: number; bottom: number; maxHeight: number; k: number };
-
-export function signPlace(frame: Frame, mode: SignMode, w: number, h: number): SignPlace {
-  if (mode === "photo") {
-    const [left, top] = onScreen(frame, SIGN_CUT[0], SIGN_CUT[1]);
-    const width = SIGN_CUT[2] * frame.scale;
-    return { mode, left, width, top, bottom: 0, maxHeight: Math.min(h - top - 24, SIGN_CUT[3] * frame.scale * SIGN_GROWS), k: frame.scale };
-  }
-  // Along the bottom, below the bottles, scrolling if the words need more room.
-  const width = w - 16;
-  // Room below for the Learn More and Dive In buttons.
-  const bottom = 76;
-  const floor = onScreen(frame, 0, TALL_BOTTLES_FOOT)[1];
-  return { mode, left: 8, width, top: 0, bottom, maxHeight: Math.min(h * 0.56, h - bottom - floor), k: width / SIGN_CUT[2] };
+export function homeFrame(mode: SignMode, w: number, h: number): Frame {
+  if (mode === "photo") return frameOf(w, h, homeCamera(w, h));
+  const { photo, sign } = TALL_SCENE;
+  const scale = Math.max(w / photo.w, Math.min(h / photo.h, w / TALL_SHOWN));
+  const foot = h - photo.h * scale;
+  return {
+    scale,
+    x: w / 2 - (sign.cut[0] + sign.cut[2] / 2) * scale,
+    y: foot >= 0 ? foot : Math.max(foot, Math.min(0, h - CTA_ROOM - (sign.cut[1] + sign.cut[3]) * scale)),
+  };
 }
+
+/**
+ * Where the sign sits on screen: its left edge and width, its top and foot in the photo, how high
+ * its top may rise (`ceiling`), the tallest it may grow, and `k`, how much the cut is scaled.
+ */
+export type SignPlace = { mode: SignMode; left: number; width: number; top: number; foot: number; ceiling: number; maxHeight: number; k: number };
+
+export function signPlace(frame: Frame, mode: SignMode, h: number): SignPlace {
+  const { cut } = lakeScene(mode).sign;
+  const k = frame.scale;
+  const [left, top] = onScreen(frame, cut[0], cut[1]);
+  const place = { mode, left, width: cut[2] * k, top, foot: top + cut[3] * k, k };
+  if (mode === "photo") return { ...place, ceiling: top, maxHeight: Math.min(h - top - CTA_ROOM, cut[3] * k * SIGN_GROWS) };
+  const ceiling = onScreen(frame, 0, TALL_CEILING)[1];
+  return { ...place, ceiling, maxHeight: h - CTA_ROOM - ceiling };
+}
+
+/** The top of a sign this tall: it rises as far as its ceiling, and past that grows downward. */
+export const signTop = (place: SignPlace, height: number) => Math.max(place.ceiling, Math.min(place.top, place.foot - height));
 
 /** The sign's text size: as large as fits, between these, in pixels. */
 export function signFontRange(place: SignPlace): { min: number; max: number } {
@@ -151,8 +220,9 @@ export function signFontRange(place: SignPlace): { min: number; max: number } {
 
 /** The sign's height for words that need `need` pixels: never shorter than the photo's sign, nor past `maxHeight`. */
 export function signHeight(place: SignPlace, need: number): number {
-  const frame = (SIGN_EDGE[0] + SIGN_EDGE[2] + SIGN_PAD[0] + SIGN_PAD[2]) * place.k;
-  return Math.min(place.maxHeight, Math.max(SIGN_CUT[3] * place.k, need + frame));
+  const { cut, edge, pad } = lakeScene(place.mode).sign;
+  const frame = (edge[0] + edge[2] + pad[0] + pad[2]) * place.k;
+  return Math.min(place.maxHeight, Math.max(cut[3] * place.k, need + frame));
 }
 
 /** A patch of photo the night lets through: an ellipse [x, y, rx, ry, strength]. */

@@ -4,6 +4,7 @@ import { Form, useNavigation } from "react-router";
 import { AddedFormProvider, AddedQuestions, AddedSections } from "~/components/added-questions";
 import { CoHostField } from "~/components/co-host-field";
 import { ImageUploadField } from "~/components/image-upload-field";
+import { OverlapAlert } from "~/components/overlap-alert";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import {
   AI_PERMISSIONS,
@@ -108,6 +109,7 @@ export function SessionEditor({
   year,
   timeZones,
   hostId,
+  sessionId = null,
   lastDay = null,
   takeOff = { registered: 0, waitlisted: 0, ended: false },
   deleteBy,
@@ -124,6 +126,8 @@ export function SessionEditor({
   timeZones: string[];
   /** The session's host, who can't also be a co-host. */
   hostId: string | null;
+  /** The saved session being edited. */
+  sessionId?: string | null;
   /** The event's last day ("YYYY-MM-DD"), where weekly repeats stop unless the host says sooner. */
   lastDay?: string | null;
   /** For a published session, what the take-off warning describes. */
@@ -153,6 +157,7 @@ export function SessionEditor({
   const [timeZone, setTimeZone] = useState(initial.timeZone);
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start);
+  const [length, setLength] = useState(initial.lengthMinutes);
   const [yearRound, setYearRound] = useState(initial.yearRound);
   const [confirmTakeOff, setConfirmTakeOff] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -291,7 +296,7 @@ export function SessionEditor({
             <label htmlFor="lengthMinutes" className="block font-medium">{w["length.label"]}</label>
             <input
               id="lengthMinutes" name="lengthMinutes" type="number" inputMode="numeric" min={LENGTH_MIN} max={LENGTH_MAX} step={5}
-              list="length-suggestions" defaultValue={initial.lengthMinutes} className={`mt-1 ${input}`} {...errorProps("lengthMinutes", errors)}
+              list="length-suggestions" defaultValue={initial.lengthMinutes} onChange={(e) => setLength(e.target.value)} className={`mt-1 ${input}`} {...errorProps("lengthMinutes", errors)}
             />
             <datalist id="length-suggestions">
               {[30, 45, 60, 75, 90, 120].map((minutes) => <option key={minutes} value={minutes} />)}
@@ -324,6 +329,9 @@ export function SessionEditor({
           </span>
         </label>
         <AddedQuestions slot="when" />
+        {!preview && (
+          <OverlapAlert date={date} start={start} lengthMinutes={length} timeZone={timeZone} sessionId={sessionId} published={status === "published"} />
+        )}
       </Fieldset>
       <AddedSections slot="when" heading="legend" />
 

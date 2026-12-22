@@ -49,7 +49,7 @@ export default [
       route("chats/groups/:chatId", "routes/members/chat-group.tsx"),
       route("chats/:profileId", "routes/members/chat.tsx"),
       route("people", "routes/members/people.tsx"),
-      // The Members page's three tabs: Directory (people), Matches and Network map.
+      // The Members page's three tabs: Members (people), Network map and My matches.
       route("people/matches", "routes/members/people-matches.tsx"),
       route("people/matches/data", "routes/members/people-matches-data.ts"),
       route("people/map", "routes/members/people-map.tsx"),
@@ -71,6 +71,7 @@ export default [
       route("host/guidelines", "routes/members/host-guidelines.tsx"),
       route("host/new", "routes/members/host-new.tsx"),
       route("host/people", "routes/members/host-people.ts"),
+      route("host/overlaps", "routes/members/host-overlaps.ts"),
       route("host/:sessionId", "routes/members/host-edit.tsx"),
     ]),
   ]),

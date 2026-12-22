@@ -10,7 +10,8 @@ describe("placeFor", () => {
 
   it("puts each page in its own place, and related pages together", () => {
     expect(placeFor("/members/updates/new")?.place).toBe("updates");
-    expect(placeFor("/members/people/abc")?.place).toBe("people");
+    expect(placeFor("/members/people/abc")?.place).toBe("profile");
+    for (const tab of ["", "/map", "/matches"]) expect(placeFor(`/members/people${tab}`)?.place).toBe("people");
     expect(placeFor("/members/content")?.place).toBe("schedule");
     expect(placeFor("/members/feedback/host/abc")?.place).toBe("forms");
     expect(placeFor("/members/forms/volunteer")?.place).toBe("forms");

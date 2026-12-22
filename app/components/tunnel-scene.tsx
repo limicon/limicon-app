@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
+import { risingBubbles } from "~/components/rising-bubbles";
 import { glow } from "~/components/star-light";
 import { between, frameOf, onScreen } from "~/lib/dock";
 import {
@@ -20,8 +21,6 @@ type Ease = (t: number) => number;
 const ease: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeIn: Ease = (t) => t * t * t;
 const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
-
-type Bubble = { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number };
 
 /**
  * The underwater cave registration swims through, filling the screen behind the step's form. Each
@@ -59,7 +58,7 @@ export function TunnelScene({
     mix: atExit(step) && !fadeToExit ? 1 : 0, ep: atExit(step) && !fadeToExit ? 1 : 0, ek: 0, surf: 0,
   });
   const tweens = useRef<{ from: Record<string, number>; to: Record<string, number>; t0: number; dur: number; ez: Ease; done?: () => void }[]>([]);
-  const bubbles = useRef<Bubble[]>([]);
+  const bubbles = useRef<ReturnType<typeof risingBubbles> | null>(null);
   const size = useRef({ w: 0, h: 0 });
   const callbacks = useRef({ onSettled, onSurfaced });
   callbacks.current = { onSettled, onSurfaced };
@@ -71,17 +70,13 @@ export function TunnelScene({
     for (const k in to) from[k] = v[k]!;
     tweens.current.push({ from, to, t0: performance.now(), dur: reduce.current ? Math.min(dur, 250) : dur, ez, done });
   };
-  const bubble = (n: number, x: () => number, y: () => number, o: { vy: number; v: number; r: [number, number] }) => {
-    for (let i = 0; i < n; i++) {
-      bubbles.current.push({
-        x: x(), y: y(), vx: (Math.random() - 0.5) * o.v, vy: o.vy * (0.6 + Math.random() * 0.8),
-        r: o.r[0] + Math.random() * (o.r[1] - o.r[0]), life: 0, max: 1.2 + Math.random(),
-      });
-    }
+  const bubble = (seconds: number, strength: number) => {
+    if (!reduce.current) bubbles.current?.rise(seconds, strength);
   };
 
   useEffect(() => {
     reduce.current = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rising = (bubbles.current = risingBubbles());
     const cv = canvas.current!;
     const c = cv.getContext("2d")!;
     // The cave and its exit, each loading when first needed.
@@ -111,8 +106,7 @@ export function TunnelScene({
       if (arrived) return;
       arrived = true;
       if (arrive) {
-        const { w, h } = size.current;
-        if (!reduce.current) bubble(70, () => Math.random() * w, () => h * 0.4 + Math.random() * h * 0.6, { vy: -360, v: 40, r: [2, 9] });
+        bubble(5.5, 1);
         tween({ flash: 0 }, 1100, easeOut);
         tween({ z: stepZoom(step) }, 3000, ease, () => callbacks.current.onSettled?.());
       }
@@ -167,28 +161,7 @@ export function TunnelScene({
         glow(c, lx, ly, 300 * fr.scale * (1 + ek * 1.5), "190,235,255", (0.1 + 0.5 * ek) * mix);
         c.restore();
       }
-      {
-        c.save();
-        c.globalCompositeOperation = "lighter";
-        const bs = bubbles.current;
-        for (let i = bs.length - 1; i >= 0; i--) {
-          const b = bs[i]!;
-          b.life += dt;
-          if (b.life > b.max) {
-            bs.splice(i, 1);
-            continue;
-          }
-          b.x += b.vx * dt + Math.sin(b.life * 6 + b.r) * 0.4;
-          b.y += b.vy * dt;
-          b.vy -= 20 * dt;
-          c.strokeStyle = `rgba(200,245,255,${(1 - b.life / b.max) * 0.7})`;
-          c.lineWidth = 1;
-          c.beginPath();
-          c.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-          c.stroke();
-        }
-        c.restore();
-      }
+      rising.draw(c, w, h, dt);
       if (flashEl.current) {
         flashEl.current.style.opacity = String(view.current.flash);
         flashEl.current.style.background = `rgb(${view.current.flashCol})`;
@@ -211,16 +184,15 @@ export function TunnelScene({
     const firstRun = first.current;
     first.current = false;
     if (surface) return;
-    const { w, h } = size.current;
     if (atExit(step)) {
       if (view.current.mix >= 1) return;
-      if (!reduce.current) bubble(50, () => Math.random() * w, () => h * 0.3 + Math.random() * h * 0.7, { vy: -280, v: 30, r: [2, 8] });
+      bubble(5, 0.9);
       tween({ mix: 1 }, 1800);
       tween({ ep: 1 }, 4200);
       return;
     }
     if (firstRun) return;
-    if (!reduce.current) bubble(12, () => w * (0.3 + Math.random() * 0.4), () => h * 0.9, { vy: -140, v: 30, r: [2, 6] });
+    bubble(3, 0.55);
     if (view.current.mix > 0) tween({ mix: 0, ep: 0 }, 1200);
     tween({ z: stepZoom(step), k: lightAt(step) }, 2400);
   }, [step, surface]);

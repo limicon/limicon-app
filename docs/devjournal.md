@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | Hosts hear about overlapping sessions, and phones get their own dock
+
+The Host a Session form warns when a published session is at the same time, without stopping anyone. Upright screens have their own lake and Dreamy photos; `lakeScene` in `app/lib/dock.ts` holds each lake photo's positions. Profile projects gain a link and skills, interests and projects drag into order.
+
 ## 2026-12-22 | Lauren (with Opus 5.6) | Admins choose what their Google Calendar shares
 
 Connecting one's own calendar on Admin → Schedule offers only busy times, chosen at first, or the full calendar, and asks Google for just that permission. With busy times, Google never sends the app what someone's events are.

@@ -4,6 +4,12 @@ import { createAccount, giveTicket, newEmail, openHostForm, publishSession, rsvp
 
 test.beforeAll(openHostForm);
 
+// Other tests publish sessions at these times too, and a host hears about them (overlap.spec.ts).
+test.beforeEach(async ({ page }) => {
+  const overlap = page.getByRole("dialog", { name: /at this time$/ });
+  await page.addLocatorHandler(overlap, () => overlap.getByRole("button", { name: "OK" }).click());
+});
+
 test("a member accepts the guidelines, then drafts, publishes and deletes a session", async ({ page, request }) => {
   const email = newEmail();
   await signIn(page, request, email);

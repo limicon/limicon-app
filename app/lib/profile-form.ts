@@ -4,7 +4,7 @@
  */
 import { IMAGE_KEY } from "~/lib/media";
 import { parseBackground, type ProfileBackground } from "~/lib/profile-background";
-import { linkUrl, MAX_LINKS, platformById } from "~/lib/profile-links";
+import { linkUrl, MAX_LINKS, platformById, webAddress } from "~/lib/profile-links";
 import { MUSIC_KEY } from "~/lib/profile-music";
 
 export const LIMITS = {
@@ -25,7 +25,8 @@ export const LIMITS = {
 } as const;
 
 export type ProfileLink = { platform: string; value: string };
-export type ProfileProject = { keywords: string; description: string };
+/** `link` is where members can read more about it, a full web address. */
+export type ProfileProject = { keywords: string; description: string; link: string | null };
 
 export type ProfileEdit = {
   firstName: string;
@@ -134,14 +135,17 @@ export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: P
 
   const projectKeywords = all(form, "projectKeywords");
   const descriptions = all(form, "projectDescription");
+  const projectLinks = all(form, "projectLink");
   const projects: ProfileProject[] = [];
   projectKeywords.forEach((keywords, i) => {
     const description = (descriptions[i] ?? "").replace(/\r\n/g, "\n");
-    if (!keywords && !description) return;
+    const link = projectLinks[i] ?? "";
+    if (!keywords && !description && !link) return;
     if (!keywords) errors[`project-${i}`] = "Give this project a few keywords.";
     else if (keywords.length > LIMITS.projectKeywords) errors[`project-${i}`] = `Keywords can be up to ${LIMITS.projectKeywords} characters.`;
     else if (description.length > LIMITS.projectDescription) errors[`project-${i}`] = `The description can be up to ${LIMITS.projectDescription} characters.`;
-    projects.push({ keywords: keywords.replace(/\s+/g, " "), description });
+    else if (link && !webAddress(link)) errors[`project-${i}`] = "Enter the link's full web address, such as https://example.com.";
+    projects.push({ keywords: keywords.replace(/\s+/g, " "), description, link: link || null });
   });
   if (projects.length > LIMITS.projects) errors.projects = `Add up to ${LIMITS.projects} projects.`;
 

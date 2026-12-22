@@ -113,6 +113,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
 
       <SessionEditor
         key={loaderData.id + String(published)}
+        sessionId={loaderData.id}
         initial={actionData?.input ?? loaderData.input}
         errors={actionData?.errors}
         status={published ? "published" : "draft"}

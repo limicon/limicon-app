@@ -154,10 +154,21 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
   const arrow = `${secondaryButton} text-base leading-none`;
   const note = google ? GOOGLE_NOTES[google] : undefined;
 
+  // Centered over the calendar. The title keeps its width, so the arrows stay put from month to month.
+  const heading = (
+    <div className="flex items-center justify-center gap-3">
+      <Link to={href({ date: previous })} preventScrollReset className={arrow} aria-label={name(previous)}>‹</Link>
+      <h2 className={`text-center text-xl font-semibold ${view === "day" ? "sm:min-w-[19rem]" : "min-w-[11rem]"}`}>
+        {view === "day" ? `${dayHeading(date)}, ${date.slice(0, 4)}` : monthName(date)}
+      </h2>
+      <Link to={href({ date: following })} preventScrollReset className={arrow} aria-label={name(following)}>›</Link>
+    </div>
+  );
+
   const choices = (
     <fieldset>
       <legend className="text-sm font-semibold">Also show</legend>
-      <div className={`mt-1 flex flex-wrap gap-x-5 gap-y-2 ${view === "day" ? "lg:flex-col" : "items-center"}`}>
+      <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
         {(["limicon", "liminal"] as const).map((key) => (
           <CalendarCheckbox key={key} calendar={key} shown={shows[key]} />
         ))}
@@ -192,13 +203,9 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
         The Organizing Team&apos;s meetings, in <strong>{zoneName(zone)}</strong> time ({zoneAbbreviation(zone, new Date(`${date}T12:00:00Z`))}). Everyone on the team can see and change them. Click a date or time to add one.
       </p>
       {note && <div className="mt-4"><Notice tone={note.tone}>{note.text}</Notice></div>}
-      <div className="my-5 flex flex-wrap items-center gap-3">
+      <div className="my-5 flex flex-wrap items-start gap-3">
+        <div className="mr-auto">{choices}</div>
         <Link to={href({ date: null })} className={secondaryButton}>Today</Link>
-        <span className="flex gap-1">
-          <Link to={href({ date: previous })} preventScrollReset className={arrow} aria-label={name(previous)}>‹</Link>
-          <Link to={href({ date: following })} preventScrollReset className={arrow} aria-label={name(following)}>›</Link>
-        </span>
-        <h2 className="mr-auto text-xl font-semibold">{view === "day" ? `${dayHeading(date)}, ${date.slice(0, 4)}` : monthName(date)}</h2>
         <nav aria-label="View" className="flex gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 dark:border-brand-24363b dark:bg-brand-12201f">
           <Link to={href({ view: "day" })} preventScrollReset aria-current={view === "day" ? "page" : undefined} className={tab(view === "day")}>Day</Link>
           <Link to={href({ view: null })} preventScrollReset aria-current={view === "month" ? "page" : undefined} className={tab(view === "month")}>Month</Link>
@@ -206,15 +213,17 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
       </div>
       {view === "day" ? (
         <div className="grid gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-          <aside className="grid content-start gap-5 sm:grid-cols-2 lg:grid-cols-1">
+          <aside>
             <MiniMonth date={date} today={today} busy={new Set(events.flatMap((e) => daysOf(e, zone)))} dateHref={(d) => href({ date: d })} />
-            {choices}
           </aside>
-          <DayView day={date} today={today} zone={zone} items={items} calendars={calendars} loadedAt={loadedAt} onAdd={add} onOpen={open} />
+          <div className="grid content-start gap-3">
+            {heading}
+            <DayView day={date} today={today} zone={zone} items={items} calendars={calendars} loadedAt={loadedAt} onAdd={add} onOpen={open} />
+          </div>
         </div>
       ) : (
-        <div className="grid gap-4">
-          {choices}
+        <div className="grid gap-3">
+          {heading}
           <MonthGrid date={date} today={today} zone={zone} items={items} dayHref={(d) => href({ view: "day", date: d })} onAdd={add} onOpen={open} />
         </div>
       )}

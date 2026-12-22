@@ -121,7 +121,7 @@ describe("automated emails", () => {
       await makeDue(tx);
       expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 1, dropped: 3, failed: 0 });
       expect(sent).toHaveLength(1);
-      expect(sent[0]).toMatchObject({ To: wants.email, Subject: "Ada mentioned you on Community", MessageStream: "notifications" });
+      expect(sent[0]).toMatchObject({ To: wants.email, Subject: "Ada mentioned you on Community Discussions", MessageStream: "notifications" });
       expect(sent[0]!.TextBody).toContain("Hello, Bo and friends");
       expect(sent[0]!.TextBody).toContain(`${ORIGIN}/members/community?post=${post!.id}`);
     });
