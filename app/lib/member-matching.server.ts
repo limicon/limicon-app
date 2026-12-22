@@ -102,7 +102,7 @@ export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys, 
     const p = byId.get(r.id)!;
     return {
       id: p.id, name: p.name, avatarKey: p.avatarKey, isAdmin: p.isAdmin, headline: p.headline, location: p.location,
-      percent: similarityPercent(Number(r.similarity)), miles: here ? milesBetween(here, r) : null, reason: null,
+      percent: similarityPercent(Number(r.similarity)), miles: here ? milesBetween(here, r) : null, reason: null, allowMessages: p.allowMessages,
     };
   };
   const result = { most: most.map(toMatch), least: least.map(toMatch) };

@@ -41,7 +41,7 @@ export const TOUR_STOPS: Stop[] = [
     at: ["host", "menu"],
   },
   {
-    title: "Community",
+    title: "Community Discussions",
     text: "Share posts, comment, and mention other members, and find people who share your interests.",
     at: ["community", "menu"],
   },
@@ -67,8 +67,8 @@ export const TOUR_STOPS: Stop[] = [
   },
   {
     title: "If something goes wrong",
-    text: "Use the Incident Report to tell the Organizing Team if someone was hurt or felt unsafe, or if something went against our Code of Conduct. It's in the menu and in your profile menu.",
-    at: ["incident", "profile"],
+    text: "Use the Incident Report to tell the Organizing Team if someone was hurt or felt unsafe, or if something went against our Code of Conduct. It's in your profile menu, under your picture.",
+    at: ["profile"],
   },
   {
     title: "That's the tour!",

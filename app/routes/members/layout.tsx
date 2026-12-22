@@ -83,12 +83,16 @@ const sections = [
   { to: "/members/updates", label: "Updates" },
   { to: "/members/schedule", label: "Schedule" },
   { to: "/members/host", label: "Host a session" },
-  { to: "/members/community", label: "Community" },
+  { to: "/members/community", label: "Community Discussions" },
   { to: "/members/people", label: "Members" },
   { to: "/members/content", label: "Content" },
 ];
 
-/** Dreamy's photo for the member's own time of day, rechecked every minute. Night until the page is running. */
+/**
+ * Dreamy's photos for the member's own time of day, rechecked every minute. Night until the page is
+ * running. A screen held upright has its own. The knot and the waterline sit in the same spot by
+ * day and by night, so only the light changes.
+ */
 function useDreamyPhoto() {
   const [day, setDay] = useState(false);
   useEffect(() => {
@@ -97,13 +101,14 @@ function useDreamyPhoto() {
     const timer = setInterval(check, 60_000);
     return () => clearInterval(timer);
   }, []);
-  return day ? "/images/members/dreamy-day.jpg" : "/images/members/dreamy-night.jpg";
+  const photo = `/images/members/dreamy-${day ? "day" : "night"}`;
+  return { wide: `${photo}.jpg`, upright: `${photo}-phone.jpg` };
 }
 
 /**
- * A menu that drops open from its button: Immersive's Menu (every page, as on Simple's side menu,
- * for the ones with no doorway) and the phone's ☰ (every page). It closes once a page in it is
- * chosen, on Escape, and on a click outside it.
+ * A menu that drops open from its button: Immersive's Doorways and the phone's ☰, both listing
+ * every page, as on Simple's side menu. It closes once a page in it is chosen, on Escape, and on a
+ * click outside it.
  */
 function DropMenu({ summary, label, className, panelClassName, children }: {
   summary: ReactNode;
@@ -188,6 +193,8 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   // Dreamy is Simple's layout over the photo; Immersive has a shell of its own below.
   const photoOpacity = experience.shown === 1 ? 1 : 0;
   const place = placeFor(useLocation().pathname);
+  // The Incident Report is in the profile menu, on every page, so the menu leaves it out.
+  const menuForms = loaderData.forms.filter((form) => form.to !== "/members/incident");
   const menu = (
     <nav aria-label="Members" className="w-full md:mt-6">
       <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
@@ -216,8 +223,8 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
             )}
           </li>
         ))}
-        {loaderData.forms.map((form, i) => (
-          <li key={form.to} data-tour={form.to === "/members/incident" ? "incident" : undefined} className={i === 0 ? "md:mt-3 md:border-t md:border-white/15 md:pt-3" : undefined}>
+        {menuForms.map((form, i) => (
+          <li key={form.to} className={i === 0 ? "md:mt-3 md:border-t md:border-white/15 md:pt-3" : undefined}>
             <NavLink
               to={form.to}
               className={({ isActive }) => `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${isActive ? "mem-current" : "hover:bg-white/15"}`}
@@ -300,10 +307,13 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
               <Link to="/members" className="mem-wordmark">{name}</Link>
             )}
             <div className="mem-imm-icons">
-              <DropMenu summary={<span className="mem-pill">Menu</span>} className="mem-imm-places" panelClassName="mem-imm-places-panel">
-                {menu}
-                <div className="mt-4">{account}</div>
-              </DropMenu>
+              {/* Members home is the doorways themselves, so only the other pages have the menu. */}
+              {place && (
+                <DropMenu summary={<span className="mem-pill">Doorways</span>} className="mem-imm-places" panelClassName="mem-imm-places-panel">
+                  {menu}
+                  <div className="mt-4">{account}</div>
+                </DropMenu>
+              )}
               {icons}
             </div>
           </header>
@@ -320,7 +330,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   }
   return (
     <ExperienceContext.Provider value={experience}>
-    <div className="mem-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0">
+    <div className={`mem-sky ${experience.shown === 0 ? "mem-simple " : ""}min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0`}>
       <div className="mem-sky-lights" aria-hidden="true">
         <i className="a" />
         <i className="b" />
@@ -328,7 +338,12 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
         <i className="d" />
         <b />
       </div>
-      {photoOpacity > 0 && <img src={dreamyPhoto} alt="" aria-hidden="true" className="mem-photo" style={{ opacity: photoOpacity }} />}
+      {photoOpacity > 0 && (
+        <picture aria-hidden="true" className="mem-photo" style={{ opacity: photoOpacity }}>
+          <source media="(orientation: portrait)" srcSet={dreamyPhoto.upright} />
+          <img src={dreamyPhoto.wide} alt="" />
+        </picture>
+      )}
       {/* Phones: ☰ with every page on the left; the bell, chats and profile on the right. */}
       <header className="mem-phone-bar md:hidden">
         <DropMenu

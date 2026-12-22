@@ -6,6 +6,11 @@
  * pale glass, so every page's own colors stay as readable as on a plain background.
  */
 .adm-sky {
+  /* The console's own working fonts, whatever the site's theme picks: Archivo headings over Public
+     Sans, plain and quick to read. The Simple view of the Members area shares them. */
+  --font-heading: "Archivo Variable", ui-sans-serif, sans-serif;
+  --font-body: "Public Sans Variable", ui-sans-serif, sans-serif;
+  font-family: var(--font-body);
   position: relative;
   isolation: isolate;
   background: radial-gradient(farthest-corner circle at 50% 100%, #5fb3c8 0%, #3a96b4 7%, #9a9878 15%, #e2a54e 24%, #db8a34 38%, #c96a2c 56%, #a54a22 76%, #7a3016 95%);
@@ -25,10 +30,10 @@
 .adm-side { background: linear-gradient(180deg, rgba(110, 40, 10, 0.5), rgba(140, 60, 16, 0.32)); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); border-right: 1px solid rgba(255, 255, 255, 0.28); text-shadow: 0 1px 10px rgba(70, 24, 0, 0.45); }
 .adm-current { background: rgba(214, 238, 250, 0.95); color: #3a1f06; text-shadow: none; box-shadow: 0 0 18px rgba(70, 170, 190, 0.5); }
 
-/* A short, faint line between the menu's groups, inset from both sides. */
+/* A short, faint line between the menu's groups, starting where the items' words do. */
 @media (min-width: 768px) {
-  .adm-menu-break { position: relative; margin-top: 0.7rem; padding-top: 0.7rem; }
-  .adm-menu-break::before { content: ""; position: absolute; top: 0; left: 14%; right: 14%; border-top: 1px solid rgba(255, 255, 255, 0.28); }
+  .adm-menu-break { position: relative; margin-top: 0.3rem; padding-top: 0.35rem; }
+  .adm-menu-break::before { content: ""; position: absolute; top: 0; left: 0.75rem; right: 28%; border-top: 1px solid rgba(255, 255, 255, 0.28); }
 }
 
 /* The page: one sheet of pale blue glass, where the members' boxes are warm parchment glass. */

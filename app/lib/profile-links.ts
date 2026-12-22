@@ -63,6 +63,9 @@ function parseAddress(value: string): URL | null {
   return url;
 }
 
+/** A full web address on any site, such as a project's, or null when it isn't one. */
+export const webAddress = (raw: string) => linkUrl("website", raw);
+
 /**
  * The address a link opens, or null when what the member typed doesn't fit the platform. Accepts a
  * full address on the platform's own site, or a bare @handle or username.

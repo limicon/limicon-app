@@ -42,7 +42,7 @@ import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/community";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Community · Members · Limicon" }];
+  return [{ title: "Community Discussions · Members · Limicon" }];
 }
 
 /**
@@ -225,8 +225,8 @@ export default function Community({ loaderData }: Route.ComponentProps) {
       <header className={`${card} flex flex-wrap items-center gap-4`}>
         <img src={LOGO_SRC} alt="" width={80} height={80} className="size-20 rounded-lg bg-brand-0b1417 object-contain" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-semibold">Limicon</h1>
-          <p className="mt-1">The Limicon community. Share news, ask questions and meet each other.</p>
+          <h1 className="text-3xl font-semibold">Community Discussions</h1>
+          <p className="mt-1">Share news, ask questions and meet each other.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link to="/members/people" className={primaryButton}>View all members</Link>
@@ -297,7 +297,7 @@ function CommunityTabs({ tab }: { tab: CommunityTab }) {
     { value: "photos", label: "Photos", to: "/members/community?tab=photos" },
   ] as const;
   return (
-    <nav aria-label="Community" className="mt-6 grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
+    <nav aria-label="Community Discussions" className="mt-6 grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
       {tabs.map(({ value, label, to }) => (
         <Link key={value} to={to} className={tabClass(tab === value)} aria-current={tab === value ? "page" : undefined}>
           {label}

@@ -87,7 +87,7 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
       <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="emails-heading">
         <h2 id="emails-heading" className="text-lg font-semibold">Email notifications</h2>
         <p className="mt-1 text-sm">
-          Sent to {email}. For mentions, comments and replies in Community, use your <Link to="/members/settings" className="underline">Members area settings</Link>.
+          Sent to {email}. For mentions, comments and replies in Community Discussions, use your <Link to="/members/settings" className="underline">Members area settings</Link>.
         </p>
         <Form method="post" className="mt-4">
           <fieldset>
@@ -188,7 +188,7 @@ function updateContents(alerts: AdminAlert[]): string {
     "new comments that tag you",
     ...(has("discussion_any") ? ["what's new in Discussions"] : []),
     ...(has("inbox_new") ? ["emails that need attention"] : []),
-    ...(has("incident_new") ? ["incident and Community reports to address"] : []),
+    ...(has("incident_new") ? ["incident and Community Discussions reports to address"] : []),
   ];
   return `${parts.join(", ")}, and how many Members area notifications you haven't read.`;
 }

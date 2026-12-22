@@ -7,8 +7,8 @@ import { HONEYPOT_FIELD } from "~/lib/contact";
  * Join the Mailing List (PUB-3): an address goes straight onto the list admins see. The home page
  * shows it between Limicons to visitors without a ticket, since ticket holders already get the
  * team's email. It floats over the night dock, in the dock's white-on-dark look: in the corner
- * below the sign on wide screens; on phones and tablets, where the sign fills the foot of the
- * screen, it folds into a button under the menu that opens the box.
+ * by the water on wide screens (the `dockwide` variant in app.css); on phones and upright tablets, where the
+ * dock fills the foot of the screen, it folds into a button under the menu that opens the box.
  */
 export function MailingListSignup() {
   const fetcher = useFetcher<{ joined: true } | { errors: { email?: string } }>();
@@ -27,7 +27,7 @@ export function MailingListSignup() {
         aria-expanded={false}
         data-no-light
         onClick={() => setOpen(true)}
-        className="fixed top-16 left-3 z-20 rounded-lg border border-white/40 bg-black/55 px-3.5 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-sm lg:hidden"
+        className="fixed top-16 left-3 z-20 rounded-lg border border-white/40 bg-black/55 px-3.5 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-sm dockwide:hidden"
       >
         <span aria-hidden="true">✉ </span>Mailing list
       </button>
@@ -36,7 +36,7 @@ export function MailingListSignup() {
       id={`${inputId}-box`}
       aria-labelledby={`${inputId}-title`}
       data-no-light
-      className={`${open ? "" : "max-lg:hidden"} fixed z-20 w-[min(22rem,calc(100%-1.5rem))] rounded-lg border border-white/20 bg-black/70 p-4 text-sm text-white shadow-lg backdrop-blur-sm max-lg:top-16 max-lg:left-3 lg:bottom-4 lg:left-4 lg:bg-black/55`}
+      className={`lc-mailing-box ${open ? "" : "hidden dockwide:block"} fixed top-16 left-3 z-20 w-[min(22rem,calc(100%-1.5rem))] rounded-lg border border-white/20 bg-black/70 p-4 text-sm text-white shadow-lg backdrop-blur-sm dockwide:top-auto dockwide:right-4 dockwide:bottom-4 dockwide:left-auto dockwide:bg-black/55`}
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id={`${inputId}-title`} className="text-base font-semibold">Join the Mailing List</h2>
@@ -44,7 +44,7 @@ export function MailingListSignup() {
           type="button"
           aria-label="Close the mailing list box"
           onClick={() => setOpen(false)}
-          className="-mt-1 -mr-1 px-1.5 text-xl leading-none opacity-80 hover:opacity-100 lg:hidden"
+          className="-mt-1 -mr-1 px-1.5 text-xl leading-none opacity-80 hover:opacity-100 dockwide:hidden"
         >
           ×
         </button>

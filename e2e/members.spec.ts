@@ -50,7 +50,7 @@ test("an account opens the Members area once it has a ticket", async ({ page, re
   await expect(page).toHaveURL("/members");
   await expect(page.getByRole("heading", { level: 1, name: /^Welcome to Limicon \d{4}$/ })).toBeVisible();
   const membersMenu = page.getByRole("navigation", { name: "Members" });
-  for (const section of ["Updates", "Schedule", "Host a session", "Community"]) {
+  for (const section of ["Updates", "Schedule", "Host a session", "Community Discussions"]) {
     await expect(membersMenu.getByRole("link", { name: section })).toBeVisible();
   }
 });
@@ -68,12 +68,12 @@ test("a member who chooses Immersive walks through doorways, and finds every pag
   await doorways.getByRole("link", { name: /^Schedule/ }).click();
   await expect(page).toHaveURL("/members/schedule");
 
-  await page.getByText("Menu", { exact: true }).click();
+  await page.getByText("Doorways", { exact: true }).click();
   await page.getByRole("navigation", { name: "Members" }).getByRole("link", { name: "Content" }).click();
   await expect(page).toHaveURL("/members/content");
   await expect(page.getByRole("navigation", { name: "Members" })).toBeHidden();
 
   await page.getByRole("link", { name: "← Members home" }).click();
   await expect(page).toHaveURL("/members");
-  await expect(doorways.getByRole("link", { name: /^Community/ })).toBeVisible();
+  await expect(doorways.getByRole("link", { name: /^Community Discussions/ })).toBeVisible();
 });

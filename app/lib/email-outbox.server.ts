@@ -251,7 +251,7 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
         values: {
           "first name": firstName,
           person: n.person,
-          where: n.place === "updates" ? "Updates" : "Community",
+          where: n.place === "updates" ? "Updates" : "Community Discussions",
           excerpt: n.excerpt,
           link: origin + notificationPath(n),
         },

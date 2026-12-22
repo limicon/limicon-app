@@ -20,6 +20,8 @@ beforeEach(() => {
 async function editor(initial: Partial<SessionFormInput> = {}, props: Partial<Parameters<typeof SessionEditor>[0]> = {}) {
   const page = await show(
     <SessionEditor initial={{ ...BLANK_SESSION, timeZone: "UTC", ...initial }} status="new" year={2030} timeZones={zones} hostId="h" lastDay="2030-05-31" {...props} />,
+    // No other session is at the time chosen.
+    { loads: { "/members/host/overlaps": () => ({ key: "", sessions: [] }) } },
   );
   const posted = (name: string) => new FormData(page.container.querySelector("form")!).getAll(name);
   const button = (name: string | RegExp) => page.getByRole("button", { name }) as HTMLButtonElement;

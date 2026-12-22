@@ -20,7 +20,8 @@ test("the steps done link back until everything's paid, and the one they're on d
 
 test("someone with a free ticket sees no ticket or payment step", async () => {
   const { container } = await show(<RegistrationProgressBar current="contact" reached="contact" comp />);
-  expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Email (done)", "Details", "Questions", "Profile"]);
+  // The words alone: the bubbles beside them are hidden from screen readers.
+  expect([...container.querySelectorAll("li")].map((li) => [...li.querySelectorAll("span")].map((span) => span.textContent).join(""))).toEqual(["Email (done)", "Details", "Questions", "Profile"]);
 });
 
 test("Enter in the coupon box applies the code rather than checking out", async () => {

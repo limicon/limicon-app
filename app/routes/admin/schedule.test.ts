@@ -93,7 +93,7 @@ describe("connecting one's own Google calendar", () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       calls.push(url);
-      return Response.json({ access_token: "a", refresh_token: "lasting-access", scope: "https://www.googleapis.com/auth/calendar.readonly" });
+      return Response.json({ access_token: "a", refresh_token: "lasting-access", scope: "https://www.googleapis.com/auth/calendar.freebusy" });
     });
     return calls;
   }
@@ -105,7 +105,10 @@ describe("connecting one's own Google calendar", () => {
     const asked = await app.as(ada).post(google);
     const consent = new URL(asked.location!);
     expect(consent.origin).toBe("https://accounts.google.com");
-    expect(consent.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/calendar.readonly");
+    // Only busy times, unless they choose to share everything.
+    expect(consent.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/calendar.freebusy");
+    const full = await app.as(ada).post(google, { access: "full" });
+    expect(new URL(full.location!).searchParams.get("scope")).toBe("https://www.googleapis.com/auth/calendar.readonly");
     const state = consent.searchParams.get("state")!;
     const cookie = asked.headers.get("Set-Cookie")!;
     expect(cookie).toContain("HttpOnly");

@@ -2,6 +2,7 @@ import { parseDate } from "~/lib/calendar";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers } from "~/lib/form-builder";
 import { nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
+import type { OverlappingSession } from "~/lib/session-overlap";
 import { instantToZoned } from "~/lib/zoned-time";
 import type { TakeOffImpact } from "~/lib/take-off";
 import { isUuid } from "~/lib/uuid";
@@ -146,6 +147,21 @@ export async function createSession(
 }
 
 /** A date of a repeating session, for listing a session's other dates. */
+/** The edition's published sessions running at any point in the window, but `exceptId`, soonest first. */
+export async function listOverlappingSessions(
+  sql: Db, editionId: number, window: { startsAt: Date; endsAt: Date }, exceptId: string | null, limit = 5,
+): Promise<OverlappingSession[]> {
+  const rows = await sql<{ id: string; title: string; startsAt: Date; endsAt: Date }[]>`
+    select id, title, starts_at as "startsAt", ends_at as "endsAt"
+    from public.sessions
+    where edition_id = ${editionId} and published and starts_at < ${window.endsAt} and ends_at > ${window.startsAt}
+      and id is distinct from ${exceptId}::uuid
+    order by starts_at, title
+    limit ${limit}
+  `;
+  return rows.map((r) => ({ ...r, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString() }));
+}
+
 export type SeriesDate = { id: string; startsAt: Date | null; endsAt: Date | null; timeZone: string; published: boolean };
 
 /**

@@ -40,7 +40,7 @@ describe("parseProfileForm", () => {
       musicKey: "music/3f2a1b4c-0000-4000-8000-000000000001.mp3", background: null,
       links: [{ platform: "website", value: "ada.example" }],
       skills: ["Maths", "poetry"], interests: ["Looms"],
-      projects: [{ keywords: "engine, notes", description: "The first program." }],
+      projects: [{ keywords: "engine, notes", description: "The first program.", link: null }],
     });
   });
 
@@ -63,6 +63,16 @@ describe("parseProfileForm", () => {
     const entries: [string, string][] = [["firstName", "Ada"]];
     for (let i = 0; i < 11; i++) entries.push(["linkPlatform", "website"], ["linkValue", `site${i}.example`]);
     expect(parseProfileForm(form(entries)).errors.links).toBe("Add up to 10 links.");
+  });
+
+  test("takes a full web address for a project's link, and nothing else", () => {
+    const project = (link: string) => parseProfileForm(form([["firstName", "Ada"], ["projectKeywords", "Looms"], ["projectDescription", ""], ["projectLink", link]]));
+    expect(project("looms.example/plans").edit.projects).toEqual([{ keywords: "Looms", description: "", link: "looms.example/plans" }]);
+    expect(project("looms.example/plans").errors).toEqual({});
+    expect(project("").edit.projects[0]!.link).toBeNull();
+    expect(project("javascript:alert(1)").errors["project-0"]).toMatch(/full web address/);
+    // A page from before projects had links posts without the field.
+    expect(parseProfileForm(form([["firstName", "Ada"], ["projectKeywords", "Looms"]])).edit.projects[0]!.link).toBeNull();
   });
 
   test("leaves a blank bio out, and allows up to 1,000 words", () => {

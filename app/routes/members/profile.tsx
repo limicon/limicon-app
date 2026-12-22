@@ -5,7 +5,7 @@ import { ProfileMusicButton } from "~/components/profile-music";
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { BANNER_CLASS, backgroundStyle } from "~/lib/profile-background";
-import { linkUrl, platformById } from "~/lib/profile-links";
+import { linkUrl, platformById, webAddress } from "~/lib/profile-links";
 import { fullTimeRange } from "~/lib/format-time";
 import { getProfileView, listProfileRsvps, listRecentActivity, type ProfileRsvp } from "~/lib/profiles.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
@@ -122,11 +122,11 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                     href={link.url!}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
-                    title={link.platform!.id === "website" ? new URL(link.url!).hostname : link.platform!.label}
-                    className="grid size-10 place-items-center rounded-full hover:bg-brand-15383f/10 dark:hover:bg-white/10"
+                    className="group relative grid size-10 place-items-center rounded-full hover:bg-brand-15383f/10 dark:hover:bg-white/10"
                   >
                     <Icon name={link.platform!.icon} className="size-6" />
-                    <span className="sr-only">
+                    {/* Its name, for anyone who doesn't know the icon: shown on hover or focus, and always read aloud. */}
+                    <span className="pointer-events-none absolute top-full left-1/2 z-10 mt-1 -translate-x-1/2 rounded-lg bg-brand-15383f px-2 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-warm-f3e6d7 dark:text-brand-15383f">
                       {link.platform!.id === "website" ? `Website: ${new URL(link.url!).hostname}` : link.platform!.label}
                     </span>
                   </a>
@@ -179,6 +179,13 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                   {projectKeywords(project.keywords).map((k) => <li key={k}><KeywordChip keyword={k} /></li>)}
                 </ul>
                 {project.description && <p className="mt-2 max-w-[68ch] whitespace-pre-line">{project.description}</p>}
+                {project.link && webAddress(project.link) && (
+                  <a href={webAddress(project.link)!} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex max-w-full items-center gap-1.5 font-medium underline">
+                    <Icon name="website" className="size-4 shrink-0" />
+                    <span className="truncate">Explore this project: {new URL(webAddress(project.link)!).hostname.replace(/^www\./, "")}</span>
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                )}
               </li>
             ))}
           </ul>
@@ -210,7 +217,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       <section aria-labelledby="activity-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
         <h2 id="activity-heading" className={sectionHeading}>Recent activity</h2>
         {activity.length === 0 ? (
-          <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} posted or commented in Community yet.</p>
+          <p className="mt-2 opacity-80">{isOwn ? "You haven't" : `${profile.name} hasn't`} posted or commented in Community Discussions yet.</p>
         ) : (
           <ul className="mt-4 grid gap-4">
             {activity.map((item, i) => (
@@ -219,7 +226,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                   {item.place === "community" ? (
                     <>
                       {item.kind === "post" ? "Posted in " : "Commented on a post in "}
-                      <Link to={`/members/community?post=${item.postId}`} className="font-medium underline">Community</Link>
+                      <Link to={`/members/community?post=${item.postId}`} className="font-medium underline">Community Discussions</Link>
                       {item.kind === "post" && <>: “{item.postTitle.length >= 120 ? `${item.postTitle}…` : item.postTitle}”</>}
                     </>
                   ) : (

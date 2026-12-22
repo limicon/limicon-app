@@ -30,7 +30,7 @@ test("All members has one Filter bar for finding people, with no keyword list", 
 
 
   // Matching isn't set up on the e2e Worker either.
-  await page.getByRole("navigation", { name: "Members tabs" }).getByRole("link", { name: "Matches" }).click();
+  await page.getByRole("navigation", { name: "Members tabs" }).getByRole("link", { name: "My matches" }).click();
   await expect(page.getByText("There isn’t enough on your profile to match yet.")).toBeVisible();
 });
 
@@ -77,8 +77,10 @@ test("members choose how much AI they want on a slider in Settings, and see what
   await page.getByLabel("Filter:").fill(surname.slice(0, -2));
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page.getByText("No members have those words on their profiles.")).toBeVisible();
-  await page.getByRole("navigation", { name: "Members tabs" }).getByRole("link", { name: "Matches" }).click();
-  await expect(page.getByText("Your AI setting keeps AI away from your profile")).toBeVisible();
+  await page.getByRole("navigation", { name: "Members tabs" }).getByRole("link", { name: "My matches" }).click();
+  await expect(page.getByRole("heading", { name: "You’re not in My matches" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to my AI settings" }).click();
+  await expect(page).toHaveURL(/\/members\/settings#ai$/);
 });
 
 test("an edited comment keeps its earlier versions, each with its date", async ({ page, request }) => {

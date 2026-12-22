@@ -1,6 +1,6 @@
 /**
  * An admin's own Google calendar beside the team's (docs/feature-admin-console.md → Schedule). They
- * allow read-only access through Google's consent page. Their events are read when they open the
+ * choose what it may read and allow that through Google's consent page. Their events are read when they open the
  * page, shown to them alone, and never stored; only the refresh token is, encrypted.
  */
 import { adminEventGoogleId } from "./admin-events";
@@ -15,18 +15,29 @@ export function personalCalendarConfig(env: Record<string, unknown>): PersonalCa
   return config.clientId && config.clientSecret ? config : null;
 }
 
-/** Reads the calendars' list and events, and changes nothing. */
-const SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
+/**
+ * What someone lets the app read, and the permission it asks Google for. Neither can change anything.
+ * With `busy`, Google gives only the times they're taken on their main calendar, never what for.
+ */
+const SCOPES = {
+  busy: "https://www.googleapis.com/auth/calendar.freebusy",
+  full: "https://www.googleapis.com/auth/calendar.readonly",
+} as const;
+export type CalendarAccess = keyof typeof SCOPES;
+
+/** The choice a form or Google's answer carries: the smaller one unless it clearly says full. */
+export const readAccess = (value: unknown): CalendarAccess => (value === "full" ? "full" : "busy");
+
 export const GOOGLE_STATE_COOKIE = "admin_calendar_state";
 const redirectUri = (appUrl: string) => `${appUrl.replace(/\/$/, "")}/admin/schedule/google`;
 
 /** Google's consent page, which answers at /admin/schedule/google. */
-export function consentUrl(config: PersonalCalendarConfig, appUrl: string, state: string): string {
+export function consentUrl(config: PersonalCalendarConfig, appUrl: string, state: string, access: CalendarAccess): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: redirectUri(appUrl),
     response_type: "code",
-    scope: SCOPE,
+    scope: SCOPES[access],
     access_type: "offline",
     // Google gives a refresh token only when it asks.
     prompt: "consent",
@@ -66,22 +77,22 @@ async function tokens(config: PersonalCalendarConfig, body: Record<string, strin
   return (await response.json().catch(() => ({ error: String(response.status) }))) as { error?: string };
 }
 
-/** Finishes connecting with the code Google sent back. False when Google gave no lasting read access. */
-export async function connectCalendar(db: Db, config: PersonalCalendarConfig, appUrl: string, profileId: string, code: string): Promise<boolean> {
+/** Finishes connecting with the code Google sent back. False when Google gave no lasting access of the kind asked for. */
+export async function connectCalendar(db: Db, config: PersonalCalendarConfig, appUrl: string, profileId: string, code: string, access: CalendarAccess): Promise<boolean> {
   const got = await tokens(config, { grant_type: "authorization_code", code, redirect_uri: redirectUri(appUrl) });
   // People can untick the calendar on Google's page and still continue.
-  if (!got.refresh_token || !got.scope?.split(" ").includes(SCOPE)) return false;
+  if (!got.refresh_token || !got.scope?.split(" ").includes(SCOPES[access])) return false;
   await db`
-    insert into public.personal_calendars (profile_id, token_sealed) values (${profileId}, ${await seal(config, profileId, got.refresh_token)})
-    on conflict (profile_id) do update set token_sealed = excluded.token_sealed, connected_at = now(), broken = false
+    insert into public.personal_calendars (profile_id, token_sealed, access) values (${profileId}, ${await seal(config, profileId, got.refresh_token)}, ${access})
+    on conflict (profile_id) do update set token_sealed = excluded.token_sealed, access = excluded.access, connected_at = now(), broken = false
   `;
   return true;
 }
 
-/** Whether someone's calendar is connected, and still answers. */
-export async function calendarConnection(db: Db, profileId: string): Promise<"none" | "connected" | "broken"> {
-  const [row] = await db<{ broken: boolean }[]>`select broken from public.personal_calendars where profile_id = ${profileId}`;
-  return row ? (row.broken ? "broken" : "connected") : "none";
+/** Whether someone's calendar is connected and still answers, and what they let the app read. */
+export async function calendarConnection(db: Db, profileId: string): Promise<{ status: "none" | "connected" | "broken"; access: CalendarAccess }> {
+  const [row] = await db<{ broken: boolean; access: CalendarAccess }[]>`select broken, access from public.personal_calendars where profile_id = ${profileId}`;
+  return row ? { status: row.broken ? "broken" : "connected", access: row.access } : { status: "none", access: "busy" };
 }
 
 /** Forgets someone's calendar, and gives up the access at Google too. */
@@ -113,7 +124,13 @@ export function ownItems(items: GoogleItem[], teamEvents: ReadonlySet<string>): 
   });
 }
 
-/** How many of someone's calendars are read: those ticked in their own Google Calendar, up to this many. */
+type FreeBusy = { calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }> };
+
+/** The times someone is taken, as blocks with no name. Google joins ones that touch, so each start is one of a kind. */
+export const busyItems = (busy: { start: string; end: string }[]): OwnItem[] =>
+  busy.map(({ start, end }) => ({ id: `busy-${start}`, title: "Busy", href: null, startsAt: start, endsAt: end, allDay: false }));
+
+/** How many of someone's calendars are read in full: those ticked in their own Google Calendar, up to this many. */
 const CALENDARS_MAX = 10;
 
 /** What's on the viewer's own calendars in `range`, or why it can't be read. */
@@ -123,7 +140,7 @@ export async function readOwnCalendar(
   profileId: string,
   range: { from: Date; to: Date },
 ): Promise<{ ok: true; items: OwnItem[] } | { ok: false; reason: "none" | "broken" | "unreachable" }> {
-  const [row] = await db<{ sealed: string; broken: boolean }[]>`select token_sealed as sealed, broken from public.personal_calendars where profile_id = ${profileId}`;
+  const [row] = await db<{ sealed: string; broken: boolean; access: CalendarAccess }[]>`select token_sealed as sealed, broken, access from public.personal_calendars where profile_id = ${profileId}`;
   if (!row) return { ok: false, reason: "none" };
   const broken = async () => {
     await db`update public.personal_calendars set broken = true where profile_id = ${profileId}`;
@@ -136,11 +153,18 @@ export async function readOwnCalendar(
     const got = await tokens(config, { grant_type: "refresh_token", refresh_token: refresh });
     if (got.error === "invalid_grant") return broken();
     if (!got.access_token) return { ok: false, reason: "unreachable" };
-    const read = async <T>(path: string): Promise<T> => {
-      const response = await fetch(`https://www.googleapis.com/calendar/v3${path}`, { headers: { Authorization: `Bearer ${got.access_token}` } });
+    const read = async <T>(path: string, ask?: unknown): Promise<T> => {
+      const headers = { Authorization: `Bearer ${got.access_token}`, ...(ask ? { "Content-Type": "application/json" } : {}) };
+      const response = await fetch(`https://www.googleapis.com/calendar/v3${path}`, { headers, ...(ask ? { method: "POST", body: JSON.stringify(ask) } : {}) });
       if (!response.ok) throw new Error(`Google Calendar answered ${response.status}`);
       return response.json() as Promise<T>;
     };
+    if (row.access === "busy") {
+      // Without permission to list their calendars, only the main one has a name to ask by.
+      const answer = await read<FreeBusy>("/freeBusy", { timeMin: range.from.toISOString(), timeMax: range.to.toISOString(), items: [{ id: "primary" }] });
+      const main = Object.values(answer.calendars ?? {})[0];
+      return main && !main.errors?.length ? { ok: true, items: busyItems(main.busy ?? []) } : { ok: false, reason: "unreachable" };
+    }
     const list = await read<{ items?: { id: string; selected?: boolean; primary?: boolean }[] }>("/users/me/calendarList?minAccessRole=reader&maxResults=250&fields=items(id,selected,primary)");
     const shown = (list.items ?? []).filter((c) => c.selected || c.primary).sort((a, b) => Number(b.primary ?? false) - Number(a.primary ?? false)).slice(0, CALENDARS_MAX);
     const query = new URLSearchParams({

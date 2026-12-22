@@ -177,7 +177,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         <section className="mem-w mem-w-wide mt-5">
           <h2>For year-round events, visit Liminal Calendar</h2>
           <p className="mt-2 max-w-[68ch]">
-            {name} has ended. Community, Content and your chats stay open here, and sessions carry on all year at{" "}
+            {name} has ended. Community Discussions, Content and your chats stay open here, and sessions carry on all year at{" "}
             <a href={loaderData.liminalUrl} className="underline">Liminal Calendar</a>.
           </p>
         </section>

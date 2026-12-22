@@ -100,9 +100,10 @@ export type RememberedNavigation = { from: string; to: string; at: number };
 /**
  * Where to go after a reload cut off a navigation, or null. When a deploy has removed the code
  * for the page a tab is going to, React Router reloads the page the tab is still on; resuming
- * sends the member on to where they were going, on the new build. Only a navigation from this
- * very page, remembered moments ago, is resumed. A page the member opened themselves, such as from a
- * bookmark, isn't a reload (`loadType`, from the browser's navigation timing), so it stays put.
+ * sends the member on to where they were going, on the new build. Only a reload resumes, and
+ * only a navigation from this very page, remembered moments ago: a page loaded any other way,
+ * such as by typing its address while a click was still loading, leaves that click behind.
+ * `loadType` is the page load's `PerformanceNavigationTiming.type`.
  */
 export function navigationToResume(stored: string | null, currentPath: string, now: number, loadType: string | undefined): string | null {
   if (!stored || loadType !== "reload") return null;

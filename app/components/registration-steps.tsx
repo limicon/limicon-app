@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, Link, useNavigation } from "react-router";
 
 import { formatDollars } from "~/lib/admin-forms";
@@ -24,13 +24,14 @@ const note = "rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A32
 /**
  * Where the registrant is. `reached` is the first step left to do: the ticket steps up to it
  * link back, so they can change what they entered. `comp` leaves out the ticket and payment.
- * In the tunnel the steps are pearls along the bottom, lit as they're done.
+ * In the tunnel the steps are lit bubbles along the bottom, and each pops as it's done.
  */
 export function RegistrationProgressBar({ current, reached, comp = false }: { current: StepId; reached: StepId; comp?: boolean }) {
   const steps = comp
     ? STEPS.filter((step) => step.id !== "payment").map((step) => (step.id === "contact" ? { ...step, label: "Details" } : step))
     : STEPS;
   const index = (id: StepId) => steps.findIndex((step) => step.id === id);
+  const popping = usePopping(index(reached));
   return (
     <nav aria-label="Registration steps" className="lc-pearls">
       <ol>
@@ -40,13 +41,13 @@ export function RegistrationProgressBar({ current, reached, comp = false }: { cu
           const opens = !here && (step.id === "contact" || step.id === "questions" || step.id === "payment") && i <= index(reached) && reached !== "profile";
           const text = (
             <>
-              <i aria-hidden="true" />
+              <i aria-hidden="true">{done && <b>✓</b>}</i>
               <span>{step.label}</span>
               {done && <span className="sr-only"> (done)</span>}
             </>
           );
           return (
-            <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "lc-now" : done ? "lc-done" : undefined}>
+            <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "lc-now" : done ? `lc-done${i >= popping ? " lc-pop" : ""}` : undefined}>
               {opens ? <Link to={`/tickets?step=${step.id}`} preventScrollReset>{text}</Link> : text}
             </li>
           );
@@ -54,6 +55,28 @@ export function RegistrationProgressBar({ current, reached, comp = false }: { cu
       </ol>
     </nav>
   );
+}
+
+const POPPED = "lc-registration-popped";
+
+/**
+ * The first step whose bubble should pop now: one done since this tab last showed the steps. The
+ * tab remembers how many it has popped, since some steps end on another site or page (the sign-in
+ * email, Stripe), and so that a reload or going back to change something doesn't pop them again.
+ */
+function usePopping(done: number): number {
+  const [from, setFrom] = useState(Infinity);
+  useEffect(() => {
+    let popped = 0;
+    try {
+      popped = Number(sessionStorage.getItem(POPPED)) || 0;
+      sessionStorage.setItem(POPPED, String(done));
+    } catch {
+      // Private browsing can refuse storage: every finished step pops.
+    }
+    if (done > popped) setFrom(popped);
+  }, [done]);
+  return from;
 }
 
 /**

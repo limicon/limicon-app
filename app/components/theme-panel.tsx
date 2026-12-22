@@ -242,7 +242,7 @@ function ButtonStyleFields({ label, styleKey, theme, value, onChange, onReset }:
   return (
     <fieldset className="mt-3 grid gap-2 rounded-lg border border-brand-e2e8e9 p-3">
       <legend className="px-1 text-sm font-semibold">{label}</legend>
-      <div className="rounded-lg bg-brand-f4f7f7 p-3 text-brand-15383f" style={themeVars(theme) as CSSProperties}>
+      <div className="rounded-lg bg-brand-f4f7f7 p-3 font-sans text-brand-15383f" style={themeVars(theme) as CSSProperties}>
         <span className={`site-btn ${styleKey === "primary" ? "site-btn-1" : "site-btn-2"}`}>{styleKey === "primary" ? "Get a ticket" : "Learn more"}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">

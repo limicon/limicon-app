@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 
-import { AdminTag, Avatar } from "~/components/profile-ui";
+import { AdminTag, Avatar, Icon } from "~/components/profile-ui";
 import { easedProgress } from "~/lib/eased-progress";
 import { distanceLabel, type MyMatch } from "~/lib/member-matching";
 
@@ -40,7 +40,11 @@ export function MatchingProgress({ done }: { done: boolean }) {
 /** The "72% match" pill on AI search results and on the Matches tab. */
 export const matchBadge = "rounded-full bg-brand-15383f px-3 py-0.5 text-sm font-semibold text-white dark:bg-brand-e3eef0 dark:text-brand-15383f";
 
-/** A list of the member's matches, each with a percentage, why they match and how far away they live. */
+/**
+ * A list of the member's matches, each with a percentage, why they match and how far away they
+ * live. Their picture and name open their profile, and the chat icon a private chat with them,
+ * unless they don't take messages.
+ */
 export function MatchList({ matches, empty }: { matches: MyMatch[]; empty: string }) {
   if (matches.length === 0) return <p className="mt-3">{empty}</p>;
   return (
@@ -49,7 +53,10 @@ export function MatchList({ matches, empty }: { matches: MyMatch[]; empty: strin
         const distance = distanceLabel(match.miles);
         return (
           <li key={match.id} className="flex gap-4 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b">
-            <Avatar name={match.name} avatarKey={match.avatarKey} className="size-14 shrink-0 text-lg" />
+            {/* The name beside it is the same link, so the keyboard and screen readers skip the picture's. */}
+            <Link to={`/members/people/${match.id}`} tabIndex={-1} aria-hidden="true" title={`${match.name}’s profile`} className="shrink-0 self-start rounded-full ring-brand-1f6f86 hover:ring-2">
+              <Avatar name={match.name} avatarKey={match.avatarKey} className="size-14 text-lg" />
+            </Link>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <span>
@@ -58,7 +65,19 @@ export function MatchList({ matches, empty }: { matches: MyMatch[]; empty: strin
                   </Link>
                   {match.isAdmin && <AdminTag />}
                 </span>
-                <span className={matchBadge}>{match.percent}% match</span>
+                <span className="flex items-center gap-2 self-center">
+                  <span className={matchBadge}>{match.percent}% match</span>
+                  {match.allowMessages && (
+                    <Link
+                      to={`/members/chats/${match.id}`}
+                      title={`Message ${match.name}`}
+                      aria-label={`Message ${match.name}`}
+                      className="grid size-10 place-items-center rounded-lg hover:bg-brand-15383f/10 dark:hover:bg-white/10"
+                    >
+                      <Icon name="message" className="size-6" />
+                    </Link>
+                  )}
+                </span>
               </div>
               {(match.headline || match.location || distance) && (
                 <p className="text-sm opacity-75">{[match.headline, match.location, distance].filter(Boolean).join(" · ")}</p>

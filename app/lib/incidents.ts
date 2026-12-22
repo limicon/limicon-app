@@ -20,7 +20,7 @@ export const PLACE_OPTIONS: readonly Option[] = [
   { key: "session", label: "During a session" },
   { key: "around_session", label: "Just before or after a session" },
   { key: "in_person", label: "At an in-person gathering" },
-  { key: "community", label: "In Community or Updates" },
+  { key: "community", label: "In Community Discussions or Updates" },
   { key: "chat", label: "In a private chat or message" },
 ];
 

@@ -4,7 +4,7 @@ import { describeCandidate, MATCH_FLOOR, MATCH_LIMIT, matchMembers, MatchUnavail
 import type { MatchCandidate } from "./profiles.server";
 
 const candidate = (overrides: Partial<MatchCandidate> = {}): MatchCandidate => ({
-  id: crypto.randomUUID(), name: "Ada Lovelace", avatarKey: null, isAdmin: false, headline: "Farmer", bio: null, location: "Iowa",
+  id: crypto.randomUUID(), name: "Ada Lovelace", avatarKey: null, isAdmin: false, allowMessages: true, headline: "Farmer", bio: null, location: "Iowa",
   businessName: null, titles: [], skills: ["Soil health"], interests: [], projects: [], ...overrides,
 });
 

@@ -20,6 +20,9 @@
   --site-radius: 0.5rem;
 }
 
+/* The home dock's wide photo with room at its lower right (app/lib/dock.ts → signMode). */
+@custom-variant dockwide (@media (min-width: 1024px) and (min-aspect-ratio: 115/100));
+
 @theme inline {
   --font-sans: var(--font-body), "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --color-brand-f7fafa: oklch(0.9828 calc(var(--brand-chroma) * 0.0485) calc(var(--brand-hue) + -16.70));
@@ -320,7 +323,9 @@ body {
  * scroll. Its own fonts and colors, whatever the site theme: the photo sets them.
  */
 :root {
-  --lc-display: "Marcellus", "Trajan Pro", Georgia, serif;
+  --lc-display: "IM Fell English", Georgia, serif;
+  /* The Members area and console keep their own display font. */
+  --mem-display: "Marcellus", "Trajan Pro", Georgia, serif;
   --lc-body: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --lc-gold: #ffd27a;
   --lc-gold-hi: #fff3cf;
@@ -375,22 +380,22 @@ body {
 }
 .lc-hint.lc-gone { opacity: 0; }
 @media (pointer: coarse) { .lc-hint { display: none; } }
-/* Learn More (the first bottle) and Dive In (register), at the bottom right; on upright screens a row below the sign. */
-.lc-dock-ctas { position: absolute; z-index: 4; right: 24px; bottom: 24px; display: flex; gap: 12px; }
-.lc-cta { flex-direction: column; line-height: 1.15; padding: 0.55em 1.4em; font-family: var(--lc-display); font-size: 1.05rem; }
+/* Learn More (the first bottle) and Register (dive in), on the dock, centered under the sign (dock-scene.tsx places them). */
+.lc-dock-ctas { position: absolute; z-index: 4; left: var(--cta-x, 50%); bottom: var(--cta-bottom, 22px); transform: translateX(-50%); display: flex; gap: 12px; }
+.lc-cta { flex-direction: column; min-width: 8.6em; line-height: 1.15; padding: 0.55em 1.4em; font-family: var(--lc-display); font-size: 1.05rem; }
 .lc-cta small { font-family: var(--lc-body); font-size: 0.72rem; font-weight: 500; opacity: 0.85; letter-spacing: 0.02em; }
 @media (max-aspect-ratio: 115/100) {
-  .lc-dock-ctas { left: 8px; right: 8px; bottom: 10px; }
-  .lc-cta { flex: 1; padding: 0.4em 0.8em; font-size: 0.98rem; }
+  .lc-cta { padding: 0.4em 0.8em; font-size: 0.98rem; }
+  /* Clear of the admins' Edit this page button. */
+  body:has(.lc-edit-page) .lc-dock-ctas { bottom: max(76px, var(--cta-bottom, 0px)); }
 }
-/* Above the admins' Edit this page button. */
-body:has(.lc-edit-page) .lc-dock-ctas { bottom: 76px; }
+@media (min-width: 1024px) and (min-aspect-ratio: 115/100) { body:has(.lc-edit-page) .lc-mailing-box { bottom: 76px; } }
 .lc-dock-diving .lc-dock-ctas { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 
 /*
  * The sign: the photo's own, cut out of it (home-sign.webp) and laid over it, growing downward as far
- * as the words need, with only the parchment between its top and bottom bars stretched. On a phone
- * held upright it sits along the bottom. It rests as dim as the night and lights up when the light
+ * as the words need, with only the parchment between its top and bottom bars stretched. The upright
+ * photo's own sign (home-sign-phone.webp) grows upward first. It rests as dim as the night and lights up when the light
  * falls on it (hover, or a tap that focuses it).
  */
 .lc-sign {
@@ -399,12 +404,12 @@ body:has(.lc-edit-page) .lc-dock-ctas { bottom: 76px; }
   border-style: solid; border-color: transparent; border-image: url(/images/dock/home-sign.webp) 76 76 70 88 fill stretch;
   filter: saturate(0.6) brightness(0.66); transition: filter 0.6s ease;
 }
+.lc-sign-tall { border-image: url(/images/dock/home-sign-phone.webp) 40 47 38 47 fill stretch; }
 .lc-sign:is(:hover, :focus-within) { filter: brightness(1.14) saturate(1.05); }
 .lc-sign-body { flex: 1; min-height: 0; overflow: auto; padding: 0 0.3em; scrollbar-width: thin; text-align: center; display: flex; flex-direction: column; }
 .lc-sign-body > :first-child { margin-top: auto; }
 .lc-sign-body > :last-child { margin-bottom: auto; }
 .lc-sign-body p { margin: 0 0 0.62em; }
-.lc-sign-body p:last-child { margin-top: 0; font-family: var(--lc-display); font-size: 1.12em; color: #4a2c0c; }
 .lc-sign-body ul { margin: 0 0 0.62em; padding-left: 1.2em; text-align: left; align-self: center; list-style: disc; }
 .lc-sign.lc-scrolls:not(.lc-at-end) .lc-sign-body {
   mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); padding-bottom: 16px;
@@ -557,10 +562,11 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /*
  * LIMICON in glass lettering, the same wherever it's written: the menu, the footer, the letters
  * over the cave mouth (dock-scene.tsx draws them with WORDMARK_GLASS) and the Members area
- * (.mem-wordmark, in its own warm colors). A bright top, a reflection line across the middle and
+ * (.mem-wordmark, in its own warm colors and font). A bright top, a reflection line across the middle and
  * light below, glowing in the cave's sea-green.
  */
 :is(.lc-wordmark, .mem-wordmark) { font-family: var(--lc-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.16em; }
+.mem-wordmark { font-family: var(--mem-display); }
 .lc-wordmark {
   background: linear-gradient(180deg, #f6fffe 0%, #dcfffb 30%, #a6f4ec 47%, #1d6f6c 49%, #3fb3ab 58%, #cbfbf6 78%, #a6f4ec 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
@@ -651,10 +657,28 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-pearls ol { display: flex; gap: clamp(8px, 2.4vw, 26px); align-items: flex-end; padding: 8px 18px; border-radius: 30px; background: rgba(2, 8, 16, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .lc-pearls li, .lc-pearls a { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.78rem; color: #c9d8e8; text-decoration: none; }
 .lc-pearls a:hover span { text-decoration: underline; }
-.lc-pearls i { display: block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5b6f84, #1e2a38); box-shadow: 0 0 0 1px rgba(160, 200, 240, 0.25); transition: all 0.8s; }
-.lc-pearls .lc-done i { background: radial-gradient(circle at 35% 30%, #fffbe8, #ffd27a 55%, #c98a35); box-shadow: 0 0 14px rgba(255, 210, 120, 0.9); }
+/* Each step is a lit bubble, brightest on the current one. A finished step's bubble has popped, leaving a check in the light it held. */
+.lc-pearls i { position: relative; display: grid; place-items: center; width: 34px; height: 34px; }
+.lc-pearls i::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: url(/images/dock/bubble.webp) center / contain no-repeat; filter: brightness(1.05) drop-shadow(0 0 7px rgba(150, 220, 255, 0.75)); animation: lc-bob 4.5s ease-in-out infinite alternate; transition: inset 0.8s, filter 0.8s; }
+.lc-pearls li:nth-child(even) i::before { animation-delay: -2.4s; }
+.lc-pearls .lc-done i::before { opacity: 0; animation: none; }
+.lc-pearls i b { font-size: 0.95rem; font-weight: 700; color: #ffe6b0; text-shadow: 0 0 10px rgba(255, 210, 120, 0.95); }
+/* The pop: the bubble swells and bursts, a ring opens and its droplets fly. */
+.lc-pearls .lc-pop i::before { animation: lc-pop 0.55s ease-in both; }
+.lc-pearls .lc-pop i::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; pointer-events: none; animation: lc-spray 0.7s 0.4s ease-out both;
+  background:
+    radial-gradient(circle at 50% 12%, #e8fbff 2px, transparent 3px), radial-gradient(circle at 80% 24%, #bfeaff 2.5px, transparent 3.5px),
+    radial-gradient(circle at 90% 56%, #e8fbff 1.5px, transparent 2.5px), radial-gradient(circle at 72% 84%, #bfeaff 2px, transparent 3px),
+    radial-gradient(circle at 34% 88%, #e8fbff 2.5px, transparent 3.5px), radial-gradient(circle at 10% 62%, #bfeaff 1.5px, transparent 2.5px),
+    radial-gradient(circle at 17% 26%, #e8fbff 2px, transparent 3px), radial-gradient(circle closest-side, transparent 52%, rgba(200, 240, 255, 0.55) 56%, transparent 62%); }
+.lc-pearls .lc-pop i b { animation: lc-hello 0.6s 0.6s ease-out both; }
+@keyframes lc-bob { from { transform: translateY(1.5px) rotate(-6deg); } to { transform: translateY(-2.5px) rotate(8deg); } }
+@keyframes lc-pop { 0% { opacity: 1; transform: none; } 60% { opacity: 1; transform: scale(1.22, 1.1); } 78% { opacity: 1; transform: scale(1.12, 1.3); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes lc-spray { 0% { opacity: 0; transform: scale(0.35); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
 .lc-pearls .lc-now { color: #fff; font-weight: 600; }
-.lc-pearls .lc-now i { background: radial-gradient(circle at 35% 30%, #fff, #bfe6ff 60%, #5aa6d6); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7), 0 0 18px rgba(170, 220, 255, 0.9); }
+.lc-pearls .lc-now i::before { inset: -2px; opacity: 1; filter: brightness(1.3) drop-shadow(0 0 5px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 14px rgba(150, 225, 255, 1)); animation: lc-bob 3s ease-in-out infinite alternate; }
+.lc-pearls .lc-now i b { display: none; }
+@media (prefers-reduced-motion: reduce) { .lc-pearls i::before, .lc-pearls i::after, .lc-pearls i b { animation: none !important; } .lc-pearls i::after { display: none; } }
 @media (max-width: 560px) { .lc-pearls span:not(.sr-only) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .lc-now span:not(.sr-only) { position: static; width: auto; height: auto; clip: auto; } }
 
 /*

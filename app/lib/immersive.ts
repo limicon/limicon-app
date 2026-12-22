@@ -29,9 +29,11 @@ const PLACE_BY_SECTION: Record<string, Place> = {
 
 /** The place a Members page sits in, or null for Members home, which is the doorways. */
 export function placeFor(pathname: string): { place: Place; src: string; focus: number } | null {
-  const section = pathname.replace(/\/+$/, "").split("/")[2];
+  const [, , section, page] = pathname.replace(/\/+$/, "").split("/");
   if (!section) return null;
-  const place = PLACE_BY_SECTION[section] ?? "settings";
+  // A person's own page is their profile; the Members tabs beside it are the people.
+  const profile = section === "people" && page && page !== "matches" && page !== "map";
+  const place = profile ? "profile" : (PLACE_BY_SECTION[section] ?? "settings");
   return { place, src: `/images/members/place-${place}.jpg`, focus: PLACE_FOCUS[place] ?? 30 };
 }
 
@@ -44,7 +46,7 @@ export const DOORS: readonly { key: DoorKey; label: string; x: number; y: number
   { key: "updates", label: "Updates", x: 253, y: 202, w: 132, h: 190, tone: "warm" },
   { key: "people", label: "All members", x: 525, y: 228, w: 108, h: 180, tone: "cool" },
   { key: "host", label: "Host a session", x: 743, y: 274, w: 100, h: 172, tone: "warm" },
-  { key: "community", label: "Community", x: 243, y: 455, w: 128, h: 186, tone: "cool" },
+  { key: "community", label: "Community Discussions", x: 243, y: 455, w: 128, h: 186, tone: "cool" },
   { key: "schedule", label: "Schedule", x: 538, y: 476, w: 108, h: 180, tone: "warm" },
   { key: "forms", label: "Session forms", x: 777, y: 505, w: 96, h: 165, tone: "cool" },
 ];

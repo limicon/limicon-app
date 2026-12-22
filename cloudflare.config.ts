@@ -67,6 +67,8 @@ export default defineConfig(({ mode }) => {
         GOOGLE_LIMINAL_CALENDAR_ID: bindings.text(""),
         // Optional. The hosted app has the ones it uses as Worker secrets, which a deploy keeps.
         ANTHROPIC_API_KEY: local,
+        GOOGLE_PERSONAL_CALENDAR_CLIENT_ID: local,
+        GOOGLE_PERSONAL_CALENDAR_CLIENT_SECRET: local,
         LIMINAL_URL: local,
         POSTMARK_INBOUND_ADDRESS: local,
         POSTMARK_INBOUND_SECRET: local,

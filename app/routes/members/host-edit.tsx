@@ -109,6 +109,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
       )}
       <SessionEditor
         key={loaderData.id + String(published)}
+        sessionId={loaderData.id}
         initial={actionData?.input ?? loaderData.input}
         errors={actionData?.errors}
         status={published ? "published" : "draft"}

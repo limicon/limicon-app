@@ -26,11 +26,12 @@ afterEach(() => {
 
 /**
  * Renders `element` at `path`, inside a router. Anything it posts is kept in `sent` and answered
- * with what `answer` returns.
+ * with what `answer` returns. `loads` answers what it fetches, by address.
  */
-export async function show(element: ReactElement, { path = "/", answer = () => ({ ok: true }) as unknown }: { path?: string; answer?: (sent: Sent) => unknown } = {}) {
+export async function show(element: ReactElement, { path = "/", answer = () => ({ ok: true }) as unknown, loads = {} }: { path?: string; answer?: (sent: Sent) => unknown; loads?: Record<string, () => unknown> } = {}) {
   const sent: Sent[] = [];
   const Stub = createRoutesStub([
+    ...Object.entries(loads).map(([address, loader]) => ({ path: address, loader })),
     {
       path: "*",
       Component: () => element,

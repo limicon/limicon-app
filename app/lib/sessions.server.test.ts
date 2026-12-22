@@ -15,6 +15,7 @@ import {
   ineligibleCoHosts,
   isOpenSeries,
   listOtherDates,
+  listOverlappingSessions,
   listHostedSessions,
   updateSession,
 } from "./sessions.server";
@@ -68,6 +69,25 @@ function values(input: Partial<SessionFormInput> = {}): SessionValues {
   if (!result.ok) throw new Error(JSON.stringify(result.errors));
   return result.values;
 }
+
+describe("listOverlappingSessions", () => {
+  test("finds published sessions during a time, but not drafts, back-to-back ones or the session itself", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, editionId } = await setUp(tx);
+      const add = (start: string, publish: boolean) => createSession(tx, { values: values({ start }), publish, userId: host, editionId });
+      const noon = await add("12:00", true);
+      await add("12:15", false);
+      await add("13:00", true);
+      const during = (start: string, end: string) => ({ startsAt: new Date(`2027-03-17T${start}:00-04:00`), endsAt: new Date(`2027-03-17T${end}:00-04:00`) });
+      const found = async (start: string, end: string, except: string | null = null) =>
+        (await listOverlappingSessions(tx, editionId, during(start, end), except)).map((s) => s.startsAt.slice(11, 16));
+      expect(await found("12:30", "13:00")).toEqual(["16:00"]);
+      expect(await found("11:00", "12:00")).toEqual([]);
+      expect(await found("12:30", "13:30")).toEqual(["16:00", "17:00"]);
+      expect(await found("12:30", "13:00", noon)).toEqual([]);
+    });
+  });
+});
 
 describe("host guidelines", () => {
   test("are accepted once per edition", async () => {

@@ -4,7 +4,7 @@ Members tell the Organizing Team when someone was hurt or felt unsafe, property 
 
 ## The form
 
-**Incident Report** is always the last box on the Members home page, and opens `/members/incident`. Anyone who can open the Members area can send one.
+**Incident Report** is in the picture menu at the top right of every Members page, and opens `/members/incident`. Anyone who can open the Members area can send one.
 
 - Above the questions, the form says to contact emergency services first in immediate danger, who can read the report, and that it's kept. It then shows the whole Code of Conduct, from the same source as `/conduct`, so edits in the console show in both.
 - The questions follow the West Suburban Homeschool Nature Group's [incident report](https://www.wshng.org/contact/incident-report), adapted to Limicon: following up, when and where, the kind of incident, the people involved, what happened and what happens next. Questions about children, guardians and supervision are about hosts, participants and witnesses here.

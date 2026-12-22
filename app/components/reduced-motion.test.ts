@@ -27,17 +27,27 @@ function rulesOf(css: string) {
   return rules;
 }
 
+/** Whether every element `narrow` picks is one `wide` picks too: its parts are all there, in order, ending with the same one. */
+function covers(wide: string, narrow: string) {
+  const [parts, within] = [wide.split(/\s+/), narrow.split(/\s+/)];
+  let found = 0;
+  for (const part of within) if (part === parts[found]) found++;
+  return found === parts.length && parts.at(-1) === within.at(-1);
+}
+
 test("an animation that never ends stops for people who ask for less motion", () => {
   const endless: string[] = [];
   const unstopped: string[] = [];
   for (const sheet of sheets) {
     const rules = rulesOf(readFileSync(sheet, "utf8"));
-    // The same selector, later in the sheet: a looser one loses to the rule it's meant to stop.
-    const stopped = new Set(rules.filter((r) => r.media.includes("prefers-reduced-motion: reduce") && /animation:\s*none/.test(r.body)).flatMap((r) => r.selectors));
+    const stops = rules.filter((r) => r.media.includes("prefers-reduced-motion: reduce") && /animation:\s*none/.test(r.body));
+    // The same selector, later in the sheet: a looser one loses to the rule it's meant to stop, unless it's !important.
+    const stopped = new Set(stops.flatMap((r) => r.selectors));
+    const forced = stops.filter((r) => /animation:\s*none\s*!important/.test(r.body)).flatMap((r) => r.selectors);
     for (const rule of rules.filter((r) => !r.media.includes("no-preference") && /animation:[^;]*\binfinite\b/.test(r.body))) {
       for (const selector of rule.selectors) {
         endless.push(selector);
-        if (!stopped.has(selector)) unstopped.push(`${sheet}: ${selector}`);
+        if (!stopped.has(selector) && !forced.some((wide) => covers(wide, selector))) unstopped.push(`${sheet}: ${selector}`);
       }
     }
   }

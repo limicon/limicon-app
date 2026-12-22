@@ -16,6 +16,8 @@ export const FONTS = [
   { key: "nunito", label: "Nunito", stack: '"Nunito Variable", ui-sans-serif, sans-serif' },
   { key: "work-sans", label: "Work Sans", stack: '"Work Sans Variable", ui-sans-serif, sans-serif' },
   { key: "space-grotesk", label: "Space Grotesk", stack: '"Space Grotesk Variable", ui-sans-serif, sans-serif' },
+  { key: "archivo", label: "Archivo", stack: '"Archivo Variable", ui-sans-serif, sans-serif' },
+  { key: "public-sans", label: "Public Sans", stack: '"Public Sans Variable", ui-sans-serif, sans-serif' },
   { key: "josefin-sans", label: "Josefin Sans", stack: '"Josefin Sans Variable", ui-sans-serif, sans-serif' },
   { key: "serif", label: "Plain serif", stack: "ui-serif, Georgia, serif" },
   { key: "marcellus", label: "Marcellus", stack: '"Marcellus", ui-serif, Georgia, serif' },

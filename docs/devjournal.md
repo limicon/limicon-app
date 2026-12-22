@@ -14,6 +14,14 @@ Growing the suite from 907 to 1,510 tests (line coverage 36% to 81%) exposed abo
 
 Selecting in-process route tests (`connectTestApp`, about 10 ms a request) and happy-dom component tests for most page behavior; e2e keeps what needs a browser. A new route fails `npm test` until `app/routes/access.test.ts` says who may open it. `npm run test:coverage` shows gaps.
 
+## 2026-12-22 | Lauren (with Opus 5.6) | Hosts hear about overlapping sessions, and phones get their own dock
+
+The Host a Session form warns when a published session is at the same time, without stopping anyone. Upright screens have their own lake and Dreamy photos; `lakeScene` in `app/lib/dock.ts` holds each lake photo's positions. Profile projects gain a link and skills, interests and projects drag into order.
+
+## 2026-12-22 | Lauren (with Opus 5.6) | Admins choose what their Google Calendar shares
+
+Connecting one's own calendar on Admin → Schedule offers only busy times, chosen at first, or the full calendar, and asks Google for just that permission. With busy times, Google never sends the app what someone's events are.
+
 ## 2026-12-21 | James (with Opus 5.6) | Cloudflare's `cf` CLI replaces Wrangler
 
 Selecting `cf`, Cloudflare's new CLI (its Vite plugin no longer works with Wrangler), for builds, deploys and secrets (`npm run secret:put NAME`). Settings move to `cloudflare.config.ts`; only `npm run build:hosted` uses the hosted Supabase. After pulling, run `npm ci`; to keep pictures uploaded locally, move `.wrangler/state` to `.cloudflare/state`.
