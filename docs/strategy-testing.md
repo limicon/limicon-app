@@ -50,6 +50,7 @@ A route test sends a request through the real route table, middleware, action, l
 - **Comment boxes with @mentions** (`MentionTextarea`) have the role `combobox`, not `textbox`.
 - **Signing in.** `signIn` gives the browser a session without opening a page, so go to the page you want next. `signInByEmail` goes through the emailed link, for tests of signing in itself.
 - **Only the test's own data.** Tests run side by side, those in one file included, and a page that lists everything shows them each other's content. A file whose tests share a setting opts out with `test.describe.configure({ mode: "default" })`. Narrow the page with the test's own search text or account, such as `?q=${run}` or `?view=mine`.
+- **Counts of everyone's rows.** The local database is shared, so an e2e run or a dev server can commit rows between a database test's before and after counts. Call `holdSnapshot(tx)` first in the test's transaction to keep them out.
 - **Text that differs between the server and the browser.** React reports it as a page error (#418 in a build) and rebuilds the page in the browser, which can still pass a test's other checks. To catch it, collect `page.on("pageerror")` messages and expect none, as the time zone test in `e2e/schedule.spec.ts` does.
 - **New tables.** Add a row for each to `supabase/tests/rls-backstop.test.ts`. CI's database starts empty, so leaving one out fails there, yet can pass locally if earlier runs left rows behind.
 

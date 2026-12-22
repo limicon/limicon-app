@@ -5,7 +5,7 @@ import { countUnseenNotifications, listNotifications } from "./community.server"
 import type { Db } from "./db.server";
 import { withTags, type IncidentAnswers } from "./incidents";
 import { addressIncident, countOpenIncidents, listIncidents, readIncidentTags, submitIncident } from "./incidents.server";
-import { connectTestDb } from "./test-db";
+import { connectTestDb, holdSnapshot } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
 
@@ -87,6 +87,7 @@ describe("incident reports", () => {
 
   test("a report keeps every answer and notifies only other active admins, without its answers", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
       const alan = await account(tx, "Alan");
       const ada = await account(tx, "Ada");
       const lin = await account(tx, "Lin", true);
@@ -162,6 +163,7 @@ describe("incident reports", () => {
 
   test("a private report is hidden from the admins it tags, everywhere they'd see it", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
       const alan = await account(tx, "Alan");
       const lin = await account(tx, "Lin", true);
       const mae = await account(tx, "Mae", true);

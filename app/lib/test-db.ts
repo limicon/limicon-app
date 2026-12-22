@@ -43,6 +43,15 @@ export async function clearTable(tx: Db, table: string): Promise<void> {
 }
 
 /**
+ * Holds one view of the database for the rest of a test's transaction, for one that counts everyone's
+ * rows before and after a change. Otherwise the second count includes what e2e runs and dev servers
+ * committed in between. Call it before the transaction's first query.
+ */
+export async function holdSnapshot(tx: Db): Promise<void> {
+  await tx`set transaction isolation level repeatable read`;
+}
+
+/**
  * Empties the email queue inside a test's transaction, for one that sends what's due. Files that do
  * take turns, since sending holds rows that another would count; give them a longer `testTimeout`.
  */

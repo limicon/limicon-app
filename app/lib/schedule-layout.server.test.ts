@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Db } from "./db.server";
 import { getScheduleLayout, saveScheduleLayout, scheduleLayoutCounts } from "./schedule-layout.server";
-import { connectTestDb } from "./test-db";
+import { connectTestDb, holdSnapshot } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
 
@@ -28,6 +28,7 @@ describe("schedule layout", () => {
 
   test("counts members by their layout", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
       const before = await scheduleLayoutCounts(tx);
       const [a, b] = [await member(tx), await member(tx)];
       await member(tx);

@@ -19,7 +19,7 @@ import {
   markEditsReviewed,
   updateTemplate,
 } from "./updates.server";
-import { connectTestDb } from "./test-db";
+import { connectTestDb, holdSnapshot } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
 
@@ -123,6 +123,7 @@ describe("updates", () => {
 
   test("counts others' posts since the member last opened Updates", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
       const author = await account(tx);
       const member = await account(tx);
       // Earlier tests' posts are rolled back, but posts already in the local database count too.

@@ -13,7 +13,7 @@ import {
 } from "./community.server";
 import type { Db } from "./db.server";
 import { addressReport, countOpenReports, listReports, sendReport } from "./reports.server";
-import { connectTestDb } from "./test-db";
+import { connectTestDb, holdSnapshot } from "./test-db";
 
 const { inRolledBackTransaction } = connectTestDb();
 
@@ -45,6 +45,7 @@ const reportsOf = async (tx: Db, subjectId: string) => (await listReports(tx)).f
 describe("reports", () => {
   test("a report copies the comment and notifies active admins only, once per version", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
       const { ada, grace, alan, lin, mae, postId, commentId } = await scene(tx);
       const before = await countOpenReports(tx);
       await tx`update public.profiles set deactivated_at = now() where id = ${mae}`;

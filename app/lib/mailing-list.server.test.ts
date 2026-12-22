@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { addContact, countContacts, listContacts, removeContact } from "./mailing-list.server";
-import { connectTestDb } from "./test-db";
+import { connectTestDb, holdSnapshot } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
 const { inRolledBackTransaction } = connectTestDb();
@@ -9,6 +9,7 @@ const { inRolledBackTransaction } = connectTestDb();
 describe("the mailing list", () => {
   test("keeps each address once, filling in a missing name", async () => {
     await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
       const before = await countContacts(tx);
       expect(await addContact(tx, { email: "ada@example.org", name: null }, "signup")).toBe(true);
       expect(await addContact(tx, { email: "ada@example.org", name: "Ada" }, "signup")).toBe(false);
