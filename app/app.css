@@ -320,7 +320,9 @@ body {
  * scroll. Its own fonts and colors, whatever the site theme: the photo sets them.
  */
 :root {
-  --lc-display: "Marcellus", "Trajan Pro", Georgia, serif;
+  --lc-display: "IM Fell English", Georgia, serif;
+  /* The Members area and console keep their own display font. */
+  --mem-display: "Marcellus", "Trajan Pro", Georgia, serif;
   --lc-body: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --lc-gold: #ffd27a;
   --lc-gold-hi: #fff3cf;
@@ -557,10 +559,11 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /*
  * LIMICON in glass lettering, the same wherever it's written: the menu, the footer, the letters
  * over the cave mouth (dock-scene.tsx draws them with WORDMARK_GLASS) and the Members area
- * (.mem-wordmark, in its own warm colors). A bright top, a reflection line across the middle and
+ * (.mem-wordmark, in its own warm colors and font). A bright top, a reflection line across the middle and
  * light below, glowing in the cave's sea-green.
  */
 :is(.lc-wordmark, .mem-wordmark) { font-family: var(--lc-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.16em; }
+.mem-wordmark { font-family: var(--mem-display); }
 .lc-wordmark {
   background: linear-gradient(180deg, #f6fffe 0%, #dcfffb 30%, #a6f4ec 47%, #1d6f6c 49%, #3fb3ab 58%, #cbfbf6 78%, #a6f4ec 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;

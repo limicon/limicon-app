@@ -8,6 +8,7 @@
 import "@fontsource/marcellus";
 import "@fontsource-variable/archivo";
 import "@fontsource-variable/public-sans";
+import "@fontsource/im-fell-english";
 import "@fontsource-variable/caveat";
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/cormorant-garamond";
