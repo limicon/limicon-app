@@ -4,7 +4,7 @@ import { EndSeries } from "~/components/end-series";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getMemberForm } from "~/lib/form-wording.server";
-import { saveSessionForm } from "~/lib/session-actions.server";
+import { saveSessionForm, sessionEditor } from "~/lib/session-actions.server";
 import { sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
 import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates } from "~/lib/sessions.server";
@@ -21,8 +21,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 async function editableSession(context: Route.LoaderArgs["context"], sessionId: string) {
   const services = context.get(servicesContext);
-  const { isAdmin, edition } = await services.membership();
-  const session = await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin });
+  const { edition } = await services.membership();
+  const session = await getEditableSession(services.db(), sessionId, await sessionEditor(services));
   if (!session) throw data("Session not found", { status: 404 });
   const ended = sessionHasEnded(session);
   return { services, session, edition, ended };

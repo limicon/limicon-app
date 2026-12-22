@@ -163,7 +163,7 @@ export async function getSessionDetails(
   editionId: number,
   viewerId: string,
 ): Promise<SessionDetails | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) return null;
   const [row] = await sql<SessionDetails[]>`
     select s.id, s.title, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,

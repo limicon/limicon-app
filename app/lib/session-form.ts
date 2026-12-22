@@ -2,6 +2,7 @@
  * The Host a Session form: its options, and checking what a host submitted. Drafts need only a
  * title; publishing needs the rest of SES-6. Pure functions, so the rules are easy to test.
  */
+import { parseDate } from "~/lib/calendar";
 import type { AddedAnswer } from "~/lib/form-builder";
 import { cleanRichText, plainToRichText, readRichText, richTextToPlain, type RichDoc } from "~/lib/rich-text";
 import { IMAGE_KEY } from "~/lib/media";
@@ -166,7 +167,10 @@ export type CheckResult =
   | { ok: true; values: SessionValues; warnings: string[] }
   | { ok: false; errors: FieldErrors };
 
-/** Reads the form's fields out of submitted form data. */
+/** A start time as a time box posts it, or "" for anything that isn't one. */
+const clockTime = (value: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : "");
+
+/** Reads the form's fields out of submitted form data. A date or time that doesn't exist reads as blank. */
 export function readSessionForm(form: { get(name: string): unknown; getAll(name: string): unknown[] }): SessionFormInput {
   const text = (name: string) => {
     const value = form.get(name);
@@ -180,8 +184,8 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
     imageKey: text("imageKey"),
     sessionTypes: list("sessionTypes"),
     experience: list("experience"),
-    date: text("date"),
-    start: text("start"),
+    date: parseDate(text("date")) ?? "",
+    start: clockTime(text("start")),
     lengthMinutes: text("lengthMinutes"),
     timeZone: text("timeZone"),
     meetingLink: text("meetingLink"),
@@ -194,8 +198,8 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
     repeat: text("repeat"),
     repeatUntil: text("repeatUntil"),
     repeatNoEnd: text("repeatNoEnd") === "on",
-    extraDates: list("extraDates").map((v) => v.trim()),
-    extraStarts: list("extraStarts").map((v) => v.trim()),
+    extraDates: list("extraDates").map((v) => parseDate(v.trim()) ?? ""),
+    extraStarts: list("extraStarts").map((v) => clockTime(v.trim())),
     sameDetails: text("sameDetails") === "on",
     repeatTitles: list("repeatTitles").map((v) => v.trim()),
     repeatDescriptions: list("repeatDescriptions").map((v) => v.trim()),

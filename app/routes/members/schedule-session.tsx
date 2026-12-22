@@ -29,7 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition, isAdmin } = await services.membership();
+  const { edition } = await services.membership();
   if (!edition) throw data("Session not found", { status: 404 });
   const db = services.db();
   const userId = services.viewer!.userId;
@@ -42,7 +42,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     hiddenForms(db),
   ]);
   if (!session) throw data("Session not found", { status: 404 });
-  const booked = await listCommitments(db, userId, { from: session.startsAt, to: session.endsAt }, (await services.privileges()).has("admin"));
+  const isAdmin = (await services.privileges()).has("admin");
+  const booked = await listCommitments(db, userId, { from: session.startsAt, to: session.endsAt }, isAdmin);
   const clashes = clashesWith({ ...session, key: session.id }, booked);
   // A finished session links to the form its viewer fills in, unless admins hid that form.
   const feedbackForm = session.viewerHosts ? (hidden.includes("host-feedback") ? null : "host") : hidden.includes("harvest") ? null : "harvest";

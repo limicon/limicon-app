@@ -10,6 +10,14 @@ import { createSession, deleteSession, endSeries, getEditableSession, hostIsDeac
 const HOST_DEACTIVATED =
   "This session's host has a deactivated account, so it can't go on the calendar. To run it without them, host it as a new session.";
 
+/**
+ * The signed-in member as `getEditableSession` takes them. Only the Admin role opens everyone's
+ * sessions, as in the console; other roles, such as Bookkeeper, leave their holder an ordinary host.
+ */
+export async function sessionEditor(services: RequestServices) {
+  return { userId: services.viewer!.userId, isAdmin: (await services.privileges()).has("admin") };
+}
+
 /** Whether publishing would put a deactivated member's session that hasn't ended on the calendar. */
 async function lacksActiveHost(services: RequestServices, sessionId: string, endsAt: Date | null) {
   return (!endsAt || endsAt > new Date()) && (await hostIsDeactivated(services.db(), sessionId));
@@ -23,10 +31,10 @@ export async function publishDraft(
   services: RequestServices,
   sessionId: string,
 ): Promise<{ ok: true; title: string } | { ok: false; problems: string[] }> {
-  const { edition, isAdmin } = await services.membership();
+  const { edition } = await services.membership();
   if (!edition) throw data("No Limicon edition is set up yet.", { status: 409 });
   const db = services.db();
-  const session = await getEditableSession(db, sessionId, { userId: services.viewer!.userId, isAdmin });
+  const session = await getEditableSession(db, sessionId, await sessionEditor(services));
   if (!session) throw data("Session not found", { status: 404 });
   if (await lacksActiveHost(services, sessionId, session.endsAt)) return { ok: false, problems: [HOST_DEACTIVATED] };
   const input = sessionToFormInput(session);
@@ -87,12 +95,13 @@ export async function saveSessionForm(
     throw redirect(keptThis ? `${paths.session(sessionId)}?ended=${removed}` : `${paths.list}?deleted=1`);
   }
 
+  // Saving as a draft takes a session off the calendar, so only a form that says so may.
+  if (intent !== "publish" && intent !== "draft") throw data("Unknown action", { status: 400 });
   const publish = intent === "publish";
   const input = readSessionForm(form);
   // A published session may keep its saved start, which admins may edit after it happens; any
   // other start must be in the future.
-  const { isAdmin } = await services.membership();
-  const saved = sessionId ? await getEditableSession(services.db(), sessionId, { userId: services.viewer!.userId, isAdmin }) : null;
+  const saved = sessionId ? await getEditableSession(services.db(), sessionId, await sessionEditor(services)) : null;
   const result = checkSessionForm(input, {
     publish,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },

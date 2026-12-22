@@ -1,3 +1,4 @@
+import { parseDate } from "~/lib/calendar";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers } from "~/lib/form-builder";
 import { nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
@@ -275,7 +276,7 @@ export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
  * shares its hosts.
  */
 export async function endSeries(sql: Db, sessionId: string, lastDate: string): Promise<{ removed: number; keptThis: boolean }> {
-  if (!UUID.test(sessionId) || !/^\d{4}-\d{2}-\d{2}$/.test(lastDate)) return { removed: 0, keptThis: true };
+  if (!UUID.test(sessionId) || !parseDate(lastDate)) return { removed: 0, keptThis: true };
   return sql.begin(async (tx) => {
     const [own] = await tx<{ seriesId: string | null }[]>`select series_id as "seriesId" from public.sessions where id = ${sessionId}`;
     if (!own?.seriesId) return { removed: 0, keptThis: true };

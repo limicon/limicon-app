@@ -4,7 +4,7 @@
  */
 import type { Db } from "~/lib/db.server";
 
-const UUID = /^[0-9a-f-]{36}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Follows a member's Join link: the meeting's address when they host the session or have a

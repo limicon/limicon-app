@@ -94,11 +94,14 @@ function recording(id: string, module: Module): Module {
   return wrapped;
 }
 
+/** The routes an address matches, the outermost first. */
+const idsFor = (pathname: string) => (matchRoutes(routes, pathname) ?? []).map((match) => match.route.id!);
+
 const handlers = new Map<string, Promise<ReturnType<typeof createRequestHandler>>>();
 
 /** A request handler holding only the routes that match `pathname`, so a test file loads just the pages it opens. */
 function handlerFor(pathname: string) {
-  const ids = (matchRoutes(routes, pathname) ?? []).map((match) => match.route.id!);
+  const ids = idsFor(pathname);
   const key = ids.join() || "none";
   let handler = handlers.get(key);
   if (!handler) handlers.set(key, (handler = build(ids.length ? ids : ["root"], ids.length === 0)));
@@ -150,7 +153,7 @@ export function textOf(html: string): string {
 }
 
 export class Page {
-  constructor(readonly response: Response, readonly html: string, private readonly seen: typeof captured, readonly bytes: Uint8Array) {}
+  constructor(readonly response: Response, readonly html: string, private readonly seen: typeof captured, readonly bytes: Uint8Array, private readonly routeIds: string[]) {}
   get status() { return this.response.status; }
   get headers() { return this.response.headers; }
   /** Where the response redirects to, without the app's own origin, or null. */
@@ -160,7 +163,7 @@ export class Page {
   get actionData(): any { return this.seen.actionData; }
   /** What a route's loader returned: the page's own unless `id` names another, such as a layout. */
   data(id?: string): any {
-    return id ? this.seen.loaderData[id] : Object.values(this.seen.loaderData).at(-1);
+    return this.seen.loaderData[id ?? this.routeIds.at(-1)!];
   }
   json(): any { return JSON.parse(this.html); }
 }
@@ -209,7 +212,7 @@ function createApp(tx: Db) {
       // Errors thrown as responses, such as a 404, are only warned about.
       const complaint = logged.slice(before).find(([first]) => !(first && typeof first === "object" && "status" in first));
       if (complaint && !expectLogs) throw new Error(`${path} logged: ${complaint.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ")}`);
-      return new Page(response, new TextDecoder().decode(bytes), seen, bytes);
+      return new Page(response, new TextDecoder().decode(bytes), seen, bytes, idsFor(new URL(request.url).pathname));
     } finally {
       for (const spy of quiet) spy.mockRestore();
     }

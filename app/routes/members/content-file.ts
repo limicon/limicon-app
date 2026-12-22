@@ -15,7 +15,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const type = contentType(key);
   if (!type) return new Response("Not found", { status: 404 });
   const services = context.get(servicesContext);
-  const { isAdmin } = await services.membership();
+  const isAdmin = (await services.privileges()).has("admin");
   const userId = services.viewer!.userId;
 
   const head = await services.media.head(key);

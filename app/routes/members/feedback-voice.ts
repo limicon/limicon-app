@@ -14,7 +14,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const match = VOICE_KEY.exec(key);
   if (!match) return new Response("Not found", { status: 404 });
   const services = context.get(servicesContext);
-  const { isAdmin } = await services.membership();
+  const isAdmin = (await services.privileges()).has("admin");
   const object = await services.media.get(key);
   if (!object) return new Response("Not found", { status: 404 });
   if (!isAdmin && object.customMetadata?.uploadedBy !== services.viewer!.userId) {
