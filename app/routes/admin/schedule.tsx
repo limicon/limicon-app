@@ -236,7 +236,7 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
 
 const ACCESS = [
   { value: "busy", label: "Only when I'm busy", help: "Your main calendar's times, marked “Busy”. Google never tells Limicon what they are." },
-  { value: "full", label: "My full calendar", help: "Event names and times, from the calendars ticked in your Google Calendar. Google's permission covers their details too." },
+  { value: "full", label: "My full calendar", help: "Event names and times, from the calendars ticked in your Google Calendar. Google's permission covers their details too, and Google warns that it hasn't reviewed this app yet." },
 ] as const;
 
 /** Connects the viewer's own Google Calendar, once they've chosen how much of it to share. `access` is their last choice. */
@@ -258,7 +258,7 @@ function ConnectCalendar({ again, access }: { again: boolean; access: "busy" | "
         </div>
       </fieldset>
       <button type="submit" name="intent" value="connect" className={`${secondaryButton} mt-3`}>{again ? "Reconnect my Google Calendar" : "Connect my Google Calendar"}</button>
-      <p className="mt-2 text-xs opacity-80">Only you see it here, and Limicon can&apos;t change it. Google may warn that it hasn&apos;t reviewed this app yet.</p>
+      <p className="mt-2 text-xs opacity-80">Only you see it here, and Limicon can&apos;t change it.</p>
     </Form>
   );
 }
