@@ -8,9 +8,9 @@ export const EXPERIENCES = ["simple", "dreamy", "immersive"] as const;
 export type Experience = (typeof EXPERIENCES)[number];
 
 export const EXPERIENCE_LABELS: Record<Experience, { name: string; note: string }> = {
-  simple: { name: "Simple", note: "Everything in one place, easy to scan." },
-  dreamy: { name: "Dreamy", note: "The same areas, floating in the place." },
-  immersive: { name: "Immersive", note: "Wander through doorways to find your way." },
+  simple: { name: "Simple", note: "A clean background." },
+  dreamy: { name: "Dreamy", note: "The same layout as Simple, with a changing Limicon background." },
+  immersive: { name: "Immersive", note: "Enter doorways and explore the Limicon cave." },
 };
 
 export const isExperience = (value: unknown): value is Experience => EXPERIENCES.includes(value as Experience);

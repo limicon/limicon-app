@@ -62,13 +62,13 @@
 .mem-photo img { width: 100%; height: 100%; object-fit: cover; }
 @media (prefers-reduced-motion: reduce) { .mem-photo { transition: none; } }
 
-/* "How would you like to experience the site?": a band at the top and one at the bottom, the Members area showing between. */
+/* "How would you like to experience the site?": a band at the top and one at the bottom, the Members area showing between. Its heading is in LIMICON's logo lettering. */
 .mem-picker { position: fixed; inset: 0; z-index: 60; color: #fff; pointer-events: none; transition: opacity 0.7s; }
 .mem-picker > * { pointer-events: auto; }
 .mem-picker-out { opacity: 0; }
 .mem-band { position: absolute; left: 0; right: 0; background: linear-gradient(180deg, rgba(22, 14, 46, 0.86), rgba(22, 14, 46, 0.74)); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
 .mem-band-top { top: 0; padding: clamp(16px, 3vh, 30px) 16px clamp(14px, 2.4vh, 24px); text-align: center; border-bottom: 1px solid rgba(255, 230, 190, 0.22); box-shadow: 0 10px 40px rgba(10, 6, 24, 0.3); }
-.mem-band-top h1 { margin: 0; font-family: var(--mem-display); font-weight: 400; font-style: normal; font-size: clamp(20px, 3.2vw, 40px); letter-spacing: 0.14em; line-height: 1.2; background: linear-gradient(100deg, #fff 0%, #c7fff8 22%, #fff 40%, #ffe2bf 58%, #fff 74%, #c7fff8 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px rgba(160, 250, 255, 0.7)) drop-shadow(0 0 18px rgba(255, 200, 150, 0.45)); animation: lc-shimmer 5s linear infinite; }
+.mem-band-top h1 { margin: 0; font-family: var(--wordmark-font); font-weight: 400; font-style: normal; font-size: clamp(20px, 3.2vw, 40px); line-height: 1.2; text-transform: uppercase; letter-spacing: 0.16em; background: linear-gradient(180deg, #fffaf0 0%, #fbefd6 30%, #ecd09a 47%, #8a571c 49%, #c8903e 58%, #f4e2bc 78%, #ffd9a6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(232, 176, 96, 0.55)) drop-shadow(0 2px 3px rgba(0, 30, 60, 0.4)); }
 .mem-band-top p { margin: 8px 0 0; font-family: var(--mem-display); font-size: clamp(18px, 2vw, 24px); color: #ffe9c4; letter-spacing: 0.04em; }
 .mem-band-bottom { bottom: 0; padding: 14px max(16px, 3vw) calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; border-top: 1px solid rgba(255, 230, 190, 0.22); box-shadow: 0 -10px 40px rgba(10, 6, 24, 0.3); }
 .mem-row { display: flex; align-items: center; gap: 12px; width: min(760px, 100%); }
@@ -91,7 +91,7 @@
 .mem-use:disabled { opacity: 0.45; box-shadow: none; cursor: not-allowed; }
 .mem-cancel { text-decoration: underline; text-underline-offset: 3px; color: #f1eefb; }
 @media (max-width: 600px) { .mem-end span, .mem-name span { display: none; } }
-@media (prefers-reduced-motion: reduce) { .mem-picker, .mem-knob { transition: none; } .mem-band-top h1 { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mem-picker, .mem-knob { transition: none; } }
 
 /* Members home: the member's widgets on the sky. White headings, warm parchment glass boxes. */
 .mem-home { color: #0b2a46; }
@@ -101,7 +101,7 @@
 .mem-photo ~ * .mem-head { position: relative; isolation: isolate; }
 .mem-photo ~ * .mem-lead { position: relative; text-shadow: 0 1px 6px rgba(22, 12, 44, 0.8); }
 .mem-photo ~ * .mem-head::before { content: ""; position: absolute; z-index: -1; inset: -34px 18% -64px -70px; border-radius: 50%; background: radial-gradient(closest-side, rgba(22, 12, 44, 0.72), rgba(22, 12, 44, 0.5) 55%, transparent); pointer-events: none; }
-.mem-head h1 .mem-wordmark { font-weight: 400; font-size: 0.92em; }
+.mem-head h1 .mem-wordmark { font-size: 0.92em; }
 .mem-lead { margin: 8px 0 0; color: #fff; font-size: 0.95rem; text-shadow: 0 1px 10px rgba(0, 30, 60, 0.45); }
 .mem-edit-btn { flex: none; margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; border: 1px solid rgba(255, 238, 205, 0.62); background: linear-gradient(160deg, rgba(253, 249, 240, 0.92), rgba(246, 238, 222, 0.8)); padding: 8px 16px; font-size: 0.9rem; font-weight: 600; color: #0b2a46; box-shadow: 0 8px 22px rgba(0, 30, 60, 0.16); }
 .mem-edit-btn svg { width: 16px; height: 16px; }
@@ -167,7 +167,7 @@
 .mem-imm-top { position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 12px max(16px, 2.5vw); color: #fff; }
 .mem-pill { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; padding: 7px 16px; font-weight: 600; font-size: 0.92rem; color: #fff; background: rgba(36, 18, 70, 0.55); border: 1px solid rgba(255, 255, 255, 0.35); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); text-shadow: 0 1px 8px rgba(10, 6, 24, 0.4); cursor: pointer; }
 .mem-pill:hover, .mem-pill:focus-visible { background: rgba(255, 236, 190, 0.94); color: #3a2408; text-shadow: none; }
-.mem-imm-top .mem-wordmark { white-space: nowrap; font-size: 1.15rem; font-weight: 600; text-shadow: 0 1px 12px rgba(10, 6, 24, 0.5); }
+.mem-imm-top .mem-wordmark { white-space: nowrap; font-size: 1.15rem; text-shadow: 0 1px 12px rgba(10, 6, 24, 0.5); }
 .mem-imm-icons { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 /* Menu: every page, as on Simple's side menu, for the ones that have no doorway. */
 .mem-imm-places { position: relative; }

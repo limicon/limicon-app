@@ -52,8 +52,8 @@ const TAU = Math.PI * 2;
 const TITLE_GOLD = [
   [0, "#fffaf0"], [0.3, "#fbefd6"], [0.47, "#ecd09a"], [0.49, "#b07a34"], [0.58, "#c8903e"], [0.78, "#f4e2bc"], [1, "#ffd9a6"],
 ] as const;
-/** The site's wordmark font, which the menu and footer share (app.css → --lc-display). */
-const TITLE_FONT = "'IM Fell English', Georgia, serif";
+/** LIMICON's logo font, the same everywhere on the site (app.css → --wordmark-font). */
+const TITLE_FONT = "'Marcellus', Georgia, serif";
 
 /** Whether a click on a link should open it as usual: in a new tab or window, say. */
 const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;

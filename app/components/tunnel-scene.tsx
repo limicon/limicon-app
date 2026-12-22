@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { risingBubbles } from "~/components/rising-bubbles";
+import { StarField } from "~/components/star-field";
 import { glow } from "~/components/star-light";
 import { between, frameOf, onScreen } from "~/lib/dock";
 import {
@@ -305,7 +306,7 @@ const HELLO_FADE_MS = 700;
 
 /**
  * The end of registering, over the Members home: through the light at the end of the tunnel, the
- * white fades into "Welcome to Limicon" over the knot, which gives way to the Members area after a
+ * white fades into "Welcome to Limicon" over the knot in its twinkling stars, which gives way to the Members area after a
  * few seconds. Then `onDone` runs, and the welcome tour can open.
  */
 export function Arrival({ onDone }: { onDone: () => void }) {
@@ -332,6 +333,7 @@ export function Arrival({ onDone }: { onDone: () => void }) {
   }
   return (
     <div role="status" className={`lc-hello ${phase === "out" ? "lc-out" : ""}`}>
+      <StarField className="lc-stars" />
       <h2>Welcome to Limicon</h2>
       <div className="lc-knot" aria-hidden />
     </div>

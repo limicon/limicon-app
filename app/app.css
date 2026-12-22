@@ -560,21 +560,20 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-head { position: absolute; inset: 0 0 auto; z-index: 40; color: #fff; font-family: var(--lc-body); }
 .lc-head a, .lc-head button { text-shadow: 0 1px 10px rgba(0, 10, 40, 0.85); }
 /*
- * LIMICON in glass lettering, the same wherever it's written: the menu, the footer, the letters
- * over the cave mouth (dock-scene.tsx draws them with WORDMARK_GLASS) and the Members area
- * (.mem-wordmark, in its own warm colors and font). A bright top, a reflection line across the middle and
- * light below, glowing in the cave's sea-green.
+ * LIMICON's logo: the same gold glass lettering wherever it's written, whatever the area's own
+ * fonts, colors or experience: the public menu and footer, the letters over the cave mouth
+ * (dock-scene.tsx draws them in the same font and gold), the Members area, the console and the
+ * welcome. Marcellus capitals, upright and regular weight, with a bright top, a reflection line
+ * across the middle and warm light below.
  */
-:is(.lc-wordmark, .mem-wordmark) { font-family: var(--lc-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.16em; }
-.mem-wordmark { font-family: var(--mem-display); }
-.lc-wordmark {
-  background: linear-gradient(180deg, #f6fffe 0%, #dcfffb 30%, #a6f4ec 47%, #1d6f6c 49%, #3fb3ab 58%, #cbfbf6 78%, #a6f4ec 100%);
+:root { --wordmark-font: "Marcellus", "Trajan Pro", Georgia, serif; }
+:is(.lc-wordmark, .mem-wordmark) {
+  font-family: var(--wordmark-font); font-weight: 400; font-style: normal; text-transform: uppercase; letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fffaf0 0%, #fbefd6 30%, #ecd09a 47%, #8a571c 49%, #c8903e 58%, #f4e2bc 78%, #ffd9a6 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
-  filter: drop-shadow(0 0 8px rgba(40, 220, 210, 0.6)) drop-shadow(0 2px 3px rgba(0, 20, 40, 0.45));
+  filter: drop-shadow(0 0 8px rgba(232, 176, 96, 0.55)) drop-shadow(0 2px 3px rgba(0, 30, 60, 0.4));
 }
 .lc-head a.lc-wordmark { text-shadow: none; }
-/* The Members area's and the console's name in glass lettering: bright top, a reflection line across the middle, warm light below. */
-.mem-wordmark { text-transform: uppercase; letter-spacing: 0.16em; background: linear-gradient(180deg, #fffaf0 0%, #fbefd6 30%, #ecd09a 47%, #8a571c 49%, #c8903e 58%, #f4e2bc 78%, #ffd9a6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 8px rgba(232, 176, 96, 0.55)) drop-shadow(0 2px 3px rgba(0, 30, 60, 0.4)); }
 .lc-brand { font-size: 1.15rem; }
 .lc-navlink { border: 1px solid transparent; border-radius: 8px; padding: 0.45em 0.9em; }
 .lc-navlink:hover { border-color: rgba(255, 255, 255, 0.55); }
@@ -683,17 +682,18 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 
 /*
  * Coming up through the light: the white fades into "Welcome to Limicon" over the knot, on dusk
- * blue, then the Members area. Lettering glows and shimmers like the mockup's.
+ * blue among twinkling stars, then the Members area. Lettering is LIMICON's logo lettering (--wordmark-font, in its gold).
  */
-.lc-hello { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: clamp(28px, 7vh, 72px) 24px clamp(20px, 4vh, 40px); text-align: center; overflow: hidden; background: radial-gradient(ellipse 80% 70% at 50% 60%, #1f3d63 0%, #172a4f 45%, #111a3a 100%); transition: opacity 0.7s; }
+.lc-hello { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: clamp(28px, 7vh, 72px) 24px clamp(20px, 4vh, 40px); text-align: center; overflow: hidden; background: radial-gradient(ellipse 80% 70% at 50% 60%, #15294a 0%, #0d1a36 45%, #060b1c 100%); transition: opacity 0.7s; }
+/* The painting's stars, behind the knot and the lettering (components/star-field.tsx). */
+.lc-hello .lc-stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: lc-hello 1.6s 0.2s ease-out both; }
 .lc-hello.lc-out { opacity: 0; }
 .lc-hello::after { content: ""; position: absolute; inset: 0; background: rgb(255, 246, 236); animation: lc-white-out 1.1s ease-out forwards; pointer-events: none; }
 @keyframes lc-white-out { to { opacity: 0; } }
-.lc-hello h2 { position: relative; margin: 0; font-family: var(--lc-display); font-weight: 400; font-size: clamp(32px, 6vw, 84px); letter-spacing: 0.14em; line-height: 1.2; background: linear-gradient(100deg, #fff 0%, #c7fff8 22%, #fff 40%, #ffe2bf 58%, #fff 74%, #c7fff8 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(160, 250, 255, 0.7)) drop-shadow(0 0 24px rgba(255, 200, 150, 0.45)); animation: lc-hello 1.2s 0.3s ease-out both, lc-shimmer 5s linear infinite; }
-.lc-hello .lc-knot { flex: 1; min-height: 0; width: 100%; margin-top: clamp(8px, 2vh, 24px); background: url(/images/dock/knot.png) center / contain no-repeat; animation: lc-hello 1.2s 0.3s ease-out both; }
+.lc-hello h2 { position: relative; margin: 0; font-family: var(--wordmark-font); font-weight: 400; font-size: clamp(32px, 6vw, 84px); line-height: 1.2; text-transform: uppercase; letter-spacing: 0.16em; background: linear-gradient(180deg, #fffaf0 0%, #fbefd6 30%, #ecd09a 47%, #8a571c 49%, #c8903e 58%, #f4e2bc 78%, #ffd9a6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 10px rgba(232, 176, 96, 0.6)) drop-shadow(0 2px 3px rgba(0, 30, 60, 0.4)); animation: lc-hello 1.2s 0.3s ease-out both; }
+.lc-hello .lc-knot { position: relative; flex: 1; min-height: 0; width: 100%; margin-top: clamp(8px, 2vh, 24px); background: url(/images/dock/knot.png) center / contain no-repeat; animation: lc-hello 1.2s 0.3s ease-out both; }
 @keyframes lc-hello { from { opacity: 0; filter: blur(8px); } }
-@keyframes lc-shimmer { to { background-position: -250% 0; } }
-@media (prefers-reduced-motion: reduce) { .lc-hello h2, .lc-hello .lc-knot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lc-hello h2, .lc-hello .lc-knot, .lc-hello .lc-stars { animation: none; } }
 .lc-arrival { position: fixed; inset: 0; z-index: 80; }
 /* Anything else pinned over the dock, such as the mailing list box, steps aside for the dive too. */
 .lc-diving .fixed:not(canvas) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
