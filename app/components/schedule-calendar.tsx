@@ -463,6 +463,8 @@ function SessionsPopup({
         id={id}
         role="dialog"
         aria-labelledby={`${id}-heading`}
+        // Takes the focus when its words are pressed. Otherwise the focus would leave the date, which closes it.
+        tabIndex={-1}
         className={`fixed inset-x-4 top-24 z-50 max-h-[70vh] overflow-auto rounded-lg border border-brand-c9dadc bg-white p-4 text-left shadow-xl sm:absolute sm:inset-x-auto sm:w-80 sm:max-h-96 dark:border-brand-3a5359 dark:bg-brand-12201f ${fit.above ? "sm:top-auto sm:bottom-full" : "sm:top-full"} ${position}`}
         style={fit.maxHeight ? { maxHeight: fit.maxHeight } : undefined}
       >
