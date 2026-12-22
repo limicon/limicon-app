@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | James (with Opus 5.6) | Pages and components are tested without a browser
+
+Selecting in-process route tests (`connectTestApp`, about 10 ms a request) and happy-dom component tests for most page behavior; e2e keeps what needs a browser. A new route fails `npm test` until `app/routes/access.test.ts` says who may open it. `npm run test:coverage` shows gaps.
+
 ## 2026-12-21 | James (with Opus 5.6) | Cloudflare's `cf` CLI replaces Wrangler
 
 Selecting `cf`, Cloudflare's new CLI (its Vite plugin no longer works with Wrangler), for builds, deploys and secrets (`npm run secret:put NAME`). Settings move to `cloudflare.config.ts`; only `npm run build:hosted` uses the hosted Supabase. After pulling, run `npm ci`; to keep pictures uploaded locally, move `.wrangler/state` to `.cloudflare/state`.
