@@ -18,6 +18,9 @@ export default defineConfig({
     // The app's tests sit in a separate TypeScript project from `supabase/local.ts`, so they get
     // the address from here.
     env: { DATABASE_URL: LOCAL_DATABASE_URL },
+    // For a test that hangs. The first test to open a page also loads the page's code, which takes over
+    // a second, and several times that on a busy computer.
+    testTimeout: 20_000,
     // `npm run test:coverage`. Files no test opens count too, so they show up as gaps.
     coverage: {
       include: ["app/**/*.{ts,tsx}", "workers/**/*.ts", "supabase/*.ts"],
