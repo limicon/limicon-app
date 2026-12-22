@@ -604,9 +604,9 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-guide > :not(.lc-roll) { max-width: 62rem; margin-inline: auto; }
 .lc-guide :is(h2, h3) { text-align: left; }
 .lc-guide h2 { font-size: 1.5em; margin: 0; }
-/* One plain color behind it: no paper, texture or shading. */
+/* One plain color behind it: no paper, texture or shading. border-image-source, since the build's minifier empties `border-image: none`. */
 :root { --guide-sheet: #f3eee5; }
-.lc-guide { border-image: none; background: var(--guide-sheet); border-radius: 12px; }
+.lc-guide { border-image-source: none; background: var(--guide-sheet); border-radius: 12px; }
 /* One ink for everything on it, darker than the paper's. */
 .lc-guide, .lc-guide :is(h1, h2, h3, a) { color: #1a0f03; }
 .lc-guide nav ul { list-style: none; padding-left: 0; }
