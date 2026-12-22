@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | James (with Opus 5.6) | More tests, about 40 bugs fixed, and a faster e2e
+
+Growing the suite from 907 to 1,510 tests (line coverage 36% to 81%) exposed about 40 bugs, now fixed, many in permissions, payments, privacy, and email. Only Admins can now edit others' sessions, and participants-only recordings stay hidden from admins who weren't there. On James's machine, `npm test` takes 33 s (was 13), e2e 72 s (was 4.3 min).
+
 ## 2026-12-22 | James (with Opus 5.6) | Pages and components are tested without a browser
 
 Selecting in-process route tests (`connectTestApp`, about 10 ms a request) and happy-dom component tests for most page behavior; e2e keeps what needs a browser. A new route fails `npm test` until `app/routes/access.test.ts` says who may open it. `npm run test:coverage` shows gaps.
