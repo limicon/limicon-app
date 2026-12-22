@@ -53,7 +53,8 @@ export async function listMenuPages(sql: Db): Promise<MenuPage[]> {
 
 /**
  * Saves a page's settings and sections. `currentSlug` is the page being edited, or null for a
- * new page. Returns "taken" when another page already has the address.
+ * new page. Returns "taken" when another page already has the address, and "gone" when the page
+ * was deleted or its address changed since the editor opened it.
  */
 export async function savePage(
   sql: Db,
@@ -61,7 +62,7 @@ export async function savePage(
   meta: PageMeta,
   sections: Section[],
   by: string,
-): Promise<"saved" | "taken"> {
+): Promise<"saved" | "taken" | "gone"> {
   const clash = await sql`select 1 from public.site_pages where slug = ${meta.slug} and slug is distinct from ${currentSlug}`;
   if (clash.length) return "taken";
   const body = sql.json(sections as never);
@@ -72,11 +73,13 @@ export async function savePage(
               (select coalesce(max(sort_order), 0) + 1 from public.site_pages), ${body}, ${by})
     `;
   } else {
-    await sql`
+    const updated = await sql`
       update public.site_pages set slug = ${meta.slug}, title = ${meta.title}, menu_label = ${meta.menuLabel || null},
         in_menu = ${meta.inMenu}, published = ${meta.published}, sections = ${body}, updated_by = ${by}, updated_at = now()
       where slug = ${currentSlug}
+      returning id
     `;
+    if (!updated.length) return "gone";
     // What was published is what the draft held, so the draft has done its job.
     await sql`delete from public.site_page_drafts where page_id = (select id from public.site_pages where slug = ${meta.slug})`;
   }

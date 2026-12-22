@@ -15,9 +15,12 @@ export function factories(tx: Db) {
   let current: Promise<Edition> | undefined;
 
   /** The current Limicon. Its dates are far ahead, so it hasn't started. */
-  const edition = () => (current ??= newEdition());
+  const edition = () => (current ??= insertEdition(4000 + Math.floor(Math.random() * 5000)));
 
-  async function newEdition(year = 3000 + Math.floor(Math.random() * 6000)): Promise<Edition> {
+  /** Another Limicon, before the current one unless `year` says otherwise. */
+  const newEdition = async (year?: number) => insertEdition(year ?? (await edition()).year - 1 - Math.floor(Math.random() * 900));
+
+  async function insertEdition(year: number): Promise<Edition> {
     const [row] = await tx<{ id: string }[]>`
       insert into public.editions (year, starts_on, ends_on, starts_at, ends_at, start_time_zone, end_time_zone, name)
       values (${year}, ${`${year}-03-20`}, ${`${year}-03-28`}, ${`${year}-03-20T14:00:00Z`}, ${`${year}-03-28T22:00:00Z`}, 'America/Toronto', 'America/Toronto', ${`Limicon ${year}`})

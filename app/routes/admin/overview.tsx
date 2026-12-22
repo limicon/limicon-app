@@ -14,7 +14,7 @@ export function meta({}: Route.MetaArgs) {
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
-  if (!edition) return { year: null, overview: null, canSeeOrders: false, layouts: null };
+  if (!edition) return { year: null, overview: null, purchases: 0, canSeeOrders: false, layouts: null };
   const [overview, privileges, layouts] = await Promise.all([
     getOverview(services.db(), edition.id),
     services.privileges(),
@@ -22,18 +22,19 @@ export async function loader({ context }: Route.LoaderArgs) {
   ]);
   // Money and buyers' names need the `orders` privilege; every admin sees the counts.
   const canSeeOrders = privileges.has("orders");
+  const purchases = overview.recentBuyers.length;
   if (!canSeeOrders) {
     overview.recentBuyers = [];
     overview.incomplete = [];
     overview.totals.revenueCents = 0;
     overview.thisWeek.revenueCents = 0;
   }
-  return { year: edition.year, overview, canSeeOrders, layouts };
+  return { year: edition.year, overview, purchases, canSeeOrders, layouts };
 }
 
 /** The console's front page: how registration and hosting are going for the current edition. */
 export default function AdminOverview({ loaderData }: Route.ComponentProps) {
-  const { overview, year, canSeeOrders, layouts } = loaderData;
+  const { overview, purchases, year, canSeeOrders, layouts } = loaderData;
   if (!overview) {
     return (
       <PageHeading title="Overview">
@@ -62,7 +63,7 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
               <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span> This week
             </h2>
             <span className="text-sm opacity-80">
-              The last 7 days · {recentBuyers.length} {recentBuyers.length === 1 ? "purchase" : "purchases"} · open to see who
+              The last 7 days · {purchases} {purchases === 1 ? "purchase" : "purchases"}{canSeeOrders && " · open to see who"}
             </span>
           </summary>
           {canSeeOrders ? <BuyerList buyers={recentBuyers} /> : <p className="mt-3 text-sm">Your admin role doesn't include buyers' names.</p>}

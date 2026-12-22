@@ -88,5 +88,8 @@ export async function savePageAction(
   if (!result.ok) return data({ errors: result.errors }, { status: 400 });
   const outcome = await savePage(services.db(), slug, result.meta, result.sections, services.viewer!.userId);
   if (outcome === "taken") return data({ errors: { slug: "Another page already uses that address. Choose another." } }, { status: 409 });
+  if (outcome === "gone") {
+    return data({ errors: { sections: "This page was deleted or its address changed while you were editing, so nothing was saved. Copy what you need, then open the page again from Website." } }, { status: 404 });
+  }
   throw redirect(after(result.meta.slug));
 }

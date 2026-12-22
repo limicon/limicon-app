@@ -212,12 +212,13 @@ export async function updateTier(sql: Db, editionId: number, tierId: number, v: 
   }
 }
 
-/** Removes a tier nobody holds a ticket in. Returns false when tickets use it. */
+/** Removes a tier nobody holds a ticket in or has started buying. Returns false when tickets or orders name it. */
 export async function deleteTier(sql: Db, editionId: number, tierId: number): Promise<boolean> {
   const rows = await sql`
     delete from public.ticket_tiers tt
     where tt.id = ${tierId} and tt.edition_id = ${editionId}
       and not exists (select 1 from public.tickets t where t.tier_id = tt.id)
+      and not exists (select 1 from public.orders o where o.tier_id = tt.id)
     returning id
   `;
   return rows.length > 0;

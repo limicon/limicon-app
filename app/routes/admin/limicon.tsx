@@ -201,7 +201,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   if (intent === "delete-tier") {
     if (!(await deleteTier(db, edition.id, tierId))) {
-      return data<ActionData>({ form: "problem", message: "That tier has tickets, so it stays. You can rename it or change its price instead." }, { status: 409 });
+      return data<ActionData>({ form: "problem", message: "Someone has a ticket in that tier or has started checkout with it, so it stays for the record. You can rename it or change its price instead." }, { status: 409 });
     }
     throw redirect("/admin/limicon?saved=tier-deleted");
   }
