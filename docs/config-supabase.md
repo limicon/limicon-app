@@ -8,7 +8,7 @@ The hosted Supabase project behind limicon-app's database and sign-in, and how t
 |---|---|---|
 | Database and sign-in | Supabase project `limicon-app` (`kgvkzvocadtlbntpmutq`) in the **Limicon** Supabase organization, `us-east-1` | Free plan, Nano compute. Automatic row-level security is on, so new tables start locked. |
 
-**Authentication → URL Configuration** has the Site URL `https://limicon-app.limicon.workers.dev` and the redirect URL `https://limicon-app.limicon.workers.dev/auth/callback`. Change both if the app's address changes.
+**Authentication → URL Configuration** has the Site URL `https://limicon-app.limicon.workers.dev` and the redirect URL `https://limicon-app.limicon.workers.dev/auth/callback`. Change both if the app's address changes. Supabase accepts any page on the Site URL's own address, so email links' `?next=` needs no entry there; Liminal Calendar's address needs one ([`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code)).
 
 The Google sign-in provider's secret is under **Authentication → Sign In / Providers → Google**; [`config-googlecloud.md`](config-googlecloud.md) covers the client it belongs to.
 
@@ -63,6 +63,8 @@ The pooler's clients are Hyperdrive, which may open 20 connections and briefly m
 ## Sign-in email
 
 Supabase sends sign-in links and email-change confirmations through Postmark's SMTP server, on the Sign-in stream, from team@limicon.org ([`config-postmark.md`](config-postmark.md#supabase-sign-in-email)). **Authentication → Rate Limits** caps these emails per hour. It's set to 200 an hour, which covers a registration rush and still limits abuse of the sign-in form. The app's other email doesn't count toward it.
+
+The sign-in email's link carries a token hash to `/auth/callback`, which verifies it only when the page posts it back, so mail scanners that open links can't use them up, and the link works in any browser (`app/routes/auth-callback.tsx`). The template is `supabase/templates/sign-in.html`, which the local Supabase uses through `supabase/config.toml`. The hosted copy is pasted in by hand, subject and body, under **Authentication → Emails → Templates**, into both **Magic link or OTP** and **Confirm sign up**: **Confirm email** is on, so a new address gets the confirmation email. Paste it only while the live app has the callback that reads token hashes, and put Supabase's defaults back before rolling the app back past it, or no emailed link works. The callback also accepts the default templates' PKCE links, which work only in the browser that asked.
 
 ## Changing the database password
 

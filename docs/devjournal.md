@@ -283,6 +283,10 @@ The session form drops "This is a co-creation meeting", with its badge, filters 
 
 The local Supabase now runs on 54370–54379 (API 54371, database 54372), to avoid conflicting with defaults. After pulling, run `npm run db:stop` then `npm run db:start`, and set `SUPABASE_URL` in `.dev.vars` to `http://127.0.0.1:54371`.
 
+## 2026-11-25 | James (with Opus 5.5) | Sign-in links work in any browser and survive mail scanners
+
+Emailed sign-in links carry a token hash that `/auth/callback` verifies only when its page posts it back, so a mail scanner opening the link no longer uses it up (`otp_expired`), and a link opened on another device works. The email's template is `supabase/templates/sign-in.html`; hosted Supabase's copy is pasted in by hand.
+
 ## 2026-11-25 | James (with Opus 5.5) | Pages send a content security policy
 
 Every response carries security headers, and pages a CSP that runs only the app's own scripts, blocks framing by other sites, and limits where forms post. A new outside script, frame, font or form target needs its address added in `app/lib/security-headers.ts`. `npm run dev` leaves the CSP off; the e2e suite tests with it.

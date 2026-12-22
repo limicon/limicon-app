@@ -43,8 +43,8 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
       <main className="mx-auto max-w-md p-4 pt-16">
         <h1 className="text-2xl font-semibold">Check Your Email</h1>
         <p className="mt-4">
-          We sent a sign-in link to <strong>{actionData.sentTo}</strong>. Open it in this browser,
-          on this device, to finish signing in.
+          We sent a sign-in link to <strong>{actionData.sentTo}</strong>. Open it to finish
+          signing in.
         </p>
       </main>
     );
@@ -62,8 +62,8 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
       )}
       {loaderData.linkFailed && (
         <p role="alert" className="mt-4 text-red-700 dark:text-red-400">
-          That sign-in link didn't work. Links expire after an hour and only work in the browser
-          that asked for them. Request a new one below.
+          That sign-in link didn't work. Each link works once and expires after an hour, and
+          asking for a new link cancels the one before. Request a new one below.
         </p>
       )}
 

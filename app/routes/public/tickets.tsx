@@ -269,8 +269,8 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
           <>
             {sentTo ? (
               <p role="status" className="mt-6">
-                We sent a link to <strong>{sentTo}</strong>. Open it in this browser, on this device, to confirm your
-                email and carry on registering.
+                We sent a link to <strong>{sentTo}</strong>. Open it to confirm your email and carry on
+                registering.
               </p>
             ) : (
               <>

@@ -30,8 +30,9 @@ export async function signInLink(request: APIRequestContext, email: string) {
     const { messages } = await search.json();
     expect(messages).toHaveLength(1);
     const message = await request.get(`${mailpit}/api/v1/message/${messages[0].ID}`);
-    link = (await message.json()).Text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0];
+    link = (await message.json()).HTML.match(/href="(https?:\/\/[^"]+\/auth\/callback\?[^"]+)"/)?.[1];
     expect(link).toBeDefined();
+    link = link!.replaceAll("&amp;", "&");
   }).toPass({ timeout: 10_000 });
   return link!;
 }

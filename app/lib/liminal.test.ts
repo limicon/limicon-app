@@ -49,7 +49,9 @@ describe("liminalAccess", () => {
 
 test("signing in returns only to Liminal Calendar's own pages", () => {
   expect(liminalReturnPath("/liminal")).toBe("/liminal");
-  expect(liminalReturnPath("/liminal/events/0b5c-1")).toBe("/liminal/events/0b5c-1");
+  const event = "/liminal/events/0f8e2a3c-1b2d-4e5f-8a9b-0c1d2e3f4a5b";
+  expect(liminalReturnPath(event)).toBe(event);
+  expect(liminalReturnPath("/liminal/handoff/start")).toBeNull();
   expect(liminalReturnPath("//evil.example/liminal")).toBeNull();
   expect(liminalReturnPath("/liminalx")).toBeNull();
   expect(liminalReturnPath("/liminal/../admin?x")).toBeNull();

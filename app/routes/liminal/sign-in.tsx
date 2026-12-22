@@ -42,7 +42,7 @@ export default function LiminalSignIn({ loaderData, actionData }: Route.Componen
       <main className="mx-auto max-w-md px-4 pt-16">
         <h1 className="text-2xl font-semibold">Check your email</h1>
         <p className="mt-4">
-          We sent a sign-in link to <strong>{actionData.sentTo}</strong>. Open it in this browser, on this device, to finish signing in.
+          We sent a sign-in link to <strong>{actionData.sentTo}</strong>. Open it to finish signing in.
         </p>
       </main>
     );
