@@ -16,38 +16,35 @@ describe("the FAQ", () => {
     const question = `May I bring a dog? ${mark()}`;
     const post = (fields: Record<string, string | boolean>) => app.as(editor).post("/admin/faq", fields);
     const onSite = async () => (await app.visitor.get("/faq")).text.includes(question);
-    await post({ intent: "add", question, answer: "If it's quiet." });
+    await post({ intent: "add", question, answer: "If it's quiet.", category: "sessions" });
     const entry = (await app.as(editor).get("/admin/faq")).data("routes/admin/faq").entries.find((e: { question: string }) => e.question === question);
     expect([entry.published, await onSite()]).toEqual([false, false]);
 
     const entryId = String(entry.id);
-    expect((await post({ intent: "save", entryId, question, answer: "Yes.", published: true })).location).toBe(`/admin/faq?done=saved#entry-${entry.id}`);
+    expect((await post({ intent: "save", entryId, question, answer: "Yes.", category: "sessions", published: true })).location).toBe(`/admin/faq?done=saved#entry-${entry.id}`);
     expect(await onSite()).toBe(true);
     await post({ intent: "delete", entryId });
     expect(await onSite()).toBe(false);
   }));
 
-  test("entries move up and down past their neighbours", () => inApp(async (app) => {
+  test("rearranging saves the order and each question's headline", () => inApp(async (app) => {
     const editor = await app.helper(["website"]);
     const run = mark();
-    for (const q of ["one", "two", "three"]) await app.as(editor).post("/admin/faq", { intent: "add", question: `${q} ${run}`, answer: "Yes" });
-    const mine = async (): Promise<{ id: number; question: string }[]> =>
-      (await app.as(editor).get("/admin/faq")).data("routes/admin/faq").entries.filter((e: { question: string }) => e.question.endsWith(run));
-    const order = async () => (await mine()).map((e) => e.question.split(" ")[0]);
-    const [, , three] = await mine();
-    const move = (intent: string) => app.as(editor).post("/admin/faq", { intent, entryId: String(three!.id) });
-    await move("up");
-    expect(await order()).toEqual(["one", "three", "two"]);
-    await move("down");
-    // It's last already, so there's nowhere further down.
-    await move("down");
-    expect(await order()).toEqual(["one", "two", "three"]);
+    for (const q of ["one", "two"]) await app.as(editor).post("/admin/faq", { intent: "add", question: `${q} ${run}`, answer: "Yes", category: "about" });
+    const entries = async (): Promise<{ id: number; question: string; category: string }[]> =>
+      (await app.as(editor).get("/admin/faq?rearrange=1")).data("routes/admin/faq").entries;
+    const mine = async () => (await entries()).filter((e) => e.question.endsWith(run)).map((e) => [e.question.split(" ")[0], e.category]);
+    const before = await entries();
+    const arranged = [before.at(-1)!, ...before.slice(0, -1)].map((e, i) => `${i === 0 ? "data" : e.category}:${e.id}`);
+    expect((await app.as(editor).post("/admin/faq", { intent: "arrange", place: arranged })).location).toBe("/admin/faq?done=arranged");
+    expect(await mine()).toEqual([["two", "data"], ["one", "about"]]);
+    expect((await app.as(editor).post("/admin/faq", { intent: "arrange", place: ["elsewhere:1"] })).status).toBe(400);
   }));
 
   test("a blank question or answer is refused on its own entry, and an unknown intent outright", () => inApp(async (app) => {
     const editor = await app.helper(["website"]);
-    const refused = await app.as(editor).post("/admin/faq", { intent: "save", entryId: "7", question: "", answer: "Yes" });
-    expect([refused.status, refused.actionData]).toEqual([400, { entryId: 7, input: { question: "", answer: "Yes", published: false }, errors: { question: "Write the question." } }]);
+    const refused = await app.as(editor).post("/admin/faq", { intent: "save", entryId: "7", question: "", answer: "Yes", category: "about" });
+    expect([refused.status, refused.actionData]).toEqual([400, { entryId: 7, input: { question: "", answer: "Yes", category: "about", published: false }, errors: { question: "Write the question." } }]);
     expect((await app.as(editor).post("/admin/faq", { intent: "wipe" })).status).toBe(400);
   }));
 });

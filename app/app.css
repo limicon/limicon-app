@@ -601,6 +601,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-faq summary::after { color: #2a1804; font-weight: 700; font-size: 1.6em; }
 .lc-faq > :not(.lc-roll) { max-width: 62rem; margin-inline: auto; }
 .lc-faq h1 { font-size: clamp(1.6rem, 2.8vw, 2.5rem); }
+.lc-faq h2 { margin: 1.1em 0 0.1em; font-size: 1.5em; color: #6b3f10; }
 /* On phones the white menu tightens up, as in the mockup. */
 @media (max-width: 620px) {
   .lc-head nav { padding: 10px 8px; column-gap: 2px; }

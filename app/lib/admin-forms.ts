@@ -2,6 +2,7 @@
  * Reading and checking the admin console's forms. Pure functions, so the rules are easy to test;
  * the server runs them on every post.
  */
+import { isFaqCategory, type FaqCategory } from "~/lib/faq";
 import { normalizeEmail } from "~/lib/validation";
 
 type FormLike = { get(name: string): unknown };
@@ -171,18 +172,26 @@ export function checkEventForm<Doc>(
 export const FAQ_QUESTION_MAX = 300;
 export const FAQ_ANSWER_MAX = 10000;
 
-export type FaqInput = { question: string; answer: string; published: boolean };
+/** `category` is empty until one is chosen. */
+export type FaqInput = { question: string; answer: string; category: FaqCategory | ""; published: boolean };
 
-/** An FAQ entry: a question and its answer, both required, and whether it's on the public page. */
-export function checkFaqForm(form: FormLike): Checked<FaqInput, FaqInput> {
-  const input: FaqInput = { question: text(form, "question"), answer: text(form, "answer"), published: form.get("published") === "on" };
+/** An FAQ entry: a question, its answer and its headline, all required, and whether it's on the public page. */
+export function checkFaqForm(form: FormLike): Checked<FaqInput & { category: FaqCategory }, FaqInput> {
+  const category = text(form, "category");
+  const input: FaqInput = {
+    question: text(form, "question"),
+    answer: text(form, "answer"),
+    category: isFaqCategory(category) ? category : "",
+    published: form.get("published") === "on",
+  };
   const errors: Partial<Record<keyof FaqInput, string>> = {};
   if (!input.question) errors.question = "Write the question.";
   else if ([...input.question].length > FAQ_QUESTION_MAX) errors.question = `Keep the question to ${FAQ_QUESTION_MAX} characters.`;
   if (!input.answer) errors.answer = "Write the answer.";
   else if ([...input.answer].length > FAQ_ANSWER_MAX) errors.answer = `Keep the answer to ${FAQ_ANSWER_MAX} characters.`;
-  if (Object.keys(errors).length) return { ok: false, input, errors };
-  return { ok: true, values: input };
+  if (!input.category) errors.category = "Choose a headline.";
+  if (Object.keys(errors).length || !input.category) return { ok: false, input, errors };
+  return { ok: true, values: { ...input, category: input.category } };
 }
 
 export const TIER_NAME_MAX = 40;

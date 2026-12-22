@@ -4,6 +4,7 @@ import { FaqAnswer } from "~/components/faq-answer";
 import { PaperScroll } from "~/components/site-sections";
 import { CONTACT_EVENT } from "~/components/site-footer";
 import { servicesContext } from "~/context";
+import { groupFaq } from "~/lib/faq";
 import { listPublishedFaq } from "~/lib/faq.server";
 import type { Route } from "./+types/faq";
 
@@ -30,13 +31,18 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
           {entries.length === 0 ? (
             <p className="text-center">Questions and answers are on their way.</p>
           ) : (
-            entries.map((entry) => (
-              <details key={entry.id} id={`q${entry.id}`}>
-                <summary>{entry.question}</summary>
-                <div>
-                  <FaqAnswer text={entry.answer} />
-                </div>
-              </details>
+            groupFaq(entries).filter((group) => group.entries.length > 0).map((group) => (
+              <section key={group.id} aria-labelledby={`faq-${group.id}`}>
+                <h2 id={`faq-${group.id}`}>{group.label}</h2>
+                {group.entries.map((entry) => (
+                  <details key={entry.id} id={`q${entry.id}`}>
+                    <summary>{entry.question}</summary>
+                    <div>
+                      <FaqAnswer text={entry.answer} />
+                    </div>
+                  </details>
+                ))}
+              </section>
             ))
           )}
           <p className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.9em] text-[#5b4220]">

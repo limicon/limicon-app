@@ -6,7 +6,7 @@ import { setUserRoles } from "./admin-roles.server";
 import { addUserNote, deleteUserNote, getUser, listUsers } from "./admin-users.server";
 import type { Db } from "./db.server";
 import { deactivateAccount } from "./deactivation.server";
-import { addFaq, listAllFaq, listPublishedFaq, moveFaq } from "./faq.server";
+import { addFaq, arrangeFaq, listAllFaq, listPublishedFaq } from "./faq.server";
 import { connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -100,20 +100,22 @@ test("member links save in the order given, replacing the old ones", async () =>
   });
 });
 
-test("the public FAQ shows only published entries, in the order admins set", async () => {
+test("the public FAQ shows only published entries, in the order and under the headlines admins set", async () => {
   await inRolledBackTransaction(async (tx) => {
     await tx`delete from public.faq_entries`;
     const by = await newAccount(tx, "Ada");
-    await addFaq(tx, { question: "First?", answer: "Yes.", published: true }, by);
-    await addFaq(tx, { question: "Draft?", answer: "Not yet.", published: false }, by);
-    await addFaq(tx, { question: "Third?", answer: "Yes.", published: true }, by);
-
+    const add = (question: string, published = true) => addFaq(tx, { question, answer: "Yes.", category: "about", published }, by);
+    const first = await add("First?");
+    await add("Draft?", false);
+    const third = await add("Third?");
     expect((await listPublishedFaq(tx)).map((e) => e.question)).toEqual(["First?", "Third?"]);
-    const third = (await listAllFaq(tx)).find((e) => e.question === "Third?")!;
-    await moveFaq(tx, third.id, -1);
-    await moveFaq(tx, third.id, -1);
-    await moveFaq(tx, third.id, -1); // already first: no change
-    expect((await listAllFaq(tx)).map((e) => e.question)).toEqual(["Third?", "First?", "Draft?"]);
-    expect((await listAllFaq(tx))[0]!.updatedBy).toBe("Ada");
+
+    // As someone leaves it who opened the page before Draft? was added, and before another was deleted.
+    await arrangeFaq(tx, [{ id: Number(third), category: "data" }, { id: 1e12, category: "about" }, { id: Number(first), category: "sessions" }]);
+    await add("Later?");
+    const all = await listAllFaq(tx);
+    expect(all.filter((e) => e.question !== "Draft?").map((e) => [e.question, e.category])).toEqual([["Third?", "data"], ["First?", "sessions"], ["Later?", "about"]]);
+    expect(all.find((e) => e.question === "Draft?")!.category).toBe("about");
+    expect(all[0]!.updatedBy).toBe("Ada");
   });
 });

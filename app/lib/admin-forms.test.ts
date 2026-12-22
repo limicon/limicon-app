@@ -100,17 +100,18 @@ describe("checkLinksForm", () => {
 });
 
 describe("checkFaqForm", () => {
-  test("needs a question and an answer", () => {
-    expect(checkFaqForm(form({ question: " ", answer: "" }))).toMatchObject({
+  test("needs a question, an answer and one of the headlines", () => {
+    expect(checkFaqForm(form({ question: " ", answer: "", category: "other" }))).toMatchObject({
       ok: false,
-      errors: { question: expect.any(String), answer: expect.any(String) },
+      input: { category: "" },
+      errors: { question: expect.any(String), answer: expect.any(String), category: expect.any(String) },
     });
   });
 
   test("keeps them, and whether to publish", () => {
-    expect(checkFaqForm(form({ question: " When is it? ", answer: "March.", published: "on" }))).toEqual({
+    expect(checkFaqForm(form({ question: " When is it? ", answer: "March.", category: "about", published: "on" }))).toEqual({
       ok: true,
-      values: { question: "When is it?", answer: "March.", published: true },
+      values: { question: "When is it?", answer: "March.", category: "about", published: true },
     });
   });
 });

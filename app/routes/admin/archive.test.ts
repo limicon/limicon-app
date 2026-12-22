@@ -22,7 +22,7 @@ describe("restoring from the Archive", () => {
   test("a deleted FAQ entry comes back as it was, once, on the page the admin was reading", () => inApp(async (app) => {
     const admin = await app.admin({ first: "Ada" });
     const question = `Is there parking? ${crypto.randomUUID()}`;
-    await app.as(admin).post("/admin/faq", { intent: "add", question, answer: "Yes, behind the hall.", published: true });
+    await app.as(admin).post("/admin/faq", { intent: "add", question, answer: "Yes, behind the hall.", category: "about", published: true });
     const [entry] = await app.db`select * from public.faq_entries where question = ${question}`;
     await app.as(admin).post("/admin/faq", { intent: "delete", entryId: entry!.id });
     expect((await app.as(admin).get(`/admin/archive?show=deleted&kind=faq_entries&actor=${admin.id}`)).text).toContain(question);

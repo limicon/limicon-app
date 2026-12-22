@@ -6,9 +6,10 @@ import { hasPassed } from "~/lib/reorder";
  * Lets people put a list in their own order: drag an item by its handle or, with a mouse, by
  * anywhere on it that isn't a control; or focus its handle and use the arrow keys. `row` lists
  * wrap across lines, as keywords do; `column` lists run down. `onMove` moves an item to another's
- * place. Fingers drag only by the handle, so the rest of the item still scrolls the page.
+ * place. Fingers drag only by the handle, so the rest of the item still scrolls the page. `describe`
+ * says where a move puts an item, for lists whose places aren't simply counted.
  */
-export function useReorder<L extends HTMLElement>(direction: "row" | "column", count: number, onMove: (from: number, to: number) => void) {
+export function useReorder<L extends HTMLElement>(direction: "row" | "column", count: number, onMove: (from: number, to: number) => void, describe?: (from: number, to: number) => string) {
   const list = useRef<L>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [said, setSaid] = useState("");
@@ -71,7 +72,7 @@ export function useReorder<L extends HTMLElement>(direction: "row" | "column", c
         const to = index + by;
         if (to < 0 || to >= count) return;
         onMove(index, to);
-        setSaid(`${name}: ${to + 1} of ${count}`);
+        setSaid(`${name}: ${describe ? describe(index, to) : `${to + 1} of ${count}`}`);
         // Moving the item in the page can drop its focus.
         requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-reorder="${to}"] [data-reorder-handle]`)?.focus());
       },
