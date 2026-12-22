@@ -157,7 +157,8 @@ export function useStaleTabCheck() {
 
   useEffect(() => {
     try {
-      const resume = navigationToResume(sessionStorage.getItem(PENDING_KEY), currentPath(), Date.now());
+      const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+      const resume = navigationToResume(sessionStorage.getItem(PENDING_KEY), currentPath(), Date.now(), load?.type);
       sessionStorage.removeItem(PENDING_KEY);
       if (resume) {
         window.location.replace(resume);

@@ -118,25 +118,31 @@ describe("resuming a navigation a reload cut off", () => {
   const stored = (over: object = {}) => JSON.stringify({ from: "/", to: "/sign-in", at, ...over });
 
   test("go on to where the tab was going, from the page it was on, moments later", () => {
-    expect(navigationToResume(stored(), "/", at + 500)).toBe("/sign-in");
-    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS)).toBe("/sign-in");
+    expect(navigationToResume(stored(), "/", at + 500, "reload")).toBe("/sign-in");
+    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS, "reload")).toBe("/sign-in");
   });
 
   test("not once it's too old, or from another page, or to the same page", () => {
-    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS + 1)).toBeNull();
-    expect(navigationToResume(stored(), "/about", at + 500)).toBeNull();
-    expect(navigationToResume(stored({ to: "/" }), "/", at + 500)).toBeNull();
-    expect(navigationToResume(stored(), "/", at - 1)).toBeNull();
+    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS + 1, "reload")).toBeNull();
+    expect(navigationToResume(stored(), "/about", at + 500, "reload")).toBeNull();
+    expect(navigationToResume(stored({ to: "/" }), "/", at + 500, "reload")).toBeNull();
+    expect(navigationToResume(stored(), "/", at - 1, "reload")).toBeNull();
+  });
+
+  test("not on a page the member opened themselves meanwhile, or came back to", () => {
+    for (const loadType of ["navigate", "back_forward", "prerender", undefined]) {
+      expect(navigationToResume(stored(), "/", at + 500, loadType)).toBeNull();
+    }
   });
 
   test("only to a path on this site", () => {
-    expect(navigationToResume(stored({ to: "https://example.com/" }), "/", at + 500)).toBeNull();
-    expect(navigationToResume(stored({ to: "//example.com/" }), "/", at + 500)).toBeNull();
+    expect(navigationToResume(stored({ to: "https://example.com/" }), "/", at + 500, "reload")).toBeNull();
+    expect(navigationToResume(stored({ to: "//example.com/" }), "/", at + 500, "reload")).toBeNull();
   });
 
   test("ignore anything unreadable", () => {
-    expect(navigationToResume(null, "/", at)).toBeNull();
-    expect(navigationToResume("not json", "/", at)).toBeNull();
-    expect(navigationToResume(JSON.stringify({ from: "/" }), "/", at)).toBeNull();
+    expect(navigationToResume(null, "/", at, "reload")).toBeNull();
+    expect(navigationToResume("not json", "/", at, "reload")).toBeNull();
+    expect(navigationToResume(JSON.stringify({ from: "/" }), "/", at, "reload")).toBeNull();
   });
 });
