@@ -42,6 +42,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     return data<ActionData>({ input: { name: result.name, privileges: result.privileges }, errors: { name: "Another role already has this name." } }, { status: 400 });
   }
   if (outcome === "built-in") throw redirect("/admin/team");
+  if (outcome === "not-found") throw data("Role not found", { status: 404 });
   throw redirect(`/admin/team?done=${params.key === "new" ? "created" : "saved"}`);
 }
 

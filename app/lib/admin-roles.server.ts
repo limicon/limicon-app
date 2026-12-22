@@ -54,13 +54,13 @@ export async function createRole(sql: Db, name: string, privileges: Privilege[])
   return { key };
 }
 
-/** Renames a role or changes what it may do. The built-in Admin role can't change. */
-export async function updateRole(sql: Db, key: string, name: string, privileges: Privilege[]): Promise<"saved" | "duplicate" | "built-in"> {
+/** Renames a role or changes what it may do. The built-in Admin role can't change, and a role deleted meanwhile is "not-found". */
+export async function updateRole(sql: Db, key: string, name: string, privileges: Privilege[]): Promise<"saved" | "duplicate" | "built-in" | "not-found"> {
   if (key === ADMIN_ROLE) return "built-in";
   const clash = await sql`select 1 from public.admin_roles where lower(name) = lower(${name}) and key <> ${key}`;
   if (clash.length) return "duplicate";
-  await sql`update public.admin_roles set name = ${name}, privileges = ${privileges}::text[] where key = ${key} and not built_in`;
-  return "saved";
+  const saved = await sql`update public.admin_roles set name = ${name}, privileges = ${privileges}::text[] where key = ${key} and not built_in returning 1`;
+  return saved.length ? "saved" : "not-found";
 }
 
 /** Deletes a role nobody holds or is invited to. Returns false otherwise. */

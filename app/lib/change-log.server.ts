@@ -4,6 +4,7 @@
  * What members write is there too, as a record to read: their edits and deletes of posts, comments
  * and form answers, in full. Admins only; callers check.
  */
+import { mayChangeTeams } from "~/lib/admin-roles.server";
 import type { Db } from "~/lib/db.server";
 import { findAutomation } from "~/lib/automations";
 import { FORMS, isFormId } from "~/lib/form-wording";
@@ -463,9 +464,26 @@ export async function listArchiveActors(sql: Db): Promise<{ id: string; name: st
 }
 
 /**
+ * Whether `restorer` may put back the roles and invitations deleted along with a change. The rules
+ * for giving a role hold here too: a deactivated account gets none, and only the Organizing Team
+ * puts someone on it.
+ */
+async function mayRestoreRoles(sql: Db, changeId: number, restorer: string): Promise<boolean> {
+  const [row] = await sql<{ deactivated: boolean; organizing: boolean }[]>`
+    select coalesce(bool_or(p.deactivated_at is not null), false) as deactivated,
+           coalesce(bool_or(c.old_row -> 'teams' @> '["organizing"]'), false) as organizing
+    from public.change_log c
+    left join public.profiles p on c.table_name = 'admin_permissions' and p.id::text = c.old_row ->> 'profile_id'
+    where c.txid = (select txid from public.change_log where id = ${changeId}) and c.action = 'delete' and c.restored_at is null
+      and c.table_name in ('admin_permissions', 'admin_invitations')
+  `;
+  return !row!.deactivated && (!row!.organizing || (await mayChangeTeams(sql, restorer, [], ["organizing"])));
+}
+
+/**
  * Puts back a deleted item and what was deleted with it. Returns how many rows came back: none
- * for a kind that can't be restored, such as a member's post or comment, or for a template while
- * another has its name.
+ * for a kind that can't be restored, such as a member's post or comment, for a template while
+ * another has its name, or for a role the restorer couldn't give (`mayRestoreRoles`).
  */
 export async function restoreDeleted(sql: Db, changeId: number, restorer: string): Promise<number> {
   const allowed = await sql`select 1 from public.change_log where id = ${changeId} and table_name = any(${RESTORABLE})`;
@@ -476,6 +494,7 @@ export async function restoreDeleted(sql: Db, changeId: number, restorer: string
     where c.id = ${changeId} and c.table_name = 'update_templates'
   `;
   if (taken.length) return 0;
+  if (!(await mayRestoreRoles(sql, changeId, restorer))) return 0;
   const [row] = await sql<{ restored: number }[]>`select public.restore_deleted(${changeId}, ${restorer}) as restored`;
   return row!.restored;
 }

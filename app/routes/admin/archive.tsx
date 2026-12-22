@@ -87,7 +87,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
       </PageHeading>
       {restored !== null && (
         <Notice tone={restored === "0" ? "problem" : undefined}>
-          {restored === "0" ? "Nothing was restored. It may already be back, or another template may have its name. A deleted template has to be restored before you can bring back its earlier versions." : "Restored. It's back where it was."}
+          {restored === "0" ? "Nothing was restored. It may already be back, or another template may have its name. A deleted template has to be restored before you can bring back its earlier versions. A role comes back only to an active account, and only someone on the Organizing Team can put a person back on it." : "Restored. It's back where it was."}
         </Notice>
       )}
 
