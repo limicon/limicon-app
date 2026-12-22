@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { newEmail, setName, signIn, withDb } from "./support";
+import { expectNews, newEmail, setName, signIn, withDb } from "./support";
 
 async function giveRole(email: string, role: string) {
   await withDb((sql) => sql`
@@ -65,7 +65,7 @@ test("the Organizing Team talks in separate posts, sees what's new, ignores post
 
   // Ada's open page brings Bo's comment in by itself; her reply tags him.
   const mine = page.getByRole("article").filter({ hasText: `Which hall ${tag}` });
-  await expect(mine.getByRole("button", { name: /View comments \(1\)/ })).toBeVisible({ timeout: 15_000 });
+  await expectNews(page, () => expect(mine.getByRole("button", { name: /View comments \(1\)/ })).toBeVisible({ timeout: 1000 }));
   await mine.getByRole("button", { name: /View comments/ }).click();
   await mine.getByRole("button", { name: `Reply to Bo Zq${tag}` }).click();
   await expect(mine.getByRole("textbox", { name: `Reply to Bo Zq${tag}` })).toContainText(`@Bo Zq${tag}`);

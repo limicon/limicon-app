@@ -89,6 +89,17 @@ export async function createAccount(email: string) {
 }
 
 /**
+ * Waits for what an open page's own checks for news bring in. The page checks as a member comes back
+ * to its tab, so this says they did, rather than waiting up to 20 seconds for the next timed check.
+ */
+export async function expectNews(page: Page, arrived: () => Promise<void>) {
+  await expect(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await arrived();
+  }).toPass({ timeout: 20_000, intervals: [100, 250, 500] });
+}
+
+/**
  * Turns the Host a Session form on for the current edition, in the local database, so members
  * see Host a session as a live link (CAL-9). Tests only ever turn it on, so they can run together.
  */

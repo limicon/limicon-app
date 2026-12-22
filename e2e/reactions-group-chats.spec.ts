@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, setName, signIn, withDb } from "./support";
+import { expectNews, giveTicket, newEmail, setName, signIn, withDb } from "./support";
 
 /** A one-pixel GIF. */
 const gif = {
@@ -181,7 +181,7 @@ test("a group chat and its pictures are only for the people in it, not other mem
   await expect(menu.getByRole("group", { name: "Skin tone" })).toBeInViewport();
   await menu.getByRole("button", { name: "High five", exact: true }).click();
   const reacted = page.getByRole("button", { name: "Reactions to your message: ✋ 1. See who reacted" });
-  await expect(reacted).toBeVisible({ timeout: 15_000 });
+  await expectNews(page, () => expect(reacted).toBeVisible({ timeout: 1000 }));
   await reacted.click();
   const who = page.getByRole("dialog", { name: "Reactions" });
   await expect(who.getByRole("listitem")).toContainText(`Grace Hopper${run}`);
@@ -235,7 +235,7 @@ test("a group chat and its pictures are only for the people in it, not other mem
   await expect(details.getByRole("heading", { name: "People (2)" })).toBeVisible();
   await turnedAway();
   // Lin still had it open, and its check for new messages takes Lin to their chats.
-  await expect(adminPage).toHaveURL(/\/members\/chats$/, { timeout: 15_000 });
+  await expectNews(adminPage, () => expect(adminPage).toHaveURL(/\/members\/chats$/, { timeout: 1000 }));
   gracePage.on("dialog", (dialog) => dialog.accept());
   await gracePage.getByRole("button", { name: /^\d people$/ }).click();
   await gracePage.getByRole("button", { name: "Leave group" }).click();

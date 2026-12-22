@@ -2,20 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { giveTicket, newEmail, signIn, signInLink, withDb } from "./support";
 
-// Every test here opens or closes registration for the whole edition.
-test.describe.configure({ mode: "default" });
-
-// Opens registration with a tier of this test's own, and puts both back after.
+// A tier of this worker's own. `e2e/global-setup.ts` holds registration open for the whole run.
 const tierName = `E2E ${crypto.randomUUID().slice(0, 8)}`;
-let wasOpen = false;
 
 test.beforeAll(async () => {
   await withDb(async (sql) => {
-    const [edition] = await sql<{ id: string; open: boolean }[]>`
-      select id, registration_open as open from public.editions order by year desc limit 1
+    const [edition] = await sql<{ id: string }[]>`
+      select id from public.editions order by year desc limit 1
     `;
-    wasOpen = edition!.open;
-    await sql`update public.editions set registration_open = true where id = ${edition!.id}`;
     await sql`insert into public.ticket_tiers (edition_id, name, price_cents) values (${edition!.id}, ${tierName}, 5000)`;
   });
 });
@@ -23,10 +17,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await withDb(async (sql) => {
     await sql`delete from public.ticket_tiers where name = ${tierName}`;
-    await sql`
-      update public.editions set registration_open = ${wasOpen}
-      where id = (select id from public.editions order by year desc limit 1)
-    `;
   });
 });
 
@@ -49,20 +39,14 @@ async function pay(email: string) {
   `);
 }
 
-async function setOpen(open: boolean) {
-  await withDb((sql) => sql`
-    update public.editions set registration_open = ${open}
-    where id = (select id from public.editions order by year desc limit 1)
-  `);
-}
-
-// The comp ticket test closes it.
-test.beforeEach(() => setOpen(true));
+// Lets the tests skip ahead through the timed screens. Until they do, time passes as usual.
+test.beforeEach(({ page }) => page.clock.install());
 
 /** Finishing registration comes up through the light to "Welcome to Limicon", then the Members home. */
 async function comeUp(page: Page) {
   await expect(page).toHaveURL("/members?arrived");
-  await expect(page.getByRole("status").filter({ hasText: "Welcome to Limicon" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Welcome to Limicon" })).toBeVisible();
+  await page.clock.fastForward(5_000);
   await expect(page).toHaveURL("/members", { timeout: 10_000 });
   // Then, the first time, how they'd like to experience the site, saved before the tour opens.
   const picker = page.getByRole("dialog", { name: "Welcome to Limicon" });
@@ -122,7 +106,9 @@ test("someone new registers from email to the welcome tour, and returns to where
   await pay(email);
   await page.goto("/tickets?paid=1");
   await expect(page.getByRole("heading", { name: "Thank You!" })).toBeVisible();
-  await expect(page).toHaveURL("/members/profile", { timeout: 15_000 });
+  await page.locator("html[data-hydrated]").waitFor();
+  await page.clock.fastForward(5_000);
+  await expect(page).toHaveURL("/members/profile");
   await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
   await page.goto("/members/schedule");
@@ -222,8 +208,6 @@ test("someone with a comp ticket answers and agrees before the Members area open
   const email = newEmail();
   await signIn(page, request, email);
   await giveTicket(email, { registered: false });
-  // Their ticket lets them in even while registration is closed to everyone else.
-  await setOpen(false);
 
   // Neither pages nor what they load in the background open until registration is finished.
   await page.goto("/members/schedule");

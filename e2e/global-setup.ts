@@ -41,8 +41,14 @@ export default async function globalSetup(config: FullConfig) {
     stop?.();
     throw error;
   }
-  const [{ startedAt }] = await withDb((sql) => sql<[{ startedAt: string }]>`select now()::text as "startedAt"`);
+  // Registration is open while the tests run, whatever the setting was.
+  const [{ startedAt, editionId, wasOpen }] = await withDb((sql) => sql<[{ startedAt: string; editionId: string; wasOpen: boolean }]>`
+    update public.editions e set registration_open = true
+    from (select id, registration_open from public.editions order by year desc limit 1) before
+    where e.id = before.id returning now()::text as "startedAt", e.id as "editionId", before.registration_open as "wasOpen"
+  `);
   return async () => {
+    await withDb((sql) => sql`update public.editions set registration_open = ${wasOpen} where id = ${editionId}`);
     await withDb((sql) => removeAccountsSince(sql, startedAt));
     stop?.();
   };
@@ -59,7 +65,13 @@ async function removeAccountsSince(sql: postgres.Sql, startedAt: string) {
     await tx`delete from public.update_posts where author_id in (select id from gone)`;
     await tx`delete from public.incident_reports where reporter_id in (select id from gone)`;
     await tx`delete from public.community_reports where reporter_id in (select id from gone) or subject_id in (select id from gone)`;
-    await tx`delete from public.chats where member_a in (select id from gone) or member_b in (select id from gone)`;
+    await tx`
+      create temporary table gone_chats on commit drop as
+      select id from public.chats where member_a in (select id from gone) or member_b in (select id from gone)
+        or id in (select chat_id from public.chat_group_members where profile_id in (select id from gone))
+    `;
+    await tx`delete from public.chat_messages where chat_id in (select id from gone_chats)`;
+    await tx`delete from public.chats where id in (select id from gone_chats)`;
     await tx`delete from auth.users where id in (select id from gone)`;
   });
 }

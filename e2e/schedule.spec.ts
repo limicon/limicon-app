@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createAccount, giveTicket, newEmail, publishSession, rsvpTo, setName, signIn, withDb } from "./support";
+import { createAccount, expectNews, giveTicket, newEmail, publishSession, rsvpTo, setName, signIn, withDb } from "./support";
 
 // A member in London, looking at sessions a Toronto host entered.
 test.use({ timezoneId: "Europe/London" });
@@ -75,7 +75,7 @@ test("members browse, search and open sessions in their own time zone, and see n
     minutes: 60,
     timeZone: "America/Toronto",
   });
-  await expect(page.getByRole("article", { name: `Arrived later ${run}` })).toBeVisible({ timeout: 20_000 });
+  await expectNews(page, () => expect(page.getByRole("article", { name: `Arrived later ${run}` })).toBeVisible({ timeout: 1000 }));
 
   // The schedule names its zone, and Settings is where members change it.
   await expect(page.getByLabel("Show times in")).toHaveCount(0);
@@ -233,7 +233,7 @@ test("members switch between the list, 3 Day and Monthly views, and move through
 
   // A session published while the month is open appears without a reload (CAL-4).
   await session(`Arrived later ${run}`, "2027-03-19T16:00:00Z");
-  await expect(page.getByRole("button", { name: "Friday, March 19, 1 session" })).toBeVisible({ timeout: 20_000 });
+  await expectNews(page, () => expect(page.getByRole("button", { name: "Friday, March 19, 1 session" })).toBeVisible({ timeout: 1000 }));
 
   await page.getByRole("link", { name: "April" }).click();
   await expect(page.getByRole("heading", { name: "April 2027" })).toBeVisible();

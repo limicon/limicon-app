@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createAccount, giveTicket, newEmail, setName, signIn, withDb } from "./support";
+import { createAccount, expectNews, giveTicket, newEmail, setName, signIn, withDb } from "./support";
 
 test("All members has one Filter bar for finding people, with no keyword list", async ({ page, request }) => {
   const ada = newEmail();
@@ -292,7 +292,7 @@ test("members chat privately from a profile or New chat, and new messages show o
   await gracePage.getByRole("button", { name: "Send" }).click();
 
   // Ada's open chat picks it up without reloading.
-  await expect(page.getByRole("log")).toContainText("Hello Ada", { timeout: 15_000 });
+  await expectNews(page, () => expect(page.getByRole("log")).toContainText("Hello Ada", { timeout: 1000 }));
   await page.getByRole("heading", { level: 1 }).getByRole("link").click();
   await expect(page.getByRole("link", { name: "Message", exact: true })).toHaveAttribute("href", /\/members\/chats\//);
   await graceContext.close();
