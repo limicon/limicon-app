@@ -94,12 +94,12 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         <b />
       </div>
       <aside className="adm-side text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:px-5 md:py-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:gap-y-2 md:px-5 md:pt-2 md:pb-3">
           <Link to="/admin" title="Admin overview" className="mr-auto md:mr-0 md:px-3">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
-            <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
+            <span className="mem-wordmark mt-1 block text-xl whitespace-nowrap md:mt-0 md:text-lg font-semibold">{name}</span>
           </Link>
-          {/* Spaced to show whole, sign-out included, on a laptop's screen without scrolling. */}
+          {/* The items spread out as the screen gets taller (.adm-menu-item), so the menu shows whole, sign-out included, without scrolling. */}
           <nav aria-label="Admin" className="w-full">
             <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-0">
               {groups
@@ -110,7 +110,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
                   <NavLink
                     to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
                     className={({ isActive }) =>
-                      `block rounded-lg px-2 py-1.5 font-medium md:px-3 md:py-1 md:leading-snug ${
+                      `block rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${
                         isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
                       }`
                     }
@@ -127,8 +127,8 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
               )))}
             </ul>
           </nav>
-          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mx-3 md:w-auto md:flex-col md:items-start md:gap-y-1 md:pt-3">
-            {loaderData.email && <span className="opacity-80">{loaderData.email}</span>}
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:gap-x-3 md:gap-y-1 md:px-3 md:pt-2 md:text-[0.8rem]">
+            {loaderData.email && <span className="opacity-80 md:w-full md:truncate" title={loaderData.email}>{loaderData.email}</span>}
             <Link to="/members" className="underline">
               Members area
             </Link>
