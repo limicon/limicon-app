@@ -116,27 +116,34 @@ describe("reloading an error page", () => {
 describe("resuming a navigation a reload cut off", () => {
   const at = 50_000;
   const stored = (over: object = {}) => JSON.stringify({ from: "/", to: "/sign-in", at, ...over });
+  const resume = (s: string | null, path: string, now: number) => navigationToResume(s, path, now, "reload");
 
   test("go on to where the tab was going, from the page it was on, moments later", () => {
-    expect(navigationToResume(stored(), "/", at + 500)).toBe("/sign-in");
-    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS)).toBe("/sign-in");
+    expect(resume(stored(), "/", at + 500)).toBe("/sign-in");
+    expect(resume(stored(), "/", at + RESUME_WITHIN_MS)).toBe("/sign-in");
   });
 
   test("not once it's too old, or from another page, or to the same page", () => {
-    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS + 1)).toBeNull();
-    expect(navigationToResume(stored(), "/about", at + 500)).toBeNull();
-    expect(navigationToResume(stored({ to: "/" }), "/", at + 500)).toBeNull();
-    expect(navigationToResume(stored(), "/", at - 1)).toBeNull();
+    expect(resume(stored(), "/", at + RESUME_WITHIN_MS + 1)).toBeNull();
+    expect(resume(stored(), "/about", at + 500)).toBeNull();
+    expect(resume(stored({ to: "/" }), "/", at + 500)).toBeNull();
+    expect(resume(stored(), "/", at - 1)).toBeNull();
+  });
+
+  test("only after a reload, not a page loaded by its address or Back", () => {
+    expect(navigationToResume(stored(), "/", at + 500, "navigate")).toBeNull();
+    expect(navigationToResume(stored(), "/", at + 500, "back_forward")).toBeNull();
+    expect(navigationToResume(stored(), "/", at + 500, undefined)).toBeNull();
   });
 
   test("only to a path on this site", () => {
-    expect(navigationToResume(stored({ to: "https://example.com/" }), "/", at + 500)).toBeNull();
-    expect(navigationToResume(stored({ to: "//example.com/" }), "/", at + 500)).toBeNull();
+    expect(resume(stored({ to: "https://example.com/" }), "/", at + 500)).toBeNull();
+    expect(resume(stored({ to: "//example.com/" }), "/", at + 500)).toBeNull();
   });
 
   test("ignore anything unreadable", () => {
-    expect(navigationToResume(null, "/", at)).toBeNull();
-    expect(navigationToResume("not json", "/", at)).toBeNull();
-    expect(navigationToResume(JSON.stringify({ from: "/" }), "/", at)).toBeNull();
+    expect(resume(null, "/", at)).toBeNull();
+    expect(resume("not json", "/", at)).toBeNull();
+    expect(resume(JSON.stringify({ from: "/" }), "/", at)).toBeNull();
   });
 });
