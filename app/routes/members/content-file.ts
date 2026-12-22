@@ -1,4 +1,5 @@
 import { servicesContext } from "~/context";
+import { contentDisposition } from "~/lib/media";
 import { contentType } from "~/lib/session-content";
 import { contentFileShared, recordingWithheld } from "~/lib/session-content.server";
 import type { Route } from "./+types/content-file";
@@ -31,12 +32,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const object = await services.media.get(key, wantsRange ? { range: request.headers } : undefined);
   if (!object) return new Response("Not found", { status: 404 });
 
-  const filename = (object.customMetadata?.filename ?? params.key).replace(/["\\\r\n]/g, "");
   const headers = new Headers({
     // The type comes from our own list, never from what the uploader claimed.
     "Content-Type": type.type,
-    // Headers carry only plain ASCII; filename* keeps the name as it was.
-    "Content-Disposition": `${type.inline ? "inline" : "attachment"}; filename="${filename.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    "Content-Disposition": contentDisposition(type.inline ? "inline" : "attachment", object.customMetadata?.filename ?? params.key),
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, max-age=3600",
     "X-Content-Type-Options": "nosniff",

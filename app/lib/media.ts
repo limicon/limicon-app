@@ -51,6 +51,17 @@ export function extensionOf(filename: string) {
   return /\.([a-z0-9]+)$/i.exec(filename)?.[1]?.toLowerCase() ?? "";
 }
 
+/**
+ * A Content-Disposition header that keeps the file's own name. Headers hold only ASCII, so a name
+ * in other letters also goes percent-encoded, which browsers prefer (RFC 6266).
+ */
+export function contentDisposition(kind: "inline" | "attachment", filename: string): string {
+  const name = filename.replace(/["\\\r\n]|\p{Surrogate}/gu, "");
+  const ascii = name.replace(/[^\x20-\x7e]/gu, "_");
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${kind}; filename="${ascii}"${ascii === name ? "" : `; filename*=UTF-8''${encoded}`}`;
+}
+
 /** The most a member's photo upload may weigh: smaller than admins' files, since any member can add one. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
