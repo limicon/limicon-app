@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useFetcher } from "react-router";
 
 import { secondaryButton } from "~/components/admin-ui";
 import { Avatar } from "~/components/profile-ui";
 import { usePopover } from "~/components/use-popover";
 import type { Reactor } from "~/lib/community.server";
-import { LIKE, QUICK_REACTIONS, reactionLabel, withMine, type Reactions } from "~/lib/reactions";
+import { LIKE, QUICK_REACTIONS, reactionLabel, whoReacted, withMine, type Reactions } from "~/lib/reactions";
 
 const EmojiPicker = lazy(() => import("./emoji-picker"));
 
@@ -181,33 +181,101 @@ export function ReactionBar({ action, fields, who, about, reactions, compact = f
   );
 }
 
-/** The most common reactions and how many there are in all, which opens who gave each. */
+/** Where the names go: along the top of the reaction they're for, or under it near the top of the window. */
+function placeNames(reaction: Element): CSSProperties {
+  const rect = reaction.getBoundingClientRect();
+  const left = Math.max(MENU.edge, Math.min(rect.left, window.innerWidth - NAMES_WIDTH - MENU.edge));
+  const above = rect.top > 100;
+  return { inset: "auto", left, maxWidth: NAMES_WIDTH, ...(above ? { bottom: window.innerHeight - rect.top } : { top: rect.bottom }) };
+}
+
+const NAMES_WIDTH = 288;
+
+/** A few of the people who reacted, over the page, so a chat's scrolling list doesn't cut them off. Scrolling puts it away. */
+function Names({ names, more, place, onMore, onClose }: { names: string; more: number; place: CSSProperties; onMore: () => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // A browser too old for popovers shows it as an ordinary fixed box.
+    box.current?.showPopover?.();
+  }, []);
+  useEffect(() => {
+    window.addEventListener("scroll", onClose, true);
+    return () => window.removeEventListener("scroll", onClose, true);
+  }, [onClose]);
+  return (
+    <div ref={box} popover="manual" role="tooltip" style={place} className="fixed z-40 m-0 w-max rounded-lg border-0 bg-brand-15383f px-3 py-1.5 text-sm text-white shadow-lg [overflow-wrap:anywhere] dark:bg-brand-1c3238">
+      {names}
+      {more > 0 && <>{" "}<button type="button" onClick={onMore} className="font-semibold whitespace-nowrap underline-offset-2 hover:underline">+{more} more</button></>}
+    </div>
+  );
+}
+
+/**
+ * The most common reactions and how many there are in all, which opens who gave each. Resting the
+ * mouse on one names the first few people who gave it, or on the total, who reacted at all.
+ */
 function Reactors({ who, about, counts }: { who: string; about: string; counts: Reactions["counts"] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [people, setPeople] = useState<Reactor[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [resting, setResting] = useState<{ emoji: string | null; place: CSSProperties } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const total = counts.reduce((sum, c) => sum + c.count, 0);
   const summary = counts.map((c) => `${c.emoji} ${c.count}`).join(", ");
 
+  async function load() {
+    const response = await fetch(who, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error(`Reactions: ${response.status}`);
+    setPeople(((await response.json()) as { people: Reactor[] }).people);
+  }
+
   async function show() {
+    putAway();
     setPeople(null);
     setFailed(false);
     dialog.current?.showModal();
     try {
-      const response = await fetch(who, { headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error(`Reactions: ${response.status}`);
-      setPeople(((await response.json()) as { people: Reactor[] }).people);
+      await load();
     } catch {
       setFailed(true);
     }
   }
 
+  const putAway = useCallback(() => {
+    window.clearTimeout(timer.current);
+    setResting(null);
+  }, []);
+  // Only a mouse rests on something: a finger's tap opens the whole list.
+  const restOn = (emoji: string | null) => (event: React.PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    const reaction = event.currentTarget;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setResting({ emoji, place: placeNames(reaction) });
+      // The names are a shortcut to the list, which says so when it can't load.
+      if (!resting) load().catch(() => {});
+    }, resting ? 0 : 200);
+  };
+  // Time to reach "more" without the names going.
+  const onLeave = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(putAway, 250);
+  };
+  const named = resting && people && whoReacted(people, resting.emoji);
+
   return (
     <>
-      <button type="button" title="See who reacted" aria-label={`Reactions to ${about}: ${summary}. See who reacted`} onClick={show} className={small}>
-        <span aria-hidden="true">{counts.slice(0, 3).map((c) => c.emoji).join("")} {total}</span>
-      </button>
+      <span onPointerEnter={() => window.clearTimeout(timer.current)} onPointerLeave={onLeave}>
+        <button type="button" aria-label={`Reactions to ${about}: ${summary}. See who reacted`} onClick={show} className={small}>
+          <span aria-hidden="true">
+            {counts.slice(0, 3).map((c) => <span key={c.emoji} onPointerEnter={restOn(c.emoji)}>{c.emoji}</span>)}
+            <span onPointerEnter={restOn(null)} className="pl-1">{total}</span>
+          </span>
+        </button>
+        {resting && named?.names && <Names key={resting.emoji ?? ""} {...named} place={resting.place} onMore={show} onClose={putAway} />}
+      </span>
       <dialog
         ref={dialog}
         aria-labelledby={titleId}

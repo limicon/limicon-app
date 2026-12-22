@@ -73,3 +73,20 @@ test("who reacted is listed on request, and a failure can be tried again", async
   expect((await findByRole("link", { name: "Bo" })).getAttribute("href")).toBe("/members/people/b");
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(["/who?post=7", "/who?post=7"]);
 });
+
+test("resting the mouse on a reaction names three who gave it, and the rest take a click", async () => {
+  const people = ["Ada", "Bo", "Cy", "Di", "Ed"].map((name) => ({ id: name, name, avatarKey: null, emoji: name === "Bo" ? "❤️" : LIKE }));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ people })));
+  const { user, getByText, findByRole, getByRole, queryByRole } = await bar({ counts: [{ emoji: LIKE, count: 4 }, { emoji: "❤️", count: 1 }], mine: null }, undefined, { readOnly: true });
+  // Found first, as the list behind the names has the same emojis.
+  const [like, love, total] = [getByText(LIKE), getByText("❤️"), getByText("5")];
+  fireEvent.pointerEnter(like, { pointerType: "mouse" });
+  expect((await findByRole("tooltip")).textContent).toBe("Ada, Cy, Di +1 more");
+  fireEvent.pointerEnter(love, { pointerType: "mouse" });
+  await vi.waitFor(() => expect(getByRole("tooltip").textContent).toBe("Bo"));
+  fireEvent.pointerEnter(total, { pointerType: "mouse" });
+  await vi.waitFor(() => expect(getByRole("tooltip").textContent).toBe("Ada, Bo, Cy +2 more"));
+  await user.click(getByRole("button", { name: "+2 more" }));
+  expect(queryByRole("tooltip")).toBeNull();
+  await findByRole("link", { name: "Ed" });
+});

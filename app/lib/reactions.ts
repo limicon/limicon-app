@@ -69,6 +69,15 @@ export function withMine({ counts, mine }: Reactions, next: string | null): Reac
   return { counts: changed.filter((c) => c.count > 0).sort((a, b) => b.count - a.count), mine: next };
 }
 
+/** How many people a reaction names before the rest are a number. */
+const NAMED = 3;
+
+/** Who gave `emoji`, or any reaction when it's null: the first few by name, and how many more there are. */
+export function whoReacted(people: { name: string; emoji: string }[], emoji: string | null): { names: string; more: number } {
+  const theirs = people.filter((person) => emoji === null || person.emoji === emoji);
+  return { names: theirs.slice(0, NAMED).map((person) => person.name).join(", "), more: Math.max(0, theirs.length - NAMED) };
+}
+
 /** Skin tones for the emojis that take one, by the character that sets it. */
 export const SKIN_TONES = [
   { tone: "", label: "Default" },
