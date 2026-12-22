@@ -229,7 +229,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                       {" on Updates"}
                     </>
                   )}
-                  <span className="text-sm opacity-70"> · {formatWhen(item.at)}</span>
+                  <span className="text-sm opacity-70"> · {formatWhen(item.at, { dateStyle: "medium", timeZone: zone })}</span>
                 </p>
                 {item.excerpt && (
                   <blockquote className="mt-1 line-clamp-3 border-l-2 border-brand-9db5b9 pl-3 opacity-90">{item.excerpt}</blockquote>

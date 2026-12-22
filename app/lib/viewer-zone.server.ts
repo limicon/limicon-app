@@ -1,4 +1,5 @@
 import type { Db } from "~/lib/db.server";
+import { readCookie } from "~/lib/liminal-handoff";
 import { ZONE_COOKIE } from "~/lib/viewer-zone";
 import { isValidTimeZone } from "~/lib/zoned-time";
 
@@ -17,11 +18,7 @@ export async function getViewerZone(sql: Db, userId: string, cookieHeader: strin
   `;
   if (profile?.timeZone && isValidTimeZone(profile.timeZone)) return { zone: profile.timeZone, source: "profile" };
 
-  const fromCookie = cookieHeader
-    ?.split(";")
-    .map((part) => part.trim().split("="))
-    .find(([name]) => name === ZONE_COOKIE)?.[1];
-  const zone = fromCookie ? decodeURIComponent(fromCookie) : null;
+  const zone = readCookie(cookieHeader, ZONE_COOKIE);
   if (zone && isValidTimeZone(zone)) return { zone, source: "browser" };
 
   return { zone: FALLBACK_ZONE, source: "fallback" };
