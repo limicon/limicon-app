@@ -187,7 +187,10 @@ export async function countUnread(db: Db, viewer: string): Promise<number> {
 }
 
 export async function countDrafts(db: Db, viewer: string): Promise<number> {
-  const [row] = await db<{ count: number }[]>`select count(*)::int as count from public.inbox_drafts where profile_id = ${viewer}`;
+  const [row] = await db<{ count: number }[]>`
+    select count(*)::int as count from public.inbox_drafts d left join public.inbox_threads t on t.id = d.thread_id
+    where d.profile_id = ${viewer} and (t.id is null or ${canSee(db, viewer)})
+  `;
   return row!.count;
 }
 
@@ -279,10 +282,11 @@ export async function listForwards(db: Db, threadId: string): Promise<ForwardEnt
 
 /**
  * What opening a thread does: it's read once its owner opens it, and forwards to the viewer count
- * as seen, so they can no longer be taken back. Opening never takes ownership. Answers whether
- * anything changed.
+ * as seen, so they can no longer be taken back. Opening never takes ownership. A thread the viewer
+ * can't see stays as it is. Answers whether anything changed.
  */
 export async function openThread(db: Db, threadId: string, viewer: string): Promise<boolean> {
+  if (!(await canSeeThread(db, threadId, viewer))) return false;
   const read = await db`
     update public.inbox_threads set read_at = now(), read_by = ${viewer}
     where id = ${threadId} and assigned_to = ${viewer} and read_at is null
@@ -361,9 +365,19 @@ async function tellNewMessage(db: Db, threadId: string, messageId: string): Prom
   await queueAlert(db, "inbox_new", { event: messageId, actor: null, to: people.map((p) => p.id), threadId });
 }
 
-/** The one admin watching `topic`, as SQL: they own its new threads. Null when several or none do. */
+/**
+ * The one admin watching `topic`, as SQL: they own its new threads. Null when several or none do.
+ * A watcher who can no longer open the inbox doesn't count, so no email goes where nobody reads it.
+ */
 function soleWatcher(db: Db, topic: string) {
-  return db`(select min(w.profile_id::text)::uuid from public.inbox_topic_watchers w where w.topic = ${topic} having count(*) = 1)`;
+  return db`(
+    select min(w.profile_id::text)::uuid from public.inbox_topic_watchers w join public.profiles p on p.id = w.profile_id
+    where w.topic = ${topic} and p.deactivated_at is null and exists (
+      select 1 from public.admin_permissions a join public.admin_roles r on r.key = a.permission
+      where a.profile_id = p.id and (r.key = ${ADMIN_ROLE} or 'inbox' = any (r.privileges))
+    )
+    having count(*) = 1
+  )`;
 }
 
 export async function deleteThread(db: Db, threadId: string, viewer: string): Promise<void> {

@@ -165,8 +165,9 @@ export async function discussionsVersion(db: Db): Promise<string> {
     select concat_ws('.',
       (select concat_ws('-', count(*), extract(epoch from max(greatest(created_at, edited_at)))) from public.discussion_posts),
       (select concat_ws('-', count(*), extract(epoch from max(greatest(created_at, edited_at)))) from public.discussion_comments),
-      (select concat_ws('-', count(*), extract(epoch from max(created_at))) from public.discussion_post_likes),
-      (select concat_ws('-', count(*), extract(epoch from max(created_at))) from public.discussion_comment_likes),
+      -- Swapping one emoji for another keeps the reaction's row and its time.
+      (select concat_ws('-', count(*), extract(epoch from max(created_at)), sum(hashtext(reaction))) from public.discussion_post_likes),
+      (select concat_ws('-', count(*), extract(epoch from max(created_at)), sum(hashtext(reaction))) from public.discussion_comment_likes),
       (select concat_ws('-', count(*), count(completed_at)) from public.admin_tasks where discussion_post_id is not null)
     ) as version
   `;

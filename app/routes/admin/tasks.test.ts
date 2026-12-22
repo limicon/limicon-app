@@ -1,0 +1,139 @@
+import { describe, expect, test } from "vitest";
+
+import { createComposedThread } from "../../lib/inbox.server";
+import { flagEmail } from "../../lib/tasks.server";
+import { connectTestApp, type TestApp } from "../../test/app";
+import type { Person } from "../../test/factories";
+
+const { inApp } = connectTestApp();
+
+const titles = (tasks: { title: string }[]) => tasks.map((t) => t.title);
+
+/** Someone's own list, or with `?all=1` every task an admin asks for. */
+const list = async (app: TestApp, who: Person, query = "") => (await app.as(who).get(`/admin/tasks${query}`)).data("routes/admin/tasks");
+
+/** Adds a task through the form, and gives its id. */
+async function add(app: TestApp, who: Person, fields: Record<string, string | string[]>) {
+  const title = `Task ${crypto.randomUUID().slice(0, 8)}`;
+  expect((await app.as(who).post("/admin/tasks/new", { title, ...fields })).location).toBe("/admin/tasks");
+  const [row] = await app.db<{ id: string }[]>`select id from public.admin_tasks where title = ${title}`;
+  return { id: row!.id, title, path: `/admin/tasks/${row!.id}` };
+}
+
+const page = async (app: TestApp, who: Person, path: string) => (await app.as(who).get(path)).data("routes/admin/tasks-task");
+
+describe("adding a task", () => {
+  test("puts it on each responsible person's list, or the writer's own when nobody's chosen", () => inApp(async (app) => {
+    const [writer, ada, bo] = [await app.helper(["website"]), await app.helper(["website"]), await app.helper(["website"])];
+    const shared = await add(app, writer, { person: [ada.id, bo.id], dueOn: "2030-02-28", comment: "Please" });
+    const own = await add(app, writer, {});
+    expect([titles((await list(app, ada)).open), titles((await list(app, bo)).open), titles((await list(app, writer)).open)]).toEqual([[shared.title], [shared.title], [own.title]]);
+    expect(await page(app, ada, shared.path)).toMatchObject({ task: { dueOn: "2030-02-28" }, comments: [{ body: "Please", authorName: "Helper Example" }] });
+  }));
+
+  test("says everything that's wrong at once, and adds nothing", () => inApp(async (app) => {
+    const writer = await app.helper(["website"]);
+    const wrong = await app.as(writer).post("/admin/tasks/new", { title: " ", dueOn: "2030-02-30", comment: "x".repeat(10_000) });
+    expect(wrong.status).toBe(400);
+    expect(Object.keys(wrong.actionData.errors).sort()).toEqual(["comment", "dueOn", "title"]);
+    expect((await list(app, writer)).open).toEqual([]);
+  }));
+
+  test("people without a role can't be made responsible or tagged", () => inApp(async (app) => {
+    const [writer, member] = [await app.helper(["website"]), await app.member({ first: "Mel" })];
+    const { path } = await add(app, writer, { person: member.id, comment: "@Mel Example look", mention: member.id });
+    const shown = await page(app, writer, path);
+    expect(shown.task.people.map((p: { id: string }) => p.id)).toEqual([writer.id]);
+    expect(shown.comments[0].mentions).toEqual([]);
+  }));
+});
+
+describe("who can see and change a task", () => {
+  test("someone it isn't for gets a missing page, and every change they post is refused", () => inApp(async (app) => {
+    const [owner, other] = [await app.helper(["website"]), await app.helper(["website"])];
+    const task = await add(app, owner, {});
+    expect((await app.as(other).get(task.path)).status).toBe(404);
+    expect((await app.as(owner).get("/admin/tasks/nope")).status).toBe(404);
+    for (const fields of [{ intent: "complete" }, { intent: "status", status: "in_progress" }, { intent: "comment", body: "Hi" }, { intent: "update", title: "Theirs" }]) {
+      for (const path of ["/admin/tasks", task.path]) {
+        const refused = await app.as(other).post(path, { taskId: task.id, ...fields });
+        expect(refused.status).toBe(400);
+        expect(refused.actionData).toMatchObject({ ok: false, intent: fields.intent, problem: expect.stringContaining("isn't yours to change") });
+      }
+    }
+    expect(await page(app, owner, task.path)).toMatchObject({ task: { title: task.title, inProgress: false, completedAt: null }, comments: [] });
+  }));
+
+  test("someone tagged can read and answer, and nothing else", () => inApp(async (app) => {
+    const [owner, tagged] = [await app.helper(["website"]), await app.helper(["website"], { first: "Tia" })];
+    const task = await add(app, owner, {});
+    const post = (who: Person, fields: Record<string, string>) => app.as(who).post(task.path, { taskId: task.id, ...fields });
+    await post(owner, { intent: "comment", body: "@Tia Example thoughts?", mention: tagged.id });
+
+    const theirs = await list(app, tagged);
+    expect([titles(theirs.open), theirs.tagged.map((c: { taskId: string }) => c.taskId)]).toEqual([[], [task.id]]);
+    expect((await page(app, tagged, task.path)).task.canWork).toBe(false);
+    expect((await post(tagged, { intent: "comment", body: "Looks good" })).actionData).toEqual({ ok: true, intent: "comment" });
+    expect((await post(tagged, { intent: "complete" })).actionData.ok).toBe(false);
+  }));
+
+  test("an admin sees and changes every task; for anyone else View all shows only their own", () => inApp(async (app) => {
+    const [owner, other, admin] = [await app.helper(["website"]), await app.helper(["website"]), await app.admin()];
+    const task = await add(app, owner, {});
+    expect(titles((await list(app, admin)).open)).not.toContain(task.title);
+    expect(titles((await list(app, admin, "?all=1")).open)).toContain(task.title);
+    expect(await list(app, other, "?all=1")).toMatchObject({ all: false, open: [] });
+    expect((await app.as(admin).post("/admin/tasks", { intent: "status", taskId: task.id, status: "in_progress" })).actionData).toEqual({ ok: true, intent: "status" });
+    expect((await list(app, owner)).open[0].inProgress).toBe(true);
+  }));
+
+  test("a task made from an Admin email names the email only to admins", () => inApp(async (app) => {
+    const [admin, helper] = [await app.admin(), await app.helper(["inbox"])];
+    const { id: threadId } = await createComposedThread(app.db, admin.id, { to: "bank@example.org", subject: "Secret budget", topic: "admin", body: "x", bodyRich: null });
+    const taskId = (await flagEmail(app.db, threadId, admin.id))!;
+    await app.db`insert into public.admin_task_people (task_id, profile_id) values (${taskId}, ${helper.id})`;
+    expect((await app.as(admin).get(`/admin/tasks/${taskId}`)).html).toContain("Secret budget");
+    for (const path of ["/admin/tasks", `/admin/tasks/${taskId}`]) {
+      const shown = await app.as(helper).get(path);
+      expect(shown.status).toBe(200);
+      expect(shown.html).not.toContain("Secret budget");
+      expect(shown.html).not.toContain(threadId);
+    }
+  }));
+});
+
+describe("changing a task", () => {
+  test("completing it moves it for everyone on it, with the note, once; choosing Open brings it back", () => inApp(async (app) => {
+    const [ada, bo] = [await app.helper(["website"], { first: "Ada" }), await app.helper(["website"])];
+    const task = await add(app, ada, { person: [ada.id, bo.id] });
+    const post = (who: Person, fields: Record<string, string>) => app.as(who).post("/admin/tasks", { taskId: task.id, ...fields });
+    expect((await post(ada, { intent: "complete", note: "Done at last" })).actionData).toEqual({ ok: true, intent: "complete" });
+    const after = await list(app, bo);
+    expect([titles(after.open), titles(after.completed), after.completed[0].completedByName]).toEqual([[], [task.title], "Ada Example"]);
+    expect((await page(app, bo, task.path)).comments).toEqual([expect.objectContaining({ body: "Done at last", onCompleting: true })]);
+    expect((await post(bo, { intent: "complete" })).actionData.ok).toBe(false);
+
+    await post(bo, { intent: "status", status: "open" });
+    expect(titles((await list(app, ada)).open)).toEqual([task.title]);
+  }));
+
+  test("editing changes its name, date and people", () => inApp(async (app) => {
+    const [ada, bo] = [await app.helper(["website"]), await app.helper(["website"])];
+    const task = await add(app, ada, { dueOn: "2030-01-01" });
+    const update = (fields: Record<string, string>) => app.as(ada).post(task.path, { intent: "update", taskId: task.id, ...fields });
+    expect((await update({ title: "", person: ada.id })).actionData).toEqual({ ok: false, intent: "update", errors: { title: "Give the task a name." } });
+    expect((await update({ title: "Handed over", person: bo.id })).actionData).toEqual({ ok: true, intent: "update" });
+    expect(titles((await list(app, ada)).open)).toEqual([]);
+    expect((await list(app, bo)).open).toEqual([expect.objectContaining({ title: "Handed over", dueOn: null })]);
+  }));
+
+  test("a post that names no task, status or known action says so", () => inApp(async (app) => {
+    const ada = await app.helper(["website"]);
+    const { id: taskId } = await add(app, ada, {});
+    const problem = async (fields: Record<string, string>) => (await app.as(ada).post("/admin/tasks", fields)).actionData.problem;
+    expect(await problem({ intent: "complete", taskId: "3" })).toBe("Unknown task.");
+    expect(await problem({ intent: "status", taskId, status: "done" })).toBe("Unknown status.");
+    expect(await problem({ intent: "comment", taskId, body: "  " })).toBe("Write a comment first.");
+    expect(await problem({ intent: "burn", taskId })).toBe("Unknown action.");
+  }));
+});

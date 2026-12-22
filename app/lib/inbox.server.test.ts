@@ -267,6 +267,28 @@ describe("the team inbox", () => {
     });
   });
 
+  test("a watcher who can no longer open the inbox isn't given new emails, and leaves the other watcher as the only one", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await tx`delete from public.inbox_topic_watchers where topic in ('tech', 'tickets', 'other')`;
+      const [ada, bo, cy] = [await account(tx, "Ada"), await account(tx, "Bo"), await account(tx, "Cy")];
+      const role = `mail_${crypto.randomUUID().slice(0, 8)}`;
+      await tx`insert into public.admin_roles (key, name, privileges) values (${role}, ${role}, '{inbox}')`;
+      for (const who of [ada, bo, cy]) await setUserRoles(tx, who, [role], ada);
+      await tx`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${bo}), ('tickets', ${bo}), ('tickets', ${cy}), ('other', ${cy})`;
+      const owner = async (id: string) => (await getThread(tx, id, ada))!.assignedTo;
+      expect(await owner((await createContactThread(tx, contact("tech"), null)).id)).toBe(bo);
+      expect(await owner((await createContactThread(tx, contact("tickets"), null)).id)).toBeNull();
+
+      // Bo loses the role, and Cy's account is deactivated.
+      expect(await setUserRoles(tx, bo, [], ada, "Stepped down")).toEqual({ ok: true });
+      expect(await owner((await createContactThread(tx, contact("tech"), null)).id)).toBeNull();
+      expect(await owner((await createContactThread(tx, contact("tickets"), null)).id)).toBe(cy);
+      await tx`update public.profiles set deactivated_at = now() where id = ${cy}`;
+      const mail = parseInbound({ MessageID: `pm-${crypto.randomUUID()}`, From: "dee@example.org", TextBody: "Hello" })!;
+      expect(await owner((await receiveInbound(tx, mail)).threadId)).toBeNull();
+    });
+  });
+
   test("suggests active members and mailing list addresses, an address once", async () => {
     await inRolledBackTransaction(async (tx) => {
       const tag = crypto.randomUUID().slice(0, 8);

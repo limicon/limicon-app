@@ -40,7 +40,9 @@ export async function action({ context, request }: Route.ActionArgs) {
     throw redirect(`/admin/mailing-list?done=${added ? "added" : "already"}`);
   }
   if (intent === "remove") {
-    await removeContact(db, Number(form.get("contactId")));
+    const id = Number(form.get("contactId"));
+    if (!Number.isSafeInteger(id)) throw data("Unknown contact", { status: 400 });
+    await removeContact(db, id);
     throw redirect("/admin/mailing-list?done=removed");
   }
   throw data("Unknown action", { status: 400 });

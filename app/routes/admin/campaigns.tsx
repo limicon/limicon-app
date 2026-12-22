@@ -76,6 +76,9 @@ export async function action({ context, request }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const db = services.db();
   const form = await request.formData();
+  const intent = form.get("intent");
+  // Emailing a whole group takes a post that says so.
+  if (intent !== "send" && intent !== "test") throw data("Unknown action", { status: 400 });
   const checked = checkCampaign(form);
   if (!checked.ok) return data<ActionData>({ errors: checked.errors }, { status: 400 });
   const token = services.settings.postmarkServerToken;
@@ -86,7 +89,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   const because = becauseLine(audience, year);
   const origin = services.settings.appUrl;
 
-  if (form.get("intent") === "test") {
+  if (intent === "test") {
     const email = services.viewer!.email;
     if (!email) return data<ActionData>({ errors: { send: "Your account has no email address to send a test to." } }, { status: 400 });
     const [me] = await db<{ firstName: string | null }[]>`select first_name as "firstName" from public.profiles where id = ${services.viewer!.userId}`;
