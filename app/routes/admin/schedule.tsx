@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Form, Link, useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useSearchParams } from "react-router";
 
 import { CALENDARS, DayView, MiniMonth, MonthGrid, type CalendarItem, type CalendarKey } from "~/components/admin-calendar";
 import { EventDetails, EventForm, type EventOutcome } from "~/components/admin-event-dialog";
 import { Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { OwnCalendar } from "~/components/own-calendar";
 import { useBrowserZone } from "~/components/schedule-refresh";
 import { servicesContext } from "~/context";
 import { checkEvent, clashesWith, daysOf, eventKey, wholeDays } from "~/lib/admin-events";
@@ -180,22 +181,8 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
           <CalendarCheckbox key={key} calendar={key} shown={shows[key]} />
         ))}
         {own === "connected" && <CalendarCheckbox calendar="own" shown={shows.own} />}
-        {own === "connected" && (
-          <Form method="post" action="/admin/schedule/google">
-            <button type="submit" name="intent" value="disconnect" className="text-sm underline">Disconnect my Google Calendar</button>
-          </Form>
-        )}
+        {own !== "off" && <OwnCalendar key={own} status={own} access={ownAccess} />}
       </div>
-      {own === "connected" && (
-        <p className="mt-2 max-w-prose text-xs opacity-80">
-          {ownAccess === "busy"
-            ? "Limicon sees only when you're busy on your main calendar, team meetings included. "
-            : "Limicon can read your calendars, and shows your event names and times. "}
-          Only you see them here, and Limicon can&apos;t change them. To choose again, disconnect and connect.
-        </p>
-      )}
-      {own === "broken" && <p className="mt-2 text-xs">Google stopped sharing your calendar with Limicon.</p>}
-      {(own === "none" || own === "broken") && <ConnectCalendar again={own === "broken"} access={ownAccess} />}
       {ownShown && mine.data && !mine.data.ok && <p role="status" className="mt-2 text-xs">Your Google Calendar couldn&apos;t be read just now. Reload the page to try again.</p>}
     </fieldset>
   );
@@ -238,35 +225,6 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
       {popup?.kind === "show" && shown && <EventDetails key={popup.key} event={shown} clashes={shown.clashes} zone={zone} onEdit={() => setPopup({ kind: "edit", key: popup.key })} onClose={close} />}
       {popup?.kind === "edit" && shown && <EventForm event={shown} date={date} time="09:00" zone={zone} options={options} me={me} invites={invites} onClose={close} />}
     </>
-  );
-}
-
-const ACCESS = [
-  { value: "busy", label: "Only when I'm busy", help: "Your main calendar's times, marked “Busy”. Google never tells Limicon what they are." },
-  { value: "full", label: "My full calendar", help: "Event names and times, from the calendars ticked in your Google Calendar. Google's permission covers their details too, and Google warns that it hasn't reviewed this app yet." },
-] as const;
-
-/** Connects the viewer's own Google Calendar, once they've chosen how much of it to share. `access` is their last choice. */
-function ConnectCalendar({ again, access }: { again: boolean; access: "busy" | "full" }) {
-  return (
-    <Form method="post" action="/admin/schedule/google" reloadDocument className="mt-4 max-w-prose">
-      <fieldset>
-        <legend className="text-sm font-semibold">My Google Calendar</legend>
-        <div className="mt-1 grid gap-2">
-          {ACCESS.map(({ value, label, help }) => (
-            <label key={value} className="flex items-start gap-2">
-              <input type="radio" name="access" value={value} defaultChecked={value === access} aria-describedby={`access-${value}`} className="mt-1 size-4 shrink-0" />
-              <span>
-                {label}
-                <span id={`access-${value}`} className="block text-xs opacity-80">{help}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <button type="submit" name="intent" value="connect" className={`${secondaryButton} mt-3`}>{again ? "Reconnect my Google Calendar" : "Connect my Google Calendar"}</button>
-      <p className="mt-2 text-xs opacity-80">Only you see it here, and Limicon can&apos;t change it.</p>
-    </Form>
   );
 }
 

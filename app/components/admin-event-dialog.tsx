@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
@@ -13,10 +13,14 @@ import { instantToZoned } from "~/lib/zoned-time";
 
 export type EventOutcome = { ok: true } | { ok: false; errors?: EventErrors; problem?: string };
 
-function Dialog({ labelledBy, onClose, children }: { labelledBy: string; onClose: () => void; children: ReactNode }) {
+/** A pop-up over the Calendar page, open for as long as it's shown. */
+export function Dialog({ labelledBy, onClose, children }: { labelledBy: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!el?.open) el?.showModal();
+    // Closed while it's still on the page, so the browser puts focus back on what opened it.
+    return () => el?.close();
   }, []);
   return (
     <dialog
