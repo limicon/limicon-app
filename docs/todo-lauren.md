@@ -14,7 +14,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 ## Supabase
 
-- [ ] **Paste the new sign-in email into Supabase.** James messaged you about this. Under **Authentication → Emails → Templates**, put the subject "Sign in to Limicon" and everything in [`sign-in.html`](../supabase/templates/sign-in.html) into both **Magic link or OTP** and **Confirm sign up**. Then you can test it by asking for a sign-in link on a computer and opening it on a phone. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [x] **Paste the new sign-in email into Supabase.** James messaged you about this. Under **Authentication → Emails → Templates**, put the subject "Sign in to Limicon" and everything in [`sign-in.html`](../supabase/templates/sign-in.html) into both **Magic link or OTP** and **Confirm sign up**. Then you can test it by asking for a sign-in link on a computer and opening it on a phone. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
 
 ## Stripe
 
