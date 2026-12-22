@@ -20,7 +20,8 @@ export function CheckboxDropdown({ name, label, options, defaultValues, emptyTex
   const [checked, setChecked] = useState(() => new Set(defaultValues));
   const ref = useRef<HTMLDetailsElement>(null);
 
-  // Close on a click elsewhere or Escape, like a menu.
+  // Close on a click elsewhere or Escape, like a menu. Not as the mouse goes down: closing an inline
+  // list moves what's under it, so a button pressed there would be gone before the click landed.
   useEffect(() => {
     const close = (e: MouseEvent | KeyboardEvent) => {
       const el = ref.current;
@@ -33,10 +34,10 @@ export function CheckboxDropdown({ name, label, options, defaultValues, emptyTex
         el.open = false;
       }
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("click", close);
     document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("mousedown", close);
+      document.removeEventListener("click", close);
       document.removeEventListener("keydown", close);
     };
   }, []);
