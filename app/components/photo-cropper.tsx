@@ -65,6 +65,8 @@ export function PhotoCropper({
     context.imageSmoothingQuality = "high";
     context.drawImage(image, place.x * OUTPUT_SIZE, place.y * OUTPUT_SIZE, place.width * OUTPUT_SIZE, place.height * OUTPUT_SIZE);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+    // Cancelled while the photo was being prepared.
+    if (!dialog.current?.open) return;
     setSaving(false);
     if (!blob) {
       setProblem("The photo couldn't be prepared. Try another.");

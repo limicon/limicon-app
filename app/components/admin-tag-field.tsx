@@ -94,6 +94,8 @@ export function AdminTagField({
           onBlur={() => setOpen(false)}
           onKeyDown={(event) => {
             if (event.key === "Escape") setOpen(false);
+            // Enter chooses a name. It never sends the form around it with a name half typed.
+            if (event.key === "Enter" && typed.trim()) event.preventDefault();
             if (!showList) return;
             if (event.key === "ArrowDown") {
               event.preventDefault();
@@ -102,8 +104,6 @@ export function AdminTagField({
               event.preventDefault();
               setActive((i) => (i - 1 + matches.length) % matches.length);
             } else if (event.key === "Enter") {
-              // Choosing a name, not sending the report.
-              event.preventDefault();
               choose(matches[active]!);
             }
           }}

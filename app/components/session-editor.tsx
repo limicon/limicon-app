@@ -749,8 +749,9 @@ function MultiSelect({
           <path d="M4 6l4 4 4-4" />
         </svg>
       </button>
+      {/* Takes the focus when its words are pressed. Otherwise the focus would leave the list, closing it before the click landed. */}
       <div
-        id={listId} role="group" aria-labelledby={labelledBy} hidden={!open}
+        id={listId} role="group" aria-labelledby={labelledBy} hidden={!open} tabIndex={-1}
         className="absolute inset-x-0 z-20 mt-1 grid gap-1 rounded-lg border border-brand-9db5b9 bg-white p-2 shadow-lg dark:border-brand-3a5359 dark:bg-brand-0f1c1e"
       >
         {options.map((option) => (

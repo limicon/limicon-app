@@ -58,8 +58,15 @@ export function VoiceNoteField({
     if (stage === "recording" && seconds >= VOICE_MAX_SECONDS) recorder.current?.stop();
   }, [stage, seconds]);
 
-  // Stops the microphone if the member leaves the page mid-recording.
-  useEffect(() => () => recorder.current?.stream.getTracks().forEach((track) => track.stop()), []);
+  // Stops the microphone if the member leaves the page mid-recording, which also ends the recording.
+  const onPage = useRef(false);
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+      recorder.current?.stream.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   async function upload(blob: Blob, filename: string) {
     if (blob.size > VOICE_MAX_BYTES) {
@@ -82,13 +89,24 @@ export function VoiceNoteField({
     }
   }
 
+  // Set while the browser asks to use the microphone, so a second click doesn't turn on another.
+  const asking = useRef(false);
   async function start() {
+    if (asking.current) return;
+    asking.current = true;
     setProblem(null);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setProblem("Your browser didn't let the page use your microphone. Allow it in the browser's address bar, or upload a recording instead.");
+      return;
+    } finally {
+      asking.current = false;
+    }
+    // The member can leave the page before answering.
+    if (!onPage.current) {
+      stream.getTracks().forEach((track) => track.stop());
       return;
     }
     const type = recordingType() ?? "";
@@ -98,6 +116,7 @@ export function VoiceNoteField({
     media.onstop = () => {
       stream.getTracks().forEach((track) => track.stop());
       recorder.current = null;
+      if (!onPage.current) return;
       const blob = new Blob(chunks, { type: media.mimeType });
       void upload(blob, media.mimeType.includes("mp4") ? "voice-note.m4a" : "voice-note.webm");
     };

@@ -41,6 +41,7 @@ export function CoHostField({
   useEffect(() => {
     if (!query) {
       setMatches([]);
+      setResultsFor("");
       return;
     }
     const controller = new AbortController();
@@ -72,12 +73,13 @@ export function CoHostField({
   /** Takes the highlighted match, or explains why the typed name can't be added. */
   function commit(): boolean {
     if (!query) return false;
-    const match = shown[active];
+    // Matches to the letters typed so far may not include whoever the whole name means.
+    const match = searched ? shown[active] : undefined;
     if (match) {
       add(match);
       return true;
     }
-    setProblem(resultsFor !== query ? "Still searching. Try again in a moment." : `No registered member matches “${query}”. Co-hosts need a Limicon ticket.`);
+    setProblem(!searched ? "Still searching. Try again in a moment." : `No registered member matches “${query}”. Co-hosts need a Limicon ticket.`);
     return false;
   }
 

@@ -64,7 +64,7 @@ export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; t
   /** Ticks someone off as having come, or unticks them, showing the change before it's saved. */
   async function mark(person: { id: string; name: string }, attended: boolean) {
     setMarkFailed(false);
-    const before = attendees;
+    const before = attendees?.find((p) => p.id === person.id);
     setAttendees((list) => {
       const rest = list ?? [];
       return rest.some((p) => p.id === person.id)
@@ -78,7 +78,8 @@ export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; t
       const response = await fetch(`/members/schedule/${sessionId}/rsvps`, { method: "POST", body });
       if (!response.ok) throw new Error(`Attendance: ${response.status}`);
     } catch {
-      setAttendees(before);
+      // Only this person goes back to how they were: others may have been ticked and saved meanwhile.
+      setAttendees((list) => list && list.flatMap((p) => (p.id !== person.id ? [p] : before ? [before] : [])));
       setMarkFailed(true);
     }
   }

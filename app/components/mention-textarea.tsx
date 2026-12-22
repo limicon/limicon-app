@@ -118,6 +118,8 @@ export function MentionTextarea({
         onClick={(event) => track(event.currentTarget.value, event.currentTarget.selectionStart)}
         onBlur={() => setTimeout(() => setTyping(null), 150)}
         onKeyDown={(event) => {
+          // Enter and the arrows belong to the keyboard's own suggestions while it's composing a word.
+          if (event.nativeEvent.isComposing) return;
           if (open) {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
@@ -137,7 +139,10 @@ export function MentionTextarea({
           }
           if (submitOnEnter && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if (value.trim() || canSendEmpty) event.currentTarget.form?.requestSubmit();
+            const form = event.currentTarget.form;
+            // One send at a time: the form's button is off while a comment is on its way.
+            const busy = form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled;
+            if ((value.trim() || canSendEmpty) && !busy) form?.requestSubmit();
           }
         }}
       />
