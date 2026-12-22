@@ -4,7 +4,7 @@ How to run limicon-app on your own computer, with a local Supabase in Docker sta
 
 ## What you need
 
-- Node.js 24 or later
+- Node.js 26 or later
 - Docker Desktop, running
 - git
 
@@ -27,7 +27,8 @@ The Supabase CLI and Cloudflare's CLI come with the project's packages, so `npx 
 | `npx supabase migration new <name>` | Creates an empty, timestamped migration file. |
 | `npm run typecheck` | Checks types, after regenerating the Worker's and the routes' types. |
 | `npm test` | Runs the tests. The database tests need the local Supabase running. |
-| `npm run test:e2e` | Builds the app and runs the Playwright tests in `e2e/` against it in Chromium, at http://localhost:4173. Starts the local Supabase if it isn't running, and stops it afterwards. Run `npx playwright install chromium` once first. |
+| `npm run test:coverage` | Runs them and writes what they cover to `coverage/`. |
+| `npm run test:e2e` | Builds the app and runs the Playwright tests in `e2e/` against it in Chromium, at http://localhost:4173. Starts the local Supabase if it isn't running, and stops it afterwards. To record a failure for Playwright's trace viewer, add `-- --trace on`. Run `npx playwright install chromium` once first. |
 
 Run one e2e suite at a time in a folder. Every run there shares `.cloudflare/`, `test-results/` and port 4173, and locally Playwright reuses a server already on that port. An overlapping run can replace the files another run's server is using, so pages show but don't respond to clicks, or remove its traces. First check that `lsof -nP -iTCP:4173 -sTCP:LISTEN` prints nothing, and that no other agent is building or testing there.
 

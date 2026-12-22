@@ -25,6 +25,9 @@ Thumbs.db
 .dev.vars*
 worker-configuration.d.ts
 
+# Vitest coverage
+/coverage/
+
 # Playwright
 playwright-report/
 test-results/

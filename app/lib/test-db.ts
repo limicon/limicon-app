@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Vitest runs this in Node, which the app's own tsconfig doesn't include.
 import postgres from "postgres";
-import { afterAll, expect } from "vitest";
+import { afterAll } from "vitest";
 
 import type { Db } from "./db.server";
 
@@ -18,13 +18,16 @@ export function connectTestDb() {
   /** Runs `work` in a transaction that always rolls back, so tests leave no rows behind. */
   async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
     const rollback = new Error("rollback");
-    await expect(
-      sql.begin(async (tx) => {
+    try {
+      await sql.begin(async (tx) => {
         // A transaction runs the same tagged-template queries as the client the app passes around.
         await work(tx as unknown as Db);
         throw rollback;
-      }),
-    ).rejects.toBe(rollback);
+      });
+    } catch (error) {
+      // A failed check in `work` reaches Vitest as it was thrown, with its own stack.
+      if (error !== rollback) throw error;
+    }
   }
 
   return { sql, inRolledBackTransaction };
