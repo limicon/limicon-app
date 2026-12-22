@@ -44,8 +44,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       email: s.email,
       submittedAt: s.submittedAt,
       voiceNoteKey: (s.host ?? s.harvest)?.voiceNoteKey ?? null,
-      content: s.content,
-      recordingsLocked: s.privacy === "participants",
+      // The page is never sent what opens a participants-only recording: its link or its files' keys.
+      content: s.content && s.privacy === "participants"
+        ? { ...s.content, recordingLink: null, recordingFiles: s.content.recordingFiles.map((file, i) => ({ ...file, key: String(i) })) }
+        : s.content,
+      locked: s.privacy === "participants" ? { link: Boolean(s.content?.recordingLink) } : null,
       answers: formAnswers({ host: s.host, harvest: s.harvest, added: (s.host ?? s.harvest ?? s.content)?.added }, wording, hidden),
     })),
   };
@@ -86,7 +89,7 @@ export default function FormSubmissionsKind({ loaderData }: Route.ComponentProps
                 </audio>
               </div>
             )}
-            {s.content && <ContentAnswers content={s.content} wording={wording} recordingsLocked={s.recordingsLocked} />}
+            {s.content && <ContentAnswers content={s.content} wording={wording} locked={s.locked} />}
             {s.answers.length > 0 && <AnswerList answers={s.answers} className="mt-3" />}
           </li>
         ))}

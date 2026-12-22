@@ -26,11 +26,11 @@ export function AnswerList({ answers, className = "mt-6" }: { answers: Answer[];
 }
 
 /**
- * The files and recording a host shared, each opening as members see it. `recordingsLocked` lists
- * recordings by name only, for admins looking at a "Session participants only" session, whose
- * recordings play only for the people who came.
+ * The files and recording a host shared, each opening as members see it. `locked` is for admins
+ * looking at a "Session participants only" session, whose recordings play only for the people who
+ * came: it lists recording files by name only, and `locked.link` says there's a link without giving it.
  */
-export function ContentAnswers({ content, wording: w, recordingsLocked = false }: { content: SessionContent; wording: Wording; recordingsLocked?: boolean }) {
+export function ContentAnswers({ content, wording: w, locked = null }: { content: SessionContent; wording: Wording; locked?: { link: boolean } | null }) {
   const fileList = (files: { key: string; name: string; size: number; role?: string }[], linked = true) =>
     files.length === 0 ? (
       <span className="opacity-70">No files</span>
@@ -56,15 +56,16 @@ export function ContentAnswers({ content, wording: w, recordingsLocked = false }
       <div className={card}>
         <dt className="font-medium">{w.recording}</dt>
         <dd className="mt-2 grid gap-2 break-words">
-          {!content.recordingLink && content.recordingFiles.length === 0 && <span className="opacity-70">No answer</span>}
+          {!content.recordingLink && !locked?.link && content.recordingFiles.length === 0 && <span className="opacity-70">No answer</span>}
           {content.recordingLink && (
             <span>
               {w.linkLabel}:{" "}
               <a href={content.recordingLink} target="_blank" rel="noreferrer" className="underline">{content.recordingLink}</a>
             </span>
           )}
-          {content.recordingFiles.length > 0 && fileList(content.recordingFiles, !recordingsLocked)}
-          {recordingsLocked && content.recordingFiles.length > 0 && (
+          {content.recordingFiles.length > 0 && fileList(content.recordingFiles, !locked)}
+          {locked?.link && <span>{w.linkLabel}: shared with its participants</span>}
+          {locked && (locked.link || content.recordingFiles.length > 0) && (
             <span className="text-sm opacity-80">This session was for its participants only, so its recordings play only for the people who came.</span>
           )}
         </dd>
