@@ -6,6 +6,11 @@
  * pale glass, so every page's own colors stay as readable as on a plain background.
  */
 .adm-sky {
+  /* The console's own working fonts, whatever the site's theme picks: Archivo headings over Public
+     Sans, plain and quick to read. The Simple view of the Members area shares them. */
+  --font-heading: "Archivo Variable", ui-sans-serif, sans-serif;
+  --font-body: "Public Sans Variable", ui-sans-serif, sans-serif;
+  font-family: var(--font-body);
   position: relative;
   isolation: isolate;
   background: radial-gradient(farthest-corner circle at 50% 100%, #5fb3c8 0%, #3a96b4 7%, #9a9878 15%, #e2a54e 24%, #db8a34 38%, #c96a2c 56%, #a54a22 76%, #7a3016 95%);

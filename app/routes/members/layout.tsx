@@ -320,7 +320,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   }
   return (
     <ExperienceContext.Provider value={experience}>
-    <div className="mem-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0">
+    <div className={`mem-sky ${experience.shown === 0 ? "mem-simple " : ""}min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0`}>
       <div className="mem-sky-lights" aria-hidden="true">
         <i className="a" />
         <i className="b" />

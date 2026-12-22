@@ -5,6 +5,12 @@
  * stay as readable as on a plain background. The admin console has the same design with the
  * colors turned around (admin-sky.css).
  */
+/* Simple uses the console's working fonts (admin-sky.css); Dreamy keeps the site theme's. */
+.mem-sky.mem-simple {
+  --font-heading: "Archivo Variable", ui-sans-serif, sans-serif;
+  --font-body: "Public Sans Variable", ui-sans-serif, sans-serif;
+  font-family: var(--font-body);
+}
 .mem-sky {
   position: relative;
   isolation: isolate;

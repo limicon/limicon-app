@@ -1,9 +1,12 @@
 /**
- * The fonts a theme or a text box can use (app/lib/site-theme.ts → FONTS), served from the app
- * itself so visitors' browsers don't call a font service. Browsers download only the fonts a page
- * uses, and only the character sets it needs.
+ * The fonts a theme or a text box can use (app/lib/site-theme.ts → FONTS), and the console's and
+ * Simple view's own (app/components/admin-sky.css), served from the app itself so visitors'
+ * browsers don't call a font service. Browsers download only the fonts a page uses, and only the
+ * character sets it needs.
  */
 import "@fontsource/marcellus";
+import "@fontsource-variable/archivo";
+import "@fontsource-variable/public-sans";
 import "@fontsource-variable/caveat";
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/cormorant-garamond";
