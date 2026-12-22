@@ -6,8 +6,39 @@ export function newEmail() {
   return `e2e-${crypto.randomUUID()}@example.com`;
 }
 
-/** Signs `email` in with an emailed link, through the sign-in page and Mailpit. */
+/**
+ * Signs `email` in, making the account if it's new, by giving the browser the session cookie a real
+ * sign-in would. It opens no page and sends no email; `e2e/sign-in.spec.ts` covers the emailed link.
+ */
 export async function signIn(page: Page, request: APIRequestContext, email: string) {
+  const password = crypto.randomUUID();
+  // The local auth server reads these columns as text, and fails on the nulls a plain insert leaves.
+  await withDb((sql) => sql`
+    with account as (
+      insert into auth.users (instance_id, id, email, aud, role, encrypted_password, email_confirmed_at,
+        confirmation_token, recovery_token, email_change_token_new, email_change, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+      select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), ${email}, 'authenticated', 'authenticated',
+        extensions.crypt(${password}, extensions.gen_salt('bf', 4)), now(), '', '', '', '', '{"provider":"email","providers":["email"]}', '{}', now(), now()
+      where not exists (select 1 from auth.users where email = ${email})
+    )
+    update auth.users set encrypted_password = extensions.crypt(${password}, extensions.gen_salt('bf', 4)) where email = ${email}
+  `);
+  const response = await request.post(`${process.env.SUPABASE_API_URL}/auth/v1/token?grant_type=password`, {
+    headers: { apikey: process.env.SUPABASE_ANON_KEY! },
+    data: { email, password },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  // The cookie `@supabase/ssr` keeps the session in (app/lib/supabase.server.ts), named for the host.
+  const value = `base64-${Buffer.from(await response.text()).toString("base64url")}`;
+  const name = `sb-${new URL(process.env.SUPABASE_API_URL!).hostname.split(".")[0]}-auth-token`;
+  const chunks = value.match(/.{1,3180}/g)!;
+  await page.context().addCookies(chunks.map((chunk, i) => ({
+    name: chunks.length === 1 ? name : `${name}.${i}`, value: chunk, domain: "localhost", path: "/", sameSite: "Lax" as const,
+  })));
+}
+
+/** Signs `email` in as a person does: the sign-in page, then the link emailed to them. */
+export async function signInByEmail(page: Page, request: APIRequestContext, email: string) {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { newEmail, signIn, signInLink } from "./support";
+import { newEmail, signInByEmail, signInLink } from "./support";
 
 /** Asks for a link from the sign-in page at `path`, and returns it unopened. */
 async function requestLink(page: Page, request: APIRequestContext, path: string, email: string) {
@@ -14,7 +14,7 @@ async function requestLink(page: Page, request: APIRequestContext, path: string,
 test("a visitor signs in with an emailed link and lands on registration", async ({ page, request }) => {
   const email = newEmail();
 
-  await signIn(page, request, email);
+  await signInByEmail(page, request, email);
 
   // A new account has no ticket, so it lands on registration, and the menu has no Sign in.
   await expect(page).toHaveURL("/tickets");
@@ -56,7 +56,7 @@ test("an emailed link survives a mail scanner's fetch and works in another brows
 
 test("a used link sends the visitor back to sign in", async ({ page, request }) => {
   const email = newEmail();
-  await signIn(page, request, email);
+  await signInByEmail(page, request, email);
   const link = await signInLink(request, email);
 
   await page.context().clearCookies();

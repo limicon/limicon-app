@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { giveTicket, newEmail, setName, signIn, withDb } from "./support";
 
+// One test here edits the form the others fill in.
+test.describe.configure({ mode: "default" });
+
 test("a member sends an incident report, and an admin is notified and records how it was addressed", async ({ page, request, browser }) => {
   // Two people sign in.
   test.slow();

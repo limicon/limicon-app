@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { newEmail, openHostForm, publishSession, setName, signIn, withDb } from "./support";
 
+// These share a clear day, and the set-up below removes any earlier events.
+test.describe.configure({ mode: "default" });
+
 /** A clear day far enough ahead that nobody else's test uses it. */
 const DAY = `20${60 + Math.floor(Math.random() * 40)}-05-12`;
 

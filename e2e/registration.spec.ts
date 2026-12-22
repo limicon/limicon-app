@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { giveTicket, newEmail, signIn, signInLink, withDb } from "./support";
 
+// Every test here opens or closes registration for the whole edition.
+test.describe.configure({ mode: "default" });
+
 // Opens registration with a tier of this test's own, and puts both back after.
 const tierName = `E2E ${crypto.randomUUID().slice(0, 8)}`;
 let wasOpen = false;
@@ -258,6 +261,7 @@ test("someone with a comp ticket answers and agrees before the Members area open
 
 test("leaving with the X goes home and keeps what was typed on the page", async ({ page, request }) => {
   await signIn(page, request, newEmail());
+  await page.goto("/tickets");
   await page.locator("html[data-hydrated]").waitFor();
   await page.getByLabel("City").fill("Hampton");
   await page.getByRole("link", { name: "Leave registration and go to the home page" }).click();

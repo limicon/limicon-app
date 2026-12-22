@@ -79,7 +79,10 @@ test("the Organizing Team talks in separate posts, sees what's new, ignores post
   await ink.getByRole("button", { name: "Comment", exact: true }).first().click();
   await ink.getByRole("textbox", { name: "Write a comment" }).click();
   await page.keyboard.type("Ordered");
+  // The box she types in shows the word too, so wait for the comment to be saved.
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && (r.request().postData() ?? "").includes("Ordered"));
   await page.keyboard.press("Enter");
+  await saved;
   await expect(ink.getByText("Ordered")).toBeVisible();
   await boPage.goto("/admin");
   await expect(badge).toContainText("1 new");

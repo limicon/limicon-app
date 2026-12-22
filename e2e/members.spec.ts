@@ -30,6 +30,7 @@ test("a members-only address shows the same message to a visitor", async ({ page
 test("an account opens the Members area once it has a ticket", async ({ page, request }) => {
   const email = newEmail();
   await signIn(page, request, email);
+  await page.goto("/tickets");
 
   // Without a ticket: the pop-up, with no sign-in link since the account is signed in.
   await mainMenu(page).getByRole("link", { name: "Members" }).click();

@@ -80,6 +80,10 @@ test("a role with the inbox but not Admin has no Admin subject or emails, and ca
   await expect(page.getByRole("button", { name: "Create group" })).toHaveCount(0);
   const refused = await page.request.post("/admin/inbox/settings/groups", { form: { name: "Sneaky" }, headers: { origin: new URL(page.url()).origin } });
   expect(refused.status()).toBe(403);
-  // Every admin sees it, so it doesn't stay for other tests' admins.
-  await withDb((sql) => sql`delete from public.inbox_threads where id = ${id}`);
+  // Every admin sees the email, and every role shows wherever roles are picked, so neither stays.
+  await withDb(async (sql) => {
+    await sql`delete from public.inbox_threads where id = ${id}`;
+    await sql`delete from public.admin_permissions where permission = ${role}`;
+    await sql`delete from public.admin_roles where key = ${role}`;
+  });
 });
