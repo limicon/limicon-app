@@ -2,7 +2,7 @@
  * The small controls the page editor's panels are made of: colors (the theme's or any), numbers,
  * choices, and a section's background. Each is controlled: it shows `value` and reports changes.
  */
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { ImageUploadField } from "~/components/image-upload-field";
 import { usePopover } from "~/components/use-popover";
@@ -31,19 +31,28 @@ export function NumberField({ label, value, onChange, min, max, step = 1, suffix
   suffix?: string;
 }) {
   const id = useId();
+  // What's being typed, kept as it is until the box is left: the first digit of a number is often
+  // too small on its own, and an empty box is on its way to a new number.
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <Field label={label} htmlFor={id}>
       <div className="flex items-center gap-1">
         <input
           id={id}
           type="number"
-          value={Number.isFinite(value) ? value : ""}
+          value={typed ?? (Number.isFinite(value) ? value : "")}
           min={min}
           max={max}
           step={step}
           onChange={(event) => {
+            setTyped(event.target.value);
             const n = Number(event.target.value);
-            if (event.target.value !== "" && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+            if (event.target.value !== "" && n >= min && n <= max) onChange(n);
+          }}
+          onBlur={() => {
+            const n = Number(typed || NaN);
+            if (n < min || n > max) onChange(Math.min(max, Math.max(min, n)));
+            setTyped(null);
           }}
           className={fieldClass}
         />

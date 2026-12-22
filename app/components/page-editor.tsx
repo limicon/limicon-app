@@ -87,7 +87,8 @@ export function PageEditor({
   errors?: PageErrors;
   cancelHref: string;
 }) {
-  const busy = useNavigation().state !== "idle";
+  const navigation = useNavigation();
+  const busy = navigation.state !== "idle";
   const submit = useSubmit();
   const [history, setHistory] = useState<History<PageDoc>>(() =>
     startHistory(draft ? { meta: draft.meta, sections: draft.sections } : { meta, sections: initialSections }),
@@ -138,17 +139,47 @@ export function PageEditor({
   const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(draft ? new Date(draft.savedAt) : null);
   const [pendingSave, setPendingSave] = useState(false);
   const firstDoc = useRef(doc);
+  /** The document as last sent to the server, or as it opened. */
+  const savedDoc = useRef(doc);
+  const posting = navigation.formData?.get("intent");
+  const leaving = busy && !posting;
   useEffect(() => {
-    if (isNew || doc === firstDoc.current) return;
+    if (isNew) return;
+    if (doc === savedDoc.current) {
+      setPendingSave(false);
+      return;
+    }
     setPendingSave(true);
-    const timer = setTimeout(() => {
+    // Publishing and discarding both drop the draft, which a save landing after them would bring back.
+    if (posting) return;
+    const save = () => {
+      savedDoc.current = doc;
       void draftSaver.submit({ intent: "save-draft", page: JSON.stringify(doc) }, { method: "post" });
       setPendingSave(false);
-    }, 1500);
+    };
+    if (leaving) {
+      save();
+      return;
+    }
+    const timer = setTimeout(save, 1500);
     return () => clearTimeout(timer);
-    // The fetcher's identity changes as it works; only a new document starts a save.
+    // The fetcher's identity changes as it works; only a new document, or leaving, starts a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, isNew]);
+  }, [doc, isNew, posting, leaving]);
+  // Discarding reopens this same page, so the editor goes back to the published one itself.
+  const discarding = useRef(false);
+  useEffect(() => {
+    if (posting === "discard-draft") discarding.current = true;
+    if (busy || !discarding.current) return;
+    discarding.current = false;
+    clearTimeout(settleTimer.current);
+    const published = { meta, sections: initialSections };
+    firstDoc.current = savedDoc.current = published;
+    setHistory(startHistory(published));
+    setRevision((r) => r + 1);
+    setDraftSavedAt(null);
+    setSelection(null);
+  }, [busy, posting, meta, initialSections]);
   useEffect(() => {
     if (draftSaver.data?.draftSavedAt) setDraftSavedAt(new Date(draftSaver.data.draftSavedAt));
   }, [draftSaver.data]);
