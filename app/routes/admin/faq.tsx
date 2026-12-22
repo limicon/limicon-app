@@ -73,11 +73,6 @@ export default function AdminFaq({ loaderData, actionData }: Route.ComponentProp
   const published = entries.filter((e) => e.published).length;
   return (
     <>
-      {!rearranging && (
-        <Link to="?rearrange=1" className={`${secondaryButton} float-right ml-4 inline-flex items-center gap-2`}>
-          <GripDots /> Rearrange
-        </Link>
-      )}
       <PageHeading title="FAQ">
         <p>
           The questions and answers on the public <a href="/faq" className="underline">FAQ page</a>. Drafts stay here until you
@@ -101,9 +96,14 @@ export default function AdminFaq({ loaderData, actionData }: Route.ComponentProp
       </section>
 
       <section aria-labelledby="questions-heading" hidden={rearranging}>
-        <h2 id="questions-heading" className="text-xl font-semibold">
-          Questions <span className="text-base font-normal opacity-80">· {published} published of {entries.length}</span>
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="questions-heading" className="text-xl font-semibold">
+            Questions <span className="text-base font-normal opacity-80">· {published} published of {entries.length}</span>
+          </h2>
+          <Link to="?rearrange=1" className={`${secondaryButton} inline-flex items-center gap-2`}>
+            <GripDots /> Rearrange
+          </Link>
+        </div>
         {groupFaq(entries).map((group) => (
           <section key={group.id} aria-labelledby={`faq-${group.id}`} className="mt-5">
             <h3 id={`faq-${group.id}`} className="text-lg font-semibold">{group.label}</h3>
