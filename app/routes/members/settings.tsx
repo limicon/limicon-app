@@ -99,7 +99,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
 
       <section aria-labelledby="account-heading" className={`${card} mt-6`}>
         <h2 id="account-heading" className="text-xl font-semibold">Your account</h2>
-        <p className="mt-2">You sign in as <span className="font-medium">{email}</span>.</p>
+        <p className="mt-2">You sign in as <span className="font-medium wrap-anywhere">{email}</span>.</p>
         <p className="mt-2 text-sm opacity-80">
           Your name, picture and the rest of your profile are on <Link to="/members/profile" className="underline">Edit profile</Link>.
         </p>
@@ -110,7 +110,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <h2 id="stopped-heading" className="text-xl font-semibold">You aren't getting some of our emails</h2>
           {stopped.length > 0 && (
             <>
-              <p className="mt-2">Our email service stopped sending to {email}:</p>
+              <p className="mt-2 wrap-anywhere">Our email service stopped sending to {email}:</p>
               <ul className="mt-1 list-disc pl-5">
                 {describeStopped(stopped).map((line) => <li key={line}>{line}</li>)}
               </ul>

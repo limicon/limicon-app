@@ -191,12 +191,12 @@ function Matches({ matches, withoutAi, query }: { matches: MemberMatch[]; withou
 function MemberList({ members, empty }: { members: DirectoryEntry[]; empty: string }) {
   if (members.length === 0) return <p className="mt-4">{empty}</p>;
   return (
-    <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+    <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
       {members.map((member) => (
         <li key={member.id} className={`${card} flex gap-4`}>
           <Avatar name={member.name} avatarKey={member.avatarKey} className="size-14 text-lg" />
           <div className="min-w-0">
-            <Link to={`/members/people/${member.id}`} className="text-lg font-semibold underline-offset-2 hover:underline">
+            <Link to={`/members/people/${member.id}`} className="text-lg font-semibold wrap-anywhere underline-offset-2 hover:underline">
               {member.name}
             </Link>
               {member.isAdmin && <AdminTag />}
