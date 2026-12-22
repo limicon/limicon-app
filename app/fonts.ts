@@ -1,6 +1,7 @@
 /**
- * The fonts a theme or a text box can use (app/lib/site-theme.ts → FONTS), and the console's and
- * Simple view's own (app/components/admin-sky.css), served from the app itself so visitors'
+ * The fonts a theme or a text box can use (app/lib/site-theme.ts → FONTS), the console's and
+ * Simple view's own (app/components/admin-sky.css), and Dreamy's and Immersive's
+ * (app/components/members-sky.css), served from the app itself so visitors'
  * browsers don't call a font service. Browsers download only the fonts a page uses, and only the
  * character sets it needs.
  */
@@ -17,6 +18,7 @@ import "@fontsource-variable/josefin-sans";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/nunito";
 import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/playfair-display/wght-italic.css";
 import "@fontsource-variable/sora";
 import "@fontsource-variable/source-serif-4";
 import "@fontsource-variable/space-grotesk";
