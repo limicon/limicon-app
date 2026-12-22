@@ -17,6 +17,27 @@ test("a visitor lands on the dock at night, reads a bottle and finds the way in"
   await expect(message).toBeHidden();
 });
 
+test("Next bottle stays until all three messages have been shown, whatever order they're opened in", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("html[data-hydrated]").waitFor();
+  const message = page.getByRole("dialog");
+  const next = message.getByRole("button", { name: "Next bottle" });
+
+  // Clicked one after another before any message shows, only the last opens, and only it is read.
+  await page.locator(".lc-bottle").evaluateAll((bottles) => bottles.forEach((bottle) => (bottle as HTMLElement).click()));
+  const titles = new Set<string>();
+  for (const more of [true, true, false]) {
+    await expect(message).toBeVisible();
+    titles.add(await message.getByRole("heading").innerText());
+    await expect(next).toBeVisible({ visible: more });
+    if (more) {
+      await next.click();
+      await expect(message).toBeHidden();
+    }
+  }
+  expect(titles.size).toBe(3);
+});
+
 test("About and the FAQ are in the menu, on the same night", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "About" }).click();

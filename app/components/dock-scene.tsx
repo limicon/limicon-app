@@ -109,6 +109,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   const readRef = useRef(read);
   readRef.current = read;
   const [open, setOpen] = useState<number | null>(null);
+  const asked = useRef(0);
   const [hintGone, setHintGone] = useState(false);
   const ripples = useRef<{ x: number; y: number; t0: number }[]>([]);
   const clock = useRef(0);
@@ -570,7 +571,10 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     return () => clearTimeout(t);
   }, [diveRequested, dive]);
 
+  // A bottle counts as read once its message shows. Clicking another while the paper is on its way
+  // opens that one instead, and leaves the first unread, so Next bottle still offers it.
   const openBottle = async (i: number) => {
+    const ask = ++asked.current;
     const fr = frameRef.current;
     const box = wrap.current?.getBoundingClientRect();
     const spot = spotsRef.current[i]!;
@@ -581,6 +585,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       setTimeout(() => sparkle(box.left + cx, box.top + cy, 16, { v: 170, vy: -50 }), 300);
     }
     await Promise.all([new Promise((r) => setTimeout(r, 550)), paperReady()]);
+    if (ask !== asked.current) return;
     setRead((r) => (r.includes(i) ? r : [...r, i]));
     setOpen(i);
   };
