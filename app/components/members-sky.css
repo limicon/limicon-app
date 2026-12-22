@@ -18,7 +18,7 @@
   --font-body: "DM Sans Variable", ui-sans-serif, sans-serif;
   font-family: var(--font-body);
 }
-:where(.mem-sky:not(.mem-simple)) :is(h1, h2, h3, h4) { font-weight: 400; }
+:where(.mem-sky:not(.mem-simple)) :is(h1, h2, h3, h4), .mem-sky:not(.mem-simple) .mem-w h2 { font-weight: 400; }
 .mem-sky {
   position: relative;
   isolation: isolate;
@@ -118,6 +118,8 @@
 .mem-w h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 1.22rem; font-weight: 600; }
 .mem-dot { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--k); }
 .mem-dot svg { width: 16px; height: 16px; }
+/* Small words in a heading use the text font: Kalnia is hard to read at this size. */
+.mem-n, .mem-add h2 { font-family: var(--font-body); }
 .mem-n { margin-left: auto; border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; font-weight: 700; background: #fde2df; color: #b23b33; white-space: nowrap; }
 .mem-n-soft { background: rgba(255, 250, 243, 0.85); color: #2b4d6e; }
 .mem-w ul { list-style: none; margin: 0; padding: 0; }
