@@ -3,7 +3,7 @@
  * check the viewer is on the team (the `organizing` privilege). Every write queues the event for Google
  * (admin-event-sync.server.ts).
  */
-import { eventKey, happensOn, lastEnd, moveRule, occurrences, type AdminEvent, type Commitment, type EventGuest, type EventInput, type EventRule, type GuestRef } from "./admin-events";
+import { eventKey, happensOn, inZone, lastEnd, moveRule, occurrences, type AdminEvent, type Commitment, type EventGuest, type EventInput, type EventRule, type GuestRef } from "./admin-events";
 import { ADMIN_ROLE } from "./admin-roles";
 import { addDays } from "./calendar";
 import type { Db } from "./db.server";
@@ -37,11 +37,11 @@ export const invited = (db: Db, events: ReturnType<Db>) => db`
   order by x.event_id, x.email, x.profile_id nulls last
 `;
 
-const EVENT = `e.id, e.title, e.starts_at as "startsAt", e.ends_at as "endsAt", e.time_zone as "timeZone", e.meeting_link as "meetingLink", e.description,
+const EVENT = `e.id, e.title, e.starts_at as "startsAt", e.ends_at as "endsAt", e.time_zone as "timeZone", e.all_day as "allDay", e.meeting_link as "meetingLink", e.place, e.description,
   e.repeats as repeat, e.repeats_until::text as "repeatUntil", array(select d::text from unnest(e.skipped) d) as skipped,
   (select ${NAME} from public.profiles p left join auth.users u on u.id = p.id where p.id = e.created_by) as "createdBy"`;
 
-type Row = EventRule & { id: string; title: string; meetingLink: string | null; description: string | null; createdBy: string | null };
+type Row = EventRule & { id: string; title: string; meetingLink: string | null; place: string | null; description: string | null; createdBy: string | null };
 /** An event as it's stored, repeating or not, with its first date as `on`. */
 export type StoredEvent = AdminEvent & EventRule;
 
@@ -132,7 +132,7 @@ export async function listMyAdminEvents(
 /**
  * What someone is booked for in `range`: published sessions they have a place at or host, on either
  * calendar, and with `meetings` the Organizing Team's events they're invited to. A waitlisted
- * session isn't booked yet.
+ * session isn't booked yet, and an all-day event, such as a holiday, takes up no time.
  */
 export async function listCommitments(db: Db, profileId: string, range: { from: Date; to: Date }, meetings: boolean): Promise<Commitment[]> {
   const [sessions, events] = await Promise.all([
@@ -146,7 +146,7 @@ export async function listCommitments(db: Db, profileId: string, range: { from: 
     `,
     meetings ? listMyAdminEvents(db, profileId, { range, now: range.from, past: false, keyword: null }) : [],
   ]);
-  return [...sessions, ...events.map((e) => ({ key: eventKey(e), title: e.title, startsAt: e.startsAt, endsAt: e.endsAt }))];
+  return [...sessions, ...events.filter((e) => !e.allDay).map((e) => ({ key: eventKey(e), title: e.title, startsAt: e.startsAt, endsAt: e.endsAt }))];
 }
 
 export type Shows = { limicon: boolean; liminal: boolean; own: boolean };
@@ -214,7 +214,7 @@ async function locate(db: Db, target: Target): Promise<{ event: StoredEvent; sco
   return { event, scope: target.scope === "later" && !earlier ? "all" : target.scope };
 }
 
-const ruleColumns = (rule: EventRule) => ({ starts_at: rule.startsAt, ends_at: rule.endsAt, time_zone: rule.timeZone, repeats: rule.repeat, repeats_until: rule.repeatUntil, skipped: rule.skipped });
+export const ruleColumns = (rule: EventRule) => ({ starts_at: rule.startsAt, ends_at: rule.endsAt, time_zone: rule.timeZone, all_day: Boolean(rule.allDay), repeats: rule.repeat, repeats_until: rule.repeatUntil, skipped: rule.skipped });
 
 /** Takes dates out of a repeating event: one, or `on` and all after it. With none left, the event goes. */
 async function cut(db: Db, event: StoredEvent, on: string, scope: "one" | "later") {
@@ -238,10 +238,10 @@ export async function saveAdminEvent(db: Db, by: string, input: EventInput, targ
   if (input.guests.some((g) => !("email" in g) && !allowed.has(guestKey(g)))) return "guests";
   return db.begin(async (t) => {
     const tx = t as unknown as Db;
-    const own: EventRule = { startsAt: input.startsAt, endsAt: input.endsAt, timeZone: input.timeZone, repeat: input.repeat, repeatUntil: input.repeat ? input.repeatUntil : null, skipped: [] };
-    const rule = !found || found.scope === "single" ? own : found.scope === "one" ? { ...own, repeat: null, repeatUntil: null } : moveRule(found.event, target!.on, input, found.scope);
+    const own: EventRule = { startsAt: input.startsAt, endsAt: input.endsAt, timeZone: input.timeZone, allDay: input.allDay, repeat: input.repeat, repeatUntil: input.repeat ? input.repeatUntil : null, skipped: [] };
+    const rule = !found || found.scope === "single" ? own : found.scope === "one" ? { ...own, repeat: null, repeatUntil: null } : moveRule(found.event, target!.on, inZone(input, found.event.timeZone), found.scope);
     const { skipped, ...columns } = ruleColumns(rule);
-    const values = { title: input.title, meeting_link: input.meetingLink, description: input.description, ...columns };
+    const values = { title: input.title, meeting_link: input.meetingLink, place: input.place ?? null, description: input.description, ...columns };
     const replaces = found && (found.scope === "single" || found.scope === "all");
     if (found && (found.scope === "one" || found.scope === "later")) await cut(tx, found.event, target!.on, found.scope);
     const [row] = replaces

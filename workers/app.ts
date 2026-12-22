@@ -28,7 +28,7 @@ export default {
   // Every minute (cloudflare.config.ts `triggers`): adds the next dates of series with no end date,
   // which does nothing while each has 12 weeks ahead, erases the team inbox's threads deleted more
   // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
-  // that failed after a form post, sends the Organizing Team's events the same way, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated
+  // that failed after a form post, sends the Organizing Team's events the same way and reads what's changed on their Google calendar, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated
   // emails that are due, once Postmark's token is set. Phone alerts go first, so nothing slow holds
   // them up: those that couldn't be sent when they were posted. A step that fails is logged, and the
   // rest go ahead.
@@ -43,7 +43,7 @@ export default {
       await step("extending series", extendOpenSeries(sql));
       await step("erasing deleted inbox threads", purgeDeletedThreads(sql));
       await step("calendar sync", runCalendarSync(sql, config));
-      await step("admin calendar sync", runAdminEventSync(sql, config));
+      await step("admin calendar sync", runAdminEventSync(sql, config, { read: true }));
       const token = (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim();
       await step("clearing finished emails", purgeFinishedEmails(sql));
       await step("queueing hosts' emails", queueHostEmails(sql));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkEvent, clashesWith, daysOf, durationLabel, googleAdminEvent, happensOn, lastEnd, matchGuests, moveRule, occurrences, onDay, overlaps, readLink, repeatLabel, type EventGuest, type EventRule } from "./admin-events";
+import { checkEvent, clashesWith, daysOf, durationLabel, googleAdminEvent, happensOn, inZone, lastEnd, matchGuests, moveRule, occurrences, onDay, overlaps, readLink, repeatLabel, wholeDays, type EventGuest, type EventRule } from "./admin-events";
 
 const ID = "3f2a0000-0000-4000-8000-000000000001";
 const form = (fields: Record<string, string>, guests: string[] = []) => {
@@ -17,7 +17,7 @@ describe("checkEvent", () => {
       ok: true,
       event: {
         title: "Planning", startsAt: new Date("2027-03-17T13:30:00Z"), endsAt: new Date("2027-03-17T14:15:00Z"), timeZone: "America/Toronto",
-        meetingLink: "https://zoom.us/j/123", description: "Agenda", guests: [{ profileId: ID }, { groupId: ID }, { email: "guest@example.org" }], repeat: null, repeatUntil: null,
+        meetingLink: "https://zoom.us/j/123", allDay: false, place: null, description: "Agenda", guests: [{ profileId: ID }, { groupId: ID }, { email: "guest@example.org" }], repeat: null, repeatUntil: null,
       },
     });
   });
@@ -40,6 +40,17 @@ describe("checkEvent", () => {
     // A last day means nothing on an event that happens once.
     expect(problems({ until: "2020-01-01" })).toEqual([]);
   });
+});
+
+test("an all-day event runs to the end of its last day, on the same dates in another zone", () => {
+  const read = (over: Record<string, string>) => checkEvent(form({ allDay: "on", date: "2027-03-13", lastDay: "2027-03-14", ...over }));
+  const checked = read({ place: " Room  5 " });
+  if (!checked.ok) throw new Error("not read");
+  expect(checked.event).toMatchObject({ allDay: true, place: "Room 5", startsAt: new Date("2027-03-13T05:00:00Z"), endsAt: new Date("2027-03-15T04:00:00Z") });
+  expect(inZone(checked.event, "Asia/Tokyo")).toMatchObject({ timeZone: "Asia/Tokyo", startsAt: new Date("2027-03-12T15:00:00Z"), endsAt: new Date("2027-03-14T15:00:00Z") });
+  expect(wholeDays({ on: "2027-03-13", ...checked.event })).toEqual({ first: "2027-03-13", last: "2027-03-14" });
+  expect(read({ lastDay: "2027-03-12" })).toMatchObject({ ok: false, errors: { when: "The last day is before the first." } });
+  expect(read({ lastDay: "2027-09-12" })).toMatchObject({ ok: false });
 });
 
 test("links get https:// when they have none, and only web addresses pass", () => {

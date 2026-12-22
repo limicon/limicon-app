@@ -1,4 +1,4 @@
-import { adminEventPath, eventKey, type AdminEvent } from "~/lib/admin-events";
+import { adminEventPath, eventKey, inZone, type AdminEvent } from "~/lib/admin-events";
 import type { Db } from "~/lib/db.server";
 import type { RichDoc } from "~/lib/rich-text";
 import { isUuid } from "~/lib/uuid";
@@ -49,17 +49,19 @@ export type ScheduledSession = {
   /** The viewer's RSVP, if they have one, or "hosting" when they host it (hosts are always going). */
   myRsvp: "registered" | "waitlisted" | "hosting" | null;
   /** Set on an Organizing Team event the viewer is invited to, which My Schedule shows among their sessions. `href` is null for guests outside the team, who can't open its calendar. */
-  meeting?: { href: string | null; link: string | null };
+  meeting?: { href: string | null; link: string | null; allDay?: boolean };
   /** What else the viewer is booked for at the same time, when they're going to this. */
   clashes?: string[];
 };
 
 /** An Organizing Team event as an entry of My Schedule. `opens` is whether the viewer can open the team's calendar. */
 export function meetingEntry(event: AdminEvent, zone: string, opens: boolean): ScheduledSession {
+  // Whole days stay on their dates, whatever the zone.
+  const at = inZone(event, zone);
   return {
-    id: eventKey(event), title: event.title, sessionTypes: [], startsAt: event.startsAt, endsAt: event.endsAt, timeZone: zone, city: null, hosts: [],
+    id: eventKey(event), title: event.title, sessionTypes: [], startsAt: at.startsAt, endsAt: at.endsAt, timeZone: zone, city: null, hosts: [],
     imageKey: null, hostAvatarKey: null, hostName: null, recurring: false, yearRound: false, description: event.description, descriptionDoc: null, myRsvp: null,
-    meeting: { href: opens ? adminEventPath(event, zone) : null, link: event.meetingLink },
+    meeting: { href: opens ? adminEventPath(event, zone) : null, link: event.meetingLink, allDay: Boolean(event.allDay) },
   };
 }
 

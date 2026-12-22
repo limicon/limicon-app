@@ -6,7 +6,7 @@ import { EventDetails, EventForm, type EventOutcome } from "~/components/admin-e
 import { Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { useBrowserZone } from "~/components/schedule-refresh";
 import { servicesContext } from "~/context";
-import { checkEvent, clashesWith, daysOf, eventKey } from "~/lib/admin-events";
+import { checkEvent, clashesWith, daysOf, eventKey, wholeDays } from "~/lib/admin-events";
 import { deleteAdminEvent, getAdminEventOn, getShows, listAdminEvents, listCommitments, listGuestOptions, listOverlay, saveAdminEvent, setShown, type Target } from "~/lib/admin-events.server";
 import { isUuid } from "~/lib/uuid";
 import { addDays, addMonths, monthStart, parseDate, viewDays, viewRange } from "~/lib/calendar";
@@ -86,6 +86,13 @@ export async function action({ context, request }: Route.ActionArgs): Promise<Ev
   return { ok: true };
 }
 
+/** Each day of an all-day event. */
+function daysFrom({ first, last }: { first: string; last: string }): string[] {
+  const days = [first];
+  while (days.at(-1)! < last) days.push(addDays(days.at(-1)!, 1));
+  return days;
+}
+
 type Popup = { kind: "new"; date: string; time: string } | { kind: "show" | "edit"; key: string } | null;
 
 const GOOGLE_NOTES: Record<string, { tone: "ok" | "problem"; text: string }> = {
@@ -132,7 +139,7 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
   const add = (on: string, time: string) => setPopup({ kind: "new", date: on, time });
 
   const items: CalendarItem[] = [
-    ...events.map((e) => ({ id: e.key, clashes: e.clashes, calendar: "admin" as const, title: e.title, href: null, startsAt: e.startsAt, endsAt: e.endsAt })),
+    ...events.map((e) => ({ id: e.key, clashes: e.clashes, calendar: "admin" as const, title: e.title, href: null, ...(e.allDay ? wholeDays(e) : { startsAt: e.startsAt, endsAt: e.endsAt }) })),
     ...limicon.map((s) => ({ ...s, calendar: "limicon" as const, href: `/members/schedule/${s.id}` })),
     ...liminal.map((s) => ({ ...s, calendar: "liminal" as const, href: `/liminal/events/${s.id}` })),
     ...(ownShown && mine.data?.ok ? mine.data.items.map((i) => ({ ...i, calendar: "own" as const })) : []),
@@ -200,7 +207,7 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
         <button type="button" onClick={addNext} className={primaryButton}><span aria-hidden="true">+ </span>New event</button>
       </div>
       <p className="mt-2 text-sm">
-        The Organizing Team&apos;s meetings, in <strong>{zoneName(zone)}</strong> time ({zoneAbbreviation(zone, new Date(`${date}T12:00:00Z`))}). Everyone on the team can see and change them. Click a date or time to add one.
+        The Organizing Team&apos;s meetings, in <strong>{zoneName(zone)}</strong> time ({zoneAbbreviation(zone, new Date(`${date}T12:00:00Z`))}). Everyone on the team can see and change them. Click a date or time to add one{invites && <>, or add it to the Limicon Admin calendar in Google</>}.
       </p>
       {note && <div className="mt-4"><Notice tone={note.tone}>{note.text}</Notice></div>}
       <div className="my-5 flex flex-wrap items-start gap-3">
@@ -214,7 +221,7 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
       {view === "day" ? (
         <div className="grid gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
           <aside>
-            <MiniMonth date={date} today={today} busy={new Set(events.flatMap((e) => daysOf(e, zone)))} dateHref={(d) => href({ date: d })} />
+            <MiniMonth date={date} today={today} busy={new Set(events.flatMap((e) => (e.allDay ? daysFrom(wholeDays(e)) : daysOf(e, zone))))} dateHref={(d) => href({ date: d })} />
           </aside>
           <div className="grid content-start gap-3">
             {heading}

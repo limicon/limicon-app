@@ -1,19 +1,15 @@
 import { afterEach, expect, test, vi } from "vitest";
 
+import { fakeGoogle, googleConfig as config } from "../test/google-calendar";
 import type { EventInput } from "./admin-events";
 import { runAdminEventSync } from "./admin-event-sync.server";
 import { deleteAdminEvent, getAdminEvent, getAdminEventOn, getShows, listAdminEvents, listCommitments, listGuestOptions, listMyAdminEvents, listOverlay, saveAdminEvent, setShown, type Scope } from "./admin-events.server";
 import type { Db } from "./db.server";
-import type { GoogleCalendarConfig } from "./google-calendar.server";
 import { connectTestDb } from "./test-db";
 
 const db = connectTestDb();
 
 afterEach(() => vi.unstubAllGlobals());
-
-const config: GoogleCalendarConfig = {
-  clientId: "id", clientSecret: "secret", refreshToken: "refresh", scheduleCalendarId: "s", invitesCalendarId: "i", appUrl: "https://app.example.org", liminal: null,
-};
 
 async function inRolledBackTransaction(work: (tx: Db) => Promise<void>) {
   await db.inRolledBackTransaction(async (tx) => {
@@ -39,28 +35,6 @@ const input = (guests: EventInput["guests"], over: Partial<EventInput> = {}): Ev
 });
 const target = (id: string, on = "2099-03-17", scope: Scope = "one") => ({ id, on, scope });
 const always = { now: new Date("2099-01-01T00:00:00Z"), past: false, keyword: null };
-
-/** Stands in for Google, with one calendar per id and each event's last body. */
-function fakeGoogle() {
-  const events = new Map<string, { summary: string; attendees: { email: string; responseStatus?: string }[] }>();
-  const calls: string[] = [];
-  vi.stubGlobal("fetch", async (address: string, init: RequestInit = {}) => {
-    const url = new URL(String(address));
-    if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "token", expires_in: 3600 });
-    const method = init.method ?? "GET";
-    const body = init.body ? JSON.parse(String(init.body)) : null;
-    const [, , , ...path] = url.pathname.split("/");
-    calls.push(`${method} ${path[0] === "users" ? "list" : path[2] ? "event" : "calendar"}${url.searchParams.get("sendUpdates") ? ` ${url.searchParams.get("sendUpdates")}` : ""}`);
-    if (path[0] === "users") return Response.json({ items: [] });
-    if (!path[2]) return Response.json({ id: "admin@group.calendar.google.com" });
-    const id = path[3] ?? body.id;
-    if (method === "GET") return events.has(id) ? Response.json(events.get(id)) : Response.json({}, { status: 404 });
-    if (method === "DELETE") return new Response(null, { status: events.delete(id) ? 204 : 410 });
-    events.set(id, body);
-    return Response.json(body);
-  });
-  return { calls, events };
-}
 
 test("people are invited by name, through a team as it is now, or by address, and see it on My Schedule", async () => {
   await inRolledBackTransaction(async (tx) => {
@@ -117,21 +91,21 @@ test("Google invites the guests on a calendar made the first time, keeps their a
     const [ada, tess] = [await person(tx, "Ada", ["organizing"]), await person(tx, "Tess", ["tech"])];
     const group = await teamGroup(tx, "tech");
     const { id } = (await saveAdminEvent(tx, ada.id, input([{ profileId: ada.id }, { groupId: group }]))) as { id: string };
-    const sent = () => [...google.events.values()][0]!;
-    const emails = () => sent().attendees.map((a) => a.email).filter((e) => [ada.email, tess.email].includes(e)).sort();
+    const sent = () => google.live()[0]!;
+    const emails = () => sent().attendees!.map((a) => a.email!).filter((e) => [ada.email, tess.email].includes(e)).sort();
 
     await runAdminEventSync(tx, config);
-    expect(google.calls).toEqual(["GET list", "POST calendar", "POST event all"]);
+    expect(google.calls).toEqual(["GET list", "POST calendar", "GET changes", "PATCH calendar", "POST event all"]);
     expect(emails()).toEqual([ada.email, tess.email].sort());
     await runAdminEventSync(tx, config);
-    expect(google.calls).toHaveLength(3);
+    expect(google.calls).toHaveLength(5);
 
     // Ada says yes; moving the event keeps that.
-    sent().attendees.find((a) => a.email === ada.email)!.responseStatus = "accepted";
+    sent().attendees!.find((a) => a.email === ada.email)!.responseStatus = "accepted";
     await saveAdminEvent(tx, ada.id, input([{ profileId: ada.id }, { groupId: group }], { title: "Moved" }), target(id));
     await runAdminEventSync(tx, config);
     expect(sent().summary).toBe("Moved");
-    expect(sent().attendees.find((a) => a.email === ada.email)!.responseStatus).toBe("accepted");
+    expect(sent().attendees!.find((a) => a.email === ada.email)!.responseStatus).toBe("accepted");
 
     // Leaving the Tech Team takes Tess off without anyone touching the event.
     await tx`update public.admin_permissions set teams = '{}' where profile_id = ${tess.id}`;
@@ -140,7 +114,7 @@ test("Google invites the guests on a calendar made the first time, keeps their a
 
     await deleteAdminEvent(tx, target(id));
     await runAdminEventSync(tx, config);
-    expect(google.events.size).toBe(0);
+    expect(google.live()).toEqual([]);
     expect(google.calls.at(-1)).toBe("DELETE event all");
     expect(await tx`select 1 from public.admin_event_sync`).toHaveLength(0);
   });
@@ -157,7 +131,6 @@ test("something already over isn't sent, and a failed send stays queued", async 
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", async (address: string) => (String(address).includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600 }) : Response.json({ error: { message: "down" } }, { status: 500 })));
     await saveAdminEvent(tx, ada.id, input([{ profileId: ada.id }]));
-    await tx`insert into public.app_calendars (key, calendar_id) values ('admin', 'made')`;
     await runAdminEventSync(tx, config);
     expect(await tx`select last_error from public.admin_event_sync`).toEqual([{ last_error: expect.stringContaining("down") }]);
   });
@@ -202,7 +175,7 @@ test("Google gets a repeating event once, and goes on sending it while it has da
     await saveAdminEvent(tx, ada.id, input([{ profileId: ada.id }], past));
     await saveAdminEvent(tx, ada.id, input([{ profileId: ada.id }], { ...past, repeatUntil: "2020-02-01" }));
     await runAdminEventSync(tx, config);
-    expect([...google.events.values()]).toEqual([expect.objectContaining({ recurrence: ["RRULE:FREQ=WEEKLY"] })]);
+    expect(google.live()).toEqual([expect.objectContaining({ recurrence: ["RRULE:FREQ=WEEKLY"] })]);
   });
 });
 

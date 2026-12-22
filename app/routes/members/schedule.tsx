@@ -107,7 +107,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ? [...booked, ...meetings].sort((a, b) => (a.startsAt.getTime() - b.startsAt.getTime()) * (filters.past ? -1 : 1))
     : booked;
   // Marks what the viewer is going to at the same time as something else, until it's over.
-  const going = entries.filter((e) => e.endsAt > now && (e.meeting || e.myRsvp === "registered" || e.myRsvp === "hosting"));
+  const going = entries.filter((e) => e.endsAt > now && !e.meeting?.allDay && (e.meeting || e.myRsvp === "registered" || e.myRsvp === "hosting"));
   const commitments = going.length
     ? await listCommitments(
         db, userId,
@@ -304,7 +304,7 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
       <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
       {!session.meeting && <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />}
       <div className="grid min-w-0 flex-1 gap-1 p-4 pl-3 sm:grid-cols-[9rem_1fr_auto] sm:items-start sm:gap-4 sm:pl-4">
-        <span className="font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
+        <span className="font-semibold tabular-nums">{session.meeting?.allDay ? "All day" : timeRange(session.startsAt, session.endsAt, zone)}</span>
         <div className="grid min-w-0 gap-1">
           <h3 id={`session-${session.id}`} className="text-lg font-semibold">
             {session.meeting && !session.meeting.href ? session.title : (

@@ -94,19 +94,20 @@ export const eventsPath = (calendarId: string, eventId?: string, sendUpdates?: "
 
 /**
  * Creates or replaces an event. A deleted event keeps its id on Google, so creating it again is
- * refused, and replacing it with `status: confirmed` brings it back instead.
+ * refused, and replacing it with `status: confirmed` brings it back instead. Answers with the event as
+ * Google holds it.
  */
-export async function upsertEvent(config: GoogleCalendarConfig, calendarId: string, event: GoogleEvent, existed: boolean, sendUpdates: "all" | "none") {
+export async function upsertEvent(config: GoogleCalendarConfig, calendarId: string, event: GoogleEvent, existed: boolean, sendUpdates: "all" | "none"): Promise<unknown> {
   const body = { ...event, status: "confirmed" };
   const replace = () => google(config, "PUT", eventsPath(calendarId, event.id, sendUpdates), body);
   const create = () => google(config, "POST", eventsPath(calendarId, undefined, sendUpdates), body);
   try {
-    await (existed ? replace() : create());
+    return await (existed ? replace() : create());
   } catch (error) {
     if (!(error instanceof GoogleError)) throw error;
-    if (existed && error.status === 404) await create();
-    else if (!existed && error.status === 409) await replace();
-    else throw error;
+    if (existed && error.status === 404) return create();
+    if (!existed && error.status === 409) return replace();
+    throw error;
   }
 }
 

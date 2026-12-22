@@ -83,7 +83,7 @@ const hourLabel = (hour: number) => `${hour % 12 || 12} ${hour < 12 || hour === 
 /**
  * Three days side by side, with each session placed by its start and end time in the viewer's zone
  * (CAL-1). Sessions that overlap share the column's width. A session running past midnight is drawn
- * to the end of its first day.
+ * to the end of its first day. An all-day event is named under its date.
  */
 export function ThreeDayView({ sessions, zone, date, today }: Props) {
   const dateHref = useDateHref();
@@ -92,7 +92,7 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
   const times = new Map(
     days.map((day) => [
       day,
-      (byDay.get(day) ?? []).map((session) => {
+      (byDay.get(day) ?? []).filter((session) => !session.meeting?.allDay).map((session) => {
         const start = clockMinutes(instantToZoned(new Date(session.startsAt), zone).time);
         const ends = instantToZoned(new Date(session.endsAt), zone);
         return { item: session, start, end: ends.date > day ? 24 * 60 : Math.max(clockMinutes(ends.time), start) };
@@ -131,6 +131,9 @@ export function ThreeDayView({ sessions, zone, date, today }: Props) {
             <span className="sm:hidden">{formatDay(day, { weekday: "short", day: "numeric" })}</span>
             <span className="hidden sm:inline">{formatDay(day, { weekday: "long", month: "short", day: "numeric" })}</span>
             {day === today && <span className="sr-only"> (today)</span>}
+            {(byDay.get(day) ?? []).filter((session) => session.meeting?.allDay).map((session) => (
+              <span key={session.id} className="block truncate text-xs font-normal"><EntryLink session={session} className={session.meeting?.href ? "underline" : ""}>{session.title}</EntryLink></span>
+            ))}
           </h3>
         ))}
         <div aria-hidden="true" className="relative" style={{ height: `${span * HOUR_REM}rem` }}>
@@ -485,7 +488,7 @@ function SessionsPopup({
         <ul className="mt-3 grid gap-3">
           {sessions.map((session) => (
             <li key={session.id} className="border-l-4 pl-2" style={{ borderLeftColor: sessionColor(session) }}>
-              <span className="block text-sm font-semibold tabular-nums">{timeRange(session.startsAt, session.endsAt, zone)}</span>
+              <span className="block text-sm font-semibold tabular-nums">{session.meeting?.allDay ? "All day" : timeRange(session.startsAt, session.endsAt, zone)}</span>
               <EntryLink session={session} className={`font-semibold ${session.meeting && !session.meeting.href ? "" : "underline"}`}>{session.title}</EntryLink>
               <DoubleBookedTag clashes={session.clashes} />
               <span className="flex flex-wrap gap-x-3 text-xs">

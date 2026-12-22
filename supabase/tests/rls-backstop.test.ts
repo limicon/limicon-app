@@ -217,6 +217,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.admin_event_guests (event_id, profile_id) values (${meeting!.id}, ${user!.id})`;
       await tx`insert into public.admin_event_sync (event_id) values (${meeting!.id})`;
       await tx`insert into public.admin_event_sent (event_id, content_hash, guests, ends_at) values (${meeting!.id}, 'hash', '', now())`;
+      await tx`insert into public.admin_google_series (google_id) values ('rls-test')`;
       await tx`insert into public.app_calendars (key, calendar_id) values ('rls-test', 'calendar')`;
       await tx`insert into public.admin_schedule_shows (profile_id) values (${user!.id})`;
       await tx`insert into public.personal_calendars (profile_id, token_sealed) values (${user!.id}, 'sealed')`;

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | The Limicon Admin Google calendar works both ways
+
+Events added, changed or deleted there show on Admin → Calendar within a minute or two, and the later change wins. The app reads Google's list of changes every minute and never sends back what it read. Events can also be all day and have a place.
+
 ## 2026-12-22 | Lauren (with Opus 5.5) | LIMICON is one fixed logo
 
 LIMICON is now the same everywhere: gold Marcellus capitals, upright and regular weight, from one rule in `app/app.css` (`--wordmark-font`, shared by `.lc-wordmark` and `.mem-wordmark`), whatever an area's fonts or theme. The dock's lettering uses it too. The welcome screen has twinkling stars again.

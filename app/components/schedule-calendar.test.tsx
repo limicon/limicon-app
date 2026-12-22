@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import type { ScheduledSession } from "../lib/schedule.server";
 import { show } from "../test/dom";
-import { MonthView } from "./schedule-calendar";
+import { MonthView, ThreeDayView } from "./schedule-calendar";
 
 const session = (title: string, startsAt: string): ScheduledSession => ({
   id: crypto.randomUUID(), title, sessionTypes: ["dialog"], startsAt: new Date(startsAt), endsAt: new Date(Date.parse(startsAt) + 3600_000), timeZone: "UTC",
@@ -34,4 +34,11 @@ test("Escape closes a date's pop-up and goes back to its date, without opening i
   await page.user.keyboard("{Escape}");
   expect(page.queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(date);
+});
+
+test("an all-day event is named under its date in 3 Day, not drawn over the hours", async () => {
+  const retreat = { ...session("Retreat", "2027-03-19T00:00:00Z"), endsAt: new Date("2027-03-20T00:00:00Z"), meeting: { href: null, link: null, allDay: true } };
+  const page = await show(<ThreeDayView zone="UTC" date="2027-03-19" today="2027-03-01" sessions={[retreat, session("Opening", "2027-03-19T16:00:00Z")]} />);
+  expect(page.getByRole("heading", { level: 3, name: /Mar 19/ }).textContent).toContain("Retreat");
+  expect(page.getAllByRole("listitem").map((item) => item.textContent).join()).not.toContain("Retreat");
 });

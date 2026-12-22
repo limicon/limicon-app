@@ -8,6 +8,9 @@ import { instantToZoned, isValidTimeZone, zonedToInstant } from "./zoned-time";
 
 export const EVENT_TITLE_MAX = 200;
 export const EVENT_DESCRIPTION_MAX = 8000;
+export const EVENT_PLACE_MAX = 500;
+/** The longest an all-day event can be from its form, in days. */
+const ALL_DAY_MAX = 60;
 /** Guests, a group counting once. */
 export const EVENT_GUESTS_MAX = 50;
 
@@ -37,6 +40,8 @@ export type EventRule = {
   repeatUntil: string | null;
   /** Dates taken out of it. */
   skipped: string[];
+  /** On whole days: it starts and ends at midnight in its zone, and shows on the same dates in every zone. */
+  allDay?: boolean;
 };
 
 /** One event, or one date of a repeating one. */
@@ -50,14 +55,17 @@ export type AdminEvent = {
   timeZone: string;
   repeat: Repeat | null;
   repeatUntil: string | null;
+  allDay?: boolean;
   meetingLink: string | null;
+  /** Somewhere to meet, such as a room. */
+  place?: string | null;
   description: string | null;
   createdBy: string | null;
   guests: EventGuest[];
 };
 
-export type EventInput = { title: string; startsAt: Date; endsAt: Date; timeZone: string; meetingLink: string | null; description: string | null; guests: GuestRef[]; repeat: Repeat | null; repeatUntil: string | null };
-export type EventErrors = Partial<Record<"title" | "when" | "repeat" | "guests" | "meetingLink" | "description", string>>;
+export type EventInput = { title: string; startsAt: Date; endsAt: Date; timeZone: string; allDay?: boolean; meetingLink: string | null; place?: string | null; description: string | null; guests: GuestRef[]; repeat: Repeat | null; repeatUntil: string | null };
+export type EventErrors = Partial<Record<"title" | "when" | "repeat" | "guests" | "meetingLink" | "place" | "description", string>>;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -112,15 +120,23 @@ export function checkEvent(form: FormData): { ok: true; event: EventInput } | { 
   else if ([...title].length > EVENT_TITLE_MAX) errors.title = `Keep the title to ${EVENT_TITLE_MAX} characters.`;
 
   const [date, time, zone, minutes] = [text("date"), text("time").slice(0, 5), text("zone"), Number(text("minutes"))];
+  const allDay = text("allDay") === "on";
   let startsAt: Date | null = null;
-  if (!/^20\d\d-\d\d-\d\d$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !isValidTimeZone(zone) || Number.isNaN(Date.parse(date))) {
+  let endsAt: Date | null = null;
+  if (allDay) {
+    const [first, last] = [parseDate(date), parseDate(text("lastDay") || date)];
+    if (!first || !/^20/.test(first) || !last || !isValidTimeZone(zone)) errors.when = "Choose the first and last day.";
+    else if (last < first) errors.when = "The last day is before the first.";
+    else if (last > addDays(first, ALL_DAY_MAX)) errors.when = `Keep an all-day event to ${ALL_DAY_MAX} days.`;
+    else [startsAt, endsAt] = [instantOn(first, "00:00", zone), instantOn(addDays(last, 1), "00:00", zone)];
+  } else if (!/^20\d\d-\d\d-\d\d$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || !isValidTimeZone(zone) || Number.isNaN(Date.parse(date))) {
     errors.when = "Choose a date and a start time.";
   } else if (!Number.isInteger(minutes) || minutes < 5 || minutes > 7 * 24 * 60) {
     errors.when = "Choose how long it lasts.";
   } else {
     const start = zonedToInstant(date, time, zone);
     if (start === "nonexistent") errors.when = "The clocks skip that time on that day. Choose another.";
-    else startsAt = start;
+    else [startsAt, endsAt] = [start, new Date(start.getTime() + minutes * 60_000)];
   }
 
   const repeat = REPEATS.find((r) => r === text("repeat")) ?? null;
@@ -138,11 +154,14 @@ export function checkEvent(form: FormData): { ok: true; event: EventInput } | { 
   const meetingLink = typedLink ? readLink(typedLink) : null;
   if (typedLink && (!meetingLink || meetingLink.length > 2000)) errors.meetingLink = "Enter the whole link, such as https://zoom.us/j/123456789.";
 
+  const place = text("place").replace(/\s+/g, " ");
+  if ([...place].length > EVENT_PLACE_MAX) errors.place = `Keep the place to ${EVENT_PLACE_MAX} characters.`;
+
   const description = text("description").replace(/\r\n/g, "\n");
   if ([...description].length > EVENT_DESCRIPTION_MAX) errors.description = `Keep the description to ${EVENT_DESCRIPTION_MAX} characters.`;
 
-  if (Object.keys(errors).length || !startsAt) return { ok: false, errors };
-  return { ok: true, event: { title, startsAt, endsAt: new Date(startsAt.getTime() + minutes * 60_000), timeZone: zone, meetingLink, description: description || null, guests, repeat, repeatUntil: until || null } };
+  if (Object.keys(errors).length || !startsAt || !endsAt) return { ok: false, errors };
+  return { ok: true, event: { title, startsAt, endsAt, timeZone: zone, allDay, meetingLink, place: place || null, description: description || null, guests, repeat, repeatUntil: until || null } };
 }
 
 /** The minutes after midnight something takes up on `day` in `zone`, or null when it isn't on it. One that runs past midnight is cut at it. */
@@ -174,7 +193,7 @@ const STEP = { daily: 1, weekly: 7, biweekly: 14 } as const;
 const weekOfMonth = (date: string) => (Number(date.slice(8)) > 28 ? -1 : Math.ceil(Number(date.slice(8)) / 7));
 
 /** The date `k` repeats after `first`. Monthly keeps the weekday, as in the third Thursday. */
-function dateAt(repeat: Repeat, first: string, k: number): string {
+export function dateAt(repeat: Repeat, first: string, k: number): string {
   if (repeat !== "monthly") return addDays(first, k * STEP[repeat]);
   const week = weekOfMonth(first);
   const weekday = (dayNumber(first) + 4) % 7;
@@ -194,9 +213,23 @@ function indexOf(repeat: Repeat, first: string, date: string): number {
 }
 
 /** A clock time on a date, an hour later where the clocks skip it. */
-function instantOn(date: string, time: string, zone: string): Date {
+export function instantOn(date: string, time: string, zone: string): Date {
   const at = zonedToInstant(date, time, zone);
   return at === "nonexistent" ? (zonedToInstant(date, `${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}${time.slice(2)}`, zone) as Date) : at;
+}
+
+/** How many days an all-day event covers. */
+const daysLong = (rule: Pick<EventRule, "startsAt" | "endsAt" | "timeZone">) =>
+  Math.max(1, dayNumber(instantToZoned(rule.endsAt, rule.timeZone).date) - dayNumber(instantToZoned(rule.startsAt, rule.timeZone).date));
+
+/** The first and last day of an all-day event, or of one date of it. */
+export const wholeDays = (event: { on: string; endsAt: Date | string; timeZone: string }) => ({ first: event.on, last: dayKey(new Date(new Date(event.endsAt).getTime() - 1), event.timeZone) });
+
+/** An all-day event's times in another zone, on the same dates. */
+export function inZone<T extends Pick<EventInput, "startsAt" | "endsAt" | "timeZone" | "allDay">>(event: T, zone: string): T {
+  if (!event.allDay || event.timeZone === zone) return event;
+  const day = instantToZoned(event.startsAt, event.timeZone).date;
+  return { ...event, startsAt: instantOn(day, "00:00", zone), endsAt: instantOn(addDays(day, daysLong(event)), "00:00", zone), timeZone: zone };
 }
 
 /** The times an event happens that touch `from` to `to`, soonest first. */
@@ -212,7 +245,8 @@ export function occurrences(rule: EventRule, range: { from: Date; to: Date }): {
     if (rule.repeatUntil && on > rule.repeatUntil) break;
     const startsAt = instantOn(on, first.time, rule.timeZone);
     if (startsAt >= range.to) break;
-    const endsAt = new Date(startsAt.getTime() + length);
+    // Whole days aren't all as long when the clocks change.
+    const endsAt = rule.allDay ? instantOn(addDays(on, daysLong(rule)), "00:00", rule.timeZone) : new Date(startsAt.getTime() + length);
     if (endsAt > range.from && !rule.skipped.includes(on)) found.push({ on, startsAt, endsAt });
   }
   return found;
@@ -237,7 +271,7 @@ export function happensOn(rule: EventRule, on: string): boolean {
  * those from `on`: they all move as that one did, and its zone stays, so clock changes fall where
  * they did. Dates taken out stay out while it repeats the same way.
  */
-export function moveRule(rule: EventRule, on: string, to: Pick<EventInput, "startsAt" | "endsAt" | "repeat" | "repeatUntil">, scope: "later" | "all"): EventRule {
+export function moveRule(rule: EventRule, on: string, to: Pick<EventInput, "startsAt" | "endsAt" | "repeat" | "repeatUntil" | "allDay">, scope: "later" | "all"): EventRule {
   const first = instantToZoned(rule.startsAt, rule.timeZone).date;
   const moved = instantToZoned(to.startsAt, rule.timeZone);
   const start = scope === "all" && to.repeat ? addDays(first, dayNumber(moved.date) - dayNumber(on)) : moved.date;
@@ -245,8 +279,9 @@ export function moveRule(rule: EventRule, on: string, to: Pick<EventInput, "star
   const from = scope === "all" ? 0 : indexOf(rule.repeat!, first, on);
   return {
     startsAt,
-    endsAt: new Date(startsAt.getTime() + to.endsAt.getTime() - to.startsAt.getTime()),
+    endsAt: to.allDay ? instantOn(addDays(start, daysLong({ ...to, timeZone: rule.timeZone })), "00:00", rule.timeZone) : new Date(startsAt.getTime() + to.endsAt.getTime() - to.startsAt.getTime()),
     timeZone: rule.timeZone,
+    allDay: Boolean(to.allDay),
     repeat: to.repeat,
     repeatUntil: to.repeat ? to.repeatUntil : null,
     skipped: to.repeat && to.repeat === rule.repeat
@@ -265,14 +300,21 @@ export function repeatLabel(repeat: Repeat, date: string): string {
   return `Every month on the ${week === -1 ? "last" : ["first", "second", "third", "fourth"][week - 1]} ${weekday}`;
 }
 
-/** The rule as Google takes it (RFC 5545), with the dates taken out. */
-function googleRecurrence(rule: EventRule): string[] {
-  const { date, time } = instantToZoned(rule.startsAt, rule.timeZone);
+/** How an event starting on `date` repeats, as Google writes it (RFC 5545). */
+export function ruleCore(repeat: Repeat, date: string): string {
   const week = `${weekOfMonth(date)}${["SU", "MO", "TU", "WE", "TH", "FR", "SA"][(dayNumber(date) + 4) % 7]}`;
-  const how = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: `FREQ=MONTHLY;BYDAY=${week}` }[rule.repeat!];
+  const how = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: `FREQ=MONTHLY;BYDAY=${week}` }[repeat];
+  return how;
+}
+
+/** The rule as Google takes it, with the dates taken out, except those `apart`, which Google holds as changed dates. */
+function googleRecurrence(rule: EventRule, apart: readonly string[]): string[] {
+  const { date, time } = instantToZoned(rule.startsAt, rule.timeZone);
   const compact = (text: string) => text.replace(/[-:]/g, "");
-  const until = rule.repeatUntil ? `;UNTIL=${compact(instantOn(rule.repeatUntil, "23:00", rule.timeZone).toISOString()).slice(0, 15)}Z` : "";
-  return [`RRULE:${how}${until}`, ...(rule.skipped.length ? [`EXDATE;TZID=${rule.timeZone}:${[...rule.skipped].sort().map((day) => `${compact(day)}T${compact(time)}00`).join(",")}`] : [])];
+  const until = !rule.repeatUntil ? "" : rule.allDay ? `;UNTIL=${compact(rule.repeatUntil)}` : `;UNTIL=${compact(instantOn(rule.repeatUntil, time > "23:00" ? time : "23:00", rule.timeZone).toISOString()).slice(0, 15)}Z`;
+  const out = rule.skipped.filter((day) => !apart.includes(day)).sort();
+  const skipped = rule.allDay ? `EXDATE;VALUE=DATE:${out.map(compact).join(",")}` : `EXDATE;TZID=${rule.timeZone}:${out.map((day) => `${compact(day)}T${compact(time)}00`).join(",")}`;
+  return [`RRULE:${ruleCore(rule.repeat!, date)}${until}`, ...(out.length ? [skipped] : [])];
 }
 
 /** An entry's name among everything someone has on: a repeating event's dates differ. */
@@ -288,29 +330,31 @@ export const clashesWith = (entry: { key: string; startsAt: Date; endsAt: Date }
 export const adminEventGoogleId = (eventId: string) => eventId.replaceAll("-", "").toLowerCase();
 
 /** The page an event opens on in the console. */
-export const adminEventPath = (event: { id: string; on: string; startsAt: Date | string }, zone = "UTC") =>
-  `/admin/schedule?view=day&date=${dayKey(new Date(event.startsAt), zone)}&event=${event.id}&on=${event.on}`;
+export const adminEventPath = (event: { id: string; on: string; startsAt: Date | string; allDay?: boolean }, zone = "UTC") =>
+  `/admin/schedule?view=day&date=${event.allDay ? event.on : dayKey(new Date(event.startsAt), zone)}&event=${event.id}&on=${event.on}`;
 
 /**
  * The event as the Limicon Admin Google calendar holds it: one event, with every guest, who can see
- * each other. Guests answer in their own calendars; what it says changes only in the console. A
- * repeating one is a single Google event too, so its guests get one invitation.
+ * each other. Guests answer in their own calendars, and can't change it. A repeating one is a single
+ * Google event too, so its guests get one invitation. `googleId` is for one made on Google, and
+ * `apart` the dates changed there on their own, which Google keeps with the event.
  */
-export function googleAdminEvent(event: AdminEvent & EventRule, guests: string[], appUrl: string): GoogleEvent {
+export function googleAdminEvent(event: AdminEvent & EventRule, guests: string[], appUrl: string, { googleId, apart = [] }: { googleId?: string; apart?: readonly string[] } = {}): GoogleEvent {
   // Clock times in its zone, which is what Google repeats.
   const local = (at: Date) => {
     const { date, time } = instantToZoned(at, event.timeZone);
-    return `${date}T${time}:00`;
+    return event.allDay ? { date } : { dateTime: `${date}T${time}:00`, timeZone: event.timeZone };
   };
+  const location = event.place || event.meetingLink;
   const url = `${appUrl.replace(/\/$/, "")}${adminEventPath(event, event.timeZone)}`;
   return {
-    id: adminEventGoogleId(event.id),
+    id: googleId ?? adminEventGoogleId(event.id),
     summary: event.title,
     description: [event.meetingLink ? `Join: ${event.meetingLink}` : null, event.description].filter(Boolean).join("\n\n"),
-    ...(event.meetingLink ? { location: event.meetingLink } : {}),
-    start: { dateTime: local(event.startsAt), timeZone: event.timeZone },
-    end: { dateTime: local(event.endsAt), timeZone: event.timeZone },
-    ...(event.repeat ? { recurrence: googleRecurrence(event) } : {}),
+    ...(location ? { location } : {}),
+    start: local(event.startsAt),
+    end: local(event.endsAt),
+    ...(event.repeat ? { recurrence: googleRecurrence(event, apart) } : {}),
     source: { title: "Limicon Admin", url },
     attendees: guests.map((email) => ({ email })),
     guestsCanSeeOtherGuests: true,

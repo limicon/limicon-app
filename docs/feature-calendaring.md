@@ -21,11 +21,19 @@ What's built. Sessions reach members' calendars through calendars owned by team@
 
 ### The Organizing Team's events
 
-Events on the console's Calendar ([`feature-admin-console.md`](feature-admin-console.md#calendar)) go to a third private calendar, **Limicon Admin**, one event each with every guest on it, who can see each other. A repeating event is one Google event with its rule, so guests get one invitation; a date changed on its own is sent as another event.
+Events on the console's Calendar ([`feature-admin-console.md`](feature-admin-console.md#calendar)) go to a third private calendar, **Limicon Admin**, one event each with every guest on it, who can see each other. A repeating event is one Google event with its rule, so guests get one invitation; a date changed on its own in the app is sent as another event.
+
+**It works both ways.** An event added, changed or deleted in the Limicon Admin calendar on Google shows the same in the app within a minute or two. Whoever makes it there needs to be signed in as team@, or have the calendar shared with them with permission to change events (in Google: **Limicon Admin → Settings and sharing → Shared with**). Google, not the app, invites the guests of an event made there.
 
 - The app makes the calendar itself the first time there's an event to send, owned by team@, and keeps its id in `app_calendars`. It's known by a marker in its description, so it can be renamed.
 - `admin_event_sync` queues events as `calendar_sync_queue` does sessions (`app/lib/admin-event-sync.server.ts`), and the same runs send them. Each run also queues events still ahead whose guests have changed because a group's people did.
-- Updating an event reads its guests' answers from Google first and sends them back, since Google replaces the whole guest list.
+- Updating an event reads Google's copy first and sends back its guests' answers, color and reminders, since Google replaces the whole event.
+- **Reading** (`app/lib/admin-event-read.server.ts`, with its rules in `admin-event-google.ts`) runs every minute, and before anything is sent. Google lists what's changed since a sync token, kept in `app_calendars`. `admin_event_sent.snapshot` is what Google last held, so an event counts as changed there only when it differs from that: a guest's answer doesn't, and nor does the app's own send. What's read is never sent back.
+- **The later change wins** when an event was changed in both places, as a whole: `admin_events.updated_at` against Google's own time. An event deleted in the app stays deleted.
+- **What carries over:** title, times, whole days, how it repeats, guests, description as plain text, place, and a video link, from the location, the description or Google Meet. Guests who are admins become themselves. Taking one of a group's people off on Google turns the group into the rest of its people.
+- **A date of a repeating event changed on Google** is an event of its own in the app, still tied to that date there (`admin_event_sent.google_id`), and one removed there is taken out. Moving the whole event on Google asks it again which dates are out.
+- **Rules the app can't hold**, such as every weekday, every three weeks or yearly, are shown date by date for the next 90 days and looked up again each day (`admin_google_series`). Each date can be changed or deleted in the app; the series is changed on Google.
+- A change that can't be read is logged ("Reading the admin calendar failed") and tried again up to five times.
 - An event that's already over isn't sent for the first time, and changing or deleting one emails nobody.
 
 ### How the sync works

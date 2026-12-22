@@ -172,12 +172,12 @@ export async function readOwnCalendar(
       fields: "items(id,iCalUID,status,summary,htmlLink,start,end,attendees(self,responseStatus))",
     });
     const [team, results] = await Promise.all([
-      db<{ id: string }[]>`select id from public.admin_events where starts_at < ${range.to} and (ends_at > ${range.from} or repeats is not null)`,
+      db<{ id: string; googleId: string | null }[]>`select e.id, s.google_id as "googleId" from public.admin_events e left join public.admin_event_sent s on s.event_id = e.id where e.starts_at < ${range.to} and (e.ends_at > ${range.from} or e.repeats is not null)`,
       // One calendar that can't be read, such as a subscription that's gone, leaves the others.
       Promise.allSettled(shown.map((c) => read<{ items?: GoogleItem[] }>(`/calendars/${encodeURIComponent(c.id)}/events?${query}`))),
     ]);
     if (results.length && results.every((r) => r.status === "rejected")) return { ok: false, reason: "unreachable" };
-    const items = ownItems(results.flatMap((r) => (r.status === "fulfilled" ? (r.value.items ?? []) : [])), new Set(team.map((t) => adminEventGoogleId(t.id))));
+    const items = ownItems(results.flatMap((r) => (r.status === "fulfilled" ? (r.value.items ?? []) : [])), new Set(team.map((t) => t.googleId?.split("_")[0] ?? adminEventGoogleId(t.id))));
     // The same event on two of their calendars shows once.
     return { ok: true, items: [...new Map(items.map((i) => [i.id, i])).values()] };
   } catch {

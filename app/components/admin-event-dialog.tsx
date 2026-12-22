@@ -5,7 +5,7 @@ import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } 
 import { DoubleBooked } from "~/components/double-booked";
 import { ConfirmButton } from "~/components/confirm-button";
 import { GuestField } from "~/components/guest-field";
-import { DURATIONS, durationLabel, EVENT_DESCRIPTION_MAX, EVENT_TITLE_MAX, eventKey, repeatLabel, REPEATS, type Repeat, type AdminEvent, type EventErrors, type EventGuest } from "~/lib/admin-events";
+import { DURATIONS, durationLabel, EVENT_DESCRIPTION_MAX, EVENT_PLACE_MAX, EVENT_TITLE_MAX, eventKey, repeatLabel, REPEATS, wholeDays, type Repeat, type AdminEvent, type EventErrors, type EventGuest } from "~/lib/admin-events";
 import { parseDate } from "~/lib/calendar";
 import { dayHeading, fullTimeRange, zoneName } from "~/lib/format-time";
 import { peopleCount } from "~/lib/inbox-groups";
@@ -80,10 +80,15 @@ export function EventForm({ event, date, time, zone, options, me, invites, onClo
   const busy = fetcher.state !== "idle";
   const failed = !busy && fetcher.data && !fetcher.data.ok ? fetcher.data : null;
   const errors = failed?.errors ?? {};
-  const starts = event ? instantToZoned(new Date(event.startsAt), zone) : { date, time };
-  const minutes = event ? Math.round((new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime()) / 60_000) : 60;
+  const days = event?.allDay ? wholeDays(event) : null;
+  const starts = days ? { date: days.first, time } : event ? instantToZoned(new Date(event.startsAt), zone) : { date, time };
+  const minutes = event && !days ? Math.round((new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime()) / 60_000) : 60;
   const [when, setWhen] = useState({ date: starts.date, time: starts.time, minutes: String(minutes) });
-  const clashes = useClashes(event ? eventKey(event) : "", { ...when, zone });
+  const [allDay, setAllDay] = useState(Boolean(days));
+  const [lastDay, setLastDay] = useState(days?.last ?? starts.date);
+  // Nothing takes up a whole day, so an all-day event clashes with nothing.
+  const booked = useClashes(event ? eventKey(event) : "", { ...when, zone });
+  const clashes = allDay ? [] : booked;
   const [repeat, setRepeat] = useState<Repeat | "">(event?.repeat ?? "");
   const [scope, setScope] = useState<Scope>("one");
   // One date on its own can't repeat, so how it repeats is asked only when changing more.
@@ -97,7 +102,7 @@ export function EventForm({ event, date, time, zone, options, me, invites, onClo
     <Dialog labelledBy={`${id}-heading`} onClose={onClose}>
       <fetcher.Form method="post" action="/admin/schedule" className="grid gap-4">
         <input type="hidden" name="intent" value="save" />
-        <input type="hidden" name="zone" value={zone} />
+        <input type="hidden" name="zone" value={allDay && event?.allDay ? event.timeZone : zone} />
         {event && <input type="hidden" name="id" value={event.id} />}
         {event && <input type="hidden" name="on" value={event.on} />}
         <h2 id={`${id}-heading`} className="text-lg font-semibold">{event ? "Edit event" : "New event"}</h2>
@@ -120,11 +125,21 @@ export function EventForm({ event, date, time, zone, options, me, invites, onClo
           <FieldError id={`${id}-title-error`} message={errors.title} />
         </div>
         <div>
+          <label className="mb-2 flex w-fit items-center gap-2">
+            <input type="checkbox" name="allDay" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="size-4" />
+            All day
+          </label>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor={`${id}-date`} className={label}>Date</label>
+              <label htmlFor={`${id}-date`} className={label}>{allDay ? "First day" : "Date"}</label>
               <input id={`${id}-date`} name="date" type="date" required value={when.date} onChange={(e) => setWhen({ ...when, date: e.target.value })} aria-invalid={!!errors.when} aria-describedby={described("when", `${id}-zone`)} className={`${inputClass} mt-1`} />
             </div>
+            {allDay ? (
+              <div>
+                <label htmlFor={`${id}-last`} className={label}>Last day</label>
+                <input id={`${id}-last`} name="lastDay" type="date" required min={when.date} value={lastDay < when.date ? when.date : lastDay} onChange={(e) => setLastDay(e.target.value)} aria-invalid={!!errors.when} aria-describedby={described("when", `${id}-zone`)} className={`${inputClass} mt-1`} />
+              </div>
+            ) : (<>
             <div>
               <label htmlFor={`${id}-time`} className={label}>Starts</label>
               <input id={`${id}-time`} name="time" type="time" required value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} aria-invalid={!!errors.when} aria-describedby={described("when", `${id}-zone`)} className={`${inputClass} mt-1`} />
@@ -135,8 +150,9 @@ export function EventForm({ event, date, time, zone, options, me, invites, onClo
                 {lengths.map((m) => <option key={m} value={m}>{durationLabel(m)}</option>)}
               </select>
             </div>
+            </>)}
           </div>
-          <p id={`${id}-zone`} className="mt-1 text-xs opacity-80">Your time, {zoneName(zone)}. Guests see it in theirs.</p>
+          <p id={`${id}-zone`} className="mt-1 text-xs opacity-80">{allDay ? "It shows on the same dates for everyone." : <>Your time, {zoneName(zone)}. Guests see it in theirs.</>}</p>
           <FieldError id={`${id}-when-error`} message={errors.when} />
           <div role="status"><DoubleBooked clashes={clashes} booked={false} className="mt-2" /></div>
         </div>
@@ -176,6 +192,11 @@ export function EventForm({ event, date, time, zone, options, me, invites, onClo
           <FieldError id={`${id}-meetingLink-error`} message={errors.meetingLink} />
         </div>
         <div>
+          <label htmlFor={`${id}-place`} className={label}>Place (optional)</label>
+          <input id={`${id}-place`} name="place" maxLength={EVENT_PLACE_MAX} defaultValue={event?.place ?? ""} aria-invalid={!!errors.place} aria-describedby={described("place")} className={`${inputClass} mt-1`} />
+          <FieldError id={`${id}-place-error`} message={errors.place} />
+        </div>
+        <div>
           <label htmlFor={`${id}-description`} className={label}>Description</label>
           <textarea id={`${id}-description`} name="description" rows={4} maxLength={EVENT_DESCRIPTION_MAX} defaultValue={event?.description ?? ""} aria-invalid={!!errors.description} aria-describedby={described("description")} className={`${inputClass} mt-1`} />
           <FieldError id={`${id}-description-error`} message={errors.description} />
@@ -189,6 +210,9 @@ export function EventForm({ event, date, time, zone, options, me, invites, onClo
     </Dialog>
   );
 }
+
+/** An all-day event's days in words. */
+const dayRange = ({ first, last }: { first: string; last: string }) => `${dayHeading(first)}${last > first ? ` to ${dayHeading(last)}` : ""}, all day`;
 
 /** An event's details, with Edit and Delete for anyone on the team. `clashes` are what else the viewer is booked for then. */
 export function EventDetails({ event, clashes, zone, onEdit, onClose }: { event: AdminEvent; clashes: string[]; zone: string; onEdit: () => void; onClose: () => void }) {
@@ -208,7 +232,8 @@ export function EventDetails({ event, clashes, zone, onEdit, onClose }: { event:
           </button>
         </div>
         <div>
-          <p>{fullTimeRange(event.startsAt, event.endsAt, zone)}</p>
+          <p>{event.allDay ? dayRange(wholeDays(event)) : fullTimeRange(event.startsAt, event.endsAt, zone)}</p>
+          {event.place && <p className="[overflow-wrap:anywhere]">{event.place}</p>}
           {event.repeat && <p className="text-sm">{repeatLabel(event.repeat, event.on)}{event.repeatUntil && `, until ${dayHeading(event.repeatUntil)}, ${event.repeatUntil.slice(0, 4)}`}</p>}
         </div>
         <DoubleBooked clashes={clashes} />
