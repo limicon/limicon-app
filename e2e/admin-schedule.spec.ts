@@ -5,6 +5,12 @@ import { newEmail, openHostForm, publishSession, setName, signIn, withDb } from 
 /** A clear day far enough ahead that nobody else's test uses it. */
 const DAY = `20${60 + Math.floor(Math.random() * 40)}-05-12`;
 
+// A run that stops partway leaves its events in the local database, where they'd show on the day and
+// change its link's label ("Open Sunday, May 12, 1 on it").
+test.beforeAll(async () => {
+  await withDb((sql) => sql`delete from public.admin_events where title ~ '^Check-in [0-9a-f]{8}$'`);
+});
+
 test("the Organizing Team plans a meeting beside Limicon's calendar, and it shows on a guest's My Schedule", async ({ page, request }) => {
   const ada = newEmail();
   await signIn(page, request, ada);
