@@ -8,7 +8,7 @@ The hosted Supabase project behind limicon-app's database and sign-in, and how t
 |---|---|---|
 | Database and sign-in | Supabase project `limicon-app` (`kgvkzvocadtlbntpmutq`) in the **Limicon** Supabase organization, `us-east-1` | Free plan, Nano compute. Automatic row-level security is on, so new tables start locked. |
 
-**Authentication → URL Configuration** has the Site URL `https://limicon-app.limicon.workers.dev` and the redirect URL `https://limicon-app.limicon.workers.dev/auth/callback`. Change both if the app's address changes.
+**Authentication → URL Configuration** has the Site URL `https://limicon-app.limicon.workers.dev` and the redirect URL `https://limicon-app.limicon.workers.dev/auth/callback`. Change both if the app's address changes. Supabase accepts any page on the Site URL's own address, so email links' `?next=` needs no entry there; Liminal Calendar's address needs one ([`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code)).
 
 The Google sign-in provider's secret is under **Authentication → Sign In / Providers → Google**; [`config-googlecloud.md`](config-googlecloud.md) covers the client it belongs to.
 

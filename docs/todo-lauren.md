@@ -12,6 +12,10 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 - [ ] **Have the team's Privacy Policy say that emails track opens and link clicks.** Details: [`config-postmark.md`](config-postmark.md#tracking).
 - [ ] **Ask Postmark support again for the Bulk API on or after 2027-02-08.** They declined the 2026-12-08 request until the account has 60 days of sending history. Nothing waits on it: the app can send Updates emails and newsletters through the batch API meanwhile. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
 
+## Supabase
+
+- [ ] **Paste the new sign-in email into Supabase.** James messaged you about this. Under **Authentication → Emails → Templates**, put the subject "Sign in to Limicon" and everything in [`sign-in.html`](../supabase/templates/sign-in.html) into both **Magic link or OTP** and **Confirm sign up**. Then you can test it by asking for a sign-in link on a computer and opening it on a phone. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+
 ## Stripe
 
 - [ ] **Check the ticket tiers and prices** under **Admin → Limicon → Ticket tiers** before the first admin registers.
@@ -19,8 +23,8 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 ## Liminal Calendar
 
-- [ ] **Ask Erik to connect liminalcalendar.com,** and to agree to adding `https://liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
-- [ ] **Add `https://app.liminalcalendar.com/auth/callback` to Supabase's allowed sign-in addresses** (Authentication → URL Configuration → Redirect URLs), for the test address.
+- [ ] **Ask Erik to connect liminalcalendar.com,** and to agree to adding `https://liminalcalendar.com/auth/callback` and `https://liminalcalendar.com/auth/callback\?next=**` to Supabase's allowed sign-in addresses. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
+- [ ] **Add `https://app.liminalcalendar.com/auth/callback` and `https://app.liminalcalendar.com/auth/callback\?next=**` to Supabase's allowed sign-in addresses** (Authentication → URL Configuration → Redirect URLs), when connecting the test address.
 - [ ] **When Limicon starts, switch liminalcalendar.com to the app.** Erik's site stays up until then. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
 - [ ] **Save Supabase's secret key as a Worker secret** for one-click sign-in, once the domain is connected. Steps: [`feature-liminal-calendar.md`](feature-liminal-calendar.md#setup-outside-the-code).
 - [ ] **Have the team update the Privacy Policy** before members join Liminal Calendar: one account works on Limicon and Liminal Calendar, and the Liminal Calendar Manager sees members' names, emails, join dates and roles.

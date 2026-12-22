@@ -89,10 +89,18 @@ export function canSetRole(access: LiminalAccess, target: LiminalRole, next: Lim
 /** Remembers, across signing in, which Liminal Calendar page to come back to. */
 export const RETURN_COOKIE = "liminal_return";
 
-/** A Liminal Calendar path to return to after signing in, or null for anything else. */
+/** Liminal Calendar's pages someone may come back to after signing in, besides those by id below. */
+const RETURN_PAGES = new Set(["/liminal", "/liminal/about", "/liminal/host", "/liminal/host/new", "/liminal/members"]);
+
+/** An event's page, or editing it, by the event's id. */
+const RETURN_EVENT = /^\/liminal\/(events|host)\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * A Liminal Calendar page to return to after signing in, or null for anything else. Values come
+ * from addresses and cookies, so only listed pages pass: a new page needs adding here.
+ */
 export function liminalReturnPath(value: string | null | undefined): string | null {
-  if (!value) return null;
-  return /^\/liminal(\/[\w\-/]*)?$/.test(value) ? value : null;
+  return value && (RETURN_PAGES.has(value) || RETURN_EVENT.test(value)) ? value : null;
 }
 
 /** The return path from a request's cookies, if it set one. */
