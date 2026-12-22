@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | Admins choose what their Google Calendar shares
+
+Connecting one's own calendar on Admin → Schedule offers only busy times, chosen at first, or the full calendar, and asks Google for just that permission. With busy times, Google never sends the app what someone's events are.
+
 ## 2026-12-21 | James (with Opus 5.6) | Cloudflare's `cf` CLI replaces Wrangler
 
 Selecting `cf`, Cloudflare's new CLI (its Vite plugin no longer works with Wrangler), for builds, deploys and secrets (`npm run secret:put NAME`). Settings move to `cloudflare.config.ts`; only `npm run build:hosted` uses the hosted Supabase. After pulling, run `npm ci`; to keep pictures uploaded locally, move `.wrangler/state` to `.cloudflare/state`.
