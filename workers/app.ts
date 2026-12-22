@@ -9,6 +9,7 @@ import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
 import { sendDuePhoneAlerts } from "../app/lib/phone-alerts.server";
 import { extendOpenSeries } from "../app/lib/sessions.server";
+import { describeError } from "../app/lib/log-error";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -29,23 +30,25 @@ export default {
   // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
   // that failed after a form post, sends the Organizing Team's events the same way, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated
   // emails that are due, once Postmark's token is set. Phone alerts go first, so nothing slow holds
-  // them up: those that couldn't be sent when they were posted.
+  // them up: those that couldn't be sent when they were posted. A step that fails is logged, and the
+  // rest go ahead.
   async scheduled(_controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
     const sql = createDb(env.HYPERDRIVE.connectionString);
+    const step = (name: string, work: Promise<unknown>) =>
+      work.catch((error) => console.error({ message: `Scheduled run: ${name} failed`, error: describeError(error) }));
     try {
       const pushKey = (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim();
-      // A failure here leaves the run's other work to go ahead.
-      if (pushKey) await sendDuePhoneAlerts(sql, pushKey).catch((error) => console.error({ message: "Phone alerts failed", error: String(error) }));
-      await extendOpenSeries(sql);
-      await purgeDeletedThreads(sql);
-      await runCalendarSync(sql, config);
-      await runAdminEventSync(sql, config);
+      if (pushKey) await step("phone alerts", sendDuePhoneAlerts(sql, pushKey));
+      await step("extending series", extendOpenSeries(sql));
+      await step("erasing deleted inbox threads", purgeDeletedThreads(sql));
+      await step("calendar sync", runCalendarSync(sql, config));
+      await step("admin calendar sync", runAdminEventSync(sql, config));
       const token = (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim();
-      await purgeFinishedEmails(sql);
-      await queueHostEmails(sql);
-      await queueTimedAlerts(sql);
-      if (token) await sendDueEmails(sql, { token, origin: env.APP_URL });
+      await step("clearing finished emails", purgeFinishedEmails(sql));
+      await step("queueing hosts' emails", queueHostEmails(sql));
+      await step("queueing scheduled updates", queueTimedAlerts(sql));
+      if (token) await step("sending emails", sendDueEmails(sql, { token, origin: env.APP_URL }));
     } finally {
       await sql.end();
     }
