@@ -34,7 +34,9 @@ export function AdminTagField({
   noMatch?: string;
   chosenLabel?: string;
 }) {
-  const [chosen, setChosen] = useState<string[]>(() => initial.filter((tagged) => isTeam(tagged) || admins.some((a) => a.id === tagged)));
+  const [tags, setChosen] = useState<string[]>([...initial]);
+  // The list can change while the form is open, once a refused form reloads it.
+  const chosen = tags.filter((tagged) => isTeam(tagged) || admins.some((a) => a.id === tagged));
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);

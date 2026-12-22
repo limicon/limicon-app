@@ -59,6 +59,15 @@ export const inviteEventId = (sessionId: string, profileId: string) => publicEve
 export const sessionPageUrl = (appUrl: string, sessionId: string) => `${appUrl.replace(/\/$/, "")}/members/schedule/${sessionId}`;
 export const liminalEventUrl = (liminalUrl: string, sessionId: string) => `${liminalUrl.replace(/\/$/, "")}/events/${sessionId}`;
 
+/**
+ * What a member wrote, for an event's description. Google reads descriptions as HTML, so a name or
+ * venue could otherwise hold a link that hides where it goes, in an invite from team@. Look-alike
+ * brackets rather than `&lt;`, because other calendar apps show a description as it's written.
+ */
+const asText = (written: string) => written.replaceAll("<", "‹").replaceAll(">", "›");
+
+const hostedBy = (session: CalendarSession) => (session.hosts.length ? `Hosted by ${asText(session.hosts.join(", "))}.` : null);
+
 const times = (session: CalendarSession) => ({
   start: { dateTime: session.startsAt!.toISOString(), timeZone: session.timeZone },
   end: { dateTime: session.endsAt!.toISOString(), timeZone: session.timeZone },
@@ -78,7 +87,7 @@ export const isOnCalendar = (session: CalendarSession | null): session is Calend
 export function publicEvent(session: CalendarSession, appUrl: string): GoogleEvent {
   const url = sessionPageUrl(appUrl, session.id);
   const lines = [
-    session.hosts.length ? `Hosted by ${session.hosts.join(", ")}.` : null,
+    hostedBy(session),
     `Details, the meeting link and RSVPs, for Limicon members: ${url}`,
   ];
   return {
@@ -101,7 +110,7 @@ export function liminalEvent(session: CalendarSession, appUrl: string, liminalUr
   const duringLimicon = session.editionId !== null;
   const url = duringLimicon ? sessionPageUrl(appUrl, session.id) : liminalEventUrl(liminalUrl, session.id);
   const lines = [
-    session.hosts.length ? `Hosted by ${session.hosts.join(", ")}.` : null,
+    hostedBy(session),
     duringLimicon
       ? `Part of Limicon, for Limicon ticket holders. Register: ${appUrl.replace(/\/$/, "")}/tickets\n\nDetails, the meeting link and RSVPs, for Limicon members: ${url}`
       : `Details, the meeting link and RSVPs: ${url}`,
@@ -128,7 +137,7 @@ export function inviteEvent(session: CalendarSession, appUrl: string, guest: Cal
   const where = inPerson(session) ? [session.venueNote, session.city].filter(Boolean).join(", ") || null : join;
   const lines = [
     inPerson(session)
-      ? where ? `Where: ${where}` : "The venue isn't up yet. It will be on the session page."
+      ? where ? `Where: ${asText(where)}` : "The venue isn't up yet. It will be on the session page."
       : join ? `Join: ${join}` : "The meeting link isn't up yet. It will be on the session page.",
     guest.hosting ? `Session page: ${url}` : `Session page, to see details or cancel your RSVP: ${url}`,
     guest.hosting

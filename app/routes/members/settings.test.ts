@@ -32,6 +32,15 @@ describe("saving settings", () => {
     expect(await profile(app, ada)).toMatchObject({ email_notifications: false, email_notify: ["comment"] });
   }));
 
+  test("a form without an AI level leaves the one they chose", () => inApp(async (app) => {
+    const ada = await app.member();
+    await app.as(ada).post(PAGE, { aiIntegration: "none" });
+    for (const fields of [{}, { aiIntegration: "everything" }] as Record<string, string>[]) {
+      await app.as(ada).post(PAGE, fields);
+      expect((await profile(app, ada)).ai_integration).toBe("none");
+    }
+  }));
+
   test("an unknown time zone leaves the saved one, and Automatic clears it", () => inApp(async (app) => {
     const ada = await app.member();
     const after = async (fields: Record<string, string>) => {

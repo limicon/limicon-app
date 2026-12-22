@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { useState } from "react";
 import { expect, test, vi } from "vitest";
 
 import { show } from "../test/dom";
@@ -67,4 +68,21 @@ test("teams aren't offered, or posted, where people's teams aren't given", async
   await user.type(input, "organizing");
   expect(queryByRole("option")).toBeNull();
   expect(new FormData(container.querySelector("form")!).has("teams")).toBe(false);
+});
+
+test("someone tagged who leaves the list while the form is open is taken off, and the form stays up", async () => {
+  function Page() {
+    const [listed, setListed] = useState(admins);
+    return (
+      <form>
+        <AdminTagField id="who" name="who" admins={listed} initial={["a", "b"]} />
+        <button type="button" onClick={() => setListed(admins.slice(1))}>Reload the list</button>
+      </form>
+    );
+  }
+  const { container, user, getByRole } = await show(<Page />);
+  const tagged = () => new FormData(container.querySelector("form")!).getAll("who");
+  expect(tagged()).toEqual(["a", "b"]);
+  await user.click(getByRole("button", { name: "Reload the list" }));
+  expect(tagged()).toEqual(["b"]);
 });

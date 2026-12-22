@@ -75,7 +75,8 @@ export async function action({ request, context }: Route.ActionArgs) {
     showInDirectory: form.get("showInDirectory") === "on",
     // A page opened before this choice existed doesn't post it, which isn't opting out.
     countVisits: form.has("countVisitsShown") ? form.get("countVisits") === "on" : (saved?.countVisits ?? true),
-    aiIntegration: isAiLevel(form.get("aiIntegration")) ? (form.get("aiIntegration") as AiLevel) : DEFAULT_AI_LEVEL,
+    // A form without a level, such as one from an old tab, never gives AI more than they chose.
+    aiIntegration: isAiLevel(form.get("aiIntegration")) ? (form.get("aiIntegration") as AiLevel) : (saved?.aiIntegration ?? DEFAULT_AI_LEVEL),
     emailNotifications,
     emailNotify,
   });

@@ -55,7 +55,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   const admins = asksForAdmins("incident", additions) ? await listTaggableAdmins(db) : [];
   const added = readAddedAnswers("incident", additions, form, { admins });
   // Admins tagged in a Tag admins question never see the report.
-  const tagged = parsed.ok ? withTags(parsed.value, await readIncidentTags(db, parsed.value, form), taggedAdmins(added.answers)) : parsed;
+  const read = parsed.ok ? await readIncidentTags(db, parsed.value, form) : null;
+  const tagged = parsed.ok ? withTags(parsed.value, read!.tags, taggedAdmins(added.answers), read!.lost) : parsed;
   if (!tagged.ok || Object.keys(added.errors).length) return { errors: { ...(tagged.ok ? {} : tagged.errors), ...added.errors } };
   await submitIncident(db, userId, { ...tagged.value, added: added.answers });
   throw redirect("/members/incident?sent=1");

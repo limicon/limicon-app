@@ -1,6 +1,7 @@
 import { parseDate } from "~/lib/calendar";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers } from "~/lib/form-builder";
+import { describeError } from "~/lib/log-error";
 import { nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
 import type { OverlappingSession } from "~/lib/session-overlap";
 import { instantToZoned } from "~/lib/zoned-time";
@@ -342,7 +343,8 @@ export async function isOpenSeries(sql: Db, sessionId: string): Promise<boolean>
  * date a week or two on, at the same clock time in its zone, with its hosts, until the window is
  * full. A date within an edition's days joins that edition, so a series also appears on a later
  * Limicon's schedule; others belong to Liminal Calendar only. Each series is locked while it's
- * extended, so overlapping runs don't add a date twice. A series whose dates are all gone ends.
+ * extended, so overlapping runs don't add a date twice. A series whose dates are all gone ends. One
+ * that fails is logged and skipped, so it can't hold up the rest.
  * Returns how many dates it added.
  */
 export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): Promise<number> {
@@ -351,7 +353,7 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
   const series = await sql<{ id: string }[]>`select id from public.session_series order by created_at`;
   for (const { id } of series) {
     if (added >= limit) break;
-    added += (await sql.begin(async (tx) => {
+    added += await (sql.begin(async (tx) => {
       const [locked] = await tx<{ repeat: "weekly" | "biweekly" }[]>`
         select repeat from public.session_series where id = ${id} for update skip locked
       `;
@@ -395,7 +397,10 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
         count++;
       }
       return count;
-    })) as number;
+    }) as Promise<number>).catch((error) => {
+      console.error({ message: "Extending a series failed", series: id, error: describeError(error) });
+      return 0;
+    });
   }
   return added;
 }

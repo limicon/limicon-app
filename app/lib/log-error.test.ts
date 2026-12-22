@@ -16,10 +16,11 @@ describe("describeError", () => {
     });
   });
 
-  test("leaves out a query's text and parameters", () => {
+  test("leaves out a query's text and parameters, and the row's values", () => {
     const error = Object.assign(new Error("duplicate key"), {
       query: "insert into profiles (email) values ($1)",
       parameters: ["member@example.org"],
+      detail: "Key (email)=(member@example.org) already exists.",
     });
     const logged = JSON.stringify(describeError(error));
     expect(logged).not.toContain("insert into profiles");

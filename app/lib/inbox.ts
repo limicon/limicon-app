@@ -158,13 +158,39 @@ export function signedByAuthor(headers: InboundPayload["Headers"]): boolean {
 
 const UNVERIFIED_TEAM = `[This says it's from ${TEAM_EMAIL}, but we couldn't confirm that. Check with the team before trusting it.]`;
 
+/**
+ * The HTML's text without its tags, scripts and styles, with a new line where a block ends. Reads
+ * the HTML once from start to end, since anyone can email the inbox and a pattern that searches
+ * ahead from every "<" takes minutes on a small email made of them.
+ */
+function withoutTags(html: string): string {
+  let text = "";
+  let at = 0;
+  // Element names with no closing tag further on, so it's searched for only once.
+  const unclosed = new Set<string>();
+  while (at < html.length) {
+    const open = html.indexOf("<", at);
+    const close = open < 0 ? -1 : html.indexOf(">", open + 1);
+    if (close < 0) return text + html.slice(at);
+    text += html.slice(at, open);
+    at = close + 1;
+    // A tag's name comes first, so a long tag's attributes aren't searched.
+    const [, slash, name = ""] = /^(\/?)([a-z][a-z0-9]*)/i.exec(html.slice(open + 1, Math.min(close, open + 20))) ?? [];
+    const element = name.toLowerCase();
+    if (element === "br" || (slash && /^(p|div|li|tr|h\d)$/.test(element))) text += "\n";
+    if (!slash && (element === "script" || element === "style") && !unclosed.has(element)) {
+      const end = new RegExp(`</${element}>`, "gi");
+      end.lastIndex = at;
+      if (end.exec(html)) at = end.lastIndex;
+      else unclosed.add(element);
+    }
+  }
+  return text;
+}
+
 /** Plain text from an HTML body, for mail that came without a text part. Shown as text, never as HTML. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|tr|h\d)>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+  return withoutTags(html)
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")

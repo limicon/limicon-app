@@ -79,6 +79,16 @@ describe("inviteEvent", () => {
   });
 });
 
+test("a name or venue can't put a hidden link in an event, since Google reads descriptions as HTML", () => {
+  const link = '<a href="https://evil.example">the venue</a>';
+  const written = session({ sessionTypes: ["in_person"], venueNote: link, hosts: [`Ada ${link}`, "Bo & Co"], yearRound: true });
+  for (const event of [publicEvent(written, APP), inviteEvent(written, APP, guest), liminalEvent(written, APP, "https://liminal.example.org")]) {
+    expect(event.description).not.toMatch(/[<>]/);
+  }
+  expect(publicEvent(written, APP).description).toContain("Bo & Co.");
+  expect(inviteEvent(written, APP, guest).description).toContain("‹a href=");
+});
+
 describe("planChanges", () => {
   const plan = (args: Partial<Parameters<typeof planChanges>[0]>) =>
     planChanges({ sessionId: SESSION_ID, session: session(), guests: [], sent: [], appUrl: APP, now: before, ...args });

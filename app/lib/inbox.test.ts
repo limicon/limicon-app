@@ -160,6 +160,15 @@ describe("inbound email", () => {
 
   test("turns HTML into plain text", () => {
     expect(htmlToText("<div>One<br>Two</div><style>p{}</style><p>&lt;b&gt;</p>")).toBe("One\nTwo\n<b>");
+    expect(htmlToText('<P class="x">One</P><BR/>Two<SCRIPT src="a">1 > 0</script>')).toBe("One\n\nTwo");
+    expect(htmlToText("<style>never closed <b>Three</b> 1 < 2")).toBe("never closed Three 1 < 2");
+  });
+
+  test.each(["<", "<script>", "<style ", "</script", "<a <"])("reads an email made of %j without searching it over and over", (piece) => {
+    const started = performance.now();
+    htmlToText(piece.repeat(1_000_000 / piece.length));
+    // Reading it once takes milliseconds; searching ahead from every piece takes minutes.
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   test("needs the shared secret", () => {

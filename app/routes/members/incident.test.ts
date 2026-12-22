@@ -50,6 +50,18 @@ describe("the Incident Report", () => {
     expect(told.map((row) => row.recipient_id)).toEqual([other.id]);
   }));
 
+  test("isn't sent when someone it should be hidden from changed their name meanwhile", () => inApp(async (app) => {
+    const [ada, named] = [await app.member(), await app.admin({ first: "Named" })];
+    await app.admin({ first: "Other" });
+    const tagged = { ...report, othersNames: `It was @${named.name}`, othersNamesMention: named.id, witnesses: "@Other", private: "on" };
+    await app.db`update public.profiles set first_name = 'Renamed' where id = ${named.id}`;
+    const page = await app.as(ada).post("/members/incident", tagged);
+    expect(Object.keys(page.actionData.errors)).toEqual(["othersNames"]);
+    expect([await reportsBy(app, ada), await notifiedOf(app, ada)]).toEqual([[], 0]);
+    // Tags hide nothing from anyone in a report that isn't private.
+    expect((await app.as(ada).post("/members/incident", { ...tagged, private: null })).location).toBe("/members/incident?sent=1");
+  }));
+
   test("names the admins only when the form has a Tag admins question, and hides the report from those tagged", () => inApp(async (app) => {
     const [ada, tagged] = [await app.member(), await app.admin({ first: "Tagged" })];
     const admins = async () => (await app.as(ada).get("/members/incident")).data("routes/members/incident").admins.map((admin: { id: string }) => admin.id);
@@ -64,7 +76,10 @@ describe("the Incident Report", () => {
     expect(await admins()).toContain(tagged.id);
 
     // Someone who isn't an admin can't be tagged there.
-    await app.as(ada).post("/members/incident", { ...report, "added.tagging": [tagged.id, ada.id] });
+    const refused = await app.as(ada).post("/members/incident", { ...report, "added.tagging": [tagged.id, ada.id] });
+    expect(Object.keys(refused.actionData.errors)).toEqual(["added.tagging"]);
+    expect(await reportsBy(app, ada)).toEqual([]);
+    await app.as(ada).post("/members/incident", { ...report, "added.tagging": [tagged.id] });
     expect(await reportsBy(app, ada)).toMatchObject([{ private: false, hidden_from: [tagged.id], added_answers: [{ kind: "admins", value: [tagged.id] }] }]);
   }));
 

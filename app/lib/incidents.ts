@@ -176,13 +176,19 @@ export type IncidentTags = Pick<IncidentAnswers, "affectedMentions" | "othersMen
 /**
  * Adds the members the answers tag, and whom the report is hidden from: the `admins` tagged in a
  * Tag admins question always, and everyone tagged when it's private. A private report needs
- * someone tagged, or it would be hidden from nobody while the reporter thinks otherwise.
+ * someone tagged, or it would be hidden from nobody while the reporter thinks otherwise. For the
+ * same reason it's refused when an answer lost a tag (`lost`).
  */
 export function withTags(
   value: IncidentAnswers,
   tags: IncidentTags,
   admins: readonly string[] = [],
+  lost: readonly string[] = [],
 ): { ok: true; value: IncidentAnswers } | { ok: false; errors: Record<string, string> } {
+  if (value.private && lost.length) {
+    const problem = "We couldn't match everyone you tagged here, so the report wouldn't be hidden from them. Delete their names, then type @ and choose them again.";
+    return { ok: false, errors: Object.fromEntries(lost.map((answer) => [answer, problem])) };
+  }
   const mentioned = value.private ? [...tags.affectedMentions, ...tags.othersMentions, ...tags.witnessMentions].map((m) => m.id) : [];
   const hiddenFrom = [...new Set([...mentioned, ...admins])];
   if (value.private && hiddenFrom.length === 0) {

@@ -151,9 +151,8 @@ describe("incident reports", () => {
       form.append("witnessesMention", mae.id);
       const value = { ...answers, othersNames: "@Lin and a stranger", witnesses: "Nobody" };
       expect(await readIncidentTags(tx, value, form)).toEqual({
-        affectedMentions: [],
-        othersMentions: [{ id: lin.id, name: "Lin" }],
-        witnessMentions: [],
+        tags: { affectedMentions: [], othersMentions: [{ id: lin.id, name: "Lin" }], witnessMentions: [] },
+        lost: ["othersNames", "witnesses"],
       });
     });
   });

@@ -35,7 +35,8 @@ export default defineConfig(({ mode }) => {
       // Without this, every past version stays open at an address of its own, running old code on the
       // live database and secrets (docs/config-cloudflare.md).
       previewUrls: false,
-      observability: { enabled: true },
+      // Query strings stay out of the logs: some hold one-time sign-in codes or what someone searched.
+      observability: { enabled: true, redactQueryString: true },
       // Every minute, the app's background work (`scheduled` in workers/app.ts). Once a day, in
       // Toronto's early morning, Limicon's statistics (docs/feature-analytics.md).
       triggers: [triggers.scheduled({ schedule: "* * * * *" }), triggers.scheduled({ schedule: "20 9 * * *" })],

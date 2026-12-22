@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { Db } from "./db.server";
 import { checkSessionForm, type SessionFormInput, type SessionValues } from "./session-form";
@@ -19,7 +19,7 @@ import {
   listHostedSessions,
   updateSession,
 } from "./sessions.server";
-import { connectTestDb } from "./test-db";
+import { clearTable, connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database, with the app's own connection options.
 const { sql, inRolledBackTransaction } = connectTestDb();
@@ -272,6 +272,30 @@ describe("sessions", () => {
       expect((await dates()).map((d) => d.day)).toEqual(["2027-03-17", "2027-03-24", "2027-03-31"]);
       expect(await isOpenSeries(tx, id)).toBe(false);
       expect(await extendOpenSeries(tx, later)).toBe(0);
+    });
+  });
+
+  test("a series that can't be extended is logged, and the ones after it still are", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await clearTable(tx, "session_series");
+      const { host, editionId } = await setUp(tx);
+      const weekly = { date: "2026-12-26", repeat: "weekly", repeatNoEnd: true, yearRound: true } as const;
+      const add = (input: Partial<SessionFormInput>) => createSession(tx, { userId: host, editionId, values: values({ ...weekly, ...input }), publish: true });
+      const seriesOf = async (id: string) => (await tx<{ id: string }[]>`select series_id as id from public.sessions where id = ${id}`)[0]!.id;
+      const lastDay = async (series: string) =>
+        (await tx<{ day: string }[]>`select to_char(max(starts_at at time zone time_zone), 'YYYY-MM-DD') as day from public.sessions where series_id = ${series}`)[0]!.day;
+      // Greenland's clocks skip 23:30 on 27 March 2027, which the next date can't be worked out for.
+      const stuck = await seriesOf(await add({ timeZone: "America/Nuuk", start: "23:30" }));
+      const after = await seriesOf(await add({}));
+      await tx`update public.session_series set created_at = now() - interval '1 day' where id = ${stuck}`;
+      expect([await lastDay(stuck), await lastDay(after)]).toEqual(["2027-03-20", "2027-03-20"]);
+
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      await extendOpenSeries(tx, new Date("2027-01-02T00:00:00Z"));
+      const messages = logged.mock.calls;
+      logged.mockRestore();
+      expect(messages).toEqual([[expect.objectContaining({ message: "Extending a series failed", series: stuck })]]);
+      expect([await lastDay(stuck), await lastDay(after)]).toEqual(["2027-03-20", "2027-03-27"]);
     });
   });
 

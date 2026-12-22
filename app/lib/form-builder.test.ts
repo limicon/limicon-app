@@ -231,13 +231,19 @@ describe("Tag admins questions", () => {
     expect(harvest.slots.harvest?.questions ?? []).toEqual([]);
   });
 
-  test("keeps only current admins, with their names", () => {
+  test("refuses someone who isn't an admin now, since the report wouldn't be hidden from them", () => {
     const { answers, errors } = readAddedAnswers(
       "incident",
       incident,
       posted({ "added.aaaaaa1": [admins[1]!.id, "33333333-3333-3333-3333-333333333333"] }),
       { admins },
     );
+    expect(answers).toEqual([]);
+    expect(errors).toEqual({ "added.aaaaaa1": expect.stringContaining("no longer listed") });
+  });
+
+  test("keeps the admins tagged, with their names", () => {
+    const { answers, errors } = readAddedAnswers("incident", incident, posted({ "added.aaaaaa1": [admins[1]!.id] }), { admins });
     expect(errors).toEqual({});
     expect(answers).toEqual([{ id: "aaaaaa1", question: "Is it about an admin?", value: [admins[1]!.id], answer: ["Mae Lin"], kind: "admins" }]);
     expect(storedAnswers(JSON.parse(JSON.stringify(answers)))).toEqual(answers);

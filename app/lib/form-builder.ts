@@ -560,9 +560,14 @@ export function readAddedAnswers(
     const field = addedField(question.id);
     const posted = values.getAll(field).filter((v): v is string => typeof v === "string");
     if (question.kind === "admins") {
-      // Only people who are admins now count; anyone else posted is left out.
-      const ids = new Set(posted);
+      // Only people who are admins now count. Tagging one hides the report from them, so someone
+      // posted who isn't listed any more is refused rather than left out unsaid.
+      const ids = new Set(posted.filter(Boolean));
       const tagged = (options.admins ?? []).filter((admin) => ids.has(admin.id));
+      if (tagged.length < ids.size && !options.draft) {
+        errors[field] = "Someone you tagged is no longer listed as an admin, so we took their name off and haven't sent the report. Check who is tagged, then send it again.";
+        continue;
+      }
       if (tagged.length === 0) {
         if (question.required && !options.draft) errors[field] = "Choose at least one admin.";
         continue;

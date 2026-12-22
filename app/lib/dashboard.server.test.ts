@@ -36,6 +36,20 @@ describe("the dashboard", () => {
     });
   });
 
+  test("opening Members home leaves nothing in the archive", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const ada = await member(tx, "Ada");
+      const archived = async () => (await tx`select 1 from public.change_log where table_name = 'profiles' and row_id = ${ada}`).length;
+      const before = await archived();
+      await startHomeVisit(tx, ada);
+      await tx`update public.profiles set home_seen_at = now() - interval '2 hours' where id = ${ada}`;
+      await startHomeVisit(tx, ada);
+      expect(await archived()).toBe(before);
+      await tx`update public.profiles set first_name = 'Adele' where id = ${ada}`;
+      expect(await archived()).toBe(before + 1);
+    });
+  });
+
   test("saves the member's widgets, hiding the ones left out", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await member(tx, "Ada");

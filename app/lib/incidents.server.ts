@@ -13,16 +13,22 @@ import type { Mention } from "~/lib/mentions";
 
 /**
  * The members each names answer tags: the ids the form posted as `<answer>Mention`, kept only for
- * current members whose "@Name" is still in that answer.
+ * current members whose "@Name" is still in that answer. `lost` lists the answers where someone
+ * posted wasn't kept, such as a member who changed their name while the report was being written.
  */
-export async function readIncidentTags(sql: Db, value: IncidentAnswers, form: FormData): Promise<IncidentTags> {
+export async function readIncidentTags(sql: Db, value: IncidentAnswers, form: FormData): Promise<{ tags: IncidentTags; lost: string[] }> {
+  const lost: string[] = [];
   const tags = await Promise.all(
-    TAG_FIELDS.map(({ answer }) => {
+    TAG_FIELDS.map(async ({ answer }) => {
       const text = value[answer];
-      return text ? resolveMentions(sql, text, form.getAll(`${answer}Mention`).map(String), false) : Promise.resolve([] as Mention[]);
+      if (!text) return [] as Mention[];
+      const posted = new Set(form.getAll(`${answer}Mention`).map(String));
+      const kept = await resolveMentions(sql, text, [...posted], false);
+      if (kept.length < posted.size) lost.push(answer);
+      return kept;
     }),
   );
-  return Object.fromEntries(TAG_FIELDS.map(({ tags: field }, i) => [field, tags[i]!])) as IncidentTags;
+  return { tags: Object.fromEntries(TAG_FIELDS.map(({ tags: field }, i) => [field, tags[i]!])) as IncidentTags, lost };
 }
 
 
