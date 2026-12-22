@@ -21,10 +21,10 @@ Each change must leave an old tab's requests either working as before or rejecte
 
 1. **A name keeps its meaning.** Form fields, `intent` values, route params and loader fields never take a new meaning. A new meaning gets a new name.
 2. **Actions reject what they don't recognize.** An unknown `intent` gets a 400, and a missing or malformed field fails validation. With rule 1, an old request either means what it always meant or is rejected.
-3. **A rejection leads to Reload.** The error page offers Reload once it knows the tab is stale ([below](#moving-a-tab-onto-the-new-build)). Where members write, such as posts, comments, chat and feedback, a rejected action returns its error rather than throwing it, so the form stays on the page with its text.
+3. **A rejection leads to Reload.** After a form, the error page offers Reload once it knows the tab is stale ([below](#moving-a-tab-onto-the-new-build)). Where members write, such as posts, comments, chat and feedback, a rejected action returns its error rather than throwing it, so the form stays on the page with its text.
 4. **Keeping an old request shape working is optional.** It's worth it only when a rejection would cost someone their writing and rule 3 can't save it. Remove the old shape after a set time, not a number of deploys. How long tabs stay open is in the [open questions](#open-questions).
 
-A loader that stops returning a field an old page reads can make that page fail to render. That's loud, and the error page offers Reload, so rules 1 and 3 cover it.
+A loader that stops returning a field an old page reads can make that page fail to render. The error page then reloads it onto the new build ([below](#moving-a-tab-onto-the-new-build)).
 
 Migrations aren't yet required to work with the code already live ([`process-deploy.md`](process-deploy.md#automatic-deploys)). These rules cover the app's requests, not the database.
 
@@ -41,9 +41,11 @@ The logic is in `app/lib/stale-tab.ts`, with tests beside it. The browser side i
 
 Nothing reloads while someone might be typing.
 
-- **The next page loads whole.** Once a tab is stale, an in-app navigation to another page becomes a full page load, which brings in the new build. Leaving a page discards its state anyway, so this costs one slower page change. Form posts are left alone so their typed input stays on the page.
+- **The next page loads whole.** Once a tab is stale, an in-app navigation to another page becomes a full page load, which brings in the new build. Leaving a page discards its state anyway, so this costs one slower page change. React Router goes on loading the page in-app meanwhile, and its history changes are held back for up to 5 seconds, or Back would lead to the same page again. Form posts are left alone so their typed input stays on the page.
+- **A cut-off navigation resumes.** A tab that doesn't know it's stale yet finds out when a page's code is missing, and React Router reloads the page it's on. While each page navigation loads, the tab remembers in `sessionStorage` where it's going, and after a reload within 10 seconds on the page it left, it goes on there. A tap that met a deploy costs one full page load instead of looking like nothing happened.
+- **Back to a page that was being left.** After a whole page load, Back can restore the old page from the browser's memory, still halfway through leaving. React Router would then either show an error under the address of the page the member just came back from, or finish leaving and take them there again. The tab reloads the restored page instead (`e2e/back-after-deploy.spec.ts`).
 - **New-version banner.** A stale tab shows "A new version of the app is ready. Reload when you're ready." at the bottom of the screen. It doesn't block the page. A dismissal keeps it away for 8 hours. It mostly reaches people who stay on one page, such as a chat.
-- **Error page.** If the tab is stale, the error page says so and offers Reload.
+- **Error page.** It has nothing typed to lose, so on a stale tab it reloads by itself, once per old build (remembered in `sessionStorage`), and a page that keeps failing can't keep reloading. After that, or when the last thing sent was a form, it says a new version is out and offers Reload: a silent reload after a form could look as though it had saved. After a form it also warns that what was sent may not have been saved. A new `ErrorBoundary` gets this from `useStaleErrorPage` and `StaleErrorNotice`.
 
 ## Open questions
 

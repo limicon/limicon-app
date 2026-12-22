@@ -9,6 +9,9 @@ export const CHECK_GAP_MS = 10 * 60_000;
 /** How long a dismissed new-version banner stays away. */
 export const DISMISS_FOR_MS = 8 * 60 * 60_000;
 
+/** How old a remembered navigation can be and still be resumed after a reload. */
+export const RESUME_WITHIN_MS = 10_000;
+
 /** Whether the build a server reported differs from the tab's own. */
 export function isStaleBuild(tabBuild: string, liveBuild: unknown): boolean {
   return typeof liveBuild === "string" && liveBuild !== "" && liveBuild !== tabBuild;
@@ -45,11 +48,73 @@ type PendingNavigation = {
 };
 
 /**
- * Where a stale tab should load a whole page instead of finishing an in-app navigation, or null to
- * let it finish. Only page loads qualify: a form post keeps its typed input on the page.
+ * Where an in-app page navigation is going, or null when none is underway. Form posts don't
+ * count: they keep their typed input on the page.
  */
-export function documentLoadPath(stale: boolean, navigation: PendingNavigation): string | null {
-  if (!stale || navigation.state !== "loading" || navigation.formMethod || !navigation.location) return null;
+export function pageNavigationTarget(navigation: PendingNavigation): string | null {
+  if (navigation.state !== "loading" || navigation.formMethod || !navigation.location) return null;
   const { pathname, search, hash } = navigation.location;
   return pathname + search + hash;
+}
+
+/**
+ * Where a stale tab should load a whole page instead of finishing an in-app navigation, or null to
+ * let it finish.
+ */
+export function documentLoadPath(stale: boolean, navigation: PendingNavigation): string | null {
+  return stale ? pageNavigationTarget(navigation) : null;
+}
+
+/**
+ * Whether the latest thing the tab asked the server for was sending a form, by page or by fetcher.
+ * It stays true once the form's response is in, until the next page navigation.
+ */
+export function lastRequestWasSubmission(
+  previous: boolean,
+  navigation: PendingNavigation,
+  fetchers: { formMethod?: string }[],
+): boolean {
+  const sends = (formMethod?: string) => formMethod !== undefined && formMethod.toUpperCase() !== "GET";
+  if (sends(navigation.formMethod) || fetchers.some((fetcher) => sends(fetcher.formMethod))) return true;
+  return navigation.state === "idle" ? previous : false;
+}
+
+/**
+ * Whether an error page should reload by itself. Only a stale tab gains from it, and only once for
+ * its build, so a page that keeps failing can't keep reloading. After a form was sent, a silent
+ * reload could look as though it had saved.
+ */
+export function shouldReloadErrorPage(tab: {
+  stale: boolean;
+  afterSubmission: boolean;
+  build: string;
+  /** The build this tab last reloaded an error page from, if any. */
+  reloadedFrom: string | null;
+}): boolean {
+  return tab.stale && !tab.afterSubmission && tab.reloadedFrom !== tab.build;
+}
+
+/** A page navigation remembered while it loads, in case a reload cuts it off. */
+export type RememberedNavigation = { from: string; to: string; at: number };
+
+/**
+ * Where to go after a reload cut off a navigation, or null. When a deploy has removed the code
+ * for the page a tab is going to, React Router reloads the page the tab is still on; resuming
+ * sends the member on to where they were going, on the new build. Only a navigation from this
+ * very page, remembered moments ago, is resumed.
+ */
+export function navigationToResume(stored: string | null, currentPath: string, now: number): string | null {
+  if (!stored) return null;
+  let remembered: Partial<RememberedNavigation>;
+  try {
+    remembered = JSON.parse(stored) as Partial<RememberedNavigation>;
+  } catch {
+    return null;
+  }
+  const { from, to, at } = remembered;
+  if (typeof from !== "string" || typeof to !== "string" || typeof at !== "number") return null;
+  // Only a path on this site: never an address another page could have planted.
+  if (!to.startsWith("/") || to.startsWith("//")) return null;
+  if (from !== currentPath || to === from || now - at > RESUME_WITHIN_MS || now < at) return null;
+  return to;
 }

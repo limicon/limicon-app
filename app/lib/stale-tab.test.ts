@@ -5,8 +5,12 @@ import {
   DISMISS_FOR_MS,
   documentLoadPath,
   isStaleBuild,
+  lastRequestWasSubmission,
+  navigationToResume,
   parseDismissedAt,
+  RESUME_WITHIN_MS,
   shouldCheckVersion,
+  shouldReloadErrorPage,
   shouldShowNewVersionBanner,
 } from "./stale-tab";
 
@@ -78,5 +82,61 @@ describe("loading the next page whole", () => {
 
   test("do nothing while no navigation is underway", () => {
     expect(documentLoadPath(true, { state: "idle" })).toBeNull();
+  });
+});
+
+describe("reloading an error page", () => {
+  const failed = { stale: true, afterSubmission: false, build: tab, reloadedFrom: null };
+
+  test("reload a stale tab's error, once for its build", () => {
+    expect(shouldReloadErrorPage(failed)).toBe(true);
+    expect(shouldReloadErrorPage({ ...failed, reloadedFrom: "2026-12-16T10:00:00.000Z" })).toBe(true);
+    expect(shouldReloadErrorPage({ ...failed, reloadedFrom: tab })).toBe(false);
+  });
+
+  test("leave a current tab's error, and one that follows a form, alone", () => {
+    expect(shouldReloadErrorPage({ ...failed, stale: false })).toBe(false);
+    expect(shouldReloadErrorPage({ ...failed, afterSubmission: true })).toBe(false);
+  });
+
+  test("know a form was the last thing sent, by page or by fetcher, until the next page", () => {
+    const idle = { state: "idle" } as const;
+    expect(lastRequestWasSubmission(false, { state: "submitting", formMethod: "POST", location }, [])).toBe(true);
+    expect(lastRequestWasSubmission(false, idle, [{ formMethod: "post" }])).toBe(true);
+    expect(lastRequestWasSubmission(true, idle, [])).toBe(true);
+    expect(lastRequestWasSubmission(true, { state: "loading", location }, [])).toBe(false);
+  });
+
+  test("don't take a search form or a background load for a submission", () => {
+    expect(lastRequestWasSubmission(false, { state: "loading", formMethod: "GET", location }, [])).toBe(false);
+    expect(lastRequestWasSubmission(false, { state: "idle" }, [{}])).toBe(false);
+  });
+});
+
+describe("resuming a navigation a reload cut off", () => {
+  const at = 50_000;
+  const stored = (over: object = {}) => JSON.stringify({ from: "/", to: "/sign-in", at, ...over });
+
+  test("go on to where the tab was going, from the page it was on, moments later", () => {
+    expect(navigationToResume(stored(), "/", at + 500)).toBe("/sign-in");
+    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS)).toBe("/sign-in");
+  });
+
+  test("not once it's too old, or from another page, or to the same page", () => {
+    expect(navigationToResume(stored(), "/", at + RESUME_WITHIN_MS + 1)).toBeNull();
+    expect(navigationToResume(stored(), "/about", at + 500)).toBeNull();
+    expect(navigationToResume(stored({ to: "/" }), "/", at + 500)).toBeNull();
+    expect(navigationToResume(stored(), "/", at - 1)).toBeNull();
+  });
+
+  test("only to a path on this site", () => {
+    expect(navigationToResume(stored({ to: "https://example.com/" }), "/", at + 500)).toBeNull();
+    expect(navigationToResume(stored({ to: "//example.com/" }), "/", at + 500)).toBeNull();
+  });
+
+  test("ignore anything unreadable", () => {
+    expect(navigationToResume(null, "/", at)).toBeNull();
+    expect(navigationToResume("not json", "/", at)).toBeNull();
+    expect(navigationToResume(JSON.stringify({ from: "/" }), "/", at)).toBeNull();
   });
 });

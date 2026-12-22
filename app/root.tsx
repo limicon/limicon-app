@@ -12,7 +12,8 @@ import {
 import { useEffect } from "react";
 
 import { NewVersionBanner } from "~/components/new-version-banner";
-import { checkLiveBuild, useTabIsStale, useStaleTabCheck } from "~/components/use-stale-tab";
+import { StaleErrorNotice } from "~/components/stale-error-notice";
+import { useStaleErrorPage, useStaleTabCheck } from "~/components/use-stale-tab";
 import type { Route } from "./+types/root";
 import { servicesContext } from "./context";
 import { isLiminalPath, tabIcons } from "./lib/liminal";
@@ -76,11 +77,7 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  // Code a deploy replaced can fail against the new server, so an error is a good moment to ask.
-  useEffect(() => {
-    void checkLiveBuild({ force: true });
-  }, []);
-  const stale = useTabIsStale();
+  const staleness = useStaleErrorPage();
 
   let message = "Something went wrong";
   let details = "An unexpected error occurred.";
@@ -101,15 +98,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <main className="mx-auto max-w-2xl p-4 pt-16">
       <h1 className="text-2xl font-semibold">{message}</h1>
       <p className="mt-2">{details}</p>
-      {stale && (
-        <p className="mt-4">
-          A new version of the app is out, and this page is still running the old one.{" "}
-          <button type="button" onClick={() => window.location.reload()} className="font-semibold underline">
-            Reload
-          </button>{" "}
-          to try again on the new version.
-        </p>
-      )}
+      <StaleErrorNotice {...staleness} />
       {stack && (
         <pre className="mt-4 w-full overflow-x-auto p-4">
           <code>{stack}</code>

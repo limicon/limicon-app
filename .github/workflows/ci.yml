@@ -94,8 +94,8 @@ jobs:
           # A throwaway key, so the tests can turn phone alerts on.
           sed -i '/^PUSH_KEY=/d' .dev.vars
           echo "PUSH_KEY='$(node scripts/make-push-key.mjs)'" >> .dev.vars
-      # Headless runs need only the headless shell, a smaller download than full Chromium.
-      - run: npx playwright install --with-deps --only-shell chromium
+      # The headless shell, and full Chromium for e2e/back-after-deploy.spec.ts.
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
