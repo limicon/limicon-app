@@ -9,7 +9,7 @@ import { AdminTag } from "~/components/profile-ui";
 import { ReactionBar } from "~/components/reaction-bar";
 import { RichText } from "~/components/rich-text";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { checkMentions, setReaction } from "~/lib/community.server";
 import { IMAGE_KEY, mediaUrl } from "~/lib/media";
 import { reactTo, readReaction } from "~/lib/reactions";

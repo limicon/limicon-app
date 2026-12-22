@@ -1,6 +1,7 @@
 import type { Db } from "~/lib/db.server";
 import { isCurrentMember } from "~/lib/profiles.server";
 import type { Attendee } from "~/lib/rsvps";
+import { isUuid } from "~/lib/uuid";
 
 export type RsvpStatus = "registered" | "waitlisted";
 
@@ -19,8 +20,6 @@ export type RsvpSummary = {
   mine: Attendance | null;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * RSVPs a member to a published session that hasn't finished (CAL-5). The capacity check and the
  * insert happen in one transaction that locks the session's row, so two members can't take the
@@ -30,7 +29,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function rsvp(sql: Db, args: { sessionId: string; userId: string }): Promise<RsvpOutcome> {
   const { sessionId, userId } = args;
-  if (!UUID.test(sessionId)) return "not-found";
+  if (!isUuid(sessionId)) return "not-found";
   return (await sql.begin(async (tx) => {
     const [session] = await tx<{ capacity: number | null; waitlistEnabled: boolean }[]>`
       select max_participants as capacity, waitlist_enabled as "waitlistEnabled"
@@ -74,7 +73,7 @@ export async function rsvp(sql: Db, args: { sessionId: string; userId: string })
  */
 export async function cancelRsvp(sql: Db, args: { sessionId: string; userId: string }) {
   const { sessionId, userId } = args;
-  if (!UUID.test(sessionId)) return;
+  if (!isUuid(sessionId)) return;
   await sql.begin(async (tx) => {
     const [session] = await tx<{ capacity: number | null; ended: boolean }[]>`
       select max_participants as capacity, ends_at <= now() as ended from public.sessions where id = ${sessionId} for update
@@ -102,7 +101,7 @@ export async function cancelRsvp(sql: Db, args: { sessionId: string; userId: str
 
 /** Counts a session's RSVPs, and finds the member's own. */
 export async function getRsvpSummary(sql: Db, sessionId: string, userId: string): Promise<RsvpSummary> {
-  if (!UUID.test(sessionId)) return { registered: 0, waitlisted: 0, capacity: null, waitlistEnabled: false, mine: null };
+  if (!isUuid(sessionId)) return { registered: 0, waitlisted: 0, capacity: null, waitlistEnabled: false, mine: null };
   const [row] = await sql<
     { registered: number; waitlisted: number; capacity: number | null; waitlistEnabled: boolean; mine: Attendance | null }[]
   >`
@@ -129,7 +128,7 @@ export async function getRsvpSummary(sql: Db, sessionId: string, userId: string)
 
 /** Whether the member hosts or co-hosts the session. */
 async function isHost(sql: Db, sessionId: string, userId: string): Promise<boolean> {
-  if (!UUID.test(sessionId)) return false;
+  if (!isUuid(sessionId)) return false;
   const rows = await sql`select 1 from public.session_hosts where session_id = ${sessionId} and profile_id = ${userId}`;
   return rows.length > 0;
 }

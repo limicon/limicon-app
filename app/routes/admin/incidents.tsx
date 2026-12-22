@@ -3,7 +3,7 @@ import { data, Form, Link, useNavigation } from "react-router";
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton } from "~/components/admin-ui";
 import { MentionPieces } from "~/components/mention-text";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { checkAddressed, HOW_ADDRESSED_MAX } from "~/lib/community";
 import { incidentRows } from "~/lib/incident-answers";
 import { addressIncident, listIncidents, type Incident } from "~/lib/incidents.server";

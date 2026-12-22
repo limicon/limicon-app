@@ -4,6 +4,7 @@
  * own address, so the app knows who came before sending them on.
  */
 import { JOIN_WINDOW_MS } from "~/lib/rsvps";
+import { isUuid } from "~/lib/uuid";
 
 /** The app's Join link for a session, which records the member and opens the meeting. */
 export const joinPath = (sessionId: string) => `/members/schedule/${sessionId}/join`;
@@ -22,11 +23,9 @@ export function attendanceOpen(session: { startsAt: Date | string }, now: number
 /** Remembers, across signing in, which session's Join link to come back to. */
 export const JOIN_RETURN_COOKIE = "join_return";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** A session id from the sign-in page's `?join=` or the cookie, or null for anything else. */
 export function joinSessionId(value: string | null | undefined): string | null {
-  return value && UUID.test(value) ? value.toLowerCase() : null;
+  return value && isUuid(value) ? value.toLowerCase() : null;
 }
 
 /** The session id a request's cookies say to join after signing in, if any. */

@@ -1,6 +1,7 @@
 import { adminEventPath, eventKey, type AdminEvent } from "~/lib/admin-events";
 import type { Db } from "~/lib/db.server";
 import type { RichDoc } from "~/lib/rich-text";
+import { isUuid } from "~/lib/uuid";
 
 /**
  * The session's photo, and the creator's picture and name for when it has none. A session whose
@@ -163,7 +164,7 @@ export async function getSessionDetails(
   editionId: number,
   viewerId: string,
 ): Promise<SessionDetails | null> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) return null;
+  if (!isUuid(sessionId)) return null;
   const [row] = await sql<SessionDetails[]>`
     select s.id, s.title, s.session_types as "sessionTypes", ${sql.unsafe(PHOTO_COLUMNS)}, ${sql.unsafe(SERIES_COLUMNS)},
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,

@@ -1,7 +1,7 @@
 import { data } from "react-router";
 
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { checkTemplate, checkTemplateName } from "~/lib/campaigns";
 import { createCampaignTemplate, deleteCampaignTemplate, updateCampaignTemplate } from "~/lib/campaigns.server";
 import { requirePrivilege } from "~/middleware/services.server";

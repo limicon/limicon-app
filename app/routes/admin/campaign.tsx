@@ -6,7 +6,7 @@ import { StatGrid } from "~/components/email-stats";
 import { EmailPreview } from "~/components/email-preview";
 import { EmailTabs } from "~/components/email-tabs";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { becauseLine, campaignContent, isAudience, rate } from "~/lib/campaigns";
 import { emailStats, getCampaign, linkClicks } from "~/lib/campaigns.server";
 import { requirePrivilege } from "~/middleware/services.server";

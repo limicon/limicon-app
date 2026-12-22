@@ -9,6 +9,7 @@ import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "~/lib/ment
 import { isCurrentMember } from "~/lib/profiles.server";
 import type { Reactions, ReactionTarget } from "~/lib/reactions";
 import type { RichDoc } from "~/lib/rich-text";
+import { isUuid } from "~/lib/uuid";
 
 export type CommunityComment = {
   id: string;
@@ -232,7 +233,7 @@ export async function findMentionable(sql: Db, query: string, limit = 6): Promis
  * "@Name" is in the text, plus everyone when `allowEveryone` and the text says "@everyone".
  */
 export async function resolveMentions(sql: Db, body: string, ids: string[], allowEveryone: boolean): Promise<Mention[]> {
-  const wanted = [...new Set(ids.filter((id) => /^[0-9a-f-]{36}$/.test(id)))].slice(0, 50);
+  const wanted = [...new Set(ids.filter(isUuid))].slice(0, 50);
   const people = wanted.length
     ? await sql<Mention[]>`
         select p.id, trim(concat_ws(' ', p.first_name, p.last_name)) as name

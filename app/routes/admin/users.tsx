@@ -19,7 +19,8 @@ import {
   USERS_PER_PAGE,
   type UserSort,
 } from "~/lib/admin-users";
-import { isUuid, listTiers } from "~/lib/admin.server";
+import { listTiers } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { listUsers, type TicketStatus } from "~/lib/admin-users.server";
 import { countGuests, getOrderSummary } from "~/lib/orders.server";
 import { requirePrivilege } from "~/middleware/services.server";

@@ -3,7 +3,7 @@ import { data, Link } from "react-router";
 import { ChatConversation } from "~/components/chat-conversation";
 import { Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { readChatMessage, readChatReaction } from "~/lib/chat-message.server";
 import { chatVersion, getChat, markChatRead, reactInChat, sendMessage } from "~/lib/chats.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";

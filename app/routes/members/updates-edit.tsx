@@ -2,7 +2,7 @@ import { data, Link, redirect } from "react-router";
 
 import { UpdatePostForm } from "~/components/update-post-form";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { checkPostForm } from "~/lib/updates";
 import { getPost, updatePost } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-edit";

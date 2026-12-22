@@ -4,7 +4,7 @@ import { data, Form, Link, useFetcher } from "react-router";
 
 import { inputClass, secondaryButton } from "~/components/admin-ui";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { ADMIN_TOPIC, DELETED_DAYS, listDate, parseFolder, snippet, threadStatus, topicLabel, type ThreadStatus } from "~/lib/inbox";
 import {
   canSeeThread,

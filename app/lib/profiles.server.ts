@@ -9,6 +9,7 @@ import { IMAGE_KEY } from "~/lib/media";
 import { backgroundColumns, backgroundFromColumns, type ProfileBackground } from "~/lib/profile-background";
 import type { Experience } from "~/lib/experience";
 import type { ProfileEdit, ProfileLink, ProfileProject } from "~/lib/profile-form";
+import { isUuid } from "~/lib/uuid";
 
 export type Profile = {
   id: string;
@@ -95,7 +96,7 @@ const fullName = (alias: string) => `nullif(trim(concat_ws(' ', ${alias}.first_n
 
 /** A current member's profile, or null for anyone else. Any member may see it. */
 export async function getProfileView(sql: Db, profileId: string): Promise<ProfileView | null> {
-  if (!/^[0-9a-f-]{36}$/.test(profileId)) return null;
+  if (!isUuid(profileId)) return null;
   const [row] = await sql<(Omit<ProfileView, "skills" | "interests" | "background"> & BackgroundColumns & { keywords: (ProfileKeyword & { kind: string })[] })[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,

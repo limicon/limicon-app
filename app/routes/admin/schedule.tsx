@@ -8,7 +8,7 @@ import { useBrowserZone } from "~/components/schedule-refresh";
 import { servicesContext } from "~/context";
 import { checkEvent, clashesWith, daysOf, eventKey } from "~/lib/admin-events";
 import { deleteAdminEvent, getAdminEventOn, getShows, listAdminEvents, listCommitments, listGuestOptions, listOverlay, saveAdminEvent, setShown, type Target } from "~/lib/admin-events.server";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { addDays, addMonths, monthStart, parseDate, viewDays, viewRange } from "~/lib/calendar";
 import { dayHeading, dayKey, zoneAbbreviation, zoneName } from "~/lib/format-time";
 import { calendarConnection, type OwnItem } from "~/lib/personal-calendar.server";

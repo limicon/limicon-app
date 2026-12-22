@@ -2,7 +2,7 @@
  * The Tasks pages' form posts (docs/feature-admin-console.md → Tasks), shared by the list and a
  * task's own page so both complete, reopen and comment the same way.
  */
-import { isUuid } from "./admin.server";
+import { isUuid } from "./uuid";
 import type { Db } from "./db.server";
 import { checkComment, checkTaskForm, type TaskErrors } from "./tasks";
 import {

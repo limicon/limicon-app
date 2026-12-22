@@ -9,12 +9,6 @@ import { uninviteOnTakeOff } from "~/lib/sessions.server";
 import type { TakeOffImpact } from "~/lib/take-off";
 import type { EditionSettings, MemberLink, TierValues } from "~/lib/admin-forms";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isUuid(value: unknown): value is string {
-  return typeof value === "string" && UUID.test(value);
-}
-
 // --- Overview -------------------------------------------------------------------------------
 
 /** The four headline numbers, for the whole edition or for the last 7 days. */

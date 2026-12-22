@@ -6,7 +6,7 @@ import { NewChatDialog, NewGroupDialog } from "~/components/new-chat-dialog";
 import { Avatar, Icon } from "~/components/profile-ui";
 import { useReloadOn } from "~/components/use-reload-on";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { GROUP_NAME_MAX, readGroupName } from "~/lib/chats";
 import { createGroup, listChats, type ChatSummary } from "~/lib/chats.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";

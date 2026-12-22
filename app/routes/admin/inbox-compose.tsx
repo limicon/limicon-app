@@ -6,7 +6,7 @@ import { ConfirmButton } from "~/components/confirm-button";
 import { RecipientInput } from "~/components/recipient-input";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { emailHtml } from "~/lib/email-html";
 import { ADMIN_TOPIC, composeTopics, INBOX_LIMITS, outgoingEmail, parseCompose, startingDoc, type ComposeErrors, type ComposeInput } from "~/lib/inbox";
 import { findGroupByName, listGroupPeople } from "~/lib/inbox-groups.server";

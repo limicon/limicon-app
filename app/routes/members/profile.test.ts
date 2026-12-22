@@ -34,7 +34,7 @@ describe("a member's profile", () => {
   test("isn't found once they aren't a member, or for an address that isn't one", () => inApp(async (app) => {
     const [ada, former, closed] = [await app.member(), await app.person(), await app.member()];
     await set(app, closed, { deactivated_at: new Date() });
-    for (const path of [former.id, closed.id, crypto.randomUUID(), "ada"]) expect((await app.as(ada).get(`/members/people/${path}`)).status).toBe(404);
+    for (const path of [former.id, closed.id, crypto.randomUUID(), "ada", "-".repeat(36)]) expect((await app.as(ada).get(`/members/people/${path}`)).status).toBe(404);
   }));
 
   test("offers Message unless they turned it off or it's one's own", () => inApp(async (app) => {

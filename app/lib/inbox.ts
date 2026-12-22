@@ -6,6 +6,7 @@ import { CONTACT_SUBJECTS, TEAM_EMAIL } from "./contact";
 import type { PostmarkEmail } from "./postmark.server";
 import { plainToRichText, readRichText, richTextToPlain, type RichDoc } from "./rich-text";
 import { normalizeEmail } from "./validation";
+import { isUuid } from "./uuid";
 
 /** What a thread is about: each contact form subject, then everything else. */
 export const INBOX_TOPICS = [
@@ -115,8 +116,6 @@ export function outgoingEmail(args: { to: string; subject: string; body: string;
   };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** Postmark's inbound webhook payload, the fields the inbox reads. */
 export type InboundPayload = {
   MessageID?: string;
@@ -179,7 +178,7 @@ export function parseInbound(p: InboundPayload): InboundEmail | null {
     fromEmail,
     subject: (storable(p.Subject ?? "").replace(/\s+/g, " ").trim() || "(no subject)").slice(0, INBOX_LIMITS.subject),
     body: ((text || "(no message)") + note).slice(0, 100000),
-    token: UUID.test(hash) ? hash.toLowerCase() : null,
+    token: isUuid(hash) ? hash.toLowerCase() : null,
     fromTeam: fromEmail === TEAM_EMAIL,
   };
 }

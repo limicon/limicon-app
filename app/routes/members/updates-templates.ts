@@ -1,7 +1,7 @@
 import { data } from "react-router";
 
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { checkTemplate, checkTemplateName } from "~/lib/updates";
 import { createTemplate, deleteTemplate, updateTemplate } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-templates";

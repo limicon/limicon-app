@@ -3,8 +3,7 @@
  * link, or ticked off by a host. A "Session participants only" recording opens for them.
  */
 import type { Db } from "~/lib/db.server";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid } from "~/lib/uuid";
 
 /**
  * Follows a member's Join link: the meeting's address when they host the session or have a
@@ -14,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function joinSession(sql: Db, args: { sessionId: string; userId: string; editionId: number }): Promise<string | null> {
   const { sessionId, userId, editionId } = args;
-  if (!UUID.test(sessionId)) return null;
+  if (!isUuid(sessionId)) return null;
   const [row] = await sql<{ link: string | null; hosting: boolean; registered: boolean; open: boolean }[]>`
     select s.meeting_link as link,
            exists (select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${userId}) as hosting,
@@ -46,7 +45,7 @@ export async function setAttendance(
   args: { sessionId: string; hostId: string; profileId: string; attended: boolean },
 ): Promise<boolean> {
   const { sessionId, hostId, profileId, attended } = args;
-  if (!UUID.test(sessionId) || !UUID.test(profileId)) return false;
+  if (!isUuid(sessionId) || !isUuid(profileId)) return false;
   const [session] = await sql<{ editionId: number }[]>`
     select s.edition_id::int as "editionId" from public.sessions s
     where s.id = ${sessionId} and s.published and now() >= s.starts_at - interval '15 minutes'

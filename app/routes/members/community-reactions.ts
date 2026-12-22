@@ -1,7 +1,7 @@
 import { data } from "react-router";
 
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { listReactors } from "~/lib/community.server";
 import { isReactionTarget } from "~/lib/reactions";
 import type { Route } from "./+types/community-reactions";

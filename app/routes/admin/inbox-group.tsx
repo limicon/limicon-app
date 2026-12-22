@@ -5,7 +5,7 @@ import { ConfirmButton } from "~/components/confirm-button";
 import { InboxSettingsTabs } from "~/components/inbox-settings-tabs";
 import { RecipientInput } from "~/components/recipient-input";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { ADMIN_TEAMS } from "~/lib/admin-roles";
 import { checkGroupName, GROUP_MAX, GROUP_NAME, peopleCount } from "~/lib/inbox-groups";
 import { addToGroup, deleteGroup, getGroup, listGroupPeople, removeFromGroup, renameGroup } from "~/lib/inbox-groups.server";

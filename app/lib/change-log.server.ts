@@ -9,6 +9,7 @@ import type { Db } from "~/lib/db.server";
 import { findAutomation } from "~/lib/automations";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { cleanRichText, type RichDoc } from "~/lib/rich-text";
+import { isUuid } from "~/lib/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -218,7 +219,7 @@ export function readArchiveFilters(query: URLSearchParams): ArchiveFilters {
   return {
     show: query.get("show") === "deleted" ? "deleted" : "all",
     kind: kind && Object.hasOwn(KINDS, kind) ? kind : null,
-    actor: actor && /^[0-9a-f-]{36}$/i.test(actor) ? actor : null,
+    actor: isUuid(actor) ? actor : null,
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }

@@ -7,6 +7,7 @@ import type { AddedAnswer } from "~/lib/form-builder";
 import { cleanRichText, plainToRichText, readRichText, richTextToPlain, type RichDoc } from "~/lib/rich-text";
 import { IMAGE_KEY } from "~/lib/media";
 import { instantToZoned, isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
+import { isUuid } from "~/lib/uuid";
 
 export const SESSION_TYPES = [
   { value: "presentation", label: "Speaker/Presentation" },
@@ -215,8 +216,6 @@ export function readSessionForm(form: { get(name: string): unknown; getAll(name:
   };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const oneOf = <T extends { value: string }>(options: readonly T[], value: string) =>
   options.some((option) => option.value === value);
 
@@ -337,7 +336,7 @@ export function checkSessionForm(
 
   // Co-hosts: members picked from the search, never typed names.
   const coHostIds = [...new Set(input.coHosts.map((person) => person.id))];
-  if (coHostIds.some((id) => !UUID.test(id))) errors.coHosts = "Choose co-hosts from the list of registered members.";
+  if (coHostIds.some((id) => !isUuid(id))) errors.coHosts = "Choose co-hosts from the list of registered members.";
   else if (coHostIds.length > CO_HOSTS_MAX) errors.coHosts = `A session can have up to ${CO_HOSTS_MAX} co-hosts.`;
 
   // About this session.

@@ -1,7 +1,7 @@
 import { data } from "react-router";
 
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { BUILD_ID } from "~/lib/build-id";
 import { chatVersion, countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications, listNotifications, markNotificationsRead, markNotificationsSeen } from "~/lib/community.server";

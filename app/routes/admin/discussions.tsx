@@ -12,7 +12,7 @@ import { SocialEditor } from "~/components/social-editor";
 import { SocialText } from "~/components/social-text";
 import { useReloadOn } from "~/components/use-reload-on";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { setReaction } from "~/lib/community.server";
 import { DISCUSSION_IMAGE_KEY, DISCUSSION_MAX, DISCUSSION_PAGE, discussionImageUrl, discussionReaction, isNewTo, suggestTask } from "~/lib/discussions";
 import {

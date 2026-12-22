@@ -4,6 +4,7 @@ import { storedAnswers } from "~/lib/form-builder";
 import { nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
 import { instantToZoned } from "~/lib/zoned-time";
 import type { TakeOffImpact } from "~/lib/take-off";
+import { isUuid } from "~/lib/uuid";
 
 /** A session as its hosts see it in the editor. */
 export type EditableSession = Omit<SessionValues, "repeats" | "afterEvent" | "openSeries"> & {
@@ -33,8 +34,6 @@ const descriptionJson = (sql: Db, v: SessionValues) => (v.descriptionDoc ? sql.j
 
 /** A profile's name as members see it. */
 const DISPLAY_NAME = "coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'A Limicon member')";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function hasAcceptedGuidelines(sql: Db, userId: string, editionId: number) {
   const rows = await sql`
@@ -74,7 +73,7 @@ export async function getEditableSession(
   sessionId: string,
   viewer: { userId: string; isAdmin: boolean },
 ): Promise<EditableSession | null> {
-  if (!UUID.test(sessionId)) return null;
+  if (!isUuid(sessionId)) return null;
   const [row] = await sql<EditableSession[]>`
     select s.id, s.published, s.title, s.description, s.description_doc as "descriptionDoc", s.intention,
            s.image_key as "imageKey", s.session_types as "sessionTypes", s.experience,
@@ -154,7 +153,7 @@ export type SeriesDate = { id: string; startsAt: Date | null; endsAt: Date | nul
  * only published ones for members (`publishedOnly`). Empty when the session doesn't repeat.
  */
 export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: boolean): Promise<SeriesDate[]> {
-  if (!UUID.test(sessionId)) return [];
+  if (!isUuid(sessionId)) return [];
   return sql<SeriesDate[]>`
     select o.id, o.starts_at as "startsAt", o.ends_at as "endsAt", o.time_zone as "timeZone", o.published
     from public.sessions s
@@ -276,7 +275,7 @@ export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
  * shares its hosts.
  */
 export async function endSeries(sql: Db, sessionId: string, lastDate: string): Promise<{ removed: number; keptThis: boolean }> {
-  if (!UUID.test(sessionId) || !parseDate(lastDate)) return { removed: 0, keptThis: true };
+  if (!isUuid(sessionId) || !parseDate(lastDate)) return { removed: 0, keptThis: true };
   return sql.begin(async (tx) => {
     const [own] = await tx<{ seriesId: string | null }[]>`select series_id as "seriesId" from public.sessions where id = ${sessionId}`;
     if (!own?.seriesId) return { removed: 0, keptThis: true };
@@ -293,7 +292,7 @@ export async function endSeries(sql: Db, sessionId: string, lastDate: string): P
 
 /** Whether a session belongs to a series with no end date, which End this series can stop. */
 export async function isOpenSeries(sql: Db, sessionId: string): Promise<boolean> {
-  if (!UUID.test(sessionId)) return false;
+  if (!isUuid(sessionId)) return false;
   const rows = await sql`
     select 1 from public.sessions s join public.session_series r on r.id = s.series_id where s.id = ${sessionId}
   `;
@@ -365,7 +364,7 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
 
 /** The dates of a session's series that start after it, for applying an edit to all of them. */
 export async function laterSeriesDates(sql: Db, sessionId: string): Promise<string[]> {
-  if (!UUID.test(sessionId)) return [];
+  if (!isUuid(sessionId)) return [];
   const rows = await sql<{ id: string }[]>`
     select o.id from public.sessions s
     join public.sessions o on o.series_id = s.series_id and o.id <> s.id and o.starts_at > s.starts_at

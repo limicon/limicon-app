@@ -10,7 +10,7 @@ import { ReactionBar } from "~/components/reaction-bar";
 import { SocialEditor } from "~/components/social-editor";
 import { PostText, SocialText } from "~/components/social-text";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { COMMUNITY_POST_MAX, FEED_PAGE, PHOTOS_PAGE, type FeedSort } from "~/lib/community";
 import {
   addCommunityComment,

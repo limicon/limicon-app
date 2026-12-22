@@ -7,7 +7,7 @@ import { MentionText } from "~/components/mention-text";
 import { MentionTextarea } from "~/components/mention-textarea";
 import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { getTaskDiscussion } from "~/lib/discussions.server";
 import { runTaskAction } from "~/lib/task-actions.server";
 import { taskAccess, TASK_COMMENT_MAX, TASK_TITLE_MAX, todayIn } from "~/lib/tasks";

@@ -11,8 +11,8 @@ import { liminalAccess, type LiminalAccess, type LiminalRole, type MemberQuery }
 import type { RichDoc } from "~/lib/rich-text";
 import { CREATOR_JOIN, PHOTO_COLUMNS } from "~/lib/schedule.server";
 import { maskEmail } from "~/lib/sessions.server";
+import { isUuid } from "~/lib/uuid";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 const DISPLAY_NAME = "coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'A Liminal member')";
 
@@ -107,7 +107,7 @@ export type LiminalEventDetails = LiminalEvent & {
 };
 
 export async function getLiminalEvent(sql: Db, sessionId: string, viewerId: string | null): Promise<LiminalEventDetails | null> {
-  if (!UUID.test(sessionId)) return null;
+  if (!isUuid(sessionId)) return null;
   const viewer = viewerId ?? NOBODY;
   const [row] = await sql<LiminalEventDetails[]>`
     select ${sql.unsafe(EVENT_COLUMNS)},
@@ -160,7 +160,7 @@ export async function canEditLiminalEvent(
   sessionId: string,
   viewer: { userId: string; canHost: boolean; canEditAny: boolean },
 ): Promise<boolean> {
-  if (!UUID.test(sessionId)) return false;
+  if (!isUuid(sessionId)) return false;
   const rows = await sql`
     select 1 from public.sessions s
     where s.id = ${sessionId} and s.year_round
@@ -244,7 +244,7 @@ export async function listLiminalMembers(sql: Db, query: MemberQuery, limit = 10
 
 /** Someone's current Liminal role, or undefined when there's no such account. */
 export async function getLiminalRole(sql: Db, profileId: string): Promise<LiminalRole | undefined> {
-  if (!UUID.test(profileId)) return undefined;
+  if (!isUuid(profileId)) return undefined;
   const [row] = await sql<{ role: LiminalRole }[]>`select liminal_role as role from public.profiles where id = ${profileId}`;
   return row ? row.role : undefined;
 }

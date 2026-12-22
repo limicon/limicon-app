@@ -7,7 +7,7 @@ import { EmailTabs } from "~/components/email-tabs";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import { Problem, SaveTemplate, TemplateDialog, YesNo } from "~/components/template-dialogs";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import {
   AUDIENCES,
   audienceLabel,

@@ -8,7 +8,7 @@ import { ChatDialog } from "~/components/new-chat-dialog";
 import { PeoplePicker } from "~/components/people-search";
 import { Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { readChatMessage, readChatReaction } from "~/lib/chat-message.server";
 import { GROUP_NAME_MAX, readGroupName } from "~/lib/chats";
 import {

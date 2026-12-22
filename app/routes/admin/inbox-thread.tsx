@@ -7,7 +7,7 @@ import { RecipientInput } from "~/components/recipient-input";
 import { RichText } from "~/components/rich-text";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import { servicesContext } from "~/context";
-import { isUuid } from "~/lib/admin.server";
+import { isUuid } from "~/lib/uuid";
 import { emailHtml, plainToEmailHtml, richTextToEmailHtml } from "~/lib/email-html";
 import {
   forwardBody,
