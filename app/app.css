@@ -600,6 +600,17 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 .lc-faq details { border-top-color: rgba(70, 42, 12, 0.45); }
 .lc-faq summary::after { color: #2a1804; font-weight: 700; font-size: 1.6em; }
 .lc-faq > :not(.lc-roll) { max-width: 62rem; margin-inline: auto; }
+/* The Accessibility page (content/accessibility.tsx): a long guide, so its headings line up with the words. */
+.lc-guide > :not(.lc-roll) { max-width: 62rem; margin-inline: auto; }
+.lc-guide :is(h2, h3) { text-align: left; }
+.lc-guide h2 { font-size: 1.5em; margin: 0; }
+/* One plain color behind it: no paper, texture or shading. */
+:root { --guide-sheet: #f3eee5; }
+.lc-guide { border-image: none; background: var(--guide-sheet); border-radius: 12px; }
+/* One ink for everything on it, darker than the paper's. */
+.lc-guide, .lc-guide :is(h1, h2, h3, a) { color: #1a0f03; }
+.lc-guide nav ul { list-style: none; padding-left: 0; }
+.lc-guide :is(p, ul) { margin-bottom: 0; }
 .lc-faq h1 { font-size: clamp(1.6rem, 2.8vw, 2.5rem); }
 .lc-faq h2 { margin: 1.1em 0 0.1em; font-size: 1.5em; color: #6b3f10; }
 /* On phones the white menu tightens up, as in the mockup. */

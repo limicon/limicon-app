@@ -13,6 +13,7 @@ describe("placeFor", () => {
     expect(placeFor("/members/people/abc")?.place).toBe("profile");
     for (const tab of ["", "/map", "/matches"]) expect(placeFor(`/members/people${tab}`)?.place).toBe("people");
     expect(placeFor("/members/content")?.place).toBe("schedule");
+    expect(placeFor("/members/accessibility")).toEqual(placeFor("/members/settings"));
     expect(placeFor("/members/feedback/host/abc")?.place).toBe("forms");
     expect(placeFor("/members/forms/volunteer")?.place).toBe("forms");
     expect(placeFor("/members/chats/abc")).toEqual({ place: "chats", src: "/images/members/place-chats.jpg", focus: 35 });

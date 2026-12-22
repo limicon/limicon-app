@@ -26,6 +26,7 @@ export function SiteFooter({
     { to: "/", label: "Home" },
     ...menuPages.map((p) => ({ to: `/${p.slug}`, label: p.label })),
     { to: "/faq", label: "FAQ" },
+    { to: "/accessibility", label: "Accessibility" },
   ];
   const members: FooterItem[] = [
     { to: "/members", label: "Members area" },
@@ -50,7 +51,7 @@ export function SiteFooter({
             {conduct && <>, or <FooterLink to={policyPath(conduct.slug)}>{conduct.title}</FooterLink></>}?
           </p>
           <p>Want to share a suggestion, concern, or get involved?</p>
-          <p>Hesitant due to accessibility concerns?</p>
+          <p>Hesitant due to <FooterLink to="/accessibility">accessibility</FooterLink> concerns?</p>
           <p>Not sure who left that weird manuscript under your pillow?</p>
           <ContactButton isMember={isMember} />
         </section>

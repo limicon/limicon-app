@@ -56,6 +56,8 @@
 /* Immersive's is clearer still, and blurs less, so the place shows through behind the words. */
 .mem-imm .mem-sheet::before { background: linear-gradient(160deg, rgba(253, 249, 240, 0.66), rgba(246, 238, 222, 0.54)); -webkit-backdrop-filter: blur(7px) saturate(1.3); backdrop-filter: blur(7px) saturate(1.3); }
 @media (prefers-color-scheme: dark) { .mem-imm .mem-sheet::before { background: linear-gradient(160deg, rgba(8, 16, 26, 0.6), rgba(10, 22, 34, 0.48)); } }
+/* The Accessibility page sits on the same plain color as the public one, not on glass, so nothing shows through its words. */
+@media not (prefers-color-scheme: dark) { :is(.mem-sky, .mem-imm) .mem-sheet:has(> .mem-guide)::before { background: var(--guide-sheet); } }
 
 /* Dreamy: the same layout over a photo that follows the member's day (registration2 by day, the starry knot by night). */
 .mem-photo { position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: opacity 0.4s ease-out; }

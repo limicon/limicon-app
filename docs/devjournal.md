@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | The app has its own Accessibility page
+
+limicon.org's Accessibility page is rebuilt at `/accessibility` and in the Members area, without the Hylo section, with links rechecked and the site's own accessibility features listed. The text is `app/content/accessibility.tsx`; add a feature to its list only once it's checked.
+
 ## 2026-12-22 | James (with Opus 5.6) | Stricter sign-in, invitations and roles
 
 People still sign in by emailed link or Google. Supabase also allows passwords, which Limicon never used, and the app now refuses them. Invitations wait until the address is confirmed. On Liminal Calendar, only Admins have admin powers. After pulling, restart the local Supabase and run `npx supabase migration up`. Test accounts need `email_confirmed_at`.

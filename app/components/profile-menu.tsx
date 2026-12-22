@@ -6,7 +6,7 @@ import { usePopover } from "~/components/use-popover";
 
 /**
  * The signed-in member's picture, top right of every Members page. Choosing it opens View Profile,
- * Edit Profile, Settings, Take the tour and Change my experience, then the Incident Report when
+ * Edit Profile, Settings, Accessibility, Take the tour and Change my experience, then the Incident Report when
  * it's shown, then Sign out; Escape, a click elsewhere or following a link closes it.
  */
 export function ProfileMenu({ me, tone = "light", onChangeExperience, incident }: { me: { id: string; name: string; avatarKey: string | null }; tone?: "light" | "dark"; onChangeExperience?: () => void; incident?: boolean }) {
@@ -37,6 +37,7 @@ export function ProfileMenu({ me, tone = "light", onChangeExperience, incident }
             <li><Link to={`/members/people/${me.id}`} className={item}>View Profile</Link></li>
             <li><Link to="/members/profile" className={item}>Edit Profile</Link></li>
             <li><Link to="/members/settings" className={item}>Settings</Link></li>
+            <li><Link to="/members/accessibility" className={item}>Accessibility</Link></li>
             <li><Link to="/members?tour" className={item} onClick={() => setOpen(false)}>Take the tour</Link></li>
             {onChangeExperience && (
               <li>

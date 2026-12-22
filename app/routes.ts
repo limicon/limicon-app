@@ -9,6 +9,7 @@ export default [
     route("tickets", "routes/public/tickets.tsx"),
     route("members-only", "routes/public/members-only.tsx"),
     route("faq", "routes/public/faq.tsx"),
+    route("accessibility", "routes/public/accessibility.tsx"),
     route("privacy", "routes/public/privacy.tsx"),
     route("conduct", "routes/public/conduct.tsx"),
     // The footer's Contact us form posts here.
@@ -57,6 +58,7 @@ export default [
       route("profile", "routes/members/profile-edit.tsx"),
       route("music/:key?", "routes/members/profile-music.ts"),
       route("settings", "routes/members/settings.tsx"),
+      route("accessibility", "routes/members/accessibility.tsx"),
       route("content", "routes/members/content.tsx"),
       route("content/upload", "routes/members/content-upload.ts"),
       route("content/progress", "routes/members/content-progress.ts"),

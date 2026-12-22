@@ -220,7 +220,7 @@ export const CANVAS_HEIGHT_MAX = 4000;
 
 /** Addresses the app already uses, which a page can't take. */
 export const RESERVED_SLUGS = new Set([
-  "home", "admin", "members", "members-only", "account", "sign-in", "sign-out", "tickets", "faq",
+  "home", "admin", "members", "members-only", "account", "sign-in", "sign-out", "tickets", "faq", "accessibility",
   "privacy", "conduct", "media", "auth", "api", "assets", "favicon.ico", "liminal", "policies", "upload", "version",
   // The console's address for a page not yet saved: /admin/website/new.
   "new",

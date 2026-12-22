@@ -61,6 +61,16 @@ describe("a page of the website", () => {
   }));
 });
 
+test("the Accessibility page is open to everyone, and members have it in their area too", () => inApp(async (app) => {
+  const member = await app.member();
+  for (const page of [await app.visitor.get("/accessibility"), await app.as(member).get("/members/accessibility")]) {
+    expect(page.status).toBe(200);
+    const jumps = [...page.html.matchAll(/href="#([\w-]+)"/g)].map((match) => match[1]);
+    expect(jumps).toContain("zoom");
+    for (const id of jumps) expect(page.html).toContain(`id="${id}"`);
+  }
+}));
+
 describe("the home page's Join the Mailing List box", () => {
   test("is for people without a ticket, and is put away while Limicon is on", () => inApp(async (app) => {
     const { id } = await app.edition();

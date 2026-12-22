@@ -28,11 +28,13 @@ test("Next bottle stays until all three messages have been shown, whatever order
   const titles = new Set<string>();
   for (const more of [true, true, false]) {
     await expect(message).toBeVisible();
-    titles.add(await message.getByRole("heading").innerText());
+    const title = await message.getByRole("heading").innerText();
+    titles.add(title);
     await expect(next).toBeVisible({ visible: more });
     if (more) {
       await next.click();
-      await expect(message).toBeHidden();
+      // The next message, rather than the half second between the two, which a busy machine can miss.
+      await expect(message.getByRole("heading")).not.toHaveText(title);
     }
   }
   expect(titles.size).toBe(3);

@@ -22,6 +22,7 @@ const PLACE_BY_SECTION: Record<string, Place> = {
   profile: "profile",
   music: "profile",
   settings: "settings",
+  accessibility: "settings",
   feedback: "forms",
   forms: "forms",
   incident: "incident",

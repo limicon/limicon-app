@@ -16,7 +16,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
 | `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, whether they're listed under All members, and how much AI they want ([AI integration](#ai-integration)). **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
 
-The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile, Settings, Take the tour, Change my experience ([Experience](#experience)), the Incident Report and, last, Sign out. The knot beside the bell (in the drawer on phones) goes to the public website. Names on Community and Updates posts and comments link to their profiles.
+The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile, Settings, Accessibility (docs/feature-admin-console.md), Take the tour, Change my experience ([Experience](#experience)), the Incident Report and, last, Sign out. The knot beside the bell (in the drawer on phones) goes to the public website. Names on Community and Updates posts and comments link to their profiles.
 
 ## The profile page
 
