@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { newEmail, signIn } from "./support";
+import { newEmail, signIn, signInLink } from "./support";
 
 test("a visitor signs in with an emailed link and lands on registration", async ({ page, request }) => {
   const email = newEmail();
@@ -24,4 +24,39 @@ test("a visitor signs in with an emailed link and lands on registration", async 
   await page.goto("/about");
   await page.getByRole("contentinfo").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+test("an emailed link survives a mail scanner's fetch and works in another browser", async ({ page, request, browser }) => {
+  const email = newEmail();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
+  const link = await signInLink(request, email);
+
+  // A scanner fetches the link without running its script.
+  const scan = await request.get(link);
+  expect(scan.status()).toBe(200);
+  expect(scan.headers()["cache-control"]).toBe("no-store");
+
+  // A browser that never asked for the link, such as the phone the email was opened on.
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await otherPage.goto(link);
+  await expect(otherPage).toHaveURL(/\/tickets$/);
+  // Signed in, so the sign-in page sends it on.
+  await otherPage.goto("/sign-in");
+  await expect(otherPage).toHaveURL(/\/tickets$/);
+  await other.close();
+});
+
+test("a used link sends the visitor back to sign in", async ({ page, request }) => {
+  const email = newEmail();
+  await signIn(page, request, email);
+  const link = await signInLink(request, email);
+
+  await page.context().clearCookies();
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/sign-in\?error=link$/);
+  await expect(page.getByRole("alert")).toContainText("That sign-in link didn't work");
 });

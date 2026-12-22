@@ -254,10 +254,16 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Sign-in emails link to /auth/callback with a token hash (app/routes/auth-callback.tsx). New
+# accounts get the confirmation email when confirmations are on, as in hosted Supabase, so both
+# use the same template. docs/config-supabase.md covers copying it to hosted Supabase.
+[auth.email.template.magic_link]
+subject = "Sign in to Limicon"
+content_path = "./supabase/templates/sign-in.html"
+
+[auth.email.template.confirmation]
+subject = "Sign in to Limicon"
+content_path = "./supabase/templates/sign-in.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

@@ -42,7 +42,7 @@ Studio, Supabase's database browser, is off in `supabase/config.toml`. It's the 
 - **Settings** for local runs come from `.dev.vars`, and only the names `cloudflare.config.ts` lists reach the app. The hosted Supabase's address is only in builds made with `npm run build:hosted`, for deploys, so without a `.dev.vars` nothing local can sign anyone in.
 - **Pages and server code** run in Cloudflare's Workers runtime through its Vite plugin, so local behaviour matches production.
 - **Data** goes through the `HYPERDRIVE` binding in `cloudflare.config.ts`. Locally, its `dev.connectionString` points straight at the Supabase database on port 54372, with no Hyperdrive in between, so there's no read cache.
-- **Sign-in** uses the local Supabase API on port 54371. Sign-in emails land in Mailpit, not a real inbox.
+- **Sign-in** uses the local Supabase API on port 54371. Sign-in emails land in Mailpit, not a real inbox. Their template, `supabase/templates/sign-in.html`, loads when Supabase starts, so restart it after changing the template.
 - **Uploads** go to the `MEDIA` R2 binding, which is kept on disk under `.cloudflare` locally, so local images never reach the hosted bucket.
 - **Admin access** locally: sign in, then give your account the Admin role in the local database: `insert into public.admin_permissions (profile_id, permission) select id, 'full' from auth.users where email = '<your address>';`, run with `docker exec supabase_db_limicon-app psql -U postgres -c "<sql>"`.
 

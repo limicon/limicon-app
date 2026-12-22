@@ -347,7 +347,7 @@ First signs worth acting on *(proposed; replace with Limicon's own after one edi
 | Sign | Look at |
 |---|---|
 | Over 20% of people who saved answers haven't paid within 7 days | Checkout errors, the discount text, a follow-up email |
-| Over 10% of sign-in attempts by link fail | The "open in this browser" requirement on email links |
+| Over 10% of sign-in attempts by link fail | Expired, reused or superseded email links |
 | One field causes over a third of refused forms | That field's wording, or whether it's needed |
 | Over 15% of ticket holders haven't come in a week before the event | A welcome email |
 | A published session has no meeting link 48 hours before it starts | That host (NOT-3) |

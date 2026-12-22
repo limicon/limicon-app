@@ -9,7 +9,7 @@ import { normalizeEmail } from "~/lib/validation";
  * saved under it shows, and both come back to /auth/callback.
  */
 export async function startSignIn(request: Request, form: FormData, supabase: SupabaseClient) {
-  // Supabase sends people back here after Google or the email link, with a one-time code.
+  // Google and the email link both return people here (routes/auth-callback.tsx).
   const callbackUrl = new URL("/auth/callback", request.url).toString();
 
   if (form.get("intent") === "google") {
