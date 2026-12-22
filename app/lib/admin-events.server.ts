@@ -1,5 +1,5 @@
 /**
- * The Organizing Team's calendar in the database (docs/feature-admin-console.md → Schedule). Callers
+ * The Organizing Team's calendar in the database (docs/feature-admin-console.md → Calendar). Callers
  * check the viewer is on the team (the `organizing` privilege). Every write queues the event for Google
  * (admin-event-sync.server.ts).
  */

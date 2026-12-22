@@ -27,7 +27,7 @@ async function adminCalendarId(sql: Db, config: GoogleCalendarConfig): Promise<s
     const found = list.items?.find((c) => c.accessRole === "owner" && c.description?.includes(MARKER));
     const made = found ?? ((await google(config, "POST", "/calendars", {
       summary: "Limicon Admin",
-      description: `The Organizing Team's meetings. The Limicon app keeps it up to date: don't edit its events here, edit them in the admin console, under Schedule.\n\n(${MARKER})`,
+      description: `The Organizing Team's meetings. The Limicon app keeps it up to date: don't edit its events here, edit them in the admin console, under Calendar.\n\n(${MARKER})`,
       timeZone: "America/Toronto",
     })) as { id: string });
     await tx`insert into public.app_calendars (key, calendar_id) values ('admin', ${made.id})`;

@@ -25,7 +25,7 @@ The Google Calendar sync ([`feature-calendaring.md`](feature-calendaring.md) →
 
 ## Personal calendar client
 
-Lets an admin show their own Google calendar on the console's Schedule ([`feature-admin-console.md`](feature-admin-console.md#schedule)). Until both its secrets are set, the page has no Connect button.
+Lets an admin show their own Google calendar on the console's Calendar ([`feature-admin-console.md`](feature-admin-console.md#calendar)). Until both its secrets are set, the page has no Connect button.
 
 - **Client:** `limicon-app (Personal calendars)`, of type **Web application**, in the same project. Its authorised redirect URI is `APP_URL` + `/admin/schedule/google`: `https://limicon-app.limicon.workers.dev/admin/schedule/google`. When the app moves to another address, add that address's URI too.
 - **Scopes:** each admin chooses one, and the app asks for only that: `https://www.googleapis.com/auth/calendar.freebusy` for when they're busy, or `https://www.googleapis.com/auth/calendar.readonly` for their full calendars. Only `calendar.readonly` brings up Google's warning that the app is unverified, and the page says so beside that choice; they continue through **Advanced**. Google allows an unverified app 100 such people.

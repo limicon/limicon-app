@@ -22,7 +22,7 @@ export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("organiz
 export const handle = { fullWidth: true };
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Schedule · Admin · Limicon" }];
+  return [{ title: "Calendar · Admin · Limicon" }];
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -196,7 +196,7 @@ export default function AdminSchedule({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">Schedule</h1>
+        <h1 className="text-3xl font-semibold">Calendar</h1>
         <button type="button" onClick={addNext} className={primaryButton}><span aria-hidden="true">+ </span>New event</button>
       </div>
       <p className="mt-2 text-sm">

@@ -21,7 +21,7 @@ What's built. Sessions reach members' calendars through calendars owned by team@
 
 ### The Organizing Team's events
 
-Events on the console's Schedule ([`feature-admin-console.md`](feature-admin-console.md#schedule)) go to a third private calendar, **Limicon Admin**, one event each with every guest on it, who can see each other. A repeating event is one Google event with its rule, so guests get one invitation; a date changed on its own is sent as another event.
+Events on the console's Calendar ([`feature-admin-console.md`](feature-admin-console.md#calendar)) go to a third private calendar, **Limicon Admin**, one event each with every guest on it, who can see each other. A repeating event is one Google event with its rule, so guests get one invitation; a date changed on its own is sent as another event.
 
 - The app makes the calendar itself the first time there's an event to send, owned by team@, and keeps its id in `app_calendars`. It's known by a marker in its description, so it can be renamed.
 - `admin_event_sync` queues events as `calendar_sync_queue` does sessions (`app/lib/admin-event-sync.server.ts`), and the same runs send them. Each run also queues events still ahead whose guests have changed because a group's people did.

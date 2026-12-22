@@ -1,4 +1,4 @@
-/** The Organizing Team's calendar (docs/feature-admin-console.md → Schedule): the rules apart from the database and Google. */
+/** The Organizing Team's calendar (docs/feature-admin-console.md → Calendar): the rules apart from the database and Google. */
 import { fold } from "./admin-tags";
 import { addDays, addMonths, clockMinutes, monthStart, parseDate } from "./calendar";
 import { dayKey } from "./format-time";

@@ -29,7 +29,7 @@ test("the Organizing Team plans a meeting beside Limicon's calendar, and it show
 
   await page.goto(`/admin/schedule?date=${DAY}`);
   await page.locator("html[data-hydrated]").waitFor();
-  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Schedule" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Calendar" })).toBeVisible();
   // Limicon's and Liminal's calendars start unticked, until someone ticks them.
   const limicon = page.getByRole("checkbox", { name: "Limicon Calendar" });
   await expect(limicon).not.toBeChecked();
@@ -145,5 +145,5 @@ test("a weekly meeting can lose one date or all of them, and the Tech Team can't
   await withDb((sql) => sql`update public.admin_permissions set teams = '{tech}' where profile_id = (select id from auth.users where email = ${ada})`);
   for (const path of ["", "/mine", "/busy"]) expect((await page.request.get(`/admin/schedule${path}`)).status()).toBe(403);
   await page.goto("/admin/tasks");
-  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Schedule" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Calendar" })).toHaveCount(0);
 });

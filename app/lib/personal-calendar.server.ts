@@ -1,5 +1,5 @@
 /**
- * An admin's own Google calendar beside the team's (docs/feature-admin-console.md → Schedule). They
+ * An admin's own Google calendar beside the team's (docs/feature-admin-console.md → Calendar). They
  * choose what it may read and allow that through Google's consent page. Their events are read when they open the
  * page, shown to them alone, and never stored; only the refresh token is, encrypted.
  */

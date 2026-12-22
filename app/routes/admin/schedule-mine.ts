@@ -7,7 +7,7 @@ import type { Route } from "./+types/schedule-mine";
 
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("organizing")];
 
-/** What's on the viewer's own Google calendar between two dates, for the Schedule page. Only ever the viewer's. */
+/** What's on the viewer's own Google calendar between two dates, for the Calendar page. Only ever the viewer's. */
 export async function loader({ context, request }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const config = services.settings.personalCalendar;
