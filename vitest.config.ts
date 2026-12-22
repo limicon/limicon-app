@@ -14,7 +14,7 @@ export default defineConfig({
     alias: { "cloudflare:workers": fileURLToPath(new URL("./app/test/cloudflare-workers.ts", import.meta.url)) },
   },
   test: {
-    include: ["app/**/*.test.ts", "supabase/tests/**/*.test.ts"],
+    include: ["app/**/*.test.{ts,tsx}", "supabase/tests/**/*.test.ts"],
     // The app's tests sit in a separate TypeScript project from `supabase/local.ts`, so they get
     // the address from here.
     env: { DATABASE_URL: LOCAL_DATABASE_URL },

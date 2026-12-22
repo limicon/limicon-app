@@ -35,7 +35,8 @@ Some teams put unit tests in a dedicated suite with DB/DOM access disabled. We a
 | A rule, a calculation, reading a form | A unit test beside the module in `app/lib/` |
 | A query, or who may see or change a row | A database test, `app/lib/*.server.test.ts`, with `inRolledBackTransaction` |
 | What a page or endpoint answers: guards, loaders, actions, redirects, what the page says | A route test, `app/routes/**/*.test.ts`, with `connectTestApp` (`app/test/app.ts`) |
-| Clicks, hydration, live updates, focus, several people at once | `e2e/` |
+| What a component does when clicked and typed in | A component test, `app/components/*.test.tsx`, with `show` (`app/test/dom.tsx`) |
+| Hydration, layout, live updates, real navigation, several people at once | `e2e/` |
 
 A route test sends a request through the real route table, middleware, action, loaders and server rendering, on a transaction that rolls back. It takes about 10 ms where the same check in a browser takes seconds, so reach for `e2e/` only when a browser is the point. Errors and React's rendering warnings fail the test.
 
