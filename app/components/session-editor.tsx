@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
 import { AddedFormProvider, AddedQuestions, AddedSections } from "~/components/added-questions";
+import { boxLegend } from "~/components/admin-ui";
 import { CoHostField } from "~/components/co-host-field";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { OverlapAlert } from "~/components/overlap-alert";
@@ -88,7 +89,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 function Fieldset({ legend, children }: { legend?: string; children: React.ReactNode }) {
   return (
     <fieldset className="grid gap-5 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
-      {legend && <legend className="px-1 text-lg font-semibold">{legend}</legend>}
+      {legend && <legend className={`${boxLegend} text-lg`}>{legend}</legend>}
       {children}
     </fieldset>
   );

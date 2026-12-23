@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
-import { card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { boxLegend, card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { KeywordInput } from "~/components/keyword-input";
 import { GripDots, useReorder } from "~/components/use-reorder";
@@ -84,8 +84,7 @@ const withKeys = <T,>(items: T[]) => items.map((item) => ({ ...item, key: nextRo
 const label = "font-medium";
 const help = "text-sm opacity-80";
 const fieldset = `${card} grid gap-5`;
-// Floated, so the browser puts the heading inside the box rather than across its top border.
-const legend = "float-left w-full text-xl font-semibold";
+const legend = `${boxLegend} text-xl`;
 
 /** The bio box, with a word count that turns into a warning past the limit. */
 function BioField({ initial, error }: { initial: string; error?: string }) {

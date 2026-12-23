@@ -1,3 +1,4 @@
+import { boxLegend } from "~/components/admin-ui";
 import {
   LONG_MAX,
   NAME_MAX,
@@ -22,7 +23,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 function Section({ legend, children }: { legend: string; children: React.ReactNode }) {
   return (
     <fieldset className="grid gap-5 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f">
-      <legend className="px-1 text-lg font-semibold">{legend}</legend>
+      <legend className={`${boxLegend} text-lg`}>{legend}</legend>
       {children}
     </fieldset>
   );

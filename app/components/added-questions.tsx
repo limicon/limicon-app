@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { AdminTagField } from "~/components/admin-tag-field";
-import { card, inputClass } from "~/components/admin-ui";
+import { boxLegend, card, inputClass } from "~/components/admin-ui";
 import {
   addedField,
   ADDED_LIMITS,
@@ -163,7 +163,7 @@ function Section({ section, shown, heading }: { section: AddedSection; shown: bo
   if (heading === "legend") {
     return (
       <fieldset disabled={!shown} hidden={!shown} className={shown ? "grid gap-5 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" : undefined}>
-        <legend className="px-1 text-lg font-semibold">{section.heading}</legend>
+        <legend className={`${boxLegend} text-lg`}>{section.heading}</legend>
         {body}
       </fieldset>
     );
