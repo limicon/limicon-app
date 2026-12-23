@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, openHostForm, signIn, withDb } from "./support";
+import { giveTicket, openHostForm, signIn, withDb } from "./support";
 
 /** What every page needs for screen readers, keyboards and small or zoomed-in screens. */
 async function expectAccessible(page: Page, path: string) {
@@ -51,12 +51,13 @@ test("the public pages work with a keyboard, a screen reader and a narrow screen
 
 for (const look of ["simple", "immersive"]) {
   test(`the Members area works with a keyboard, a screen reader and a narrow screen in ${look}`, async ({ page, request }) => {
-    const email = newEmail();
+    // No hyphens, so nowhere for a narrow screen to break the address unless the page lets it.
+    const email = `e2e-${crypto.randomUUID().replaceAll("-", "")}0000@example.com`;
     await signIn(page, request, email);
     await giveTicket(email);
     await openHostForm();
     await withDb((sql) => sql`update public.profiles set experience = ${look}, first_name = 'Ada' where id = (select id from auth.users where email = ${email})`);
-    for (const path of ["", "/updates", "/schedule", "/host", "/host/guidelines", "/community", "/people", "/content", "/settings", "/accessibility"]) {
+    for (const path of ["", "/updates", "/schedule", "/host", "/host/guidelines", "/community", "/people", "/content", "/settings", "/profile", "/incident", "/accessibility"]) {
       await expectAccessible(page, `/members${path}`);
     }
   });

@@ -243,7 +243,7 @@ function describe({ name, help, errors }: Question) {
 }
 
 function Help({ name, help }: Question) {
-  return help ? <span id={`${name}-help`} className="block text-sm opacity-80">{help}</span> : null;
+  return help ? <span id={`${name}-help`} className="block text-sm opacity-80 wrap-anywhere">{help}</span> : null;
 }
 
 function Problem({ name, errors }: Question) {

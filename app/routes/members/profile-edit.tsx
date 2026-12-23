@@ -244,7 +244,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
             <input type="checkbox" name="showEmail" defaultChecked={profile.showEmail} className="mt-1 size-4" />
             <span>
               <span className={label}>Show my email address on my profile</span>
-              <span className={`block ${help}`}>Members will see {email ?? "your email"} and an Email button.</span>
+              <span className={`block wrap-anywhere ${help}`}>Members will see {email ?? "your email"} and an Email button.</span>
             </span>
           </label>
           <p className={help}>

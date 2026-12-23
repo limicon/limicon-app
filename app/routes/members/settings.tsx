@@ -87,7 +87,8 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 const label = "font-medium";
-const help = "block text-sm opacity-80";
+// Some of these show the email address, which can be longer than a phone is wide.
+const help = "block text-sm opacity-80 wrap-anywhere";
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
   const { settings, email, timeZone, timeZones, onlyAdmin, stopped } = loaderData;

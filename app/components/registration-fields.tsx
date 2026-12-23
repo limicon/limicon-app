@@ -142,7 +142,7 @@ export function RegistrationFields({
             </div>
             <div>
               <p className="font-medium">Email</p>
-              <p>{email ?? "name@example.org"}</p>
+              <p className="wrap-anywhere">{email ?? "name@example.org"}</p>
               <p className="text-sm">The email on your account. Limicon writes to you here.</p>
             </div>
             {section.fields.map(renderField)}
