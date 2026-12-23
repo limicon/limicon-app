@@ -34,6 +34,8 @@ Run one e2e suite at a time in a folder. Every run there shares `.cloudflare/`, 
 
 The e2e suite refuses to start unless the app it's testing uses the local Supabase, since its made-up sign-ups would otherwise create accounts and send email on the hosted one. If it refuses, check `SUPABASE_URL` in `.dev.vars`.
 
+Each run deletes the accounts it made, with their sessions and posts, when it ends. A run stopped partway leaves them behind, so every run also starts by deleting test accounts (`e2e-…@example.com`) more than a day old. Accounts you make by hand stay.
+
 `npx supabase status` lists the local addresses, including Mailpit, which catches every email the local Supabase sends, at http://127.0.0.1:54374. Every local port sits 50 above Supabase's default, so limicon's stack can run alongside another project's local Supabase.
 
 Studio, Supabase's database browser, is off in `supabase/config.toml`. It's the heaviest local service, and when it misses its health check `supabase start` stops everything. To use it, set `enabled = true` under `[studio]` and restart; it then runs at http://127.0.0.1:54373.

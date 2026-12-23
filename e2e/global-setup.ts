@@ -15,7 +15,8 @@ import { withDb } from "./support";
  * (`assertLocalSupabase`).
  *
  * Accounts (`newEmail`) this run makes go when it ends, with what they posted and hosted, so pages
- * that list everything don't slow down with every run.
+ * that list everything don't slow down with every run. A run stopped partway never gets there, so each
+ * run starts by removing accounts more than a day old, which no run still going can be using.
  */
 export default async function globalSetup(config: FullConfig) {
   let stop: (() => void) | undefined;
@@ -41,6 +42,7 @@ export default async function globalSetup(config: FullConfig) {
     stop?.();
     throw error;
   }
+  await withDb(removeOldAccounts);
   // Registration is open while the tests run, whatever the setting was.
   const [{ startedAt, editionId, wasOpen }] = await withDb((sql) => sql<[{ startedAt: string; editionId: string; wasOpen: boolean }]>`
     update public.editions e set registration_open = true
@@ -49,17 +51,32 @@ export default async function globalSetup(config: FullConfig) {
   `);
   return async () => {
     await withDb((sql) => sql`update public.editions set registration_open = ${wasOpen} where id = ${editionId}`);
-    await withDb((sql) => removeAccountsSince(sql, startedAt));
+    await withDb((sql) => removeAccounts(sql, sql`created_at >= ${startedAt}::timestamptz`));
     stop?.();
   };
 }
 
-/** Deletes the test accounts made since `startedAt`. What they wrote that would outlive them goes first. */
-async function removeAccountsSince(sql: postgres.Sql, startedAt: string) {
+/**
+ * Deletes the accounts stopped runs left. Another folder's tests may be using the same rows, so this
+ * gives up before the database's one-second deadlock check could fail them, and a later run tries again.
+ */
+async function removeOldAccounts(sql: postgres.Sql) {
+  await sql`set lock_timeout = '500ms'`;
+  try {
+    await removeAccounts(sql, sql`created_at < now() - interval '1 day'`);
+  } catch (error) {
+    const lockNotAvailable = "55P03";
+    if ((error as { code?: string }).code !== lockNotAvailable) throw error;
+    console.warn("Left old test accounts in place: other tests are using the database.");
+  }
+}
+
+/** Deletes the test accounts matching `made`, a condition on when they were made. What they wrote that would outlive them goes first. */
+async function removeAccounts(sql: postgres.Sql, made: postgres.PendingQuery<postgres.Row[]>) {
   await sql.begin(async (tx) => {
     await tx`
       create temporary table gone on commit drop as
-      select id from auth.users where email ~ '^e2e-[0-9a-f-]{36}@example\\.com$' and created_at >= ${startedAt}::timestamptz
+      select id from auth.users where email ~ '^e2e-[0-9a-f-]{36}@example\\.com$' and ${made}
     `;
     await tx`delete from public.sessions where id in (select session_id from public.session_hosts where profile_id in (select id from gone))`;
     await tx`delete from public.update_posts where author_id in (select id from gone)`;
