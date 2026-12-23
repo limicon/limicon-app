@@ -38,6 +38,8 @@
 /* The menu: ink-blue glass, with the current page as a warm parchment pill. */
 .mem-side { background: linear-gradient(180deg, rgba(6, 24, 42, 0.56), rgba(12, 38, 58, 0.4)); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); border-right: 1px solid rgba(255, 255, 255, 0.28); text-shadow: 0 1px 10px rgba(0, 20, 50, 0.4); }
 .mem-current { background: rgba(252, 244, 228, 0.92); color: #0b2a46; text-shadow: none; box-shadow: 0 0 18px rgba(222, 166, 84, 0.45); }
+/* Simple softens it, like the console's. */
+.mem-simple .mem-current { background: rgba(252, 244, 228, 0.7); box-shadow: 0 0 14px rgba(222, 166, 84, 0.3); }
 
 /* Over Dreamy's photo, a dark edge and a stronger warm glow keep the name from blending into the picture. */
 .mem-photo ~ * .mem-wordmark { filter: drop-shadow(0 0 1.5px rgba(30, 14, 0, 0.9)) drop-shadow(0 1px 2px rgba(30, 14, 0, 0.7)) drop-shadow(0 0 10px rgba(255, 196, 120, 0.95)) drop-shadow(0 0 22px rgba(255, 170, 80, 0.7)); }

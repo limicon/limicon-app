@@ -84,7 +84,7 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
 
       {pushKey && <PhoneAlerts pushKey={pushKey} />}
 
-      <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="emails-heading">
+      <section className={`${card} mb-6`} aria-labelledby="emails-heading">
         <h2 id="emails-heading" className="text-lg font-semibold">Email notifications</h2>
         <p className="mt-1 text-sm">
           Sent to {email}. For mentions, comments and replies in Community Discussions, use your <Link to="/members/settings" className="underline">Members area settings</Link>.
@@ -161,14 +161,14 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
       </section>
 
       {canInbox && (
-        <section id="signature" className={`${card} max-w-3xl`} aria-labelledby="signature-heading">
+        <section id="signature" className={card} aria-labelledby="signature-heading">
           <h2 id="signature-heading" className="text-lg font-semibold">My signature</h2>
           <p className="mt-1 mb-3 text-sm">Added under each new email and reply you write in the team inbox. You can change it in each email before sending.</p>
           <Form method="post">
             <label htmlFor="signature-box" className="sr-only">My signature</label>
             <textarea id="signature-box" name="signature" rows={5} maxLength={INBOX_LIMITS.signature} defaultValue={actionData?.signature ?? signature}
               placeholder={"Lauren\nLimicon Organizing Team"} aria-invalid={!!actionData?.signatureError}
-              aria-describedby={actionData?.signatureError ? "signature-error" : undefined} className={`${inputClass} max-w-xl`} />
+              aria-describedby={actionData?.signatureError ? "signature-error" : undefined} className={inputClass} />
             <FieldError id="signature-error" message={actionData?.signatureError} />
             <div>
               <button type="submit" name="intent" value="signature" disabled={busy} className={`${primaryButton} mt-3`}>Save signature</button>

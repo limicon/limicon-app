@@ -61,8 +61,8 @@ const groups: MenuItem[][] = [
   ],
   [
     { to: "/admin/sessions", label: "Sessions", needs: ["admin"] },
-    { to: "/admin/website", label: "Website", needs: ["website"] },
-    { to: "/admin/faq", label: "FAQ", needs: ["website"] },
+    // The FAQ is one of the website's pages, so it opens from the Website page.
+    { to: "/admin/website", label: "Website", needs: ["website"], under: ["/admin/faq"] },
     { to: "/admin/policies", label: "Policies", needs: ["website"] },
     { to: "/admin/forms", label: "Forms", needs: ["settings"] },
     { to: "/admin/reports", label: "Reported posts", needs: ["admin"] },

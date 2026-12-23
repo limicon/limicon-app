@@ -3,6 +3,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { Badge, card, dangerButton, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
+import { listAllFaq } from "~/lib/faq.server";
 import { pagePath } from "~/lib/site-pages";
 import { deletePage, listPages, movePage, setPageFlags } from "~/lib/site-pages.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -16,7 +17,9 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const pages = await listPages(context.get(servicesContext).db());
+  const db = context.get(servicesContext).db();
+  const pages = await listPages(db);
+  const faq = await listAllFaq(db);
   const query = new URL(request.url).searchParams;
   return {
     pages: pages.map(({ slug, title, menuLabel, inMenu, published, sections, updatedAt, updatedBy }) => ({
@@ -29,6 +32,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       updatedAt,
       updatedBy,
     })),
+    faq: { published: faq.filter((entry) => entry.published).length, total: faq.length },
     saved: query.get("saved"),
     done: query.get("done"),
   };
@@ -69,7 +73,7 @@ const doneMessages: Record<string, string> = {
  * the menu, publish or hide them.
  */
 export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
-  const { pages, saved, done } = loaderData;
+  const { pages, faq, saved, done } = loaderData;
   const busy = useNavigation().state !== "idle";
   const others = pages.filter((p) => p.slug !== "home");
   const savedPage = pages.find((p) => p.slug === saved);
@@ -133,6 +137,22 @@ export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
             </li>
           );
         })}
+        <li className={`${card} grid gap-3`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto text-lg font-semibold">
+              FAQ <span className="text-sm font-normal opacity-70">/faq</span>
+            </h2>
+            <Badge tone="green">Published</Badge>
+            <Badge tone="blue">Always in menu</Badge>
+          </div>
+          <p className="text-sm opacity-80">
+            {faq.total} {faq.total === 1 ? "question" : "questions"} · {faq.published} published
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/admin/faq" className={primaryButton} aria-label="Edit FAQ">Edit</Link>
+            <a href="/faq" className="px-2 text-sm underline" aria-label="View FAQ">View</a>
+          </div>
+        </li>
       </ul>
     </>
   );

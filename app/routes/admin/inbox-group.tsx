@@ -89,7 +89,7 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
       <h2 className="mt-4 mb-4 text-2xl font-semibold">{group.name} <span className="text-base font-normal opacity-75">{peopleCount(people.length)}</span></h2>
       {!actionData && done && doneMessages[done] && <Notice>{doneMessages[done]}</Notice>}
 
-      <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="people-heading">
+      <section className={`${card} mb-6`} aria-labelledby="people-heading">
         <h3 id="people-heading" className="text-lg font-semibold">People</h3>
         {group.team && (
           <p className="mt-1 text-sm">
@@ -137,7 +137,7 @@ export default function InboxGroupPage({ loaderData, actionData }: Route.Compone
       </section>
 
       {isAdmin && (
-        <section className={`${card} max-w-3xl`} aria-labelledby="name-heading">
+        <section className={card} aria-labelledby="name-heading">
           <h3 id="name-heading" className="mb-3 text-lg font-semibold">Name</h3>
           <Form method="post" noValidate>
             <label htmlFor="rename-group" className="sr-only">Group name</label>

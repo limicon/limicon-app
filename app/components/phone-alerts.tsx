@@ -111,7 +111,7 @@ export function PhoneAlerts({ pushKey }: { pushKey: string }) {
     });
 
   return (
-    <section id="phone-alerts" className={`${card} mb-6 max-w-3xl`} aria-labelledby="phone-alerts-heading">
+    <section id="phone-alerts" className={`${card} mb-6`} aria-labelledby="phone-alerts-heading">
       <h2 id="phone-alerts-heading" className="text-lg font-semibold">Phone alerts</h2>
       <p className="mt-1 text-sm">
         A notification on this phone or computer as soon as anyone posts or comments in Discussions, even with the site closed. Posts you ignore stay quiet unless someone

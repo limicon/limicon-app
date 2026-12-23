@@ -37,7 +37,7 @@ export default function InboxGroupsPage({ loaderData, actionData }: Route.Compon
       <InboxSettingsTabs />
       {deleted && <Notice>Group deleted. Emails already sent to it are still in the inbox.</Notice>}
 
-      <section className={`${card} mb-6 max-w-3xl`} aria-labelledby="groups-heading">
+      <section className={`${card} mb-6`} aria-labelledby="groups-heading">
         <h2 id="groups-heading" className="text-lg font-semibold">Groups</h2>
         <p className="mt-1 mb-4 max-w-[68ch] text-sm">
           These are the same for everyone who uses the team inbox. Start typing a group&apos;s name in an email&apos;s To box to send to everyone in it. Each person gets their own email, so nobody sees the others&apos; addresses.
@@ -55,7 +55,7 @@ export default function InboxGroupsPage({ loaderData, actionData }: Route.Compon
       </section>
 
       {isAdmin ? (
-        <section className={`${card} max-w-3xl`} aria-labelledby="new-group-heading">
+        <section className={card} aria-labelledby="new-group-heading">
           <h2 id="new-group-heading" className="mb-3 text-lg font-semibold">Create a group</h2>
           <Form method="post" noValidate>
             <label htmlFor="group-name" className="text-sm font-medium">Name</label>

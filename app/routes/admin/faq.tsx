@@ -73,6 +73,7 @@ export default function AdminFaq({ loaderData, actionData }: Route.ComponentProp
   const published = entries.filter((e) => e.published).length;
   return (
     <>
+      <p className="mb-2 text-sm"><Link to="/admin/website" className="underline">Back to Website</Link></p>
       <PageHeading title="FAQ">
         <p>
           The questions and answers on the public <a href="/faq" className="underline">FAQ page</a>. Drafts stay here until you

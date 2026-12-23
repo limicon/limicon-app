@@ -194,7 +194,7 @@ export default function DiscussionsPage({ loaderData }: Route.ComponentProps) {
         {phoneAlerts && <p className="mt-1"><Link to="/admin/settings#phone-alerts" className="underline">Get phone alerts</Link></p>}
       </PageHeading>
 
-      <div className="max-w-3xl">
+      <div>
         <div className="flex flex-wrap items-center gap-2">
           <Form method="get" role="search" className="flex min-w-0 flex-1 gap-2">
             <label htmlFor="discussions-q" className="sr-only">Search discussions</label>

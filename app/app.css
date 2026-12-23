@@ -766,14 +766,48 @@ main:focus { outline: none; }
  */
 @media not (prefers-color-scheme: dark) {
   :root, .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
-  .adm-sky { --tint-box: #eef6fb; --tint-hover: #fdefe0; --tint-field: #f6fafd; }
+  .adm-sky { --tint-box: rgb(238 246 251 / 0.5); --tint-hover: rgb(253 239 224 / 0.7); --tint-field: rgb(246 250 253 / 0.6); --tint-pop: rgb(238 246 251 / 0.95); }
   .mem-sky, .mem-imm { --tint-box: #fdf3e8; --tint-hover: #e6f1f8; --tint-field: #fffaf3; }
+  .mem-simple { --tint-box: rgb(253 243 232 / 0.5); --tint-hover: rgb(230 241 248 / 0.7); --tint-field: rgb(255 250 243 / 0.6); --tint-pop: rgb(253 243 232 / 0.95); }
   .lm-root { --tint-box: #f6f0fb; --tint-hover: #eee4f8; --tint-field: #fbf8fd; }
   .adm-sky .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
   .bg-white { background-color: var(--tint-box); }
   :is(input, textarea, select).bg-white, .bg-white.border-brand-9db5b9 { background-color: var(--tint-field); }
   :is(a, button, summary).bg-white:hover, .bg-white[class*="hover:bg-"]:hover, .hover\:bg-white:hover { background-color: var(--tint-hover); }
   :is(.adm-sky, .mem-sky, .mem-imm) :is([class*="hover:bg-black/5"], [class*="hover:bg-black/10"], [class*="hover:bg-brand-15383f/5"], [class*="hover:bg-brand-15383f/10"], [class*="hover:bg-brand-e"], [class*="hover:bg-brand-f"], [class*="hover:bg-brand-c9dfe3"]):hover { background-color: var(--tint-hover); }
+}
+/*
+ * Nothing in the console or the Members area's Simple look is solid: boxes let the page's glass show
+ * through, so no page is glaringly bright. Whatever opens over other words (menus, pop-ups, a heading
+ * that stays put while its page scrolls) is only just see-through, to stay readable. The website
+ * preview keeps the public site's own colors.
+ */
+@media not (prefers-color-scheme: dark) {
+  :is(.adm-sky, .mem-simple) {
+    & [class~="bg-brand-f7fafa"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-f7fafa) 55%, transparent); }
+    & [class~="bg-brand-f4f7f7"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-f4f7f7) 55%, transparent); }
+    & [class~="bg-brand-eef3f3"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-eef3f3) 55%, transparent); }
+    & [class~="bg-brand-e6f5f6"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-e6f5f6) 55%, transparent); }
+    & [class~="bg-brand-e4eeef"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-e4eeef) 55%, transparent); }
+    & [class~="bg-brand-e3eef0"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-e3eef0) 55%, transparent); }
+    & [class~="bg-brand-e1eef0"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-e1eef0) 55%, transparent); }
+    & [class~="bg-brand-e2e8e9"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-e2e8e9) 55%, transparent); }
+    & [class~="bg-[#F2F6FC]"]:not(.site-preview *) { background-color: color-mix(in oklab, #F2F6FC 55%, transparent); }
+    & [class~="bg-[#C2E7FF]"]:not(.site-preview *) { background-color: color-mix(in oklab, #C2E7FF 55%, transparent); }
+    & [class~="bg-[#D3E3FD]"]:not(.site-preview *) { background-color: color-mix(in oklab, #D3E3FD 55%, transparent); }
+    & [class~="bg-[#FCEDEC]"]:not(.site-preview *) { background-color: color-mix(in oklab, #FCEDEC 55%, transparent); }
+    & .bg-white:is(dialog, .absolute, .fixed, .sticky, .shadow-lg, .shadow-xl, .shadow-2xl):not(.site-preview *, input, textarea, select, button) { background-color: var(--tint-pop); }
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :is(.adm-sky, .mem-simple) {
+    & [class~="dark:bg-brand-12201f"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-12201f) 60%, transparent); }
+    & [class~="dark:bg-brand-12201f"]:is(dialog, .absolute, .fixed, .sticky, .shadow-lg, .shadow-xl, .shadow-2xl):not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-12201f) 95%, transparent); }
+    & [class~="dark:bg-brand-0f1c1e"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-0f1c1e) 60%, transparent); }
+    & [class~="dark:bg-brand-0f1c1e"]:is(dialog, .absolute, .fixed, .sticky, .shadow-lg, .shadow-xl, .shadow-2xl):not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-0f1c1e) 95%, transparent); }
+    & [class~="dark:bg-brand-16262a"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-16262a) 60%, transparent); }
+    & [class~="dark:bg-brand-16262a"]:is(dialog, .absolute, .fixed, .sticky, .shadow-lg, .shadow-xl, .shadow-2xl):not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-16262a) 95%, transparent); }
+  }
 }
 /* Fields with no background of their own (the browser draws them white) take the field tint; a class still wins. */
 @layer base {
