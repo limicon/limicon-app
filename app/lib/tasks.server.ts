@@ -6,9 +6,10 @@
  * Callers pass who is looking as a `TaskViewer`; these functions check it themselves.
  */
 import { queueAlert } from "./admin-alerts.server";
+import { ADMIN_ROLE } from "./admin-roles";
 import type { Db } from "./db.server";
 import { ADMIN_TOPIC } from "./inbox";
-import { mentionsIn, type Mention } from "./mentions";
+import { mentionsIn, ORGANIZING_TEAM, organizingTeamMention, type Mention } from "./mentions";
 import type { TaskInput } from "./tasks";
 
 export type TaskPerson = { id: string; name: string };
@@ -50,14 +51,19 @@ export type TaggedComment = TaskComment & { taskId: string; taskTitle: string; t
 const personName = (alias: string, users: string) =>
   `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), ${users}.email, 'Someone')`;
 
-/** Everyone who holds a role and can still sign in: the people tasks and comments can tag. */
-export async function listTaskPeople(db: Db): Promise<TaskPerson[]> {
-  return db<TaskPerson[]>`
-    select distinct p.id::text as id, ${db.unsafe(personName("p", "u"))} as name
+/**
+ * Everyone who holds a role and can still sign in: the people tasks and comments can tag, with who
+ * is on the Organizing Team, which can be tagged as one.
+ */
+export async function listTaskPeople(db: Db): Promise<(TaskPerson & { organizing: boolean })[]> {
+  return db<(TaskPerson & { organizing: boolean })[]>`
+    select p.id::text as id, ${db.unsafe(personName("p", "u"))} as name,
+           bool_or(a.permission = ${ADMIN_ROLE} and 'organizing' = any (a.teams)) as organizing
     from public.admin_permissions a
     join public.profiles p on p.id = a.profile_id
     left join auth.users u on u.id = p.id
     where p.deactivated_at is null
+    group by p.id, u.email
     order by name
   `;
 }
@@ -165,10 +171,23 @@ export async function listTaggedComments(db: Db, viewerId: string, limit = 50): 
   `;
 }
 
-/** The tagged people whose "@Name" is still in `body`, from the ids posted, among `people`. */
+/**
+ * The tagged people whose "@Name" is still in `body`, from the ids posted, among `people`, and the
+ * Organizing Team when `body` tags it.
+ */
 export function resolveTaskMentions(body: string, ids: string[], people: readonly TaskPerson[]): Mention[] {
   const posted = new Set(ids);
-  return mentionsIn(body, people.filter((p) => posted.has(p.id)));
+  const found = mentionsIn(body, people.filter((p) => posted.has(p.id)).map(({ id, name }) => ({ id, name })));
+  const team = organizingTeamMention(body);
+  return team ? [team, ...found] : found;
+}
+
+/** The people `mentions` tag, each once: those named, and everyone now on the Organizing Team when it's tagged. */
+async function taggedPeople(db: Db, mentions: Mention[]): Promise<string[]> {
+  const named = mentions.filter((m) => m.id !== ORGANIZING_TEAM.id).map((m) => m.id);
+  if (named.length === mentions.length) return named;
+  const team = (await listTaskPeople(db)).filter((p) => p.organizing).map((p) => p.id);
+  return [...new Set([...named, ...team])];
 }
 
 async function insertComment(db: Db, taskId: string, authorId: string, body: string, mentions: Mention[], onCompleting: boolean) {
@@ -177,12 +196,11 @@ async function insertComment(db: Db, taskId: string, authorId: string, body: str
     values (${taskId}, ${authorId}, ${body}, ${db.json(mentions)}, ${onCompleting})
     returning id
   `;
-  const tagged = mentions.filter((m) => m.id !== authorId);
-  if (tagged.length) {
-    await db`insert into public.admin_task_comment_tags ${db(tagged.map((m) => ({ comment_id: comment!.id, profile_id: m.id })))} on conflict do nothing`;
+  const taggedIds = (await taggedPeople(db, mentions)).filter((id) => id !== authorId);
+  if (taggedIds.length) {
+    await db`insert into public.admin_task_comment_tags ${db(taggedIds.map((id) => ({ comment_id: comment!.id, profile_id: id })))} on conflict do nothing`;
   }
   const about = { event: comment!.id, actor: authorId, taskCommentId: comment!.id };
-  const taggedIds = tagged.map((m) => m.id);
   await queueAlert(db, "task_tagged", { ...about, to: taggedIds });
   // Completing with a note is told as completing. Someone tagged hears of the tag, not both.
   if (onCompleting) return;

@@ -2,12 +2,13 @@ import { useId, useState } from "react";
 
 import { inputClass } from "~/components/admin-ui";
 import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
-import type { Taggable } from "~/lib/form-builder";
+import { ORGANIZING_TEAM, type TagPerson } from "~/lib/mentions";
 
 /**
  * A Tag admins answer: the member types part of an admin's name, picks from the admins it
  * suggests, and each one picked shows as a name with × to take it off. Only admins are suggested,
- * and the form posts their ids under `name`.
+ * and the form posts their ids under `name`. When `admins` marks who's on the Organizing Team, the
+ * team is suggested too: choosing it adds each of its people, so any of them can be taken off.
  */
 export function AdminTagField({
   id,
@@ -23,7 +24,7 @@ export function AdminTagField({
 }: {
   id: string;
   name: string;
-  admins: readonly Taggable[];
+  admins: readonly TagPerson[];
   initial: readonly string[];
   describedBy?: string;
   invalid?: boolean;
@@ -37,11 +38,14 @@ export function AdminTagField({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
-  const matches = typed.trim() ? matchAdmins(admins, typed, chosen).slice(0, MAX_SUGGESTIONS) : [];
+  const team = admins.filter((a) => a.organizing && !chosen.includes(a.id)).map((a) => a.id);
+  const matches = typed.trim()
+    ? [...(team.length ? matchAdmins([ORGANIZING_TEAM], typed) : []), ...matchAdmins(admins, typed, chosen).slice(0, MAX_SUGGESTIONS)]
+    : [];
   const showList = open && matches.length > 0;
 
-  const choose = (admin: Taggable) => {
-    setChosen((now) => [...now, admin.id]);
+  const choose = (picked: { id: string }) => {
+    setChosen((now) => [...now, ...(picked.id === ORGANIZING_TEAM.id ? team : [picked.id])]);
     setTyped("");
     setActive(0);
   };
@@ -131,6 +135,7 @@ export function AdminTagField({
                 className={`cursor-pointer px-3 py-2 ${i === active ? "bg-brand-e2e8e9 dark:bg-brand-24363b" : ""}`}
               >
                 {admin.name}
+                {admin.id === ORGANIZING_TEAM.id && <span className="text-sm opacity-75"> · adds everyone on it</span>}
               </li>
             ))}
           </ul>

@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 
 import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { MentionTextarea } from "~/components/mention-textarea";
-import type { Mention } from "~/lib/mentions";
+import type { Mention, TagPerson } from "~/lib/mentions";
 import { dueState, formatDay, TASK_COMMENT_MAX } from "~/lib/tasks";
 
 export type TaskStatus = "open" | "in_progress" | "completed";
@@ -27,7 +27,7 @@ export const taskStatus = (task: { completedAt: Date | string | null; inProgress
 export function TaskStatusMenu({ taskId, title, people, status, disabled = false }: {
   taskId: string;
   title: string;
-  people: readonly Mention[];
+  people: readonly TagPerson[];
   status: TaskStatus;
   disabled?: boolean;
 }) {
@@ -102,7 +102,7 @@ export function TaskStatusMenu({ taskId, title, people, status, disabled = false
                 people={people}
                 rows={3}
                 maxLength={TASK_COMMENT_MAX}
-                placeholder="Type @ and a name to tag someone"
+                placeholder="Type @ and a name, or @Organizing Team"
                 autoFocus
                 className={`${inputClass} mt-1`}
               />

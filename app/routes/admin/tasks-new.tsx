@@ -65,7 +65,7 @@ export default function NewTaskPage({ loaderData, actionData }: Route.ComponentP
         <div>
           <label htmlFor="task-people" className="block font-medium">Responsible</label>
           <p id="task-people-help" className="mb-2 text-sm opacity-80">
-            Type a name and choose from the people with roles. It goes on each one's list. Leave it empty to make it yours.
+            Type a name and choose from the people with roles, or Organizing Team to add everyone on it. It goes on each one's list. Leave it empty to make it yours.
           </p>
           <AdminTagField
             id="task-people"
@@ -73,7 +73,7 @@ export default function NewTaskPage({ loaderData, actionData }: Route.ComponentP
             admins={people}
             initial={[]}
             describedBy="task-people-help"
-            placeholder="Start typing a name"
+            placeholder="Type a name, or Organizing Team"
             noMatch="Nobody with a role by that name."
             chosenLabel="People responsible"
           />
@@ -108,7 +108,7 @@ export default function NewTaskPage({ loaderData, actionData }: Route.ComponentP
             people={people}
             rows={4}
             maxLength={TASK_COMMENT_MAX}
-            placeholder="Type @ and a name to tag someone"
+            placeholder="Type @ and a name, or @Organizing Team"
             invalid={Boolean(errors.comment)}
             describedBy={errors.comment ? "task-comment-error" : undefined}
             className={`${inputClass} mt-1`}

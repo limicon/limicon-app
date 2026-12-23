@@ -7,6 +7,15 @@ export type Mention = { id: string; name: string };
 
 export const EVERYONE = "everyone";
 
+/** Someone who can be tagged, marked when they're on the Organizing Team, which can be tagged as one. */
+export type TagPerson = Mention & { organizing?: boolean };
+
+/** Tags everyone on the Organizing Team, in the console's Tasks. */
+export const ORGANIZING_TEAM: Mention = { id: "organizing", name: "Organizing Team" };
+
+/** Whether a mention stands for a group of people, with no profile to link to. */
+export const isGroupMention = (mention: Mention) => mention.id === EVERYONE || mention.id === ORGANIZING_TEAM.id;
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** "@Name" not followed by more of a name, so "@Ada" doesn't match inside "@Adaline". */
@@ -14,6 +23,12 @@ const pattern = (name: string) => new RegExp(`@${escape(name)}(?![\\p{L}\\p{N}_]
 
 /** Whether `body` says "@everyone". */
 export const mentionsEveryone = (body: string) => pattern(EVERYONE).test(body.toLowerCase());
+
+/** The Organizing Team's mention, named as `body` writes it in whatever capitals, or null when it isn't there. */
+export function organizingTeamMention(body: string): Mention | null {
+  const match = new RegExp(pattern(ORGANIZING_TEAM.name).source, "iu").exec(body);
+  return match && { id: ORGANIZING_TEAM.id, name: match[0].slice(1) };
+}
 
 /** The mentions whose "@Name" still appears in `body`, each person once. */
 export function mentionsIn(body: string, mentions: Mention[]): Mention[] {

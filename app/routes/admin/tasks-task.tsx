@@ -140,7 +140,7 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
                 admins={people}
                 initial={task.people.map((p) => p.id)}
                 describedBy="edit-people-help"
-                placeholder="Start typing a name"
+                placeholder="Type a name, or Organizing Team"
                 noMatch="Nobody with a role by that name."
                 chosenLabel="People responsible"
               />
@@ -196,7 +196,7 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
             people={people}
             rows={3}
             maxLength={TASK_COMMENT_MAX}
-            placeholder="Type @ and a name to tag someone. They'll see it under Tagged in comments."
+            placeholder="Type @ and a name, or @Organizing Team. They'll see it under Tagged in comments."
             className={`${inputClass} mt-1`}
           />
           <div>

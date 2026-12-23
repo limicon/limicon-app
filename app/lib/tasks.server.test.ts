@@ -115,6 +115,26 @@ describe("tasks", () => {
     });
   });
 
+  test("tagging the Organizing Team tags everyone on it once, but not the writer or other roles", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const t = await team(tx);
+      const dee = await account(tx, "Dee");
+      await setUserRoles(tx, dee, ["full"], t.id.ada);
+      await tx`update public.admin_permissions set teams = '{organizing}' where profile_id in ${tx([t.id.ada, dee])} and permission = 'full'`;
+      const people = await listTaskPeople(tx);
+      expect(people.filter((p) => [t.id.ada, t.id.bo, t.id.cy, dee].includes(p.id) && p.organizing).map((p) => p.name)).toEqual(["Ada", "Dee"]);
+
+      const task = await createTask(tx, t.id.ada, { title: "Read the budget", people: [t.id.bo], dueOn: null });
+      const body = "@organizing team please read, @Dee first";
+      const mentions = resolveTaskMentions(body, [dee], people);
+      expect(mentions).toEqual([{ id: "organizing", name: "organizing team" }, { id: dee, name: "Dee" }]);
+      expect(await addComment(tx, task, t.ada, body, mentions)).toBe(true);
+      expect(await listTaggedComments(tx, dee)).toHaveLength(1);
+      expect(await listTaggedComments(tx, t.id.ada)).toEqual([]);
+      expect(await listTaggedComments(tx, t.id.cy)).toEqual([]);
+    });
+  });
+
   test("flagging an email makes it a task on the flagger's list; unflagging erases it while open", async () => {
     await inRolledBackTransaction(async (tx) => {
       const t = await team(tx);

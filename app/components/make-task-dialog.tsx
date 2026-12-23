@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 
 import { AdminTagField } from "~/components/admin-tag-field";
 import { card, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
-import type { Mention } from "~/lib/mentions";
+import type { TagPerson } from "~/lib/mentions";
 import { TASK_TITLE_MAX } from "~/lib/tasks";
 
 /**
@@ -15,7 +15,7 @@ export function MakeTaskDialog({ id, kind, suggestion, people, onClose }: {
   kind: "post" | "comment";
   /** Empty when the post or comment is only a picture. */
   suggestion: string;
-  people: readonly Mention[];
+  people: readonly TagPerson[];
   onClose: () => void;
 }) {
   const fetcher = useFetcher<{ ok: true } | { ok: false; problem: string }>();
@@ -87,7 +87,7 @@ export function MakeTaskDialog({ id, kind, suggestion, people, onClose }: {
             <label htmlFor={`${field}-people`} className="block text-sm font-medium">Responsible</label>
             <p id={`${field}-people-help`} className="mb-1 text-xs opacity-80">Leave it empty to make it yours.</p>
             <AdminTagField id={`${field}-people`} name="person" admins={people} initial={[]} describedBy={`${field}-people-help`}
-              placeholder="Start typing a name" noMatch="Nobody with a role by that name." chosenLabel="People responsible" />
+              placeholder="Type a name, or Organizing Team" noMatch="Nobody with a role by that name." chosenLabel="People responsible" />
           </div>
           <div>
             <label htmlFor={`${field}-due`} className="block text-sm font-medium">Due date</label>

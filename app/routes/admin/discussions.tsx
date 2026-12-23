@@ -33,7 +33,7 @@ import {
   type DiscussionComment,
   type DiscussionThread,
 } from "~/lib/discussions.server";
-import { EVERYONE, type Mention } from "~/lib/mentions";
+import { EVERYONE, type Mention, type TagPerson } from "~/lib/mentions";
 import { getOwnProfile } from "~/lib/profiles.server";
 import { isEmoji } from "~/lib/reactions";
 import { plainToRichText } from "~/lib/rich-text";
@@ -170,7 +170,7 @@ const small = "rounded-lg px-2 py-1 text-sm font-semibold underline-offset-2 hov
 const problemText = "text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]";
 const PICTURES = "/admin/discussions/pictures";
 
-type Viewer = { id: string; me: { name: string; avatarKey: string | null }; people: Mention[]; taskPeople: Mention[]; zone: string; loadedAt: string };
+type Viewer = { id: string; me: { name: string; avatarKey: string | null }; people: Mention[]; taskPeople: TagPerson[]; zone: string; loadedAt: string };
 
 const when = (date: Date | string, zone: string) =>
   new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: zone }).format(new Date(date));

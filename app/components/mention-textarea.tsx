@@ -2,14 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Avatar } from "~/components/profile-ui";
 import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
-import { EVERYONE, mentionQuery, mentionsIn, type Mention } from "~/lib/mentions";
+import { EVERYONE, isGroupMention, mentionQuery, mentionsIn, ORGANIZING_TEAM, type Mention, type TagPerson } from "~/lib/mentions";
 
 export type Suggestion = Mention & { avatarKey: string | null };
 
 /**
  * A text box that suggests members while someone types "@" and a name, as Facebook does. Choosing
  * one writes "@Full Name"; each name still in the text posts its member's id as `mention`.
- * Admins also get "@everyone".
+ * Admins also get "@everyone", and `people` with the Organizing Team among them "@Organizing Team";
+ * the server reads both from the text.
  */
 export function MentionTextarea({
   name,
@@ -53,7 +54,7 @@ export function MentionTextarea({
   describedBy?: string;
   invalid?: boolean;
   /** Suggests only these people, such as those with roles in the console, in place of all members. */
-  people?: readonly Mention[];
+  people?: readonly TagPerson[];
 }) {
   const [value, setValue] = useState(defaultValue);
   const [mentions, setMentions] = useState<Mention[]>(initialMentions);
@@ -82,7 +83,7 @@ export function MentionTextarea({
     const next = value.slice(0, typing.start) + insert + value.slice(caret);
     const at = typing.start + insert.length;
     setValue(next);
-    if (person.id !== EVERYONE) setMentions((current) => [...current.filter((m) => m.id !== person.id), { id: person.id, name: person.name }]);
+    if (!isGroupMention(person)) setMentions((current) => [...current.filter((m) => m.id !== person.id), { id: person.id, name: person.name }]);
     setTyping(null);
     requestAnimationFrame(() => {
       box.current?.focus();
@@ -90,7 +91,7 @@ export function MentionTextarea({
     });
   }
 
-  const kept = mentionsIn(value, mentions).filter((m) => m.id !== EVERYONE);
+  const kept = mentionsIn(value, mentions).filter((m) => !isGroupMention(m));
 
   return (
     <div className="relative min-w-0 flex-1">
@@ -154,9 +155,9 @@ export function MentionTextarea({
 
 /**
  * Members whose names match `query`, and "@everyone" for those who may use it. Empty for an empty
- * query. Given `people`, matches among them alone, with no request to the server.
+ * query. Given `people`, matches among them and their Organizing Team alone, with no request to the server.
  */
-export function useMentionSuggestions(query: string, canMentionEveryone: boolean, people?: readonly Mention[]) {
+export function useMentionSuggestions(query: string, canMentionEveryone: boolean, people?: readonly TagPerson[]) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [active, setActive] = useState(0);
   useEffect(() => {
@@ -165,7 +166,8 @@ export function useMentionSuggestions(query: string, canMentionEveryone: boolean
       return;
     }
     if (people) {
-      setSuggestions(matchAdmins(people, query).slice(0, MAX_SUGGESTIONS).map((p) => ({ ...p, avatarKey: null })));
+      const team = people.some((p) => p.organizing) ? matchAdmins([ORGANIZING_TEAM], query) : [];
+      setSuggestions([...team, ...matchAdmins(people, query).slice(0, MAX_SUGGESTIONS)].map(({ id, name }) => ({ id, name, avatarKey: null })));
       setActive(0);
       return;
     }
@@ -222,10 +224,10 @@ export function MentionList({ id, open, suggestions, active, setActive, choose }
           onMouseEnter={() => setActive(i)}
           className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-brand-e1eef0 dark:bg-brand-1c3238" : ""}`}
         >
-          {person.id === EVERYONE ? (
+          {isGroupMention(person) ? (
             <>
               <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-warm-f3e6d7 text-sm font-bold text-brand-15383f">@</span>
-              <span><span className="font-semibold">@everyone</span> <span className="text-sm opacity-75">· tags everyone here</span></span>
+              <span><span className="font-semibold">@{person.name}</span> <span className="text-sm opacity-75">· tags everyone {person.id === EVERYONE ? "here" : "on it"}</span></span>
             </>
           ) : (
             <>
