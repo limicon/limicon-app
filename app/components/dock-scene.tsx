@@ -655,7 +655,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
           dive();
         }}
       >
-        <span className="lc-q" aria-hidden>{editing ? "Visitors dive in here to register" : canRegister ? "Dive in to register" : "Registration has not yet opened"}</span>
+        {canRegister && <span className="lc-q" aria-hidden>{editing ? "Visitors dive in here to register" : "Dive in to register"}</span>}
       </Link>
       {section.bottles.map((bottle, i) => (
         <button

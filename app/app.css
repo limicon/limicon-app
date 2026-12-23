@@ -361,6 +361,8 @@ body {
 .lc-limi { border-radius: 50%; }
 .lc-limi .lc-q { top: calc(100% - 6px); transform: translate(-50%, -4px); font-size: 1.05rem; border: 1px solid rgba(255, 215, 170, 0.55); color: var(--lc-gold-hi); }
 .lc-limi:is(:hover, :focus-visible) .lc-q { opacity: 1; transform: translate(-50%, 0); }
+/* A tap dives at once, and a phone has no room for the words beside the cave. */
+@media (pointer: coarse), (max-aspect-ratio: 115/100) { .lc-limi .lc-q { display: none; } }
 .lc-bottle { background: none; padding: 0; border: 0; border-radius: 40%; }
 .lc-bottle .lc-q { bottom: calc(100% + 4px); transform: translate(-50%, 4px); font-size: 0.98rem; border: 1px solid rgba(255, 210, 190, 0.4); color: #fff2ea; }
 .lc-bottle:is(:hover, :focus-visible) .lc-q { opacity: 1; transform: translate(-50%, 0); }
@@ -512,7 +514,13 @@ dialog.lc-ask::backdrop { background: rgba(0, 0, 0, 0.55); }
 .lc-btn-gold { background: linear-gradient(135deg, #fff0c2, #ffd27a 45%, #f0a94c); color: #3a2408; box-shadow: 0 0 0 1px rgba(255, 236, 180, 0.6), 0 6px 22px rgba(255, 190, 90, 0.4); }
 /* Registration is closed: every Register button is gray, whatever its colors (components/registration-closed.tsx). */
 .lc-reg-closed a[href="/tickets"]:not(.lc-limi) { filter: grayscale(1) brightness(0.78); box-shadow: none; cursor: not-allowed !important; }
-.lc-reg-closed a[href="/tickets"]:hover { transform: none; }
+/* Not the cave's link, whose own transform centers it: without it, it would jump out from under the mouse. */
+.lc-reg-closed a[href="/tickets"]:not(.lc-limi):hover { transform: none; }
+/* The box it opens: big, in the middle of the screen, over everything. */
+dialog.lc-reg-notice { margin: auto; width: min(44rem, calc(100vw - 2rem)); max-width: none; border: 1px solid rgba(255, 225, 180, 0.45); border-radius: 20px; background: rgb(10, 13, 30); color: #fff; font-family: var(--lc-body); font-size: 1.15rem; line-height: 1.5; text-align: center; text-shadow: none; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7); outline: none; }
+dialog.lc-reg-notice::backdrop { background: rgba(0, 0, 0, 0.72); }
+.lc-reg-notice h2 { font-family: var(--lc-display); font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.15; color: var(--lc-gold-hi); margin: 0 0 0.35em; }
+.lc-reg-notice form { max-width: 28rem; margin-inline: auto; margin-top: 1.4rem; }
 .lc-btn-ghost { background: rgba(20, 14, 40, 0.55); border: 1px solid rgba(255, 225, 180, 0.55); color: #fff4e2; }
 .lc-btn-ghost:hover { background: rgba(40, 28, 70, 0.75); }
 

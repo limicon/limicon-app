@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, waitFor } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { show } from "../test/dom";
@@ -15,13 +15,14 @@ const page = (
     <RegistrationClosed />
   </>
 );
-const NAME = "Registration has not yet opened";
+const NAME = "Registration hasn't opened yet";
+const over = (element: Element) => fireEvent.pointerOver(element, { pointerType: "mouse" });
+const rest = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 test("clicking Register says registration hasn't opened, and takes an email for the mailing list instead of diving", async () => {
   const { user, sent, getByRole, getByText, findByText } = await show(page, { answer: () => ({ joined: true }) });
   await user.click(getByText("Register"));
-  const popUp = getByRole("dialog", { name: NAME });
-  expect(document.activeElement).toBe(popUp);
+  expect(document.activeElement).toBe(getByRole("dialog", { name: NAME }));
   expect(dived).not.toHaveBeenCalled();
   await user.type(getByRole("textbox", { name: "Email address" }), "ada@example.org");
   await user.click(getByRole("button", { name: "Join" }));
@@ -29,39 +30,43 @@ test("clicking Register says registration hasn't opened, and takes an email for 
   expect(sent[0]).toMatchObject({ path: "/mailing-list", fields: expect.arrayContaining([["email", "ada@example.org"]]) });
 });
 
-test("Escape closes it and goes back to Register; a click elsewhere closes it too", async () => {
-  const { user, queryByRole, getByText } = await show(page);
+test("Escape or its X closes it and goes back to what was clicked, the cave too", async () => {
+  const { user, queryByRole, getByRole, getByText } = await show(page);
   await user.click(getByText("Register"));
   await user.keyboard("{Escape}");
   expect(queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(getByText("Register"));
   await user.click(getByText("The cave"));
-  expect(queryByRole("dialog")).not.toBeNull();
-  await user.click(getByText("Elsewhere"));
+  await user.click(getByRole("button", { name: "Close" }));
   expect(queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(getByText("The cave"));
 });
 
-test("a mouse resting on Register opens it, and leaving closes it unless someone is typing", async () => {
-  const { queryByRole, findByRole, getByRole, getByText } = await show(page);
-  const over = (element: Element) => fireEvent.pointerOver(element, { pointerType: "mouse" });
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 450));
+test("a mouse resting on Register opens it once; it stays until it's closed, then waits for a click", async () => {
+  const { user, queryByRole, getByText } = await show(page);
   over(getByText("Register"));
-  await findByRole("dialog", { name: NAME });
   over(getByText("Elsewhere"));
-  await waitFor(() => expect(queryByRole("dialog")).toBeNull());
+  await rest();
+  expect(queryByRole("dialog")).toBeNull();
 
   over(getByText("Register"));
-  await findByRole("dialog");
-  getByRole("textbox", { name: "Email address" }).focus();
+  await rest();
   over(getByText("Elsewhere"));
-  await pause();
+  await rest();
+  expect(queryByRole("dialog", { name: NAME })).not.toBeNull();
+
+  await user.keyboard("{Escape}");
+  over(getByText("Register"));
+  await rest();
+  expect(queryByRole("dialog")).toBeNull();
+  await user.click(getByText("Register"));
   expect(queryByRole("dialog")).not.toBeNull();
 });
 
 test("leaves the cave to a click, and links to later steps alone", async () => {
   const { user, queryByRole, getByText } = await show(page);
-  fireEvent.pointerOver(getByText("The cave"), { pointerType: "mouse" });
-  await new Promise((resolve) => setTimeout(resolve, 250));
+  over(getByText("The cave"));
+  await rest();
   expect(queryByRole("dialog")).toBeNull();
   await user.click(getByText("A later step"));
   expect(queryByRole("dialog")).toBeNull();
