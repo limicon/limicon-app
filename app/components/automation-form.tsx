@@ -15,7 +15,7 @@ import { readRichText, type RichDoc } from "~/lib/rich-text";
 
 /**
  * An automated email's subject and exact wording, with the fields it fills in, a preview, and putting
- * back the original. Emails → Automations and Limicon → Tickets both edit with it, posting to their
+ * back the original. Emails → Automations and Limicon Events → Tickets both edit with it, posting to their
  * own page. `cancelTo` is where Cancel goes; without it there's no Cancel.
  */
 export function AutomationForm({

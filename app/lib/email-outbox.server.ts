@@ -1,7 +1,7 @@
 /**
  * Queues automated emails and sends the ones due, from the every-minute cron (workers/app.ts).
  * Tickets and notifications queue themselves through database triggers, incident reports where
- * they're saved, hosts' reminders and thank-yous from the cron by the clock, and the rest here by
+ * they're saved, hosts' reminders and thank-yous and the week-before reminder from the cron by the clock, and the rest here by
  * the code where they happen. Each email's fields are filled in when it's sent, from the
  * database as it is then, so a member who changed their Settings or read the notification in the
  * meantime isn't emailed.
@@ -18,7 +18,7 @@ import type { RichNode } from "./rich-text";
 import { FEEDBACK_FORM_IDS } from "./feedback";
 import { formAnswers } from "./feedback-answers";
 import { getHostFeedback } from "./feedback.server";
-import { fullTimeRange } from "./format-time";
+import { fullTime, fullTimeRange } from "./format-time";
 import { getMemberForm } from "./form-wording.server";
 import { incidentRows } from "./incident-answers";
 import { getIncident } from "./incidents.server";
@@ -79,6 +79,40 @@ export async function queueHostEmails(db: Db): Promise<void> {
     from public.sessions s join public.session_hosts h on h.session_id = s.id
     where s.published and s.edition_id is not null
       and s.ends_at <= now() and s.ends_at > now() - interval '1 day'
+    on conflict (dedupe) do nothing
+  `;
+}
+
+/**
+ * Asks someone who has just started registering whether they're still interested, 24 hours from now.
+ * `prepare` drops it if they've paid and reached the profile step by then. Once per person and edition: the queue forgets
+ * finished emails after a week, so anyone sent one in the last six months is left out too.
+ */
+export async function queueRegistrationNudge(db: Db, args: { userId: string; editionId: number }): Promise<void> {
+  await db`
+    insert into public.email_outbox (automation, profile_id, dedupe, send_after)
+    select 'registration_unfinished', ${args.userId}, 'registration_unfinished:' || ${args.editionId}::text || ':' || ${args.userId}::text, now() + interval '24 hours'
+    where not exists (
+      select 1 from public.email_sends
+      where automation = 'registration_unfinished' and profile_id = ${args.userId} and sent_at > now() - interval '6 months'
+    )
+    on conflict (dedupe) do nothing
+  `;
+}
+
+/**
+ * Queues the reminder that Limicon is next week, for each ticket holder, from seven days before it
+ * starts. Someone who gets a ticket within the next day is included; later ones aren't, since the
+ * wording says next week. The day is shorter than finished emails are kept, so nobody gets two.
+ */
+export async function queueEventReminders(db: Db): Promise<void> {
+  await db`
+    insert into public.email_outbox (automation, profile_id, ticket_id, dedupe)
+    select distinct on (t.edition_id, t.profile_id) 'event_reminder', t.profile_id, t.id, 'event_reminder:' || t.edition_id || ':' || t.profile_id
+    from public.tickets t join public.editions e on e.id = t.edition_id
+    where t.status in ('paid', 'comp') and t.profile_id is not null
+      and e.starts_at > now() + interval '6 days' and e.starts_at <= now() + interval '7 days'
+    order by t.edition_id, t.profile_id, t.id
     on conflict (dedupe) do nothing
   `;
 }
@@ -195,6 +229,50 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
       `;
       if (!ticket) return null;
       return { ...base, values: { "first name": firstName, year: String(ticket.year), "members link": `${origin}/members` } };
+    }
+    case "registration_unfinished": {
+      // Paying, whether or not they came back from Stripe, gives the ticket and starts the profile step.
+      // An unpaid order doesn't count: they may have left Stripe's page without paying.
+      const [edition] = await db<{ year: number }[]>`
+        select e.year from (select * from public.editions where live order by year desc limit 1) e
+        where e.registration_open and coalesce(e.ends_at > now(), true)
+          and not exists (select 1 from public.tickets t where t.edition_id = e.id and t.profile_id = ${row.profileId} and t.status in ('paid', 'comp'))
+          and not exists (select 1 from public.registrations r where r.edition_id = e.id and r.profile_id = ${row.profileId} and r.welcome_step is not null)
+      `;
+      if (!edition) return null;
+      return { ...base, values: { "first name": firstName, year: String(edition.year), "registration link": `${origin}/tickets` } };
+    }
+    case "profile_unfinished": {
+      // Not once they've saved or skipped it, lost the ticket, or Limicon is over.
+      const [ticket] = await db<{ year: number }[]>`
+        select e.year from public.tickets t
+        join public.editions e on e.id = t.edition_id
+        join public.registrations r on r.profile_id = t.profile_id and r.edition_id = t.edition_id
+        where t.id = ${row.ticketId} and t.status in ('paid', 'comp') and r.welcome_step = 'profile'
+          and coalesce(e.ends_at > now(), true)
+      `;
+      if (!ticket) return null;
+      return { ...base, values: { "first name": firstName, year: String(ticket.year), "profile link": `${origin}/members/profile` } };
+    }
+    case "event_reminder": {
+      // Not if the ticket was refunded, or the dates moved so that it's no longer next week.
+      const [event] = await db<{ year: number; startsAt: Date; zone: string }[]>`
+        select e.year, e.starts_at as "startsAt", coalesce(p.time_zone, e.start_time_zone, 'UTC') as zone
+        from public.tickets t join public.editions e on e.id = t.edition_id join public.profiles p on p.id = t.profile_id
+        where t.id = ${row.ticketId} and t.status in ('paid', 'comp')
+          and e.starts_at > now() + interval '5 days' and e.starts_at <= now() + interval '7 days'
+      `;
+      if (!event) return null;
+      return {
+        ...base,
+        values: {
+          "first name": firstName,
+          year: String(event.year),
+          "start time": fullTime(event.startsAt, event.zone),
+          "profile link": `${origin}/members/profile`,
+          "settings link": `${origin}/members/settings`,
+        },
+      };
     }
     case "host_reminder":
     case "host_follow_up": {

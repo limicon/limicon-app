@@ -106,6 +106,18 @@ describe("registering", () => {
     expect(back.data("routes/public/tickets").form).toMatchObject({ step: "contact", tierId: standard, input: { firstName: "Ada", answers: { city: "Toronto" } } });
   }));
 
+  test("queues the still-interested email when someone starts, but not while closed", () => inApp(async (app) => {
+    const ada = await app.person({ first: "", last: "" });
+    const queued = async () =>
+      (await app.db`select 1 from public.email_outbox where automation = 'registration_unfinished' and profile_id = ${ada.id}`).length;
+    await app.as(ada).get("/tickets");
+    expect(await queued()).toBe(0);
+    await openSales(app);
+    await app.as(ada).get("/tickets");
+    await app.as(ada).get("/tickets");
+    expect(await queued()).toBe(1);
+  }));
+
   test("asks again for what's missing, keeps what was typed and saves nothing", () => inApp(async (app) => {
     const { standard } = await openSales(app);
     const other = await app.newEdition(earlierYear());

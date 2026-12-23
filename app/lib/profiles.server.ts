@@ -58,7 +58,7 @@ export const isCurrentMember = (alias: string) => `
     or exists (
       select 1 from public.tickets t
       where t.profile_id = ${alias}.id and t.status in ('paid', 'comp')
-        and t.edition_id = (select id from public.editions order by year desc limit 1)
+        and t.edition_id = (select id from public.editions where live order by year desc limit 1)
     )
   )`;
 
@@ -246,7 +246,7 @@ export async function listProfileRsvps(sql: Db, profileId: string): Promise<Prof
     join public.sessions s on s.id = r.session_id
     where r.profile_id = ${profileId} and p.show_rsvps and ${sql.unsafe(isCurrentMember("p"))}
       and r.status = 'registered' and s.published
-      and s.edition_id = (select id from public.editions order by year desc limit 1)
+      and s.edition_id = (select id from public.editions where live order by year desc limit 1)
     order by past, case when s.ends_at > now() then s.starts_at end, s.starts_at desc, s.title
   `;
 }

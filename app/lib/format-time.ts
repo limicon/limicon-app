@@ -64,6 +64,14 @@ export function fullTimeRange(start: Date, end: Date, zone: string): string {
   return plainGmt(format.formatRange(new Date(start), new Date(end)));
 }
 
+/** A full date and time, such as "Wednesday, March 17, 12:00 PM EDT". */
+export function fullTime(at: Date, zone: string): string {
+  return plainGmt(
+    formatter({ timeZone: zone, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })
+      .format(new Date(at)),
+  );
+}
+
 /** A zone's short name at an instant, such as "EDT", or "GMT+5:30" where it has none. */
 export function zoneAbbreviation(zone: string, at: Date): string {
   const name = formatter({ timeZone: zone, timeZoneName: "short" })

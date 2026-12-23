@@ -7,7 +7,7 @@ export type TrackedEvent = RecordedEvent & { profileId: string | null };
 
 /** Whether statistics are on for the current edition, so pages know to send any. */
 export async function analyticsOn(sql: Db): Promise<boolean> {
-  const [row] = await sql<{ on: boolean }[]>`select analytics_on as "on" from public.editions order by year desc limit 1`;
+  const [row] = await sql<{ on: boolean }[]>`select analytics_on as "on" from public.editions where live order by year desc limit 1`;
   return row?.on ?? false;
 }
 

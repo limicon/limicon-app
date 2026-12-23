@@ -6,6 +6,14 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-23 | Lauren (with Opus 5.6) | Limicon Events holds every year's event
+
+The console's Limicon page is now a list of events, with viewing (Overview, Guests, Sessions, Revenue), editing and Create new event. The current event is the latest `live` one, not the latest year: a new event waits until an admin makes it live, so creating 2028 doesn't close 2027's Members area. Queries for the current event need `where live`.
+
+## 2026-12-23 | Lauren (with Opus 5.6) | Unfinished registrations and the week before Limicon send emails
+
+Someone who starts registering but doesn't pay is asked 24 hours later if they're interested, someone who stops at the profile step is reminded, and ticket holders are reminded a week before Limicon to complete their profile and check Settings. The reminder goes by the start time in Limicon Events → Event Info. The Automations page has a tab per category.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Bottles and the dive make sounds
 
 On the home page, opening a bottle and diving in to register play soft water sounds without anyone turning sound on, since browsers allow sound that follows a click. The speaker button adds the lake, then silences everything, and is remembered. `components/site-sound.ts` is the one place to play a new sound, so it obeys that choice.

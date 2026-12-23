@@ -9,7 +9,7 @@ import { addTier, deleteTier, listTiers, updateTier } from "~/lib/admin.server";
 import { checkAutomationForm, type AutomationErrors } from "~/lib/automation-form";
 import { AUTOMATIONS } from "~/lib/automations";
 import { getAutomationText, resetAutomationText, saveAutomationText } from "~/lib/automations.server";
-import { currentEdition } from "~/lib/current-edition.server";
+import { editionFor } from "~/lib/current-edition.server";
 import { blankRegistration } from "~/lib/registration-form";
 import { getRegistrationFields } from "~/lib/registration.server";
 import type { Route } from "./+types/limicon-tickets";
@@ -24,8 +24,8 @@ const ticketEmails = AUTOMATIONS.filter((a) => a.category === "Tickets");
 /** Wording emails takes the same privilege here as under Emails → Automations. */
 const canEditEmails = (privileges: ReadonlySet<string>) => privileges.has("admin") || privileges.has("email");
 
-export async function loader({ context, request }: Route.LoaderArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function loader({ context, params, request }: Route.LoaderArgs) {
+  const { services, edition } = await editionFor(context, params.year);
   const db = services.db();
   const [tiers, fields, texts, privileges] = await Promise.all([
     listTiers(db, edition.id),
@@ -49,8 +49,8 @@ type ActionData =
   | { form: "email"; key: string; errors: AutomationErrors }
   | { form: "problem"; message: string };
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function action({ request, context, params }: Route.ActionArgs) {
+  const { services, edition, path } = await editionFor(context, params.year);
   const db = services.db();
   const form = await request.formData();
   const intent = form.get("intent");
@@ -67,14 +67,14 @@ export async function action({ request, context }: Route.ActionArgs) {
         { status: 400 },
       );
     }
-    throw redirect(`/admin/limicon/tickets?saved=${id === null ? "tier-added" : "tier-saved"}`);
+    throw redirect(`${path}/tickets?saved=${id === null ? "tier-added" : "tier-saved"}`);
   }
 
   if (intent === "delete-tier") {
     if (!(await deleteTier(db, edition.id, tierId))) {
       return data<ActionData>({ form: "problem", message: "Someone has a ticket in that tier or has started checkout with it, so it stays for the record. You can rename it or change its price instead." }, { status: 409 });
     }
-    throw redirect("/admin/limicon/tickets?saved=tier-deleted");
+    throw redirect(`${path}/tickets?saved=tier-deleted`);
   }
 
   if (intent === "save-wording" || intent === "reset-wording") {
@@ -83,12 +83,12 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (!automation) throw data("Unknown email", { status: 400 });
     if (intent === "reset-wording") {
       await resetAutomationText(db, automation.key);
-      throw redirect("/admin/limicon/tickets?saved=email-reset");
+      throw redirect(`${path}/tickets?saved=email-reset`);
     }
     const result = checkAutomationForm(form, automation);
     if (!result.ok) return data<ActionData>({ form: "email", key: automation.key, errors: result.errors }, { status: 400 });
     await saveAutomationText(db, automation.key, { ...result.values, userId: services.viewer!.userId });
-    throw redirect("/admin/limicon/tickets?saved=email");
+    throw redirect(`${path}/tickets?saved=email`);
   }
 
   throw data("Unknown action", { status: 400 });
@@ -103,7 +103,7 @@ const savedMessages: Record<string, string> = {
   "email-reset": "The email is back to its original wording.",
 };
 
-/** Limicon → Tickets: the tiers (REG-3), the emails that bring people their tickets, and the registration form. */
+/** Limicon Events → Tickets: the tiers (REG-3), the emails that bring people their tickets, and the registration form. */
 export default function LimiconTickets({ loaderData, actionData }: Route.ComponentProps) {
   const { tiers, fields, year, saved, emails } = loaderData;
   const busy = useNavigation().state !== "idle";
@@ -202,7 +202,7 @@ export default function LimiconTickets({ loaderData, actionData }: Route.Compone
             <h2 id="registration-heading" className="text-xl font-semibold">What registrants see</h2>
             <p className="text-sm opacity-80">The registration form. Contact details share a page with the ticket tiers, and the other questions come next, before paying. This preview shows it all together and can't be filled in.</p>
           </div>
-          <Link to="/admin/limicon/form" className={primaryButton}>Edit</Link>
+          <Link to="../form" relative="path" className={primaryButton}>Edit</Link>
         </div>
         <div className="mt-4 grid gap-6 rounded-lg border-2 border-dashed border-brand-c9dadc bg-brand-f4f7f7 p-4 dark:border-brand-24363b dark:bg-brand-0b1417" aria-label="Preview of the registration form">
           <p className="text-2xl font-semibold">Register for Limicon {year}</p>

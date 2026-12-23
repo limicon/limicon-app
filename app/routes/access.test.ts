@@ -29,7 +29,12 @@ const access: Record<string, Access> = {
   // Old addresses, which only lead to the pages that replaced them.
   ...every("admin", "admin", ["guests", "orders", "roles"]),
   ...every("admin", ["organizing"], ["discussions", "discussions-pictures", "discussions-reactions", "discussions-version", "phone-alerts", "schedule", "schedule-busy", "schedule-google", "schedule-mine"]),
-  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "form-submissions", "forms", "limicon-layout", "limicon", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
+  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "form-submissions", "forms", "limicon-layout", "limicon-new", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
+  // Viewing Limicon Events; Guests, Sessions and Revenue keep to what the console's own pages for them take.
+  ...every("admin", ["settings", "orders"], ["limicon", "limicon-view", "limicon-view-index", "limicon-overview"]),
+  "routes/admin/limicon-guests": ["admin", "orders"],
+  "routes/admin/limicon-sessions": ["admin"],
+  "routes/admin/limicon-revenue": ["orders"],
   ...every("admin", ["website"], ["faq", "policies", "policy-edit", "website", "website-page"]),
 };
 
@@ -46,7 +51,10 @@ const ID = "11111111-1111-4111-8111-111111111111";
 /** A real-looking address for a route: its guard runs before anything looks the id up. */
 const addressOf = (pattern: string) => pattern.replace(/:(\w+)\??/g, (_, name: string) => (/Id$/.test(name) ? ID : "example"));
 
-const guarded = allRoutes.map((route) => ({ ...route, who: accessOf(route.id)!, path: addressOf(route.pattern) }));
+/** A layout with no page at its own address, which another route answers: one of its tabs shows its guard. */
+const tabOf: Record<string, string> = { "routes/admin/limicon-layout": "/event" };
+
+const guarded = allRoutes.map((route) => ({ ...route, who: accessOf(route.id)!, path: addressOf(route.pattern) + (tabOf[route.id] ?? "") }));
 const inAdmin = guarded.filter((r) => r.id.startsWith("routes/admin/"));
 
 test("every route says who it's for", () => {

@@ -11,7 +11,7 @@ export async function isMemberEmail(sql: Db, email: string): Promise<boolean> {
 
 /**
  * Looks up whether `userId` may open the current edition's Members area. The current edition is
- * the one with the latest year. Pass the signed-in member's id, or null for a visitor.
+ * the latest one that's live (docs/feature-admin-console.md → Limicon Events). Pass the signed-in member's id, or null for a visitor.
  */
 export async function getMembership(sql: Db, userId: string | null): Promise<Membership> {
   const [row] = await sql<
@@ -46,6 +46,7 @@ export async function getMembership(sql: Db, userId: string | null): Promise<Mem
         where p.id = ${userId} and p.deactivated_at is not null and p.deactivated_by = p.id
       ) as "selfDeactivated"
     from public.editions e
+    where e.live
     order by e.year desc
     limit 1
   `;

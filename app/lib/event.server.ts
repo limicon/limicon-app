@@ -2,9 +2,11 @@
  * The event's public details (PUB-2): name, teaser, start and end, image and About. Admins edit
  * them on the console's Settings page; the home page shows them.
  */
+import { checkEventForm } from "~/lib/admin-forms";
 import type { Db } from "~/lib/db.server";
-import { cleanRichText, type RichDoc } from "~/lib/rich-text";
-import { instantToZoned } from "~/lib/zoned-time";
+import { MEDIA_KEY } from "~/lib/media";
+import { cleanRichText, readRichText, type RichDoc } from "~/lib/rich-text";
+import { instantToZoned, isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
 
 export type EventDetails = {
   name: string | null;
@@ -16,6 +18,16 @@ export type EventDetails = {
   imageKey: string | null;
   about: RichDoc | null;
 };
+
+/** The event form's details, checked, or what's wrong with them. */
+export function readEventForm(form: FormData) {
+  return checkEventForm(form, {
+    toInstant: zonedToInstant,
+    isZone: isValidTimeZone,
+    isImageKey: (key) => MEDIA_KEY.test(key),
+    cleanAbout: readRichText,
+  });
+}
 
 export async function getEventDetails(sql: Db, editionId: number): Promise<EventDetails> {
   const [row] = await sql<(Omit<EventDetails, "about"> & { about: unknown })[]>`

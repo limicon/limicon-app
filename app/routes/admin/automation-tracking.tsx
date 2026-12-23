@@ -4,7 +4,7 @@ import { formatWhen, primaryButton } from "~/components/admin-ui";
 import { StatGrid } from "~/components/email-stats";
 import { EmailTabs } from "~/components/email-tabs";
 import { servicesContext } from "~/context";
-import { findAutomation } from "~/lib/automations";
+import { automationsPath, findAutomation } from "~/lib/automations";
 import { recentSends } from "~/lib/automations.server";
 import { emailStats, linkClicks } from "~/lib/campaigns.server";
 import { rate } from "~/lib/campaigns";
@@ -31,6 +31,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   return {
     key: automation.key,
     name: automation.name,
+    category: automation.category,
     when: automation.when,
     sending: automation.sending,
     stats,
@@ -51,7 +52,7 @@ export default function AutomationTracking({ loaderData }: Route.ComponentProps)
     <>
       <EmailTabs privileges={loaderData.privileges} />
       <p className="mb-2">
-        <Link to="/admin/automations" className="underline">← Automations</Link>
+        <Link to={automationsPath(loaderData.category)} className="underline">← Automations</Link>
       </p>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">

@@ -34,6 +34,7 @@ import {
   saveRegistration,
   saveTierChoice,
 } from "~/lib/registration.server";
+import { queueRegistrationNudge } from "~/lib/email-outbox.server";
 import { startSignIn } from "~/lib/sign-in.server";
 import { finishCompQuestions } from "~/lib/welcome.server";
 import { createCheckoutSession, retrieveCheckoutSession } from "~/lib/stripe.server";
@@ -93,6 +94,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     throw redirect("/tickets?paid=free");
   }
   const step = stepToShow(query.get("step"), next);
+  if (!progress && state.open && !state.comp) {
+    // Registering goes on if the email can't be queued.
+    await queueRegistrationNudge(services.db(), state).catch((error) => console.error({ message: "Couldn't queue the unfinished registration email", error: describeError(error) }));
+  }
   // Someone who's registered before starts from the details they gave last time.
   const earlier = !progress && step === "contact" ? await getEarlierContact(services.db(), state.userId, state.editionId, fields) : {};
   const prefilled = Object.entries(earlier).filter(([key]) => !saved.answers[key]);

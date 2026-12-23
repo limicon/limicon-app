@@ -380,7 +380,7 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
             -- A date during a Limicon joins its schedule, unless the series began on Liminal
             -- Calendar, with no session type besides in person (isLimiconSession).
             case when array_remove(session_types, 'in_person') <> '{}' then
-              (select e.id from public.editions e where e.starts_on <= ${date}::date and e.ends_on >= ${date}::date order by e.year desc limit 1)
+              (select e.id from public.editions e where e.live and e.starts_on <= ${date}::date and e.ends_on >= ${date}::date order by e.year desc limit 1)
             end,
             created_by, published, title, description, description_doc, intention, image_key,
             session_types, experience, ${next.startsAt}, ${next.endsAt}, time_zone, meeting_link, city, venue_note,

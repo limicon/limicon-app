@@ -5,7 +5,7 @@ import { ConfirmButton } from "~/components/confirm-button";
 import { DiscountCodesSection } from "~/components/discount-codes-section";
 import { checkEmailField, checkEmailList, COMP_EMAILS_MAX } from "~/lib/admin-forms";
 import { cancelCompInvitation, issueCompTickets, listCompInvitations, listTiers, type CompInvitation, type CompOutcome } from "~/lib/admin.server";
-import { currentEdition } from "~/lib/current-edition.server";
+import { editionFor } from "~/lib/current-edition.server";
 import { checkDiscountCodeForm, type DiscountCodeErrors, type DiscountCodeInput } from "~/lib/discount-codes";
 import { addDiscountCode, deleteDiscountCode, listDiscountCodes, setDiscountCodeActive } from "~/lib/discount-codes.server";
 import type { Route } from "./+types/limicon-discounts";
@@ -14,8 +14,8 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Discounts · Limicon · Admin · Limicon" }];
 }
 
-export async function loader({ context, request }: Route.LoaderArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function loader({ context, params, request }: Route.LoaderArgs) {
+  const { services, edition } = await editionFor(context, params.year);
   const db = services.db();
   const [tiers, compInvitations, discountCodes] = await Promise.all([
     listTiers(db, edition.id),
@@ -38,13 +38,15 @@ const compOutcomes: Record<CompOutcome, string> = {
   "already-invited": "Already has a comp waiting for their first sign-in",
 };
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function action({ request, context, params }: Route.ActionArgs) {
+  const { services, edition, path } = await editionFor(context, params.year);
   const db = services.db();
   const form = await request.formData();
   const intent = form.get("intent");
 
   if (intent === "comp") {
+    // The ticket and its email would arrive before the Members area it opens.
+    if (!edition.live) return data<ActionData>({ form: "comp", input: String(form.get("emails")), error: "Make the event live first, under Settings: a comp ticket is emailed straight away." }, { status: 409 });
     const list = checkEmailList(form);
     if (!list.ok) return data<ActionData>({ form: "comp", input: list.input, error: list.error }, { status: 400 });
     if (!list.emails.length) {
@@ -64,7 +66,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (intent === "cancel-comp") {
     const email = checkEmailField(form);
     if (email.ok) await cancelCompInvitation(db, edition.id, email.email);
-    throw redirect("/admin/limicon/discounts?saved=comp-cancelled");
+    throw redirect(`${path}/discounts?saved=comp-cancelled`);
   }
 
   if (intent === "add-coupon") {
@@ -80,19 +82,19 @@ export async function action({ request, context }: Route.ActionArgs) {
       };
       return data<ActionData>({ form: "coupon", input, errors: { code: "There's already a coupon with this code." } }, { status: 400 });
     }
-    throw redirect("/admin/limicon/discounts?saved=coupon-added");
+    throw redirect(`${path}/discounts?saved=coupon-added`);
   }
 
   if (intent === "coupon-on" || intent === "coupon-off") {
     await setDiscountCodeActive(db, edition.id, Number(form.get("codeId")), intent === "coupon-on");
-    throw redirect(`/admin/limicon/discounts?saved=${intent}`);
+    throw redirect(`${path}/discounts?saved=${intent}`);
   }
 
   if (intent === "delete-coupon") {
     if (!(await deleteDiscountCode(db, edition.id, Number(form.get("codeId"))))) {
       return data<ActionData>({ form: "problem", message: "Someone has started checkout with that coupon, so it stays for the record. You can turn it off instead." }, { status: 409 });
     }
-    throw redirect("/admin/limicon/discounts?saved=coupon-deleted");
+    throw redirect(`${path}/discounts?saved=coupon-deleted`);
   }
 
   throw data("Unknown action", { status: 400 });
@@ -106,7 +108,7 @@ const savedMessages: Record<string, string> = {
   "coupon-deleted": "Coupon code removed.",
 };
 
-/** Limicon → Discounts: comp tickets (REG-9) and coupon codes (REG-5). */
+/** Limicon Events → Discounts: comp tickets (REG-9) and coupon codes (REG-5). */
 export default function LimiconDiscounts({ loaderData, actionData }: Route.ComponentProps) {
   const { saved } = loaderData;
   const busy = useNavigation().state !== "idle";
@@ -181,7 +183,7 @@ function CompTickets({
           Up to {COMP_EMAILS_MAX} at a time. Someone without an account gets the ticket the first time they sign in with
           that address. Before the Members area opens, everyone with a comp ticket fills in the registration form and
           accepts its agreements, without paying. The app emails each person once the ticket is theirs, in the wording under{" "}
-          <Link to="/admin/limicon/tickets#emails" className="underline">Tickets</Link>, so let anyone without an account know yourself. Remove a comp from the person's page under Users.
+          <Link to="../tickets#emails" relative="path" className="underline">Tickets</Link>, so let anyone without an account know yourself. Remove a comp from the person's page under Users.
         </p>
       </Form>
 

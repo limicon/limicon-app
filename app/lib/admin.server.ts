@@ -5,6 +5,7 @@
 import { ADMIN_ROLE, type AdminTeam } from "~/lib/admin-roles";
 import { mayChangeTeams } from "~/lib/admin-roles.server";
 import type { Db } from "~/lib/db.server";
+import { scheduleLayoutCounts, type LayoutCounts } from "~/lib/schedule-layout.server";
 import { uninviteOnTakeOff } from "~/lib/sessions.server";
 import type { TakeOffImpact } from "~/lib/take-off";
 import type { EditionSettings, MemberLink, TierValues } from "~/lib/admin-forms";
@@ -128,6 +129,23 @@ export async function getOverview(sql: Db, editionId: number): Promise<Overview>
     sessions,
     pendingInvitations,
   };
+}
+
+/** An event's overview as a viewer may see it, for the front page and Limicon Events. */
+export type OverviewPage = { overview: Overview; purchases: number; canSeeOrders: boolean; layouts: LayoutCounts };
+
+/** Money and buyers' names need the `orders` privilege; everyone with a role sees the counts. */
+export async function getOverviewPage(sql: Db, editionId: number, privileges: ReadonlySet<string>): Promise<OverviewPage> {
+  const [overview, layouts] = await Promise.all([getOverview(sql, editionId), scheduleLayoutCounts(sql)]);
+  const canSeeOrders = privileges.has("orders");
+  const purchases = overview.recentBuyers.length;
+  if (!canSeeOrders) {
+    overview.recentBuyers = [];
+    overview.incomplete = [];
+    overview.totals.revenueCents = 0;
+    overview.thisWeek.revenueCents = 0;
+  }
+  return { overview, purchases, canSeeOrders, layouts };
 }
 
 // --- Edition settings -----------------------------------------------------------------------

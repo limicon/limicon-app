@@ -4,11 +4,21 @@
  * each one's subject and wording there; the wording here is what each starts with. `{fields}` in
  * the wording are filled in for each email.
  */
-import { plainToRichText, type RichDoc } from "./rich-text";
+import { plainToRichText, type RichDoc, type RichNode } from "./rich-text";
 import type { PostmarkStream } from "./postmark.server";
 
 export const AUTOMATION_CATEGORIES = ["Tickets", "Hosts", "Notifications", "Organizing Team"] as const;
 export type AutomationCategory = (typeof AUTOMATION_CATEGORIES)[number];
+
+/** A category's tab on the Automations page, as its address names it. */
+export function categorySlug(category: AutomationCategory): string {
+  return category.toLowerCase().replaceAll(" ", "-");
+}
+
+/** The Automations page, open on a category's tab. */
+export function automationsPath(category: AutomationCategory): string {
+  return `/admin/automations?tab=${categorySlug(category)}`;
+}
 
 export type AutomationField = { name: string; help: string; sample: string };
 
@@ -41,6 +51,12 @@ const LINK: AutomationField = { name: "link", help: "Where to read it", sample: 
 
 /** Wording a paragraph per line. Paragraphs already have space between them, so blank lines are dropped. */
 const text = (lines: string[]) => plainToRichText(lines.filter((line) => line !== "").join("\n"));
+
+/** Wording as a bulleted list, an item per line. */
+const bullets = (lines: string[]): RichNode => ({
+  type: "bulletList",
+  content: lines.map((line) => ({ type: "listItem", content: text([line]).content })),
+});
 
 export const AUTOMATIONS: Automation[] = [
   {
@@ -77,6 +93,89 @@ export const AUTOMATIONS: Automation[] = [
       "",
       "The Limicon Organizing Team",
     ]),
+  },
+  {
+    key: "registration_unfinished",
+    category: "Tickets",
+    name: "Registration not finished",
+    when: "24 hours after someone starts registering, if they haven't paid and reached the profile step, while registration is open. Someone who opened Stripe's payment page and left without paying gets it too. Once per person each Limicon.",
+    stream: "account-and-sessions",
+    sending: true,
+    fields: [FIRST_NAME, YEAR, { name: "registration link", help: "Where they pick up registering", sample: "https://limicon.org/tickets" }],
+    subject: "Still interested in Limicon {year}?",
+    body: text([
+      "Hi {first name},",
+      "",
+      "We noticed you started registering for Limicon {year} but haven't finished yet. Are you still interested in joining us?",
+      "",
+      "If so, you can pick up where you left off: {registration link}",
+      "",
+      "Are there any questions we can answer for you? Just reply to this email, and we'll be glad to help.",
+      "",
+      "Warmly,",
+      "The Limicon Organizing Team",
+    ]),
+  },
+  {
+    key: "profile_unfinished",
+    category: "Tickets",
+    name: "Profile not filled in",
+    when: "24 hours after someone with a ticket reaches the profile step of registering, if they haven't saved their profile or skipped the step. Once per person each Limicon.",
+    stream: "account-and-sessions",
+    sending: true,
+    fields: [FIRST_NAME, YEAR, { name: "profile link", help: "Where they fill in their profile", sample: "https://limicon.org/members/profile" }],
+    subject: "One last step: your Limicon {year} profile",
+    body: text([
+      "Hi {first name},",
+      "",
+      "You have your ticket to Limicon {year}, and there's just one step left: filling out your profile.",
+      "",
+      "Your profile lets others see who else is in this space and make connections with you, even before Limicon has started. A few words about who you are and what you care about are enough to begin.",
+      "",
+      "Fill out your profile: {profile link}",
+      "",
+      "If you have any questions, just reply to this email.",
+      "",
+      "Warmly,",
+      "The Limicon Organizing Team",
+    ]),
+  },
+  {
+    key: "event_reminder",
+    category: "Tickets",
+    name: "Limicon is next week",
+    when: "To every ticket holder, a week before Limicon starts.",
+    stream: "account-and-sessions",
+    sending: true,
+    fields: [
+      FIRST_NAME,
+      YEAR,
+      { name: "start time", help: "When Limicon starts, in their time zone", sample: "Wednesday, March 17, 12:00 PM EDT" },
+      { name: "profile link", help: "Where they edit their profile", sample: "https://limicon.org/members/profile" },
+      { name: "settings link", help: "Their Settings in the Members area", sample: "https://limicon.org/members/settings" },
+    ],
+    subject: "Limicon {year} is next week",
+    body: { type: "doc", content: [...text([
+      "Hi {first name},",
+      "",
+      "Limicon {year} is next week! We begin on {start time}.",
+      "",
+      "Before then, please take a few minutes to get ready.",
+      "",
+      "1. Complete your profile. It helps other members find and connect with you, and it's what we use to suggest people you might like to meet: {profile link}",
+      "",
+      "2. Adjust your settings to your liking: {settings link}",
+    ]).content, bullets([
+      "Email notifications: what we email you about, such as mentions, replies and new Updates.",
+      "AI: how much AI is part of your experience, including whether it can read your profile to suggest matches.",
+      "Privacy: whether you're listed under All members, who sees your email address and RSVPs, and whether members can message you privately.",
+      "Time zone: so session times show correctly for you.",
+    ]), ...text([
+      "You can find your settings at any time by clicking your profile picture at the top right of the page.",
+      "",
+      "See you next week,",
+      "The Limicon Organizing Team",
+    ]).content] },
   },
   {
     key: "host_reminder",

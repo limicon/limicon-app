@@ -10,7 +10,7 @@ test("an admin chooses what they're emailed about, or schedules updates at up to
   `);
   await page.goto("/admin");
   const menu = page.getByRole("navigation", { name: "Admin" });
-  await expect(menu.getByRole("link", { name: "Limicon", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Limicon Events", exact: true })).toBeVisible();
   await menu.getByRole("link", { name: "Settings", exact: true }).click();
   await page.locator("html[data-hydrated]").waitFor();
 

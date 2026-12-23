@@ -123,9 +123,18 @@ export default [
       route("discussions/reactions", "routes/admin/discussions-reactions.ts"),
       route("discussions/pictures/:key?", "routes/admin/discussions-pictures.ts"),
       route("settings", "routes/admin/settings.tsx"),
-      // The Limicon page's tabs.
-      route("limicon", "routes/admin/limicon-layout.tsx", [
-        index("routes/admin/limicon.ts"),
+      // Limicon Events: the list, an event as the team views it, and the tabs that edit one. Without a
+      // year in the address, the editing tabs are the current event's.
+      route("limicon", "routes/admin/limicon.tsx"),
+      route("limicon/new", "routes/admin/limicon-new.tsx"),
+      route("limicon/:year", "routes/admin/limicon-view.tsx", [
+        index("routes/admin/limicon-view-index.ts"),
+        route("overview", "routes/admin/limicon-overview.tsx"),
+        route("guests", "routes/admin/limicon-guests.tsx"),
+        route("sessions", "routes/admin/limicon-sessions.tsx"),
+        route("revenue", "routes/admin/limicon-revenue.tsx"),
+      ]),
+      route("limicon/:year?", "routes/admin/limicon-layout.tsx", [
         route("event", "routes/admin/limicon-event.tsx"),
         route("tickets", "routes/admin/limicon-tickets.tsx"),
         route("discounts", "routes/admin/limicon-discounts.tsx"),
@@ -138,7 +147,7 @@ export default [
       route("sessions", "routes/admin/sessions.tsx"),
       route("orders", "routes/admin/orders.tsx"),
       route("guests", "routes/admin/guests.tsx"),
-      route("limicon/form", "routes/admin/registration-form.tsx"),
+      route("limicon/:year?/form", "routes/admin/registration-form.tsx"),
       route("faq", "routes/admin/faq.tsx"),
       route("policies", "routes/admin/policies.tsx"),
       route("website", "routes/admin/website.tsx"),

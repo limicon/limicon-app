@@ -718,7 +718,7 @@ function SectionPanel({ section, canJoin, onChange, onTyped, onClose }: {
       )}
       {section.type === "event" && (
         <p className="text-sm">
-          The event's image, name, teaser, dates and About come from the <a href="/admin/limicon/event" className="underline">Limicon page</a> in the admin console.
+          The event's image, name, teaser, dates and About come from the <a href="/admin/limicon/event" className="underline">Limicon Events page</a> in the admin console.
         </p>
       )}
       {section.type === "canvas" && (

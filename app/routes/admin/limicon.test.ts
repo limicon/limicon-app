@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Privilege } from "../../lib/admin-roles";
 import { plainToRichText } from "../../lib/rich-text";
 import { connectTestApp, type TestApp } from "../../test/app";
+import type { Person } from "../../test/factories";
 
 const { inApp } = connectTestApp();
 
@@ -22,10 +23,137 @@ async function limiconTab(app: TestApp, tab: "event" | "tickets" | "discounts" |
   };
 }
 
-test("the menu's Limicon opens Event Info", () => inApp(async (app) => {
-  const { clerk } = await limiconTab(app, "event");
-  expect((await app.as(clerk).get("/admin/limicon")).location).toBe("/admin/limicon/event");
-}));
+/** The console's Event Info form, for an event starting in `year`. */
+const eventIn = (year: number, name = `Limicon ${year}`) => ({
+  intent: "event", name, teaser: "", about: "",
+  startDate: `${year}-03-20`, startTime: "10:00", startTimeZone: "America/Toronto",
+  endDate: `${year}-03-28`, endTime: "17:00", endTimeZone: "America/Toronto",
+});
+
+describe("Limicon Events", () => {
+  const list = async (app: TestApp, who: Person) => (await app.as(who).get("/admin/limicon")).data("routes/admin/limicon");
+  const names = (events: { year: number }[]) => events.map((e) => e.year);
+
+  test("lists upcoming and past events, and only settings can create or edit", () => inApp(async (app) => {
+    const [clerk, bookkeeper, writer] = [await app.helper(["settings"]), await app.helper(["orders"]), await app.helper(["email"])];
+    const { year } = await app.edition();
+    const past = await app.newEdition(1990);
+    const page = await list(app, clerk);
+    expect(page.canEdit).toBe(true);
+    expect(names(page.upcoming)).toContain(year);
+    expect(names(page.past)).toContain(past.year);
+    expect(names(page.upcoming)).not.toContain(past.year);
+    expect((await list(app, bookkeeper)).canEdit).toBe(false);
+    for (const path of ["/admin/limicon/new", `/admin/limicon/${year}/event`]) expect((await app.as(bookkeeper).get(path)).status).toBe(403);
+    expect((await app.as(bookkeeper).post("/admin/limicon/new", eventIn(year + 1))).status).toBe(403);
+    expect((await app.as(writer).get("/admin/limicon")).status).toBe(403);
+    expect((await app.as(clerk).get("/admin/limicon/1234/event")).status).toBe(404);
+    expect((await app.as(clerk).get(`/admin/limicon/${year}`)).location).toBe(`/admin/limicon/${year}/overview`);
+  }));
+
+  test("a new event starts blank, waits without closing anyone's Members area, and goes live once this one has ended", () => inApp(async (app) => {
+    const clerk = await app.helper(["settings"]);
+    const { id, year } = await app.edition();
+    const member = await app.member();
+    const next = year + 1;
+    const as = app.as(clerk);
+    const undated = await as.post("/admin/limicon/new", { ...eventIn(next), startDate: "", startTime: "", endDate: "", endTime: "" });
+    expect([undated.status, undated.actionData.errors.startDate]).toEqual([400, expect.stringContaining("year")]);
+    expect((await as.post("/admin/limicon/new", eventIn(year))).actionData.errors).toEqual({ startDate: `There's already an event in ${year}.` });
+    expect((await as.post("/admin/limicon/new", eventIn(next, "Next One"))).location).toBe(`/admin/limicon/${next}/event?saved=created`);
+
+    // The site still uses the current event, and so do the addresses without a year.
+    expect((await app.as(member).get("/members")).status).toBe(200);
+    expect((await as.get("/admin/limicon/tickets")).data("routes/admin/limicon-tickets").year).toBe(year);
+    const listed = (await list(app, clerk)).upcoming.find((e: { year: number }) => e.year === next);
+    expect(listed).toMatchObject({ name: "Next One", live: false, current: false });
+
+    // Its tabs change only it.
+    expect((await as.post(`/admin/limicon/${next}/tickets`, { intent: "add-tier", name: "Early", price: "40", sortOrder: "0" })).location).toBe(`/admin/limicon/${next}/tickets?saved=tier-added`);
+    expect((await as.get(`/admin/limicon/${next}/tickets`)).data("routes/admin/limicon-tickets").tiers).toMatchObject([{ name: "Early" }]);
+    expect((await as.get("/admin/limicon/tickets")).data("routes/admin/limicon-tickets").tiers).toEqual([]);
+    expect((await as.post(`/admin/limicon/${next}/discounts`, { intent: "comp", emails: member.email })).status).toBe(409);
+
+    // Moving its start moves its year.
+    const moved = next + 1;
+    expect((await as.post(`/admin/limicon/${next}/event`, eventIn(year))).status).toBe(400);
+    expect((await as.post(`/admin/limicon/${next}/event`, eventIn(moved, "Next One"))).location).toBe(`/admin/limicon/${moved}/event?saved=event`);
+
+    const goLive = () => as.post(`/admin/limicon/${moved}/settings`, { intent: "make-live" });
+    expect((await goLive()).status).toBe(409);
+    await app.db`update public.editions set starts_at = now() - interval '9 days', ends_at = now() - interval '1 day' where id = ${id}`;
+    expect((await goLive()).location).toBe(`/admin/limicon/${moved}/settings?saved=live`);
+    expect((await as.get("/admin/limicon/tickets")).data("routes/admin/limicon-tickets").year).toBe(moved);
+    expect((await app.as(member).get("/members")).status).not.toBe(200);
+  }));
+});
+
+describe("viewing an event", () => {
+  test("Guests and Revenue count its own tickets, by tier, with comps apart", () => inApp(async (app) => {
+    const { id, year } = await app.edition();
+    const [bookkeeper, clerk, admin] = [await app.helper(["orders"]), await app.helper(["settings"]), await app.admin()];
+    const tier = async (name: string, cents: number, order: number) =>
+      (await app.db<{ id: string }[]>`insert into public.ticket_tiers (edition_id, name, price_cents, sort_order) values (${id}, ${name}, ${cents}, ${order}) returning id`)[0]!.id;
+    const [standard, friend] = [await tier("Standard", 5000, 0), await tier("Friend", 8000, 1)];
+    await tier("Unsold", 100, 2);
+    const buy = async (first: string, tierId: string, cents: number) => {
+      const who = await app.person({ first });
+      const [order] = await app.db<{ id: string }[]>`insert into public.orders (edition_id, buyer_id, tier_id, status, amount_cents) values (${id}, ${who.id}, ${tierId}, 'paid', ${cents}) returning id`;
+      await app.db`insert into public.tickets (edition_id, profile_id, tier_id, status, amount_paid_cents, order_id) values (${id}, ${who.id}, ${tierId}, 'paid', ${cents}, ${order!.id})`;
+    };
+    await buy("Cy", standard, 5000);
+    await buy("Ada", standard, 2500);
+    await buy("Bo", friend, 8000);
+    await app.ticket(await app.person({ first: "Di" }), "comp");
+    await app.ticket(await app.person({ first: "Ed" }), "refunded");
+
+    const as = app.as(bookkeeper);
+    expect((await as.get(`/admin/limicon/${year}/revenue`)).data("routes/admin/limicon-revenue")).toEqual({
+      sold: 3, revenueCents: 15500, comps: 1,
+      tiers: [{ tier: "Standard", sold: 2, revenueCents: 7500 }, { tier: "Friend", sold: 1, revenueCents: 8000 }, { tier: "Unsold", sold: 0, revenueCents: 0 }],
+    });
+    const { guests } = (await as.get(`/admin/limicon/${year}/guests`)).data("routes/admin/limicon-guests");
+    expect(guests.map((g: { name: string; status: string; paidCents: number }) => [g.name.split(" ")[0], g.status, g.paidCents])).toEqual([["Ada", "paid", 2500], ["Bo", "paid", 8000], ["Cy", "paid", 5000], ["Di", "comp", 0]]);
+    expect((await as.get(`/admin/limicon/${year}/overview`)).data("routes/admin/limicon-overview").page.overview.totals).toMatchObject({ paid: 3, comp: 1, revenueCents: 15500 });
+
+    // Each tab keeps to the privileges its own page in the console takes.
+    const tabs = async (who: Person) => (await app.as(who).get(`/admin/limicon/${year}/overview`)).data("routes/admin/limicon-view").tabs.map((t: { tab: string }) => t.tab);
+    expect(await tabs(bookkeeper)).toEqual(["overview", "guests", "revenue"]);
+    expect(await tabs(clerk)).toEqual(["overview"]);
+    expect(await tabs(admin)).toEqual(["overview", "guests", "sessions", "revenue"]);
+    for (const tab of ["guests", "sessions", "revenue"]) expect((await app.as(clerk).get(`/admin/limicon/${year}/${tab}`)).status).toBe(403);
+    expect((await app.as(clerk).get(`/admin/limicon/${year}/overview`)).data("routes/admin/limicon-overview").page.overview.totals.revenueCents).toBe(0);
+
+    // Another year's event has none of them.
+    const past = await app.newEdition(1991);
+    expect((await as.get(`/admin/limicon/${past.year}/revenue`)).data("routes/admin/limicon-revenue")).toEqual({ sold: 0, revenueCents: 0, comps: 0, tiers: [] });
+  }));
+
+  test("Sessions are in the order they happen, and found by title, host or description", () => inApp(async (app) => {
+    const { id, year } = await app.edition();
+    const admin = await app.admin();
+    const host = await app.person({ first: "Grace", last: "Hopper" });
+    const add = async (title: string, day: number | null, description: string) => {
+      const at = day === null ? null : `${year}-03-${day}T15:00:00Z`;
+      const [row] = await app.db<{ id: string }[]>`
+        insert into public.sessions (edition_id, title, description, time_zone, session_types, starts_at, ends_at, published)
+        values (${id}, ${title}, ${description}, 'UTC', '{dialog}', ${at}::timestamptz, ${at}::timestamptz + interval '1 hour', ${day !== null}) returning id`;
+      return row!.id;
+    };
+    const later = await add("Later", 25, "On compost and soil");
+    await add("Undated", null, "");
+    await add("Sooner 100%", 21, "");
+    await app.db`insert into public.session_hosts (session_id, profile_id, role) values (${later}, ${host.id}, 'host')`;
+    const titles = async (q = "") =>
+      (await app.as(admin).get(`/admin/limicon/${year}/sessions?q=${encodeURIComponent(q)}`)).data("routes/admin/limicon-sessions").sessions.map((s: { title: string }) => s.title);
+    expect(await titles()).toEqual(["Sooner 100%", "Later", "Undated"]);
+    expect(await titles("sooner")).toEqual(["Sooner 100%"]);
+    expect(await titles("hopper")).toEqual(["Later"]);
+    expect(await titles("COMPOST grace")).toEqual(["Later"]);
+    expect(await titles("%")).toEqual(["Sooner 100%"]);
+    expect(await titles("nothing like it")).toEqual([]);
+  }));
+});
 
 describe("the ticket emails", () => {
   const wording = { automation: "ticket_confirmation", subject: "Welcome to {year}", body: words("Hi {first name}") };
@@ -38,18 +166,18 @@ describe("the ticket emails", () => {
   test("edited here, show the same under Emails → Automations, and the other way round", () => inApp(async (app) => {
     const { clerk, post, page } = await ticketsTab(app, ["settings", "email"]);
     const emails = async () => (await page()).emails.map((e: { automation: { key: string }; text: { subject: string; edited: boolean } }) => [e.automation.key, e.text.subject, e.text.edited]);
-    const [confirmation, comp] = await emails();
-    expect([confirmation[0], comp[0]]).toEqual(["ticket_confirmation", "comp_ticket"]);
+    const [confirmation, ...others] = await emails();
+    expect([confirmation, ...others].map(([key]) => key)).toEqual(["ticket_confirmation", "comp_ticket", "registration_unfinished", "profile_unfinished", "event_reminder"]);
 
     expect((await post("save-wording", wording)).location).toBe("/admin/limicon/tickets?saved=email");
     const automation = "/admin/automations/ticket_confirmation";
     expect((await app.as(clerk).get(automation)).data("routes/admin/automation-edit").text).toMatchObject({ subject: "Welcome to {year}", edited: true });
 
     await app.as(clerk).post(automation, { ...wording, intent: "save-wording", subject: "See you in {year}" });
-    expect(await emails()).toEqual([["ticket_confirmation", "See you in {year}", true], comp]);
+    expect(await emails()).toEqual([["ticket_confirmation", "See you in {year}", true], ...others]);
 
     expect((await post("reset-wording", { automation: "ticket_confirmation" })).location).toBe("/admin/limicon/tickets?saved=email-reset");
-    expect(await emails()).toEqual([confirmation, comp]);
+    expect(await emails()).toEqual([confirmation, ...others]);
   }));
 
   test("refuse a field they don't fill in, and any email that isn't about tickets", () => inApp(async (app) => {
@@ -64,7 +192,7 @@ describe("the ticket emails", () => {
     const { post, page } = await ticketsTab(app);
     expect((await post("save-wording", wording)).status).toBe(403);
     expect((await post("reset-wording", wording)).status).toBe(403);
-    expect(await page()).toMatchObject({ canEditEmails: false, emails: [{ text: { edited: false } }, {}] });
+    expect(await page()).toMatchObject({ canEditEmails: false, emails: [{ text: { edited: false } }, {}, {}, {}, {}] });
   }));
 });
 

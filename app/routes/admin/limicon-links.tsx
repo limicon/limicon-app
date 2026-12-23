@@ -4,15 +4,15 @@ import { data, Form, redirect, useNavigation } from "react-router";
 import { card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { checkLinksForm, LINK_LABEL_MAX, LINKS_MAX, type LinkErrors, type MemberLink } from "~/lib/admin-forms";
 import { listMemberLinks, saveMemberLinks } from "~/lib/admin.server";
-import { currentEdition } from "~/lib/current-edition.server";
+import { editionFor } from "~/lib/current-edition.server";
 import type { Route } from "./+types/limicon-links";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Member Links · Limicon · Admin · Limicon" }];
 }
 
-export async function loader({ context, request }: Route.LoaderArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function loader({ context, params, request }: Route.LoaderArgs) {
+  const { services, edition } = await editionFor(context, params.year);
   return {
     links: await listMemberLinks(services.db(), edition.id),
     saved: new URL(request.url).searchParams.has("saved"),
@@ -21,17 +21,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 type ActionData = { input: MemberLink[]; errors: LinkErrors; message?: string };
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function action({ request, context, params }: Route.ActionArgs) {
+  const { services, edition, path } = await editionFor(context, params.year);
   const form = await request.formData();
   if (form.get("intent") !== "links") throw data("Unknown action", { status: 400 });
   const result = checkLinksForm(form);
   if (!result.ok) return data<ActionData>({ input: result.input, errors: result.errors, message: result.message }, { status: 400 });
   await saveMemberLinks(services.db(), edition.id, result.links);
-  throw redirect("/admin/limicon/links?saved=links");
+  throw redirect(`${path}/links?saved=links`);
 }
 
-/** Limicon → Member Links (MEM-2). */
+/** Limicon Events → Member Links (MEM-2). */
 export default function LimiconLinks({ loaderData, actionData }: Route.ComponentProps) {
   const { links, saved } = loaderData;
   const busy = useNavigation().state !== "idle";

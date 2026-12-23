@@ -69,7 +69,7 @@ const groups: MenuItem[][] = [
     { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
   ],
   [
-    { to: "/admin/limicon", label: "Limicon", needs: ["settings"] },
+    { to: "/admin/limicon", label: "Limicon Events", needs: ["settings", "orders"] },
     { to: "/admin/archive", label: "Archive", needs: ["admin"] },
     { to: "/admin/settings", label: "Settings" },
   ],

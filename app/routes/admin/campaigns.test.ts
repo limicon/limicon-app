@@ -132,6 +132,21 @@ describe("an automated email's wording", () => {
     expect((await app.as(helper).get(path)).data("routes/admin/automation-edit").text).toMatchObject({ subject: built, edited: false });
   }));
 
+  test("is on its category's tab, where saving comes back to", () => inApp(async (app) => {
+    const helper = await app.helper(["email"]);
+    const tab = async (query: string) => {
+      const { category, automations } = (await app.as(helper).get(`/admin/automations${query}`)).data("routes/admin/automations");
+      return [category, automations.map((a: { key: string }) => a.key)];
+    };
+    const tickets = ["Tickets", ["ticket_confirmation", "comp_ticket", "registration_unfinished", "profile_unfinished", "event_reminder"]];
+    const hosts = ["Hosts", ["host_reminder", "host_follow_up"]];
+    expect(await tab("")).toEqual(tickets);
+    expect(await tab("?tab=nope")).toEqual(tickets);
+    expect(await tab("?tab=hosts")).toEqual(hosts);
+    expect((await tab("?tab=organizing-team"))[0]).toBe("Organizing Team");
+    expect(await tab("?saved=host_reminder")).toEqual(hosts);
+  }));
+
   test("can't be empty or use a field this email doesn't fill in", () => inApp(async (app) => {
     const helper = await app.helper(["email"]);
     const errors = async (subject: string, body: string) => (await app.as(helper).post(path, { subject, body: words(body) })).actionData.errors;

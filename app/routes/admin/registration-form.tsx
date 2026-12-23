@@ -2,7 +2,7 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, dangerButton, FieldError, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
-import { currentEdition } from "~/lib/current-edition.server";
+import { editionFor } from "~/lib/current-edition.server";
 import {
   checkFieldsForm,
   FIELD_HELP_MAX,
@@ -26,11 +26,12 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Edit registration form · Admin · Limicon" }];
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function loader({ context, params }: Route.LoaderArgs) {
+  const { services, edition, path } = await editionFor(context, params.year);
   const fields = await getRegistrationFields(services.db(), edition.id);
   return {
     year: edition.year,
+    back: `${path}/tickets#registration`,
     fields: fields.map(
       (f): FieldInput => ({
         key: f.key,
@@ -45,12 +46,12 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const { services, edition } = await currentEdition(context);
+export async function action({ request, context, params }: Route.ActionArgs) {
+  const { services, edition, path } = await editionFor(context, params.year);
   const result = checkFieldsForm(await request.formData(), (label, taken) => keyFromLabel(label, taken));
   if (!result.ok) return data({ input: result.input, errors: result.errors, message: result.message }, { status: 400 });
   await saveRegistrationFields(services.db(), edition.id, result.fields);
-  throw redirect("/admin/limicon/tickets?saved=form");
+  throw redirect(`${path}/tickets?saved=form`);
 }
 
 type Row = FieldInput & { id: number };
@@ -87,7 +88,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
   return (
     <>
       <p>
-        <Link to="/admin/limicon/tickets#registration" className="underline">Back to Limicon</Link>
+        <Link to={loaderData.back} className="underline">Back to Tickets</Link>
       </p>
       <div className="mt-4">
         <PageHeading title="Edit the registration form">
@@ -148,7 +149,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
 
         <div className="mt-2 flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>Save form</button>
-          <Link to="/admin/limicon/tickets#registration" className={secondaryButton}>Cancel</Link>
+          <Link to={loaderData.back} className={secondaryButton}>Cancel</Link>
         </div>
       </Form>
     </>

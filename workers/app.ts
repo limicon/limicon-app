@@ -5,7 +5,7 @@ import { rollUpAnalytics } from "../app/lib/analytics-totals.server";
 import { queueTimedAlerts } from "../app/lib/admin-alerts.server";
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
-import { purgeFinishedEmails, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
+import { purgeFinishedEmails, queueEventReminders, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
 import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
 import { sendDuePhoneAlerts } from "../app/lib/phone-alerts.server";
@@ -29,7 +29,7 @@ export default {
   // Every minute (cloudflare.config.ts `triggers`): adds the next dates of series with no end date,
   // which does nothing while each has 12 weeks ahead, erases the team inbox's threads deleted more
   // than 30 days ago, then syncs Google Calendar with any session still queued, which retries syncs
-  // that failed after a form post, sends the Organizing Team's events the same way and reads what's changed on their Google calendar, queues hosts' reminders and thank-yous and role holders' scheduled updates, and sends the automated
+  // that failed after a form post, sends the Organizing Team's events the same way and reads what's changed on their Google calendar, queues hosts' reminders and thank-yous, the reminder a week before Limicon, and role holders' scheduled updates, and sends the automated
   // emails that are due, once Postmark's token is set. Phone alerts go first, so nothing slow holds
   // them up: those that couldn't be sent when they were posted. A step that fails is logged, and the
   // rest go ahead.
@@ -54,6 +54,7 @@ export default {
       const token = (env as unknown as Record<string, string | undefined>).POSTMARK_SERVER_TOKEN?.trim();
       await step("clearing finished emails", purgeFinishedEmails(sql));
       await step("queueing hosts' emails", queueHostEmails(sql));
+      await step("queueing Limicon's reminder", queueEventReminders(sql));
       await step("queueing scheduled updates", queueTimedAlerts(sql));
       if (token) await step("sending emails", sendDueEmails(sql, { token, origin: env.APP_URL }));
     } finally {

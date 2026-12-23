@@ -26,6 +26,7 @@ vi.mock("../lib/admin-alerts.server", () => ({ queueTimedAlerts: step("queue sch
 vi.mock("../lib/email-outbox.server", () => ({
   purgeFinishedEmails: step("purge emails"),
   queueHostEmails: step("queue host emails"),
+  queueEventReminders: step("queue event reminders"),
   sendDueEmails: step("send emails"),
 }));
 
@@ -34,7 +35,7 @@ const { default: worker } = await import("../../workers/app");
 const ENV = { APP_URL: "https://limicon.example", HYPERDRIVE: { connectionString: "" }, PUSH_KEY: "push", POSTMARK_SERVER_TOKEN: "token" };
 const EVERY_STEP = [
   "phone alerts", "extend series", "purge threads", "calendar sync", "admin calendar sync",
-  "purge emails", "queue host emails", "queue scheduled updates", "send emails", "disconnect",
+  "purge emails", "queue host emails", "queue event reminders", "queue scheduled updates", "send emails", "disconnect",
 ];
 
 let logged: ReturnType<typeof vi.spyOn>;

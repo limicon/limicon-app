@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Db } from "./db.server";
 import { readTracking } from "./email-tracking";
 import { recordTracking } from "./email-tracking.server";
-import { queueHostEmails, queueTensionAlert, queueUpdatePostEmails, sendDueEmails } from "./email-outbox.server";
+import { queueEventReminders, queueHostEmails, queueRegistrationNudge, queueTensionAlert, queueUpdatePostEmails, sendDueEmails } from "./email-outbox.server";
 import { listUsers } from "./admin-users.server";
 import { readUserFilters } from "./admin-users";
 import { resubscribe } from "./email-suppressions.server";
@@ -22,6 +22,8 @@ const inRolledBackTransaction = (work: (tx: Db) => Promise<void>) =>
   });
 
 const ORIGIN = "https://limicon.test";
+
+type Account = { id: string; email: string };
 
 async function newAccount(tx: Db, firstName: string | null = "Pat") {
   const email = `outbox-test-${crypto.randomUUID()}@example.org`;
@@ -279,6 +281,107 @@ describe("automated emails", () => {
       await queueHostEmails(tx);
       await keepOnly(tx, [host, done]);
       expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 0, dropped: 0, failed: 0 });
+    });
+  });
+
+  test("someone who starts registering is asked a day later if they're still interested, unless they paid", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      // The latest edition is the current one.
+      const edition = await newEdition(tx, 9001);
+      await tx`update public.editions set registration_open = true where id = ${edition}`;
+      const people = await Promise.all(["Ada", "Bo", "Cy", "Di", "Flo"].map((n) => newAccount(tx, n)));
+      const [stopped, leftStripe, ticketed, gone, atProfile] = people as [Account, Account, Account, Account, Account];
+      const start = async () => { for (const p of people) await queueRegistrationNudge(tx, { userId: p.id, editionId: edition }); };
+      await start();
+      await start();
+      const waits = await tx<{ hours: number }[]>`select extract(epoch from send_after - now())::int / 3600 as hours from public.email_outbox`;
+      expect(waits.map((w) => w.hours)).toEqual([24, 24, 24, 24, 24]);
+      await tx`insert into public.orders (edition_id, buyer_id, status, amount_cents) values (${edition}, ${leftStripe.id}, 'pending', 5000)`;
+      await tx`insert into public.registrations (profile_id, edition_id, welcome_step) values (${leftStripe.id}, ${edition}, null), (${atProfile.id}, ${edition}, 'profile')`;
+      await tx`insert into public.tickets (profile_id, edition_id, status, imported) values (${ticketed.id}, ${edition}, 'comp', true)`;
+      await tx`update public.profiles set deactivated_at = now() where id = ${gone.id}`;
+
+      const sent = fakePostmark();
+      const send = () => sendDueEmails(tx, { token: "token", origin: ORIGIN });
+      expect(await send()).toEqual({ sent: 0, dropped: 0, failed: 0 });
+      await makeDue(tx);
+      expect(await send()).toEqual({ sent: 2, dropped: 3, failed: 0 });
+      expect(sent.map((e) => e.To).sort()).toEqual([stopped.email, leftStripe.email].sort());
+      expect(sent[0]!.Subject).toBe("Still interested in Limicon 9001?");
+      expect(sent[0]!.TextBody).toContain(`${ORIGIN}/tickets`);
+
+      // Coming back after the queue has forgotten it doesn't ask again.
+      await tx`delete from public.email_outbox`;
+      await queueRegistrationNudge(tx, { userId: stopped.id, editionId: edition });
+      expect(await queued(tx, stopped.id)).toEqual([]);
+
+      // Nobody is asked once registration closes.
+      const late = await newAccount(tx, "Ed");
+      await queueRegistrationNudge(tx, { userId: late.id, editionId: edition });
+      await tx`update public.editions set registration_open = false where id = ${edition}`;
+      await makeDue(tx);
+      expect(await send()).toEqual({ sent: 0, dropped: 1, failed: 0 });
+    });
+  });
+
+  test("a ticket holder still on the profile step a day later is reminded once, but not one who saved or skipped it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const edition = await newEdition(tx, 9003);
+      const [waiting, comp, done, refunded] = await Promise.all(["Ada", "Bo", "Cy", "Di"].map((n) => newAccount(tx, n))) as [Account, Account, Account, Account];
+      for (const [who, status] of [[waiting, "paid"], [comp, "comp"], [done, "paid"], [refunded, "paid"]] as const) {
+        await tx`insert into public.registrations (profile_id, edition_id) values (${who.id}, ${edition})`;
+        await tx`insert into public.tickets (profile_id, edition_id, status, imported) values (${who.id}, ${edition}, ${status}, true)`;
+      }
+      expect(await queued(tx, waiting.id)).toEqual([]);
+      await tx`update public.registrations set welcome_step = 'profile' where edition_id = ${edition}`;
+      const [wait] = await tx<{ hours: number }[]>`select extract(epoch from send_after - now())::int / 3600 as hours from public.email_outbox where profile_id = ${waiting.id}`;
+      expect(wait!.hours).toBe(24);
+      await tx`update public.registrations set welcome_step = 'tour' where profile_id = ${done.id}`;
+      await tx`update public.tickets set status = 'refunded' where profile_id = ${refunded.id}`;
+
+      const sent = fakePostmark();
+      const send = () => sendDueEmails(tx, { token: "token", origin: ORIGIN });
+      expect(await send()).toEqual({ sent: 0, dropped: 0, failed: 0 });
+      await makeDue(tx);
+      expect(await send()).toEqual({ sent: 2, dropped: 2, failed: 0 });
+      expect(sent.map((e) => e.To).sort()).toEqual([waiting.email, comp.email].sort());
+      expect(sent[0]!.Subject).toBe("One last step: your Limicon 9003 profile");
+      expect(sent[0]!.TextBody).toContain("even before Limicon has started");
+      expect(sent[0]!.TextBody).toContain(`${ORIGIN}/members/profile`);
+      await tx`update public.registrations set updated_at = now(), welcome_step = 'profile' where profile_id = ${waiting.id}`;
+      expect(await queued(tx, waiting.id)).toEqual([]);
+    });
+  });
+
+  test("ticket holders hear a week before Limicon that it's next week, once", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const edition = await newEdition(tx, 9002);
+      const startsIn = (time: string) => tx`update public.editions set starts_at = now() + ${time}::interval, start_time_zone = 'America/Chicago' where id = ${edition}`;
+      const [ada, bo, refunded] = await Promise.all(["Ada", "Bo", "Cy"].map((n) => newAccount(tx, n))) as [Account, Account, Account];
+      await tx`insert into public.tickets (profile_id, edition_id, status, imported) values
+        (${ada.id}, ${edition}, 'paid', true), (${bo.id}, ${edition}, 'comp', true), (${refunded.id}, ${edition}, 'refunded', true)`;
+      await tx`update public.profiles set time_zone = 'Asia/Tokyo' where id = ${bo.id}`;
+      const queue = async () => { await queueEventReminders(tx); await keepOnly(tx, [ada, bo, refunded]); };
+      const sent = fakePostmark();
+      const send = () => sendDueEmails(tx, { token: "token", origin: ORIGIN });
+
+      await startsIn("7 days 1 hour");
+      await queue();
+      expect(await send()).toEqual({ sent: 0, dropped: 0, failed: 0 });
+      await startsIn("6 days 23 hours");
+      await queue();
+      expect(await send()).toEqual({ sent: 2, dropped: 0, failed: 0 });
+      await queue();
+      expect(await send()).toEqual({ sent: 0, dropped: 0, failed: 0 });
+
+      const toAda = sent.find((e) => e.To === ada.email)!;
+      expect(toAda.Subject).toBe("Limicon 9002 is next week");
+      expect(toAda.TextBody).toMatch(/We begin on .* C[SD]T\./);
+      expect(toAda.TextBody).toContain(`${ORIGIN}/members/profile`);
+      expect(toAda.TextBody).toContain(`${ORIGIN}/members/settings`);
+      expect(toAda.TextBody).toContain("profile picture at the top right");
+      expect(sent.find((e) => e.To === bo.email)!.TextBody).toMatch(/We begin on .* GMT\+9\./);
+      expect(toAda.TextBody).not.toMatch(/\{[a-z ]+\}/);
     });
   });
 

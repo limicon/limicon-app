@@ -93,6 +93,22 @@ export type EventInput = {
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** The event form as typed. */
+export function readEventInput(form: FormLike): EventInput {
+  return {
+    name: text(form, "name"),
+    teaser: text(form, "teaser"),
+    startDate: text(form, "startDate"),
+    startTime: text(form, "startTime"),
+    startTimeZone: text(form, "startTimeZone"),
+    endDate: text(form, "endDate"),
+    endTime: text(form, "endTime"),
+    endTimeZone: text(form, "endTimeZone"),
+    imageKey: text(form, "imageKey"),
+    about: typeof form.get("about") === "string" ? (form.get("about") as string) : "",
+  };
+}
+
 /**
  * The event form. Start and end are each a date, a time and a zone; either may be left wholly
  * blank, but a half-filled one, or an end before the start, is an error. `toInstant` converts a
@@ -109,18 +125,7 @@ export function checkEventForm<Doc>(
 ):
   | { ok: true; values: { name: string | null; teaser: string | null; startsAt: Date | null; endsAt: Date | null; startTimeZone: string | null; endTimeZone: string | null; imageKey: string | null; about: Doc | null } }
   | { ok: false; input: EventInput; errors: Partial<Record<keyof EventInput, string>> } {
-  const input: EventInput = {
-    name: text(form, "name"),
-    teaser: text(form, "teaser"),
-    startDate: text(form, "startDate"),
-    startTime: text(form, "startTime"),
-    startTimeZone: text(form, "startTimeZone"),
-    endDate: text(form, "endDate"),
-    endTime: text(form, "endTime"),
-    endTimeZone: text(form, "endTimeZone"),
-    imageKey: text(form, "imageKey"),
-    about: typeof form.get("about") === "string" ? (form.get("about") as string) : "",
-  };
+  const input = readEventInput(form);
   const errors: Partial<Record<keyof EventInput, string>> = {};
   if (!input.name) errors.name = "Give the event a name.";
   else if ([...input.name].length > EVENT_NAME_MAX) errors.name = `Keep the name to ${EVENT_NAME_MAX} characters.`;

@@ -4,7 +4,7 @@ import { AutomationForm } from "~/components/automation-form";
 import { EmailTabs } from "~/components/email-tabs";
 import { servicesContext } from "~/context";
 import { checkAutomationForm, type AutomationErrors } from "~/lib/automation-form";
-import { findAutomation } from "~/lib/automations";
+import { automationsPath, findAutomation } from "~/lib/automations";
 import { getAutomationText, resetAutomationText, saveAutomationText } from "~/lib/automations.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/automation-edit";
@@ -43,20 +43,20 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   throw redirect(`/admin/automations?saved=${automation.key}`);
 }
 
-/** One automated email's subject and exact wording. The ticket emails can be edited under Limicon → Tickets too. */
+/** One automated email's subject and exact wording. The ticket emails can be edited under Limicon Events → Tickets too. */
 export default function AutomationEdit({ loaderData, actionData }: Route.ComponentProps) {
   const { automation, text, origin, privileges } = loaderData;
   return (
     <>
       <EmailTabs privileges={privileges} />
       <p className="mb-2">
-        <Link to="/admin/automations" className="underline">← Automations</Link>
+        <Link to={automationsPath(automation.category)} className="underline">← Automations</Link>
       </p>
       <h2 className="text-2xl font-semibold">{automation.name}</h2>
       <p className="mt-1 max-w-[68ch]">{automation.when}</p>
       {automation.category === "Tickets" && privileges.includes("settings") && (
         <p className="mt-2 max-w-[68ch] text-sm">
-          This email is also under <Link to="/admin/limicon/tickets#emails" className="underline">Limicon → Tickets</Link>: a change in either place shows in both.
+          This email is also under <Link to="/admin/limicon/tickets#emails" className="underline">Limicon Events → Tickets</Link>: a change in either place shows in both.
         </p>
       )}
       {!automation.sending && (
@@ -65,7 +65,7 @@ export default function AutomationEdit({ loaderData, actionData }: Route.Compone
         </p>
       )}
       <div className="mt-6">
-        <AutomationForm automation={automation} text={text} origin={origin} errors={actionData?.errors ?? {}} cancelTo="/admin/automations" />
+        <AutomationForm automation={automation} text={text} origin={origin} errors={actionData?.errors ?? {}} cancelTo={automationsPath(automation.category)} />
       </div>
     </>
   );
