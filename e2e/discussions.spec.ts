@@ -54,10 +54,13 @@ test("the Organizing Team talks in separate posts, sees what's new, ignores post
   await boPage.keyboard.type("The big one");
   await boPage.keyboard.press("Enter");
   await expect(hall.getByText("The big one")).toBeVisible();
+  // The post folds before the choice is saved, and reloading sooner would show it as it was.
+  const ignoreSaved = boPage.waitForResponse((r) => r.request().method() === "POST" && (r.request().postData() ?? "").includes("intent=ignore"));
   await boPage.getByRole("button", { name: `Ignore Ada Zq${tag}'s post` }).first().click();
   await expect(boPage.getByRole("article", { name: `Ignored post by Ada Zq${tag}` })).toContainText(`Printer ink ${tag}`);
   // However long its words, an ignored post stays as wide as the page.
   await withDb((sql) => sql`update public.discussion_posts set body = ${"many words and ".repeat(40) + `Printer ink ${tag}`} where body = ${`Printer ink ${tag}`}`);
+  await ignoreSaved;
   await boPage.reload();
   const folded = boPage.getByRole("article", { name: `Ignored post by Ada Zq${tag}` });
   await expect(folded).toContainText("many words");
