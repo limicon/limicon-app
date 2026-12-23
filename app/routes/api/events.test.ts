@@ -135,7 +135,7 @@ describe("the daily totals", () => {
     values (${edition}, ${who?.id ?? null}, ${who !== null}, 'page_viewed', '/members', ${at}, ${app.db.json(props as never)})
   `;
   const totals = (app: TestApp, edition: number) => app.db`
-    select period, starts_on::text as day, route, dimension, team, events, people from public.analytics_totals where edition_id = ${edition} order by period, day, route, dimension, team
+    select period, starts_on::text as day, route, dimension, team, events, people from public.analytics_totals where edition_id = ${edition} order by period, day, name, route, dimension, team
   `;
 
   test("count each view on phones apart from computers, the team apart, and the same when run twice", () => inApp(async (app) => {

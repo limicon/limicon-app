@@ -3,9 +3,9 @@
  * recent events into `analytics_totals`, which name nobody, then deletes events past their date.
  */
 import type { Db } from "~/lib/db.server";
+import { hasFunnelTotals, storeFunnelTotals } from "~/lib/insight-funnels.server";
+import { KEEP_DAYS } from "~/lib/insights";
 
-/** How long after an edition's last day its events are kept. */
-export const KEEP_DAYS = 90;
 /** The days counted again each run, so a missed one repairs itself. */
 const RECOUNT_DAYS = 3;
 /** Events made once an edition is past its date still get counted before they go. */
@@ -65,6 +65,9 @@ export async function rollUpAnalytics(sql: Db, now = new Date()) {
         where p.counted and c.day < ${today}::date
         group by 1, 2, 3, 4, 5, 6, 7
       `;
+      // The funnels, once a day until the edition is past its date, and in any case before its events go.
+      const db = tx as unknown as Db;
+      if (!past || !(await hasFunnelTotals(db, id))) await storeFunnelTotals(db, { id, year }, now);
       if (past) await tx`delete from public.analytics_events where edition_id = ${id} and at < ${now}::timestamptz - make_interval(days => ${LATE_DAYS}::int)`;
     }
   });

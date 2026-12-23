@@ -7,6 +7,7 @@
 /** The privileges a role can be given, shown as checkboxes when adding or editing a role. */
 export const PRIVILEGES = [
   { key: "orders", label: "See orders and money", help: "Orders, revenue, recent buyers and incomplete purchases, and downloading orders." },
+  { key: "insights", label: "See insights", help: "The Insights pages: which features people use and where they stop when registering, hosting and attending, as counts of people, never who." },
   { key: "settings", label: "Edit Limicon's settings", help: "The event's details, the registration form and the members' forms, comp tickets, ticket tiers, switches and member links." },
   { key: "inbox", label: "View and reply to team@limicon.org emails", help: "Emails → Inbox: reading, replying to, forwarding and assigning the team's email, and its settings." },
   { key: "email", label: "Send emails from team@limicon.org", help: "The Mailing list page, and Emails → Campaigns and Automations: sending emails to groups of people and editing the automated emails' wording." },

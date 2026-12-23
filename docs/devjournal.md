@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | The console has Insights pages
+
+Admin → Insights shows which features and Members area views people use, phones and computers always apart, and where they stop registering, hosting and attending. It needs the new See insights privilege, which Admins have. `app/lib/insights.ts` holds the counting rules; the daily job keeps each funnel once its events are deleted.
+
 ## 2026-12-22 | Lauren (with Opus 5.6) | The app can record how it's used, once switched on
 
 `docs/feature-analytics.md`'s events are built: pages opened, refused forms, failed sign-ins, searches and more, never what anyone writes. Views of the Members area count phones and computers apart, since phones don't offer Immersive. It's off until an admin ticks Record statistics on the Limicon page. Members can opt out in Settings.

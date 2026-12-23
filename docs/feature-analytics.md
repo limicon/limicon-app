@@ -2,13 +2,13 @@
 
 How the Organizing Team will learn which features members use, where people drop off, and what to improve: the questions to answer, where each answer comes from, what the app records, and the admin console pages that show it. It extends the Overview page ([`feature-admin-console.md`](feature-admin-console.md)) and carries out PRD CON-3, general participation statistics, which stay apart from the contribution log (CON-1, CON-2).
 
-Status, 2026-12-22: **recording is built and switched off.** The [events](#event-catalogue), the switch, the opt-out, the daily totals and deletion work, following the recommendations under [Decisions](#decisions-for-the-team), and an admin turns recording on with **Record statistics** on the console's Limicon page once the Privacy Policy covers it. The Insights pages, the `insights` privilege and the stored funnel totals aren't built; what's below about them is the plan. Figures marked *(proposed)* or *(estimate)* are starting points.
+Status, 2026-12-22: **recording is built and switched off.** The [events](#event-catalogue), the switch, the opt-out, the daily totals and deletion work, following the recommendations under [Decisions](#decisions-for-the-team), and an admin turns recording on with **Record statistics** on the console's Limicon page once the Privacy Policy covers it. The first [Insights pages](#the-admin-pages), Features, Registration and Sessions, are built, with the `insights` privilege and the stored funnel totals. What [isn't built yet](#not-built-yet) is still the plan. Figures marked *(proposed)* or *(estimate)* are starting points.
 
 ## Summary
 
 - **Most answers are already in the database.** Registrations, RSVPs, sessions, posts, forms and profiles are rows with times on them. The first console pages read those and record nothing new.
 - **The gaps are what leaves no row:** pages opened, forms started or refused, searches, RSVPs refused because a session was full, and the view of the Members area on screen. One table, `analytics_events`, holds those.
-- **The console gets an Insights section:** Summary, Registration, Sessions, Community, Forms and Features, each with the same date range, team filter and download.
+- **The console's Insights section** has Features, Registration and Sessions, each with the same date range, team filter and download. Summary, Community and Forms are planned.
 - **Everything stays in Limicon's own database,** unless the team chooses [a provider](#build-it-ourselves-or-use-a-provider). No third-party tracker, no cookie, no recording of what people write or search for. Raw events are deleted after the edition, and daily totals without identities remain.
 
 ## Questions to answer
@@ -155,7 +155,7 @@ One table, a row per feature: who could use it, who has, adoption, weekly use an
 
 Known traps for anyone writing these queries:
 
-- **An account isn't a sign-in.** Supabase normally creates the `auth.users` row when someone asks for an email link, and the trigger adds a profile, before they open it. The Overview's Accounts figure would then include people who never signed in, so the funnel counts "signed in at least once" separately. Not yet confirmed: check it against the local Supabase when building the funnel.
+- **An account isn't a sign-in.** Supabase normally creates the `auth.users` row when someone asks for an email link, and the trigger adds a profile, before they open it. The Overview's Accounts figure would then include people who never signed in, so the funnel counts "signed in at least once" separately. The local Supabase has email confirmation off (`enable_confirmations` in `supabase/config.toml`), so there asking for a link marks the account as signed in at once and nobody stops at that step. Unconfirmed: how the hosted project behaves, which depends on its own setting.
 - **A restarted checkout overwrites the first.** `startOrder` reuses a person's pending order and resets its `created_at`. `change_log` keeps each start: an insert, or an update that changes `created_at` while pending. A checkout Stripe refuses rolls back and leaves nothing.
 - **Cancelled RSVPs are deleted.** `change_log` holds each deleted row. It's the member's own cancellation when `actor_id` is the RSVP's `profile_id` and the transaction logged no `sessions` or `session_hosts` change; otherwise the session was taken off the calendar, or they became a co-host.
 - **Waitlist promotions leave no time.** The row's status changes in place, and RSVP updates aren't logged.
@@ -266,7 +266,7 @@ RSVPs, Join links followed, posts, likes, comments, sent forms, profile saves an
 
 A daily job (`app/lib/analytics-totals.server.ts`) rolls yesterday's events into `analytics_totals` (recounting the last three days, so a missed run repairs itself), then deletes raw events past their date. A period whose raw events have been deleted is never recounted. It runs as a second Cron Trigger in `cloudflare.config.ts`; `scheduled` in `workers/app.ts` picks the job by `controller.cron`.
 
-**Still to build before the first deletion**, 90 days after the edition's last day: storing each funnel step's people, as `funnel_registration`, `funnel_hosting` and `funnel_attending` with the step and its outcome (reached, stopped or in progress) as the dimension, because steps that need events can't be worked out once those are gone.
+It also stores each funnel's people for the edition, as `funnel_registration`, `funnel_hosting` and `funnel_attending`, because steps that need events can't be worked out once those are gone (`storeFunnelTotals` in `app/lib/insight-funnels.server.ts`). The dimension is the step and its outcome, such as `ticket:stopped`: reached, stopped, in progress or unknown. `skipped` and `comped` count the people left out. A step that isn't recorded has no row, which tells it from a step nobody reached. They're replaced each day until the edition is past its date, and an edition that reaches that date without any gets them before its events are deleted. Insights reads them from then on.
 
 ### Size and cost
 
@@ -280,13 +280,33 @@ About 100,000 events an edition *(estimate: 400 members × 10 visits × 15 event
 - **No cookies or browser storage** for analytics, for members or visitors.
 - **Retention.** Raw events go 90 days after the edition's last day *(proposed; PRD open question 11 sets the final periods)*. Deleting an account deletes its raw events.
 - **Aggregates by default.** Insights shows counts of people, not lists. Names appear only where the team would help that person: an unfinished checkout (as the Overview does now) or a session without a meeting link. No page shows one member's browsing, and the person page in Users gains nothing from events.
-- **Who sees it.** A new `insights` privilege, "See insights", in `app/lib/admin-roles.ts`; Admin has it automatically. Money on the Registration page still needs `orders`, and names of people with unfinished checkouts need `orders` as they do now.
+- **Who sees it.** The `insights` privilege, "See insights", in `app/lib/admin-roles.ts`; Admin has it automatically. Money on the Registration page still needs `orders`, and names of people with unfinished checkouts need `orders` as they do now.
 
 ## The admin pages
 
-Under `/admin/insights`, a new **Insights** item after Overview in the console menu, shown to roles with the privilege.
+Under `/admin/insights`, the **Insights** item first in the console menu, shown to roles with the privilege. It opens Features; Registration and Sessions are tabs beside it.
 
-Every page has the same bar: **date range** (last 7 days, last 30 days, this edition, or custom), **compare with** (the period before, or last edition at the same distance from the event), **include team**, and **Download CSV**. All of them live in the address, so a view can be shared. Each page says when its data was last counted and, for events, the date recording began, so an empty chart isn't mistaken for no use.
+Every page has the same bar: **dates** (this edition, last 7 days, last 30 days, or chosen), **Include the team**, and **Download CSV**. All of them live in the address, so a view can be shared, and moving between tabs keeps them. In a funnel, the dates choose the people who started then, and show how far they've got since. Each page says when it was counted and the date recording began, so an empty chart isn't mistaken for no use.
+
+The rules (dates, small groups, funnel arithmetic) are in `app/lib/insights.ts`, the funnels' steps and queries in `app/lib/insight-funnels.server.ts`, and the Features page's in `app/lib/insight-features.server.ts`. Rows of people stay in those two: pages and downloads get counts.
+
+How the built pages settle what the plan leaves open:
+
+- **Who's in the registration funnel.** Anyone whose account was made since the last edition ended, and older accounts that have saved an answer, started checkout or got a ticket for this one. Accounts made on Liminal Calendar can't be told apart.
+- **People who skipped a step** are left out of the whole funnel and counted under it, so every gap still adds up.
+- **"Can't tell".** Whether a ticket holder came in is unknown for those who opted out of being counted, and for those whose week was over before recording began. They're neither stopped nor in progress. Browsers sending Global Privacy Control can't be told from people who never came in.
+- **Hosts who accepted the guidelines** count as having opened the page, whether or not the opening was recorded. A host with a published session is in progress until it starts.
+- **Feature counts under 5 are shown**, since a feature hardly anyone uses is what Q9 asks about. Groups under 5 are hidden in the breakdowns: views, and the fields that refuse a form.
+- **Once events are deleted**, the pages use the kept totals, for the whole edition only. The totals don't say how many people used each kind of screen in all, or how many could have used a feature, so there are no rates then.
+
+### Not built yet
+
+- The Summary, Community and Forms pages, and the Overview's two additions.
+- **Compare with** another period or edition, and the **Worse** mark that needs it.
+- In a funnel: each gap's trend by week, splitting by tier, screen width or returning members, and time between steps. An opened gap shows failed links, refused fields, failed and cancelled checkouts, untouched drafts, sessions without a link, empty searches and full sessions; the rest of [that table](#showing-where-people-drop-off) is still to come.
+- On Registration: tiers chosen, where visitors come from, and answers to how people heard about Limicon. On Sessions: supply against demand, fill rates and waitlists.
+
+### What each page is for
 
 | Page | Shows | Answers |
 |---|---|---|
@@ -345,7 +365,7 @@ Started to finished: 90 of 180 (50%)     Comped without checkout: 14
 
 - **Charts** elsewhere follow the Overview's `WeeklyChart`: plain HTML and CSS, a hover label, and "Show as a table" for screen readers. No step or group is told apart by color alone.
 - **Definitions on the page.** Each figure has a short "What this counts" below it, taken from this doc.
-- **Speed.** The page for a range inside the raw events reads them directly. Past editions read `analytics_totals`. Aim for under a second with 250,000 events.
+- **Speed.** The page for a range inside the raw events reads them directly. Past editions read `analytics_totals`. Aim for under a second with 250,000 events. On a laptop running other checks, each query took under half a second with that many, except the Features table's at 1.3 seconds.
 
 ## Using what it shows
 
@@ -374,10 +394,10 @@ The PRD's success measure, 95% of members completing registration without organi
 | Phase | Work | Needs | When |
 |---|---|---|---|
 | 0. Agree | The [decisions](#decisions-for-the-team); the Privacy Policy wording | The team | December 2026 |
-| 1. Existing data | The `insights` privilege; the [drop-off view](#showing-where-people-drop-off) for registration from account to ticket and for hosting from accepted guidelines; Registration, Sessions, Community, Forms and Features from existing tables; definitions and CSV; Schedule views counting ticket holders | Nothing recorded | Before registration opens |
+| 1. Existing data *(Features, Registration and Sessions built, [with gaps](#not-built-yet))* | The `insights` privilege; the [drop-off view](#showing-where-people-drop-off) for registration from account to ticket and for hosting from accepted guidelines; Registration, Sessions, Community, Forms and Features from existing tables; definitions and CSV; Schedule views counting ticket holders | Nothing recorded | Before registration opens |
 | 2. Registration events *(built)* | `analytics_events`, `services.track`, `/api/events`, the switch and opt-out; sign-in, form, checkout and page events | Phase 0 | Before registration opens, since a funnel can't be filled in afterwards |
-| 3. Member events *(events built; the rest isn't)* | The attending funnel; schedule, view, calendar, search and RSVP events; Summary; weekly active members | Phase 2 | Before the calendar opens |
-| 4. Totals and deletion *(built, except funnel totals)* | `analytics_totals`, the daily job, deletion | Phase 2 | Before the event ends |
+| 3. Member events *(events and the attending funnel built)* | The attending funnel; schedule, view, calendar, search and RSVP events; Summary; weekly active members | Phase 2 | Before the calendar opens |
+| 4. Totals and deletion *(built)* | `analytics_totals`, the daily job, deletion | Phase 2 | Before the event ends |
 | 5. Editions side by side | Comparing with last edition; final thresholds | Two editions | 2028 |
 
 Phase 1 stands alone and is useful if the team decides against events. If registration opens before Phase 2 is ready, Phase 2's sign-in, form and checkout events go first.

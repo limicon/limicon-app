@@ -41,12 +41,13 @@ export async function loader({ context }: Route.LoaderArgs) {
 type MenuItem = { to: string; label: string; needs?: Privilege[]; under?: string[] };
 
 /**
- * The console's pages in groups, a short line between them: Calendar, Tasks, Discussions and Emails, then people, then what
+ * The console's pages in groups, a short line between them: Insights, Calendar, Tasks, Discussions and Emails, then people, then what
  * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
  * privileges that open it, any one of them (none for Tasks and Settings). The Overview opens from the Limicon name above them.
  */
 const groups: MenuItem[][] = [
   [
+    { to: "/admin/insights", label: "Insights", needs: ["insights"] },
     { to: "/admin/schedule", label: "Calendar", needs: ["organizing"] },
     { to: "/admin/tasks", label: "Tasks" },
     { to: "/admin/discussions", label: "Discussions", needs: ["organizing"] },

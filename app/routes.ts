@@ -100,6 +100,13 @@ export default [
   ...prefix("admin", [
     layout("routes/admin/layout.tsx", [
       index("routes/admin/overview.tsx"),
+      // What people use and where they stop (docs/feature-analytics.md).
+      route("insights", "routes/admin/insights-layout.tsx", [
+        index("routes/admin/insights.ts"),
+        route("features", "routes/admin/insights-features.tsx"),
+        route("registration", "routes/admin/insights-registration.tsx"),
+        route("sessions", "routes/admin/insights-sessions.tsx"),
+      ]),
       route("schedule", "routes/admin/schedule.tsx"),
       route("schedule/busy", "routes/admin/schedule-busy.ts"),
       route("schedule/mine", "routes/admin/schedule-mine.ts"),
@@ -159,6 +166,7 @@ export default [
         route(":threadId", "routes/admin/inbox-thread.tsx"),
       ]),
     ]),
+    route("insights.csv", "routes/admin/insights-csv.ts"),
     route("users.csv", "routes/admin/users-csv.ts"),
     route("users/resubscribe", "routes/admin/users-resubscribe.ts"),
     route("mailing-list.csv", "routes/admin/mailing-list-csv.ts"),

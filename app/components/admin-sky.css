@@ -31,11 +31,11 @@
 .adm-current { background: rgba(214, 238, 250, 0.95); color: #3a1f06; text-shadow: none; box-shadow: 0 0 18px rgba(70, 170, 190, 0.5); }
 
 /*
- * The menu's items share the height the rest of the menu leaves: 34 is the top and bottom of all 17,
- * and 35rem is everything else, their words included. Very short screens scroll.
+ * The menu's items share the height the rest of the menu leaves: 36 is the top and bottom of all 18,
+ * and 36.5rem is everything else, their words included. Very short screens scroll.
  */
 @media (min-width: 768px) {
-  .adm-menu-item { padding-block: clamp(0.25rem, (100vh - 35rem) / 34, 0.625rem); }
+  .adm-menu-item { padding-block: clamp(0.25rem, (100vh - 36.5rem) / 36, 0.625rem); }
 }
 
 /* A short, faint line between the menu's groups, starting where the items' words do. */
