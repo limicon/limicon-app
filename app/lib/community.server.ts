@@ -308,6 +308,23 @@ export async function notify(
   }
 }
 
+/**
+ * Tells every active admin about a report or incident report, but never the actor or anyone in
+ * `except`. Locking each profile waits out an account deletion under way and then skips that admin;
+ * unlocked, the deletion could finish before the foreign key check and fail the member's report.
+ */
+export async function notifyAdmins(sql: Db, event: { actorId: string; kind: "report" | "incident"; id: string; except?: string[] }) {
+  const { actorId, kind, id } = event;
+  await sql`
+    insert into public.notifications (recipient_id, actor_id, kind, report_id, incident_id)
+    select p.id, ${actorId}, ${kind}, ${kind === "report" ? id : null}::uuid, ${kind === "incident" ? id : null}::uuid
+    from public.profiles p
+    where p.id <> ${actorId} and p.deactivated_at is null and ${sql.unsafe(holdsAdminRole("p"))}
+      and not (p.id = any(${event.except ?? []}::uuid[]))
+    for key share of p
+  `;
+}
+
 /** A formatted document as a query parameter, or SQL null. */
 export const docJson = (sql: Pick<Db, "json">, doc: RichDoc | null | undefined) => (doc ? sql.json(doc as Parameters<Db["json"]>[0]) : null);
 

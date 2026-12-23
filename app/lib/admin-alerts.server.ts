@@ -59,6 +59,7 @@ type About = { taskId?: string; taskCommentId?: string; threadId?: string; repor
  * Queues an alert to everyone who asked for it, or those of them in `to`, but never to `actor`, who
  * did it. `event` names what happened, so the same event queues once for each person; alerts that
  * share `once` count as the same event. `waitMinutes` gives them time to see it in the console first.
+ * The lock skips anyone whose account is being deleted, as in `notifyAdmins` (community.server.ts).
  */
 export async function queueAlert(db: Db, alert: AlertKey, args: { event: string; once?: string; actor: string | null; to?: string[]; waitMinutes?: number } & About): Promise<void> {
   if (args.to && args.to.length === 0) return;
@@ -73,6 +74,7 @@ export async function queueAlert(db: Db, alert: AlertKey, args: { event: string;
       and p.id is distinct from ${args.actor}::uuid
       and ${args.to ? db`p.id = any (${args.to}::uuid[])` : db`true`}
       and ${mayHear(db, alert)}
+    for key share of p
     on conflict (dedupe) do nothing
   `;
 }

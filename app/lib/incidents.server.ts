@@ -5,7 +5,7 @@
  * reading it.
  */
 import { queueAlert } from "~/lib/admin-alerts.server";
-import { holdsAdminRole, resolveMentions } from "~/lib/community.server";
+import { holdsAdminRole, notifyAdmins, resolveMentions } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers, type Taggable } from "~/lib/form-builder";
 import { TAG_FIELDS, type IncidentAnswers, type IncidentTags } from "~/lib/incidents";
@@ -75,13 +75,7 @@ export async function submitIncident(sql: Db, reporterId: string, v: IncidentAns
       returning id
     `;
     if (!report) throw new Error("The reporter has no profile");
-    await tx`
-      insert into public.notifications (recipient_id, actor_id, kind, incident_id)
-      select p.id, ${reporterId}, 'incident', ${report.id}
-      from public.profiles p
-      where p.id <> ${reporterId} and p.deactivated_at is null and ${tx.unsafe(holdsAdminRole("p"))}
-        and not (p.id = any(${v.hiddenFrom}::uuid[]))
-    `;
+    await notifyAdmins(tx as unknown as Db, { actorId: reporterId, kind: "incident", id: report.id, except: v.hiddenFrom });
     await tx`
       insert into public.email_outbox (automation, incident_id, dedupe) values ('incident_report', ${report.id}, 'incident:' || ${report.id})
     `;

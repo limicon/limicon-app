@@ -3,7 +3,7 @@
  * Reports). Any member reports; only admins read and address reports, which callers check.
  */
 import { queueAlert } from "~/lib/admin-alerts.server";
-import { holdsAdminRole } from "~/lib/community.server";
+import { notifyAdmins } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 
 /** A person's name for the record, or their email when they haven't given one. */
@@ -58,12 +58,7 @@ export async function sendReport(
       returning id
     `;
     if (!report) return "already";
-    await tx`
-      insert into public.notifications (recipient_id, actor_id, kind, report_id)
-      select p.id, ${args.reporterId}, 'report', ${report.id}
-      from public.profiles p
-      where p.id <> ${args.reporterId} and p.deactivated_at is null and ${tx.unsafe(holdsAdminRole("p"))}
-    `;
+    await notifyAdmins(tx as unknown as Db, { actorId: args.reporterId, kind: "report", id: report.id });
     await queueAlert(tx as unknown as Db, "report_new", { event: report.id, actor: args.reporterId, reportId: report.id });
     return "reported";
   }) as Promise<"reported" | "already" | "missing">;
