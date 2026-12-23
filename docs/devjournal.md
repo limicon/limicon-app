@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | The app can record how it's used, once switched on
+
+`docs/feature-analytics.md`'s events are built: pages opened, refused forms, failed sign-ins, searches and more, never what anyone writes. Views of the Members area count phones and computers apart, since phones don't offer Immersive. It's off until an admin ticks Record statistics on the Limicon page. Members can opt out in Settings.
+
 ## 2026-12-22 | Lauren (with Opus 5.6) | The app has its own Accessibility page
 
 limicon.org's Accessibility page is rebuilt at `/accessibility` and in the Members area, without the Hylo section, with links rechecked and the site's own accessibility features listed. The text is `app/content/accessibility.tsx`; add a feature to its list only once it's checked.

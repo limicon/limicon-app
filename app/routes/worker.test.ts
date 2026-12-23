@@ -16,6 +16,7 @@ vi.mock("react-router", async (original) => ({
   },
 }));
 vi.mock("../lib/db.server", async (original) => ({ ...(await original<object>()), createDb: () => ({ end: step("disconnect") }) }));
+vi.mock("../lib/analytics-totals.server", () => ({ rollUpAnalytics: step("count statistics") }));
 vi.mock("../lib/phone-alerts.server", () => ({ sendDuePhoneAlerts: step("phone alerts") }));
 vi.mock("../lib/sessions.server", () => ({ extendOpenSeries: step("extend series") }));
 vi.mock("../lib/inbox.server", () => ({ purgeDeletedThreads: step("purge threads") }));
@@ -46,7 +47,7 @@ beforeEach(() => {
 afterEach(() => void vi.restoreAllMocks());
 
 describe("the scheduled run", () => {
-  const scheduled = (env: object = ENV) => (worker.scheduled as (...args: unknown[]) => Promise<void>)({}, env, {});
+  const scheduled = (env: object = ENV) => (worker.scheduled as (...args: unknown[]) => Promise<void>)({ cron: "* * * * *" }, env, {});
 
   test("sends phone alerts before anything slow, and emails once they're all queued", async () => {
     await scheduled();
@@ -63,6 +64,11 @@ describe("the scheduled run", () => {
       expect(run.did, failing).toEqual(EVERY_STEP);
       expect(logged.mock.calls, failing).toEqual([[{ message: expect.stringMatching(/^Scheduled run: .+ failed$/), error: expect.objectContaining({ message: `${failing} broke` }) }]]);
     }
+  });
+
+  test("the daily trigger only counts statistics", async () => {
+    await (worker.scheduled as (...args: unknown[]) => Promise<void>)({ cron: "20 9 * * *" }, ENV, {});
+    expect(run.did).toEqual(["count statistics", "disconnect"]);
   });
 
   test("sends no alerts or emails without their keys", async () => {

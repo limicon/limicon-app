@@ -83,7 +83,7 @@ Only Full integration lets AI read a member's profile. Below it, their stored ve
 
 ## Privacy choices
 
-Settings holds these choices, besides [AI integration](#ai-integration): "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
+Settings holds these choices, besides [AI integration](#ai-integration): "Count my visits in Limicon's statistics" (on by default; off, what's recorded never says it was them, [`feature-analytics.md`](feature-analytics.md#privacy)), "Show my email address on my profile" and "Show my RSVPs on my profile" (both off by default), "Show my recent activity on my profile" (on by default), all three also in the editor, where members fill in their profile; "Let members send me private messages" and "List me under All members" (both on by default, PRD PRO-3). Members who aren't listed still have a profile that opens from their name, for example beside a post. All members never shows emails (PRO-2).
 
 ## Experience
 

@@ -33,9 +33,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const code = params.get("code");
-  if (!code) throw redirect("/sign-in?error=link");
+  if (!code) {
+    services.track("sign_in_failed", { reason: "no_code" });
+    throw redirect("/sign-in?error=link");
+  }
   const { data, error } = await services.supabase.auth.exchangeCodeForSession(code);
-  if (error) throw redirect("/sign-in?error=link");
+  if (error) {
+    services.track("sign_in_failed", { reason: "rejected" });
+    throw redirect("/sign-in?error=link");
+  }
   throw await afterSignIn(request, services, data.user.id, params.get("next"));
 }
 
@@ -44,10 +50,16 @@ export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
   const tokenHash = form.get("token_hash");
-  if (typeof tokenHash !== "string" || !tokenHash) throw redirect("/sign-in?error=link", 303);
+  if (typeof tokenHash !== "string" || !tokenHash) {
+    services.track("sign_in_failed", { reason: "no_code" });
+    throw redirect("/sign-in?error=link", 303);
+  }
 
   const { data, error } = await services.supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
-  if (error || !data.user) throw redirect("/sign-in?error=link", 303);
+  if (error || !data.user) {
+    services.track("sign_in_failed", { reason: "rejected" });
+    throw redirect("/sign-in?error=link", 303);
+  }
   throw await afterSignIn(request, services, data.user.id, form.get("next"));
 }
 
@@ -57,6 +69,7 @@ export async function action({ request, context }: Route.ActionArgs) {
  * that after a form post the browser follows with a GET.
  */
 async function afterSignIn(request: Request, services: RequestServices, userId: string, next: unknown) {
+  services.track("signed_in", {}, { profileId: userId });
   const returnTo = allowedReturn(next) ?? returnPath(request.headers.get("Cookie"));
   // The request began signed out, so look up the new session's membership directly.
   const to = returnTo ?? landingPath((await getMembership(services.db(), userId)).status);

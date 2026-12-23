@@ -1,6 +1,7 @@
 import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
+import { refusedFields } from "~/lib/analytics";
 import { readAddedAnswers, valuesOf } from "~/lib/form-builder";
 import { missingSessionAnswers } from "~/lib/form-required";
 import { getMemberForm } from "~/lib/form-wording.server";
@@ -43,15 +44,17 @@ export async function publishDraft(
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
     now: new Date(),
   });
+  if (!result.ok) services.track("form_rejected", { form: "session", fields: refusedFields(result.errors) });
   if (!result.ok) return { ok: false, problems: [...new Set(Object.values(result.errors).filter((e): e is string => Boolean(e)))] };
   const { additions } = await getMemberForm(db, "host-session");
-  if (
-    Object.keys(missingSessionAnswers(additions, input)).length ||
-    Object.keys(readAddedAnswers("host-session", additions, savedValues(input, session.added ?? [])).errors).length
-  ) {
+  const missing = missingSessionAnswers(additions, input);
+  const addedErrors = readAddedAnswers("host-session", additions, savedValues(input, session.added ?? [])).errors;
+  if (Object.keys(missing).length || Object.keys(addedErrors).length) {
+    services.track("form_rejected", { form: "session", fields: refusedFields(missing, addedErrors) });
     return { ok: false, problems: ["Some questions need an answer to publish. Open Edit to answer them."] };
   }
   if ((await ineligibleCoHosts(db, edition.id, result.values.coHostIds)).length) {
+    services.track("form_rejected", { form: "session", fields: ["coHosts"] });
     return { ok: false, problems: ["A co-host isn't registered for this Limicon. Open Edit to change the co-hosts."] };
   }
   await updateSession(db, sessionId, result.values, true, edition.id, await sessionEditor(services));
@@ -115,7 +118,9 @@ export async function saveSessionForm(
   const addedErrors = added.errors;
   const missing = publish ? missingSessionAnswers(additions, input) : {};
   if (!result.ok || Object.keys(addedErrors).length || Object.keys(missing).length) {
-    return data({ input, errors: { ...missing, ...(result.ok ? {} : result.errors) }, addedErrors }, { status: 400 });
+    const errors = { ...missing, ...(result.ok ? {} : result.errors) };
+    services.track("form_rejected", { form: "session", fields: refusedFields(errors, addedErrors) });
+    return data({ input, errors, addedErrors }, { status: 400 });
   }
   result.values.added = added.answers;
 
@@ -126,6 +131,7 @@ export async function saveSessionForm(
   // Co-hosts must be registered for this edition (SES-5).
   const ineligible = await ineligibleCoHosts(db, edition.id, result.values.coHostIds);
   if (ineligible.length) {
+    services.track("form_rejected", { form: "session", fields: ["coHosts"] });
     const names = input.coHosts.filter((person) => ineligible.includes(person.id)).map((person) => person.name || "Someone");
     const coHosts = input.coHosts.filter((person) => !ineligible.includes(person.id));
     const errors = { coHosts: `${names.join(", ")} ${names.length === 1 ? "isn't" : "aren't"} registered for Limicon ${edition.year}, so we took them out. Co-hosts need a ticket.` };

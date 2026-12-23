@@ -31,15 +31,17 @@ function isWebAddress(value: string) {
 export type EditionSettings = {
   registrationOpen: boolean;
   hostFormOpen: boolean;
+  /** Whether what members and visitors open and use is recorded (docs/feature-analytics.md). */
+  analyticsOn: boolean;
 };
 
 export type Checked<V, I> =
   | { ok: true; values: V }
   | { ok: false; input: I; errors: Partial<Record<keyof I, string>> };
 
-/** The registration and Host a Session form switches (REG-10, CAL-9). An unticked box is off. */
+/** The registration, Host a Session form and statistics switches (REG-10, CAL-9, CON-3). An unticked box is off. */
 export function readSwitchesForm(form: FormLike): EditionSettings {
-  return { registrationOpen: form.get("registrationOpen") === "on", hostFormOpen: form.get("hostFormOpen") === "on" };
+  return { registrationOpen: form.get("registrationOpen") === "on", hostFormOpen: form.get("hostFormOpen") === "on", analyticsOn: form.get("analyticsOn") === "on" };
 }
 
 export const LINK_LABEL_MAX = 60;

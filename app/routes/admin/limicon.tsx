@@ -354,6 +354,12 @@ export default function LimiconPage({ loaderData, actionData }: Route.ComponentP
           help="When it's off, members still see the schedule, but Host a session is grayed out and they can't start a new session. It turns off by itself once Limicon's end time above passes, and members' Schedule closes then too. Admins can always host (CAL-9)."
           defaultChecked={settings.hostFormOpen}
         />
+        <Switch
+          name="analyticsOn"
+          label="Record statistics"
+          help="Records which pages and features members and visitors use, phones and computers apart, never what anyone writes or searches for. Turn it on once the Privacy Policy says so. Pages already open start counting when they're next reloaded."
+          defaultChecked={settings.analyticsOn}
+        />
         <div>
           <button type="submit" disabled={busy} className={primaryButton}>Save switches</button>
         </div>

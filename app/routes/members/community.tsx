@@ -9,6 +9,7 @@ import { AdminTag, Avatar } from "~/components/profile-ui";
 import { ReactionBar } from "~/components/reaction-bar";
 import { SocialEditor } from "~/components/social-editor";
 import { PostText, SocialText } from "~/components/social-text";
+import { useTrackChange } from "~/components/use-analytics";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { COMMUNITY_POST_MAX, FEED_PAGE, PHOTOS_PAGE, type FeedSort } from "~/lib/community";
@@ -210,6 +211,7 @@ function when(value: Date | string, zone: string) {
 export default function Community({ loaderData }: Route.ComponentProps) {
   const { tab, posts, photos, sort, query, postId, paged, hasMore, zone, userId, me, isAdmin } = loaderData;
   const viewer: Viewer = { userId, me, isAdmin, zone };
+  useTrackChange(tab === "posts" && query && posts.length === 0 ? query : null, "search_empty", { where: "community" });
   const last = posts.at(-1);
   // Keeps the search and order in every link through the feed.
   const feed = (next: FeedSort, before?: Date) => {

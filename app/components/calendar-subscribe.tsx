@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { track } from "~/components/use-analytics";
 import { subscribeLinks } from "~/lib/google-calendar";
 
 const primary =
@@ -48,7 +49,10 @@ function CalendarSubscribe({ calendarId, invites }: { calendarId: string; invite
 
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="cursor-pointer font-semibold underline">
+      <button type="button" aria-haspopup="dialog" onClick={() => {
+        dialog.current?.showModal();
+        track("calendar_subscribe_opened", {});
+      }} className="cursor-pointer font-semibold underline">
         click here to subscribe
       </button>
       <dialog
@@ -85,12 +89,15 @@ function CalendarSubscribe({ calendarId, invites }: { calendarId: string; invite
               date as sessions are added, moved or cancelled. It's a live subscription, not a one-time copy.
             </p>
             <div className="mt-3 flex flex-wrap gap-3">
-              <a href={links.google} target="_blank" rel="noreferrer" className={primary}>Google Calendar</a>
-              <a href={links.webcal} className={primary}>Apple Calendar or Outlook</a>
+              <a href={links.google} onClick={() => track("calendar_subscribe_chosen", { kind: "google" })} target="_blank" rel="noreferrer" className={primary}>Google Calendar</a>
+              <a href={links.webcal} onClick={() => track("calendar_subscribe_chosen", { kind: "webcal" })} className={primary}>Apple Calendar or Outlook</a>
               <button
                 type="button"
                 className={secondary}
-                onClick={() => navigator.clipboard.writeText(links.ical).then(() => setCopied(true), () => {})}
+                onClick={() => {
+                  track("calendar_subscribe_chosen", { kind: "copy" });
+                  navigator.clipboard.writeText(links.ical).then(() => setCopied(true), () => {});
+                }}
               >
                 {copied ? "✓ Copied" : "Copy the calendar address"}
               </button>

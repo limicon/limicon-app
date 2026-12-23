@@ -167,9 +167,9 @@ describe("the event", () => {
 test("the switches save together, and an unticked one is off", () => inApp(async (app) => {
   const { post, page } = await settingsDesk(app);
   await post("settings", { registrationOpen: true });
-  expect((await page()).settings).toEqual({ registrationOpen: true, hostFormOpen: false });
+  expect((await page()).settings).toEqual({ registrationOpen: true, hostFormOpen: false, analyticsOn: false });
   await post("settings", { hostFormOpen: true });
-  expect((await page()).settings).toEqual({ registrationOpen: false, hostFormOpen: true });
+  expect((await page()).settings).toEqual({ registrationOpen: false, hostFormOpen: true, analyticsOn: false });
 }));
 
 test("member links replace the old ones, and one bad link saves none of them", () => inApp(async (app) => {

@@ -36,8 +36,9 @@ export default defineConfig(({ mode }) => {
       // live database and secrets (docs/config-cloudflare.md).
       previewUrls: false,
       observability: { enabled: true },
-      // Retries Google Calendar syncs that didn't finish after a form post.
-      triggers: [triggers.scheduled({ schedule: "* * * * *" })],
+      // Every minute, the app's background work (`scheduled` in workers/app.ts). Once a day, in
+      // Toronto's early morning, Limicon's statistics (docs/feature-analytics.md).
+      triggers: [triggers.scheduled({ schedule: "* * * * *" }), triggers.scheduled({ schedule: "20 9 * * *" })],
       env: {
         HYPERDRIVE: bindings.hyperdrive({
           // `limicon-db`, which reaches Supabase through its session pooler: the direct
@@ -49,6 +50,9 @@ export default defineConfig(({ mode }) => {
         // Images and files admins upload, such as the event image and attachments in rich text.
         // Served by the app at /media/<key>. Locally, the bucket is kept on disk under .cloudflare.
         MEDIA: bindings.r2({ name: "limicon-media" }),
+        // How often one address may report page views to /api/events, which anyone can post to. High
+        // enough for many members sharing a venue's connection.
+        EVENTS_LIMIT: bindings.rateLimit({ namespace: "2701", simple: { limit: 600, period: 60 } }),
         // The Supabase project, for sign-in. Both hosted values are public.
         SUPABASE_URL: setting("https://kgvkzvocadtlbntpmutq.supabase.co"),
         SUPABASE_PUBLISHABLE_KEY: setting("sb_publishable_E7ge_wNZO9PsY12pjYEl9Q_YMUN4bdA"),

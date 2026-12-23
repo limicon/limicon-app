@@ -7,6 +7,7 @@ import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { ProfileMenu } from "~/components/profile-menu";
 import { ToShareCount, UnseenCount } from "~/components/unseen-count";
+import { screenWidth, track } from "~/components/use-analytics";
 import { servicesContext } from "~/context";
 import { isDaylightAt, shownExperience, type Experience } from "~/lib/experience";
 import { getRoleNames } from "~/lib/admin-roles.server";
@@ -164,6 +165,7 @@ function useExperienceControls(saved: Experience | null): ExperienceControls & {
   const choose = useCallback((experience: Experience) => {
     setChosen(experience);
     void saveExperience(experience);
+    track("experience_chosen", { width: screenWidth(), view: experience });
   }, []);
   return useMemo(() => ({
     chosen,

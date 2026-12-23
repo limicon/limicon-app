@@ -1,6 +1,7 @@
 import { createContext } from "react-router";
 
 import type { Privilege } from "~/lib/admin-roles";
+import type { EventName, EventProps } from "~/lib/analytics";
 import type { Db } from "~/lib/db.server";
 import type { Membership } from "~/lib/membership";
 import type { PersonalCalendarConfig } from "~/lib/personal-calendar.server";
@@ -61,6 +62,12 @@ export type RequestServices = {
   };
   /** Sends the phone alerts this request queues once its work is saved, rather than at the next minute's run. */
   alertPhones: () => void;
+  /**
+   * Records something the viewer did that leaves no row of its own, once the response has gone
+   * (docs/feature-analytics.md). Call it before throwing: a refused or rolled-back form post keeps
+   * its events. `profileId` is for someone who has only just signed in.
+   */
+  track: <Name extends EventName>(name: Name, props: EventProps[Name], about?: { route?: string | null; sessionId?: string | null; profileId?: string }) => void;
   /** The bucket holding uploaded images and files, served at /media/<key>. */
   media: R2Bucket;
   /** This response's CSP nonce, for the inline scripts in the page (app/lib/security-headers.ts). */

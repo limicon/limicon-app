@@ -38,6 +38,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // The member's AI setting decides whether the Filter uses AI (app/lib/ai-integration.ts).
   const noAi = !searchesWithAi(await aiLevelOf(db, userId));
 
+  const started = Date.now();
   let search: Search | null = null;
   if (query && noAi) {
     search = { kind: "words", members: await listDirectory(db, { words: query }), why: "exact" };
@@ -58,6 +59,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     } else {
       search = { kind: "words", members: await listDirectory(db, { words: query }), why: "unset" };
     }
+  }
+  if (search) {
+    services.track("member_search", {
+      source: search.kind === "matches" ? "ai" : search.why === "failed" ? "failed" : "words",
+      results: search.kind === "matches" ? search.matches.length + search.withoutAi.length : search.members.length,
+      seconds: Math.round((Date.now() - started) / 100) / 10,
+    });
   }
   const members = search ? [] : await listDirectory(db, { keyword });
   return { members, search, keyword, query, noAi, userId };

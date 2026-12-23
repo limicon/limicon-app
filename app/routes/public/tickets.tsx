@@ -6,6 +6,7 @@ import { RegistrationFields } from "~/components/registration-fields";
 import { Payment, RegistrationProgressBar, TicketChoices, type Tier } from "~/components/registration-steps";
 import { SignInForm } from "~/components/sign-in-form";
 import { TunnelPage } from "~/components/tunnel-scene";
+import { useTrackChange } from "~/components/use-analytics";
 import {
   checkRegistrationForm,
   nextStep,
@@ -16,6 +17,7 @@ import {
   type RegistrationField,
   type RegistrationInput,
 } from "~/lib/registration-form";
+import { refusedFields } from "~/lib/analytics";
 import { listTiers } from "~/lib/admin.server";
 import { attachCheckoutSession, closeEarlierCheckout, completeCheckout, completeOrder, startOrder } from "~/lib/checkout.server";
 import { normalizeCode } from "~/lib/discount-codes";
@@ -135,7 +137,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = form.get("intent");
   if (state.stage === "signed-out" && (intent === "email" || intent === "google")) {
-    return startSignIn(request, form, services.supabase);
+    return startSignIn(request, form, services.supabase, services.track);
   }
   if (state.stage !== "form") throw redirect("/tickets");
   const db = services.db();
@@ -160,7 +162,10 @@ export async function action({ request, context }: Route.ActionArgs) {
     const errors: RegistrationErrors = result.ok ? {} : result.errors;
     const tier = registration.tiers.find((t) => String(t.id) === form.get("tierId")) ?? null;
     if (!tier && registration.tiers.length > 0) errors.tierId = "Choose a ticket.";
-    if (!result.ok || errors.tierId) return data({ input, errors, tierId: tier?.id ?? null }, { status: 400 });
+    if (!result.ok || errors.tierId) {
+      services.track("form_rejected", { form: "registration", fields: refusedFields(errors) });
+      return data({ input, errors, tierId: tier?.id ?? null }, { status: 400 });
+    }
     await saveRegistration(db, state.userId, state.editionId, result.values, contact);
     // A tier chosen before getting a comp ticket stays, in case the comp is removed.
     const tierId = state.comp ? (registration.progress?.tierId ?? null) : (tier?.id ?? null);
@@ -174,7 +179,10 @@ export async function action({ request, context }: Route.ActionArgs) {
     const { firstName, lastName } = registration.saved;
     const input = { ...readRegistrationForm(form, questions), firstName, lastName };
     const result = checkRegistrationForm(input, questions);
-    if (!result.ok) return data({ input, errors: result.errors, tierId: null }, { status: 400 });
+    if (!result.ok) {
+      services.track("form_rejected", { form: "registration", fields: refusedFields(result.errors) });
+      return data({ input, errors: result.errors, tierId: null }, { status: 400 });
+    }
     await saveRegistration(db, state.userId, state.editionId, result.values, questions);
     await markQuestionsSaved(db, state.userId, state.editionId);
     throw redirect("/tickets");
@@ -250,6 +258,7 @@ async function checkout(
   });
   if (session) await attachCheckoutSession(db, order.orderId, session.id);
   // The 502 also takes back the order.
+  if (!session?.url) services.track("checkout_failed", { tier: tierId });
   if (!session?.url) return data({ checkoutError: "Stripe didn't open a checkout page. Try again in a moment." }, { status: 502 });
   throw redirect(session.url, 303);
 }
@@ -257,6 +266,7 @@ async function checkout(
 export default function Tickets({ loaderData, actionData }: Route.ComponentProps) {
   const { state, form, paid } = loaderData;
   const name = "year" in state && state.year ? `Limicon ${state.year}` : "Limicon";
+  useTrackChange(form?.cancelled ? "cancelled" : null, "checkout_cancelled", {});
 
   if (state.stage === "registered" && paid && paid !== "again") return <ThankYou name={name} free={paid === "free"} />;
 

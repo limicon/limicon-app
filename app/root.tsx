@@ -11,12 +11,14 @@ import {
 } from "react-router";
 import { useEffect } from "react";
 
+import { usePageViews } from "~/components/use-analytics";
 import { NewVersionBanner } from "~/components/new-version-banner";
 import { SkipLink } from "~/components/skip-link";
 import { StaleErrorNotice } from "~/components/stale-error-notice";
 import { useStaleErrorPage, useStaleTabCheck } from "~/components/use-stale-tab";
 import type { Route } from "./+types/root";
 import { servicesContext } from "./context";
+import { analyticsOn } from "./lib/analytics.server";
 import { isLiminalPath, tabIcons } from "./lib/liminal";
 import { DEFAULT_THEME, themeCss } from "./lib/site-theme";
 import { getTheme } from "./lib/site-theme.server";
@@ -26,10 +28,15 @@ import "./app.css";
 
 export const middleware: Route.MiddlewareFunction[] = [servicesMiddleware];
 
-/** The site's theme (app/lib/site-theme.ts), for every page. Liminal Calendar keeps its own look. */
+/**
+ * The site's theme (app/lib/site-theme.ts), for every page, and whether pages report what's opened
+ * and used (docs/feature-analytics.md). Liminal Calendar keeps its own look and isn't counted.
+ */
 export async function loader({ context, request }: Route.LoaderArgs) {
-  if (isLiminalPath(new URL(request.url).pathname)) return { theme: DEFAULT_THEME };
-  return { theme: await getTheme(context.get(servicesContext).db()) };
+  if (isLiminalPath(new URL(request.url).pathname)) return { theme: DEFAULT_THEME, analytics: false };
+  const db = context.get(servicesContext).db();
+  const [theme, analytics] = await Promise.all([getTheme(db), analyticsOn(db)]);
+  return { theme, analytics };
 }
 
 /** The theme changes only when the page editor saves one, so nothing else fetches it again. */
@@ -39,10 +46,11 @@ export function shouldRevalidate({ formData }: ShouldRevalidateFunctionArgs) {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   // Error pages may have no loader data; they keep the starting theme.
-  const theme = useRouteLoaderData<typeof loader>("root")?.theme ?? DEFAULT_THEME;
+  const root = useRouteLoaderData<typeof loader>("root");
+  const theme = root?.theme ?? DEFAULT_THEME;
   const icons = tabIcons(useLocation().pathname);
   return (
-    <html lang="en">
+    <html lang="en" data-analytics={root?.analytics ? "" : undefined}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -69,6 +77,7 @@ export default function App() {
     document.documentElement.dataset.hydrated = "";
   }, []);
   useStaleTabCheck();
+  usePageViews();
   return (
     <>
       <SkipLink />

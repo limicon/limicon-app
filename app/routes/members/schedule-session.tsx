@@ -70,6 +70,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
   const outcome = await rsvp(services.db(), { sessionId, userId });
   if (outcome === "not-found") throw data("Session not found", { status: 404 });
+  if (outcome === "full") services.track("rsvp_refused", {}, { sessionId });
   const invite = outcome === "registered" && services.settings.calendarInvites;
   if (form.get("intent") !== "join") return { outcome, invite };
   const { edition } = await services.membership();

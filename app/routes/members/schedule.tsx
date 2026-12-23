@@ -11,6 +11,7 @@ import { SessionPhoto } from "~/components/session-photo";
 import { SeriesBadge, YearRoundBadge } from "~/components/series-badge";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
 import { TypeLabel, TypeLabels } from "~/components/type-label";
+import { useTrackChange } from "~/components/use-analytics";
 import { useNow } from "~/components/use-now";
 import { MonthView, ThreeDayView } from "~/components/schedule-calendar";
 import { servicesContext } from "~/context";
@@ -31,6 +32,7 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Schedule · Members · Limicon" }];
 }
 
+type SessionType = (typeof SESSION_TYPES)[number]["value"];
 type ScheduleView = "all" | "mine" | "hosting";
 
 const VIEWS: { value: ScheduleView; label: string }[] = [
@@ -145,6 +147,15 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
 
   const days = groupByDay(sessions, zone);
   const filtered = Boolean(filters.sessionType || filters.keyword);
+  const used = [filters.keyword && "search", filters.sessionType && "type", filters.past && "past"].filter((kind): kind is "search" | "type" | "past" => Boolean(kind));
+  // The layout it opens on is the member's saved one, so opening the plain schedule isn't a choice.
+  useTrackChange(
+    [filters.view, filters.layout, filters.sessionType, ...used].join(),
+    "schedule_filtered",
+    { view: filters.view, layout: filters.layout, filters: used, ...(filters.sessionType ? { type: filters.sessionType as SessionType } : {}) },
+    filters.view === "all" && used.length === 0,
+  );
+  useTrackChange(filters.keyword && sessions.length === 0 ? filters.keyword : null, "search_empty", { where: "schedule" });
 
   return (
     <>

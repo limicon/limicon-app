@@ -83,7 +83,7 @@ describe("profiles", () => {
       await saveProfile(tx, ada.id, edit());
       await saveProfile(tx, grace.id, edit({ firstName: "Grace", lastName: "Hopper", skills: ["maths"], interests: [], projects: [] }));
       await saveProfile(tx, hidden.id, edit({ firstName: "Hidden" }));
-      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: false, aiIntegration: "full", emailNotifications: true, emailNotify: ["update_post"] });
+      await saveOwnSettings(tx, hidden.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: false, countVisits: true, aiIntegration: "full", emailNotifications: true, emailNotify: ["update_post"] });
 
       const ids = (entries: { id: string }[]) => entries.map((e) => e.id).filter((id) => [ada.id, grace.id, hidden.id].includes(id));
       expect(ids(await listDirectory(tx, { keyword: "MATHS" }))).toEqual([ada.id, grace.id]);
@@ -149,7 +149,7 @@ describe("profiles", () => {
         ["Soon", false], ["Later", false], ["Yesterday", true], ["Long ago", true],
       ]);
 
-      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: true, aiIntegration: "full", emailNotifications: true, emailNotify: [] });
+      await saveOwnSettings(tx, ada.id, { showEmail: false, showRsvps: false, showActivity: true, allowMessages: true, showInDirectory: true, countVisits: true, aiIntegration: "full", emailNotifications: true, emailNotify: [] });
       expect(await listProfileRsvps(tx, ada.id)).toEqual([]);
     });
   });

@@ -190,6 +190,8 @@ export type MemberSettings = {
   showActivity: boolean;
   allowMessages: boolean;
   showInDirectory: boolean;
+  /** Whether Limicon's statistics may say an event was theirs (docs/feature-analytics.md → Privacy). */
+  countVisits: boolean;
   /** How much AI they want (app/lib/ai-integration.ts, docs/feature-profiles.md → AI integration). */
   aiIntegration: AiLevel;
   /** Whether they want notifications by email at all. */
@@ -201,7 +203,7 @@ export type MemberSettings = {
 /** The member's own settings. Callers pass the signed-in member's id. */
 export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSettings | null> {
   const [row] = await sql<MemberSettings[]>`
-    select show_email as "showEmail", show_rsvps as "showRsvps", show_activity as "showActivity", allow_messages as "allowMessages", show_in_directory as "showInDirectory",
+    select show_email as "showEmail", show_rsvps as "showRsvps", show_activity as "showActivity", allow_messages as "allowMessages", show_in_directory as "showInDirectory", count_visits as "countVisits",
            ai_integration as "aiIntegration", email_notifications as "emailNotifications", email_notify as "emailNotify"
     from public.profiles where id = ${userId}
   `;
@@ -211,7 +213,7 @@ export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSet
 export async function saveOwnSettings(sql: Db, userId: string, settings: MemberSettings): Promise<void> {
   await sql`
     update public.profiles
-    set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, show_activity = ${settings.showActivity}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory},
+    set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, show_activity = ${settings.showActivity}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory}, count_visits = ${settings.countVisits},
         ai_integration = ${settings.aiIntegration}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
     where id = ${userId}
   `;

@@ -3,6 +3,8 @@ import { redirect, type MiddlewareFunction } from "react-router";
 
 import { servicesContext, type Viewer } from "~/context";
 import type { Privilege } from "~/lib/admin-roles";
+import { cleanEvent } from "~/lib/analytics";
+import { recordEvents, type TrackedEvent } from "~/lib/analytics.server";
 import { runAdminEventSync } from "~/lib/admin-event-sync.server";
 import { getPrivileges } from "~/lib/admin-roles.server";
 import { asActor, createDb, type Db } from "~/lib/db.server";
@@ -23,13 +25,24 @@ import { createSupabaseClient } from "~/lib/supabase.server";
  * Supabase client, the signed-in viewer, a lazily opened database connection and the viewer's
  * membership. On the way out it adds any session cookies Supabase wrote and the security headers
  * (app/lib/security-headers.ts), and after the response is
- * sent it syncs Google Calendar with anything a form post changed and sends any phone alerts it
- * queued, then closes the database connection.
+ * sent it records what the request tracked for Limicon's statistics, syncs Google Calendar with
+ * anything a form post changed and sends any phone alerts it queued, then closes the database
+ * connection.
  */
 export const servicesMiddleware: MiddlewareFunction<Response> = async (
   { request, context },
   next,
 ) => {
+  // Pages report each opening here, so it skips what other form posts do: the tagged transaction and
+  // the calendar syncs.
+  const isEvents = new URL(request.url).pathname === "/api/events";
+  if (isEvents) {
+    // Anyone can post here, so each address may only do so often. It's used for this and not kept.
+    const limiter = (env as unknown as { EVENTS_LIMIT?: RateLimit }).EVENTS_LIMIT;
+    const allowed = await limiter?.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
+    if (allowed?.success === false) return new Response(null, { status: 429 });
+  }
+
   const cookieHeaders = new Headers();
   const supabase = createSupabaseClient(request, cookieHeaders, {
     url: env.SUPABASE_URL,
@@ -49,6 +62,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
   const connection = () => (sql ??= createDb(env.HYPERDRIVE.connectionString));
   const db = () => tx ?? connection();
   let phonesWaiting = false;
+  const tracked: TrackedEvent[] = [];
   let membership: Promise<Membership> | undefined;
   const getMembershipOnce = () => (membership ??= getMembership(db(), viewer?.userId ?? null));
   let privileges: Promise<Set<Privilege>> | undefined;
@@ -85,6 +99,10 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
     alertPhones: () => {
       phonesWaiting = true;
     },
+    track: (name, props, { route = null, sessionId = null, profileId } = {}) => {
+      const event = cleanEvent(name, props, { route, sessionId });
+      if (event) tracked.push({ ...event, profileId: profileId ?? viewer?.userId ?? null });
+    },
     media: env.MEDIA,
     nonce,
   });
@@ -93,7 +111,7 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
     // A signed-in viewer's form post runs in one transaction tagged with who sent it, so the
     // change log (supabase/migrations/*_change_log.sql) records them as its actor.
     const response =
-      viewer && request.method !== "GET" && request.method !== "HEAD"
+      viewer && !isEvents && request.method !== "GET" && request.method !== "HEAD"
         ? await asActor(connection(), viewer.userId, async (t) => {
             tx = t;
             try {
@@ -115,12 +133,15 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
     return response;
   } finally {
     // Form posts may change sessions, RSVPs or the Organizing Team's events, which queue calendar syncs in the database.
-    const calendar = request.method === "POST" ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
+    const calendar = request.method === "POST" && !isEvents ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
     const pushKey = phonesWaiting ? (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() : null;
-    if (calendar || pushKey) {
+    if (calendar || pushKey || tracked.length) {
       const after = connection();
       waitUntil(
         Promise.all([
+          tracked.length > 0 &&
+            recordEvents(after, tracked, { anonymous: request.headers.get("Sec-GPC") === "1" })
+              .catch((error) => console.error({ message: "Recording statistics failed", error: describeError(error) })),
           calendar &&
             runCalendarSync(after, calendar, { maxSessions: 5 })
               .catch((error) => console.error({ message: "Calendar sync failed", error: describeError(error) }))

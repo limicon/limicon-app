@@ -10,6 +10,7 @@ import { ProfileBackgroundField } from "~/components/profile-background-field";
 import { ProfileMusicField } from "~/components/profile-music";
 import { Icon } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
+import { refusedFields } from "~/lib/analytics";
 import { countWords, LIMITS, parseProfileForm, type ProfileErrors } from "~/lib/profile-form";
 import { MAX_LINKS, PLATFORMS, platformById } from "~/lib/profile-links";
 import { getProfileForEdit, saveProfile } from "~/lib/profiles.server";
@@ -53,13 +54,17 @@ export async function action({ request, context }: Route.ActionArgs) {
     throw redirect("/members");
   }
   const { edit, errors } = parseProfileForm(form);
-  if (Object.keys(errors).length) return data({ errors }, { status: 400 });
+  if (Object.keys(errors).length) {
+    services.track("form_rejected", { form: "profile", fields: refusedFields(errors) });
+    return data({ errors }, { status: 400 });
+  }
   const before = current?.musicKey ?? null;
   if (edit.musicKey && edit.musicKey !== before) {
     // Only a song this member uploaded may go on their profile.
     const song = await services.media.head(edit.musicKey);
     if (song?.customMetadata?.uploadedBy !== userId) {
       const errors: ProfileErrors = { musicKey: "Upload the song again." };
+      services.track("form_rejected", { form: "profile", fields: ["musicKey"] });
       return data({ errors }, { status: 400 });
     }
   }

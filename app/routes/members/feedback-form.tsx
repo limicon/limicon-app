@@ -5,6 +5,7 @@ import { primaryButton, secondaryButton } from "~/components/admin-ui";
 import { HarvestQuestions, HostQuestions, required } from "~/components/feedback-questions";
 import { ContentQuestions } from "~/components/session-content-questions";
 import { servicesContext } from "~/context";
+import { refusedFields } from "~/lib/analytics";
 import { FEEDBACK_FORM_IDS, FEEDBACK_KINDS, isFeedbackKind, parseHarvest, parseHostDraft, parseHostFeedback } from "~/lib/feedback";
 import { hasRequired, readAddedAnswers, storedAnswers } from "~/lib/form-builder";
 import { anyRequired, missingAnswers } from "~/lib/form-required";
@@ -88,7 +89,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   /** Built-in questions admins made required, checked only to submit. */
   const missing = (answered: Record<string, boolean | undefined>) => (asDraft ? {} : missingAnswers(formId, additions, answered));
 
-  const fail = (errors: Record<string, string>) => ({ errors });
+  const fail = (errors: Record<string, string>) => {
+    services.track("form_rejected", { form: kind, fields: refusedFields(errors, added.errors) });
+    return { errors };
+  };
   /** A new voice note must be one this member uploaded. */
   const checkVoiceNote = async (key: string | null) => {
     if (!key) return null;

@@ -1,6 +1,7 @@
 import { createRequestHandler } from "react-router";
 
 import { runAdminEventSync } from "../app/lib/admin-event-sync.server";
+import { rollUpAnalytics } from "../app/lib/analytics-totals.server";
 import { queueTimedAlerts } from "../app/lib/admin-alerts.server";
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
@@ -32,12 +33,18 @@ export default {
   // emails that are due, once Postmark's token is set. Phone alerts go first, so nothing slow holds
   // them up: those that couldn't be sent when they were posted. A step that fails is logged, and the
   // rest go ahead.
-  async scheduled(_controller, env) {
+  //
+  // Once a day, a second trigger only counts Limicon's statistics and deletes events past their date.
+  async scheduled(controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
     const sql = createDb(env.HYPERDRIVE.connectionString);
     const step = (name: string, work: Promise<unknown>) =>
       work.catch((error) => console.error({ message: `Scheduled run: ${name} failed`, error: describeError(error) }));
     try {
+      if (controller.cron && controller.cron !== "* * * * *") {
+        await step("counting statistics", rollUpAnalytics(sql));
+        return;
+      }
       const pushKey = (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim();
       if (pushKey) await step("phone alerts", sendDuePhoneAlerts(sql, pushKey));
       await step("extending series", extendOpenSeries(sql));

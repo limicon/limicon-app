@@ -34,7 +34,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  return startSignIn(request, await request.formData(), context.get(servicesContext).supabase);
+  const { supabase, track } = context.get(servicesContext);
+  return startSignIn(request, await request.formData(), supabase, track);
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {

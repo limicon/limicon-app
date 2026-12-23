@@ -10,7 +10,7 @@ import { allRoutes, connectTestApp } from "../test/app";
  */
 type Access = "anyone" | "account" | "member" | "admin" | Privilege[];
 const access: Record<string, Access> = {
-  "routes/media": "anyone", "routes/version": "anyone", "routes/auth-callback": "anyone", "routes/auth-handoff": "anyone", "routes/sign-out": "anyone",
+  "routes/media": "anyone", "routes/version": "anyone", "routes/api/events": "anyone", "routes/auth-callback": "anyone", "routes/auth-handoff": "anyone", "routes/sign-out": "anyone",
   // Each checks a signature or password of its own.
   "routes/stripe-webhook": "anyone", "routes/postmark-inbound": "anyone", "routes/postmark-events": "anyone",
   "routes/upload-photo": "account",

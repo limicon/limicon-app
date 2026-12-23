@@ -134,7 +134,7 @@ export async function getOverview(sql: Db, editionId: number): Promise<Overview>
 
 export async function getEditionSettings(sql: Db, editionId: number): Promise<EditionSettings> {
   const [row] = await sql<EditionSettings[]>`
-    select registration_open as "registrationOpen", host_form_open as "hostFormOpen"
+    select registration_open as "registrationOpen", host_form_open as "hostFormOpen", analytics_on as "analyticsOn"
     from public.editions where id = ${editionId}
   `;
   return row!;
@@ -142,7 +142,7 @@ export async function getEditionSettings(sql: Db, editionId: number): Promise<Ed
 
 export async function updateEditionSettings(sql: Db, editionId: number, v: EditionSettings) {
   await sql`
-    update public.editions set registration_open = ${v.registrationOpen}, host_form_open = ${v.hostFormOpen}
+    update public.editions set registration_open = ${v.registrationOpen}, host_form_open = ${v.hostFormOpen}, analytics_on = ${v.analyticsOn}
     where id = ${editionId}
   `;
 }

@@ -3,6 +3,7 @@ import { Form, Link, useRevalidator, useSubmit } from "react-router";
 
 import { primaryButton } from "~/components/admin-ui";
 import { SessionPhoto } from "~/components/session-photo";
+import { useTrackChange } from "~/components/use-analytics";
 import { servicesContext } from "~/context";
 import { dayHeading, dayKey, timeRange } from "~/lib/format-time";
 import { listScheduledSessions } from "~/lib/schedule.server";
@@ -86,6 +87,7 @@ export default function Content({ loaderData }: Route.ComponentProps) {
   const { year, zone, sessions, media, playlist, filters } = loaderData;
   const progress = useProgress(loaderData.progress);
   const filtered = Boolean(filters.keyword || filters.sessionType);
+  useTrackChange(filters.keyword && sessions.length === 0 ? filters.keyword : null, "search_empty", { where: "content" });
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [locked, setLocked] = useState(false);
   const player = useRef<HTMLDivElement>(null);

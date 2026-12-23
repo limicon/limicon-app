@@ -221,6 +221,8 @@ describe("row-level security backstop", () => {
       await tx`insert into public.app_calendars (key, calendar_id) values ('rls-test', 'calendar')`;
       await tx`insert into public.admin_schedule_shows (profile_id) values (${user!.id})`;
       await tx`insert into public.personal_calendars (profile_id, token_sealed) values (${user!.id}, 'sealed')`;
+      await tx`insert into public.analytics_events (edition_id, profile_id, signed_in, name) values (${edition!.id}, ${user!.id}, true, 'page_viewed')`;
+      await tx`insert into public.analytics_totals (edition_id, period, starts_on, name, events, people) values (${edition!.id}, 'day', '2107-01-01', 'page_viewed', 1, 1)`;
       // email_outbox fills itself: the notification above queued its email.
       // change_log fills itself: the triggers logged the rows above.
 

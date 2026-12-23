@@ -64,14 +64,17 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
   }
   const emailNotifications = form.get("emailNotifications") === "on";
+  const saved = await getOwnSettings(db, userId);
   // With email turned off the choices are greyed out and don't post, so keep the ones saved before.
-  const emailNotify = emailNotifications ? readEmailChoices(form.getAll("emailNotify")) : ((await getOwnSettings(db, userId))?.emailNotify ?? []);
+  const emailNotify = emailNotifications ? readEmailChoices(form.getAll("emailNotify")) : (saved?.emailNotify ?? []);
   await saveOwnSettings(db, userId, {
     showEmail: form.get("showEmail") === "on",
     showRsvps: form.get("showRsvps") === "on",
     showActivity: form.get("showActivity") === "on",
     allowMessages: form.get("allowMessages") === "on",
     showInDirectory: form.get("showInDirectory") === "on",
+    // A page opened before this choice existed doesn't post it, which isn't opting out.
+    countVisits: form.has("countVisitsShown") ? form.get("countVisits") === "on" : (saved?.countVisits ?? true),
     aiIntegration: isAiLevel(form.get("aiIntegration")) ? (form.get("aiIntegration") as AiLevel) : DEFAULT_AI_LEVEL,
     emailNotifications,
     emailNotify,
@@ -183,6 +186,14 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <span>
             <span className={label}>List me under All members</span>
             <span className={help}>When this is off, members can still open your profile from your name, such as beside a post.</span>
+          </span>
+        </label>
+        <input type="hidden" name="countVisitsShown" value="1" />
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="countVisits" defaultChecked={settings.countVisits} className="mt-1 size-4" />
+          <span>
+            <span className={label}>Count my visits in Limicon's statistics</span>
+            <span className={help}>Which pages and features get used, to help us improve Limicon. What you write or search for is never part of it. When this is off, nothing recorded says it was you.</span>
           </span>
         </label>
       </section>
