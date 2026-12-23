@@ -45,7 +45,7 @@ export function Widget({ title, icon, color, items, badge, wide, invite, more, e
     <section className={`mem-w ${wide ? "mem-w-wide" : ""} ${invite ? "mem-w-invite" : ""}`} style={{ "--k": color } as React.CSSProperties} aria-label={title}>
       <h2>
         <Dot icon={icon} />
-        {title}
+        <span className="mem-w-t">{title}</span>
         {(badge || items.length > 0) && <span className={`mem-n ${badge ? "mem-n-soft" : ""}`}>{badge ?? `${items.length} new`}</span>}
       </h2>
       {items.length === 0 ? (

@@ -84,7 +84,8 @@ const withKeys = <T,>(items: T[]) => items.map((item) => ({ ...item, key: nextRo
 const label = "font-medium";
 const help = "text-sm opacity-80";
 const fieldset = `${card} grid gap-5`;
-const legend = "px-1 text-xl font-semibold";
+// Floated, so the browser puts the heading inside the box rather than across its top border.
+const legend = "float-left w-full text-xl font-semibold";
 
 /** The bio box, with a word count that turns into a warning past the limit. */
 function BioField({ initial, error }: { initial: string; error?: string }) {
