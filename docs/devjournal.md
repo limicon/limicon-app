@@ -6,9 +6,21 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-23 | Lauren (with Opus 5.6) | Bottles and the dive make sounds
+
+On the home page, opening a bottle and diving in to register play soft water sounds without anyone turning sound on, since browsers allow sound that follows a click. The speaker button adds the lake, then silences everything, and is remembered. `components/site-sound.ts` is the one place to play a new sound, so it obeys that choice.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Sessions have no participant limit or waitlist
 
 Everyone who RSVPs to a session gets a place, on Limicon's schedule and Liminal Calendar alike. The columns for limits and waitlists are gone; `session_rsvps.status` stays, and is always `registered`. Anyone on a waitlist for a session still to come gets a place.
+
+## 2026-12-23 | Lauren (with Opus 5.6) | Insights shows who comes back, where people come from and what needs attention
+
+Registration counts ticket holders who never came in, how soon the rest did and whether they return, plus arrivals, how people say they heard, and tiers. Summary lists warnings past set thresholds. The daily job keeps `returning` and `arrivals`, which can't be recounted once events are deleted.
+
+## 2026-12-23 | Lauren (with Opus 5.6) | Insights shows which sessions people want
+
+Admin → Insights → Sessions compares sessions offered with RSVPs by type, day and time, and counts cancellations and who came. Demand is RSVPs per session, since sessions have no limit on places.
 
 ## 2026-12-23 | Lauren (with Opus 5.6) | The home page's lake moves and has sound
 

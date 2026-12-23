@@ -4,10 +4,11 @@ import { card } from "~/components/admin-ui";
 import { CountedNote, InsightFilterBar, WhatCounts } from "~/components/insights-ui";
 import { missingNote, WeeklyChart } from "~/components/weekly-chart";
 import { servicesContext } from "~/context";
+import { getAttentionFacts } from "~/lib/insight-attention.server";
 import { getFunnel, type FunnelKey } from "~/lib/insight-funnels.server";
 import { readInsightRequest } from "~/lib/insight-request.server";
 import { getSummary, type Measure, type SummaryMeasure } from "~/lib/insight-summary.server";
-import { changeFrom, dropOffSentence, shareOf } from "~/lib/insights";
+import { changeFrom, dropOffSentence, needsAttention, shareOf, type Attention } from "~/lib/insights";
 import type { Route } from "./+types/insights-summary";
 
 export function meta({}: Route.MetaArgs) {
@@ -28,7 +29,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     ...FUNNELS.map(({ key }) => getFunnel(db, key, edition.id, whole, recording)),
   ]);
   const [account, ticket] = ["account", "ticket"].map((key) => funnels[0]!.funnel.steps.find((step) => step.key === key)!.reached ?? 0);
+  // Nothing's left to act on once an edition is over.
+  const facts = recording.over ? null : await getAttentionFacts(db, edition.id, filters.team, recording, funnels[0]!.funnel);
   return {
+    attention: facts && needsAttention(facts),
     year: edition.year, filters, recording, summary, bought: { account: account!, ticket: ticket! },
     dropOffs: funnels.map(({ funnel }) => dropOffSentence(funnel)), countedAt: new Date(),
   };
@@ -44,7 +48,7 @@ const COUNTS: { key: Measure; label: string; chart: string; unit: string; counts
 
 /** How Limicon is going at a glance, and week by week (docs/feature-analytics.md → Summary). */
 export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
-  const { year, filters, recording, summary, bought, dropOffs, countedAt } = loaderData;
+  const { year, filters, recording, attention, summary, bought, dropOffs, countedAt } = loaderData;
   const { measures, members, counted } = summary;
   const headline: Record<Measure, { value: string | number; detail: string }> = {
     active: {
@@ -61,6 +65,8 @@ export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
       <p className="mb-4 max-w-[68ch]">How Limicon {year} is going so far, and what changed in the last 7 days. Every figure is a count, and nobody is named.</p>
       <InsightFilterBar key={JSON.stringify(filters)} filters={filters} download="summary" dates={false} />
       <CountedNote recording={recording} countedAt={countedAt} />
+
+      {attention && <AttentionSection items={attention} team={filters.team} />}
 
       <section aria-labelledby="figures-heading" className="mb-8">
         <h2 id="figures-heading" className="text-xl font-semibold">At a glance</h2>
@@ -105,6 +111,42 @@ export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
       </section>
       <WhatCounts rows={COUNTS} />
     </>
+  );
+}
+
+/** How many names a warning lists before it says how many more. */
+const NAMES_SHOWN = 5;
+
+function AttentionSection({ items, team }: { items: Attention[]; team: boolean }) {
+  return (
+    <section aria-labelledby="attention-heading" className={`${card} mb-8`}>
+      <h2 id="attention-heading" className="text-xl font-semibold">Needs attention</h2>
+      {items.length === 0 ? <p className="mt-2">Nothing right now.</p> : (
+        <ul className="mt-3 space-y-3">
+          {items.map(({ key, text, to, names = [] }) => (
+            <li key={key} className="flex gap-2">
+              <span aria-hidden="true">⚠</span>
+              <div className="min-w-0">
+                <p><strong>{text}</strong> <Link to={`${to}${team ? "?team=1" : ""}`} className="text-sm underline">See more<span className="sr-only"> about this: {text}</span></Link></p>
+                {names.length > 0 && <p className="text-sm wrap-anywhere">{names.slice(0, NAMES_SHOWN).join(" · ")}{names.length > NAMES_SHOWN && ` · and ${names.length - NAMES_SHOWN} more`}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer">What this looks for</summary>
+        <ul className="mt-2 max-w-[68ch] list-disc space-y-1 pl-5">
+          <li>Sessions in the next 48 hours without a meeting link, and in the next 7 days without RSVPs.</li>
+          <li>Over 10% of sign-ins failing because of their link, in the last 14 days.</li>
+          <li>One question that at least 10 people had to fix, and over a third of those whose form was sent back, in the last 14 days.</li>
+          <li>Over 20% of people who saved their registration answers stopping before they pay.</li>
+          <li>Over 15% of ticket holders not coming in within a week of getting their ticket.</li>
+          <li>Under 30% of Session Harvests sent, 3 days or more after the session.</li>
+        </ul>
+        <p className="mt-2">Percentages need at least 10 people, so one or two never raise a warning.</p>
+      </details>
+    </section>
   );
 }
 

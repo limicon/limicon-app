@@ -73,6 +73,13 @@ export function InsightFilterBar({ filters, download, dates = true }: { filters:
   );
 }
 
+/** A download of one part of a page, under the page's own filters. */
+export function PartDownload({ part, filters }: { part: string; filters: InsightFilters }) {
+  const csv = filterQuery(filters);
+  csv.set("page", part);
+  return <a href={`/admin/insights.csv?${csv}`} className={secondaryButton}>Download these as CSV</a>;
+}
+
 /** When the page was counted and what recording covers, so an empty figure isn't taken for no use. */
 export function CountedNote({ recording, countedAt }: { recording: Recording; countedAt: Date }) {
   return (

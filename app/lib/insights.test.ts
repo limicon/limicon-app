@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  buildFunnel, changeFrom, countOf, dropOffSentence, filterQuery, funnelFromTotals, funnelRows, funnelTotals, largestDropOff, percent, readFilters, roughTime, shownGroup, startToFinish, weeksUpTo,
-  type FunnelPerson, type FunnelStep,
+  buildFunnel, changeFrom, countOf, dropOffSentence, filterQuery, funnelFromTotals, funnelRows, funnelTotals, largestDropOff, mostWanted, percent, perSession, readFilters, roughTime, shownGroup, startToFinish, weeksUpTo,
+  type DemandRow, type FunnelPerson, type FunnelStep,
 } from "./insights";
 
 const NOW = new Date("2027-03-20T12:00:00Z");
@@ -137,5 +137,18 @@ describe("weeks", () => {
     expect(changeFrom(5, 2)).toBe("3 more than the 7 days before");
     expect(changeFrom(2, 5)).toBe("3 fewer than the 7 days before");
     expect(changeFrom(0, 0)).toBe("the same as the 7 days before");
+  });
+});
+
+describe("what's most wanted", () => {
+  const row = (label: string, sessions: number, rsvps: number): DemandRow => ({ label, sessions, rsvps, came: 0, expected: 0 });
+  test("goes by RSVPs per session, not by how many there are", () => {
+    expect(mostWanted([row("many", 10, 50), row("loved", 3, 30), row("one hit", 1, 90)])?.label).toBe("loved");
+    expect(perSession(row("a", 3, 10))).toBe(3.3);
+    expect(perSession(row("none", 0, 0))).toBeNull();
+  });
+  test("isn't said when too little is offered to compare, or it's a tie", () => {
+    expect(mostWanted([row("a", 5, 50), row("b", 2, 1)])).toBeNull();
+    expect(mostWanted([row("a", 5, 50), row("b", 3, 30)])).toBeNull();
   });
 });

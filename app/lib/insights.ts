@@ -4,6 +4,7 @@
  * a funnel. Pure functions, so the pages, the downloads and the daily totals all count alike.
  */
 import { addDays, parseDate } from "~/lib/calendar";
+import { SESSION_TYPES } from "~/lib/session-form";
 import { instantToZoned, zonedToInstant } from "~/lib/zoned-time";
 
 /** Where the team works, whose days the pages and the daily totals count in. */
@@ -281,3 +282,182 @@ export type Outcome = (typeof OUTCOMES)[number];
 /** How long after the session a form was sent. */
 export const SOONNESS = ["day", "three_days", "week", "later"] as const;
 export type Soonness = (typeof SOONNESS)[number];
+
+// --- Sessions offered against sessions wanted ---------------------------------------------------
+
+/** One session's part in it. `weekday` is 1 for Monday, and it and `hour` are Toronto's. */
+export type DemandSession = { types: string[]; weekday: number; hour: number; showsWhoCame: boolean; rsvps: number; came: number };
+
+/** `rsvps` over `sessions` is how wanted they are. `came` is out of `expected`, the RSVPs to sessions that show who came. */
+export type DemandRow = { label: string; sessions: number; rsvps: number; came: number; expected: number };
+export type DemandTables = { all: DemandRow; empty: number; byType: DemandRow[]; byWeekday: DemandRow[]; byTime: DemandRow[] };
+
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const TIMES = ["Midnight to 6 am", "6 am to noon", "Noon to 6 pm", "6 pm to midnight"];
+
+/** Adds sessions up by type, weekday and time of day. What nobody offers stays in, as a gap. One of two types counts in both. */
+export function sumDemand(sessions: DemandSession[]): DemandTables {
+  const row = (label: string, some: DemandSession[]): DemandRow => {
+    const total = (value: (s: DemandSession) => number) => some.reduce((sum, s) => sum + value(s), 0);
+    return { label, sessions: some.length, rsvps: total((s) => s.rsvps), came: total((s) => (s.showsWhoCame ? s.came : 0)), expected: total((s) => (s.showsWhoCame ? s.rsvps : 0)) };
+  };
+  return {
+    all: row("All sessions", sessions),
+    empty: sessions.filter((s) => s.rsvps === 0).length,
+    byType: SESSION_TYPES.map(({ value, label }) => row(label, sessions.filter((s) => s.types.includes(value)))),
+    byWeekday: WEEKDAYS.map((label, i) => row(label, sessions.filter((s) => s.weekday === i + 1))),
+    byTime: TIMES.map((label, i) => row(label, sessions.filter((s) => Math.floor(s.hour / 6) === i))),
+  };
+}
+
+/** RSVPs per session, to one decimal, or null without a session. */
+export const perSession = ({ rsvps, sessions }: DemandRow) => (sessions === 0 ? null : Math.round((rsvps / sessions) * 10) / 10);
+
+/** A group with fewer sessions than this isn't named as most wanted, since one popular session would decide it. */
+const WANTED_MIN = 3;
+
+/** The group with the most RSVPs per session, or null until two groups have enough sessions to compare, or when they tie. */
+export function mostWanted(rows: DemandRow[]): DemandRow | null {
+  const [first, second] = rows.filter((row) => row.sessions >= WANTED_MIN).sort((a, b) => b.rsvps / b.sessions - a.rsvps / a.sessions);
+  return first && second && perSession(first)! > perSession(second)! ? first : null;
+}
+
+// --- Coming back --------------------------------------------------------------------------------
+
+/** A ticket holder's visits: when they got the ticket, first came into the Members area, and the Mondays of the weeks they came in. */
+export type Visitor = { ticket: Date; counted: boolean; first: Date | null; weeks: string[] };
+
+/** How many weeks after their first people are followed. */
+export const RETURN_WEEKS = 6;
+/** How long someone has before they count as not having come in, as in the registration funnel. */
+const COME_IN_DAYS = 7;
+
+export type Returning = {
+  holders: number;
+  came: number;
+  /** Got their ticket in the last 7 days and hasn't come in yet. */
+  waiting: number;
+  /** Has had longer than that and hasn't come in: who a welcome email might help. */
+  never: number;
+  /** Isn't counted, or had their first week before recording began. */
+  unknown: number;
+  /** How soon people first came in, of those whose ticket came after recording began. */
+  soon: { day: number; week: number; later: number };
+  /** For each week after someone's first, how many have reached the end of it, and how many of them came in during it. */
+  weeks: { reached: number; back: number }[];
+};
+
+/** The counts behind it, flat, so they can be added up and kept. Weeks that begin after `endsOn` aren't followed, since nobody's expected back once Limicon is over. */
+export function returningCounts(people: readonly Visitor[], since: Date, now: Date, endsOn: string | null = null): Record<string, number> {
+  const counts: Record<string, number> = { holders: people.length, came: 0, waiting: 0, never: 0, unknown: 0, day: 0, week: 0, later: 0 };
+  for (let k = 1; k <= RETURN_WEEKS; k++) Object.assign(counts, { [`reached:${k}`]: 0, [`back:${k}`]: 0 });
+  const thisWeek = weeksUpTo(instantToZoned(now, TEAM_ZONE).date, 1)[0]!;
+  for (const { ticket, counted, first, weeks } of people) {
+    if (!first) {
+      const over = ticket.getTime() + COME_IN_DAYS * DAY;
+      counts[!counted || over < since.getTime() ? "unknown" : over > now.getTime() ? "waiting" : "never"]!++;
+      continue;
+    }
+    counts.came!++;
+    if (ticket >= since) {
+      const days = (first.getTime() - ticket.getTime()) / DAY;
+      counts[days <= 1 ? "day" : days <= COME_IN_DAYS ? "week" : "later"]!++;
+    }
+    // Whoever has since turned off being counted would look as if they never came back.
+    if (!counted) continue;
+    for (let k = 1; k <= RETURN_WEEKS; k++) {
+      const week = addDays(weeks[0]!, 7 * k);
+      if (week >= thisWeek || (endsOn !== null && week > endsOn)) break;
+      counts[`reached:${k}`]!++;
+      if (weeks.includes(week)) counts[`back:${k}`]!++;
+    }
+  }
+  return counts;
+}
+
+export function readReturning(counts: Record<string, number>): Returning {
+  const of = (key: string) => counts[key] ?? 0;
+  return {
+    holders: of("holders"), came: of("came"), waiting: of("waiting"), never: of("never"), unknown: of("unknown"),
+    soon: { day: of("day"), week: of("week"), later: of("later") },
+    weeks: Array.from({ length: RETURN_WEEKS }, (_, i) => ({ reached: of(`reached:${i + 1}`), back: of(`back:${i + 1}`) })),
+  };
+}
+
+// --- How people heard about Limicon -------------------------------------------------------------
+
+/** What an answer in someone's own words is taken to mean. An answer naming two counts in both. */
+const HEARD = [
+  { label: "Came before", words: /\b(attended|participated|came|went|been|joined|hosted) .{0,40}\b(before|last|previous|past|every|first|since|20\d\d)|\b(last|previous|past|prior|earlier) (year|limicon|edition|time)|\b(returning|alum\w*|20(1\d|2[0-6]))\b/i },
+  { label: "A friend or someone they know", words: /\b(friends?|colleagues?|co-?workers?|partner|wife|husband|spouse|sister|brother|family|mother|father|mom|dad|daughter|son|teacher|mentor|coach|therapist|neighbou?r|word of mouth|told me|invited|invitation|recommend\w*|referr\w*)\b/i },
+  { label: "Email or newsletter", words: /\b(e-?mails?|newsletters?|mailing list|substack)\b/i },
+  { label: "Social media", words: /\b(social media|facebook|fb|instagram|insta|ig|linkedin|twitter|tweet\w*|tiktok|reddit|bluesky|threads|discord|whatsapp|telegram|signal)\b/i },
+  { label: "Podcast or video", words: /\b(podcasts?|youtube|videos?|episodes?|interview)\b/i },
+  { label: "Web search or online", words: /\b(google[d]?|search\w*|online|internet|website|web)\b/i },
+  { label: "Another event or community", words: /\b(events?|conferences?|festivals?|gatherings?|community|communities|retreats?|workshops?|course|meetup|liminal|emerge|stoa)\b/i },
+] as const;
+
+export type HeardCounts = { answered: number; groups: { label: string; people: number }[]; other: number };
+
+/** Sorts answers by the words in them. `other` is those none of the groups' words are in. */
+export function sortHeard(answers: readonly string[]): HeardCounts {
+  return {
+    answered: answers.length,
+    groups: HEARD.map(({ label, words }) => ({ label, people: answers.filter((answer) => words.test(answer)).length })),
+    other: answers.filter((answer) => !HEARD.some(({ words }) => words.test(answer))).length,
+  };
+}
+
+// --- Needs attention ----------------------------------------------------------------------------
+
+/** How far back refused forms and failed links are looked at, so a warning goes once what caused it is fixed. */
+export const ATTENTION_DAYS = 14;
+/** How long after a session its harvests are given before too few is a warning. */
+export const HARVEST_DAYS = 3;
+
+const FORM_NAMES = { registration: "registration", session: "Host a Session", profile: "profile", host: "Host Feedback", harvest: "Session Harvest", content: "session content" };
+const FORM_PAGES: Partial<Record<keyof typeof FORM_NAMES, string>> = { registration: "registration", session: "sessions" };
+
+export type AttentionFacts = {
+  /** Titles of sessions in the next 48 hours without a meeting link, and in the next 7 days without RSVPs. */
+  withoutLink: string[];
+  quiet: string[];
+  /** By form and question, the people sent back to it, of all those that form was sent back to. */
+  refused: { form: keyof typeof FORM_NAMES; field: string; people: number; all: number }[];
+  links: { failed: number; worked: number };
+  /** Saved their answers and stopped before paying. */
+  unpaid: { stopped: number; of: number };
+  neverCame: { people: number; of: number };
+  harvests: { sent: number; of: number };
+};
+export type Attention = { key: string; text: string; to: string; names?: string[] };
+
+/** What's worth acting on, most pressing first. Shares need at least 10 people, so one or two never raise one. */
+export function needsAttention({ withoutLink, quiet, refused, links, unpaid, neverCame, harvests }: AttentionFacts): Attention[] {
+  const over = (part: number, whole: number, share: number) => whole >= RATE_MIN && part / whole > share;
+  const page = (name: string) => `/admin/insights/${name}`;
+  const signIns = links.failed + links.worked;
+  const found: (Attention | false)[] = [
+    withoutLink.length > 0 && {
+      key: "link", names: withoutLink, to: page("sessions"),
+      text: `${withoutLink.length} ${withoutLink.length === 1 ? "session starts" : "sessions start"} in the next 48 hours without a meeting link.`,
+    },
+    over(links.failed, signIns, 0.1) && {
+      key: "sign-in", to: page("registration"),
+      text: `${countOf(links.failed, signIns)} sign-ins in the last ${ATTENTION_DAYS} days failed, because the link had expired, was already used or was incomplete.`,
+    },
+    ...refused.map((r) => r.people >= RATE_MIN && over(r.people, r.all, 1 / 3) && {
+      key: `${r.form}:${r.field}`, to: page(FORM_PAGES[r.form] ?? "forms"),
+      text: `“${r.field}” may be confusing: of the people whose ${FORM_NAMES[r.form]} form was sent back in the last ${ATTENTION_DAYS} days, ${countOf(r.people, r.all)} had to fix it.`,
+    }),
+    over(unpaid.stopped, unpaid.of, 0.2) && { key: "unpaid", to: page("registration"), text: `${countOf(unpaid.stopped, unpaid.of)} people who saved their registration answers stopped before paying.` },
+    over(neverCame.people, neverCame.of, 0.15) && {
+      key: "never", to: page("registration"), text: `${countOf(neverCame.people, neverCame.of)} ticket holders have had a ticket for over a week and haven't opened the Members area.`,
+    },
+    quiet.length > 0 && {
+      key: "quiet", names: quiet, to: page("sessions"), text: `${quiet.length} ${quiet.length === 1 ? "session" : "sessions"} in the next 7 days ${quiet.length === 1 ? "has" : "have"} no RSVPs.`,
+    },
+    harvests.of >= RATE_MIN && harvests.sent / harvests.of < 0.3 && { key: "harvests", to: page("forms"), text: `${countOf(harvests.sent, harvests.of)} Session Harvests were sent, for sessions that ended at least ${HARVEST_DAYS} days ago.` },
+  ];
+  return found.filter((item) => item !== false);
+}

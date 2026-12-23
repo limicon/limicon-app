@@ -43,7 +43,8 @@ type Row = FunnelPerson & { team: boolean; entered: Date | null; comped?: boolea
 type Edition = { id: number; since: Date | null; now: Date };
 
 const after = (date: Date | null, days: number) => date && new Date(date.getTime() + days * DAY);
-const isTeam = (sql: Db) => sql`exists (select 1 from public.admin_permissions a where a.profile_id = p.id)`;
+/** Whether `p`, a profile, holds any admin role. */
+export const isTeam = (sql: Db) => sql`exists (select 1 from public.admin_permissions a where a.profile_id = p.id)`;
 
 async function registrationPeople(sql: Db, { id, since }: Edition): Promise<Row[]> {
   const rows = await sql<{

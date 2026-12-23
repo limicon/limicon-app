@@ -1,11 +1,14 @@
 import { Link } from "react-router";
 
 import { card } from "~/components/admin-ui";
+import { ReturningSection, SourcesSection } from "~/components/insight-registration";
 import { CountedNote, FunnelView, InsightFilterBar, RefusedFieldList } from "~/components/insights-ui";
 import { servicesContext } from "~/context";
 import { getFunnel, getRefusedFields, getRegistrationTotals } from "~/lib/insight-funnels.server";
 import { fieldLabel } from "~/lib/insight-labels";
 import { readInsightRequest } from "~/lib/insight-request.server";
+import { getReturning } from "~/lib/insight-returning.server";
+import { getSources } from "~/lib/insight-sources.server";
 import { RATE_MIN } from "~/lib/insights";
 import { getRegistrationFields } from "~/lib/registration.server";
 import type { Route } from "./+types/insights-registration";
@@ -18,15 +21,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { db, edition, filters, recording } = await readInsightRequest(services, request);
   const since = recording.over ? null : recording.since;
-  const [result, totals, refused, wording, privileges] = await Promise.all([
+  const [result, totals, refused, wording, privileges, returning, sources] = await Promise.all([
     getFunnel(db, "registration", edition.id, filters, recording),
     since ? getRegistrationTotals(db, edition.id, filters, since) : null,
     since ? getRefusedFields(db, edition.id, "registration", filters) : null,
     getRegistrationFields(db, edition.id),
     services.privileges(),
+    getReturning(db, edition.id, filters, recording),
+    getSources(db, edition.id, filters, recording),
   ]);
   return {
-    year: edition.year, filters, recording, ...result, totals, countedAt: new Date(),
+    year: edition.year, filters, recording, ...result, totals, returning, sources, countedAt: new Date(),
     refused: refused && { ...refused, fields: refused.fields.map((f) => ({ label: fieldLabel(f.field, wording), people: f.people })) },
     canSeeOrders: privileges.has("orders"),
   };
@@ -34,10 +39,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 /** Where people stop between having an account and coming in with a ticket (docs/feature-analytics.md → Registration). */
 export default function InsightsRegistration({ loaderData }: Route.ComponentProps) {
-  const { year, filters, recording, funnel, comped, totals, refused, canSeeOrders, countedAt } = loaderData;
+  const { year, filters, recording, funnel, comped, totals, refused, canSeeOrders, returning, sources, countedAt } = loaderData;
   return (
     <>
-      <p className="mb-4 max-w-[68ch]">Where people stop on the way to Limicon {year}. Every figure counts people, and nobody is named.</p>
+      <p className="mb-4 max-w-[68ch]">Where people stop on the way to Limicon {year}, whether they come back, and where they come from. Nobody is named.</p>
       <InsightFilterBar key={JSON.stringify(filters)} filters={filters} download="registration" />
       <CountedNote recording={recording} countedAt={countedAt} />
 
@@ -81,6 +86,8 @@ export default function InsightsRegistration({ loaderData }: Route.ComponentProp
           ),
         } : canSeeOrders ? { checkout: <Link to="/admin/users?ticket=pending" className="underline">See who has an unfinished checkout</Link> } : {}}
       />
+      <ReturningSection returning={returning} filters={filters} />
+      <SourcesSection sources={sources} filters={filters} />
     </>
   );
 }

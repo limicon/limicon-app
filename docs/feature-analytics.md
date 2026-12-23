@@ -59,7 +59,7 @@ Each page and event exists to answer one of these. A new event needs a question 
 | Holds a paid or comp ticket | `tickets` | Now |
 | Opened the Members area | `page_viewed` under `/members` | Event |
 
-Steps before an account are counts without identities, with [limits](#from-visitor-to-account-what-cant-be-measured) on what they can show. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and answers to how people heard about Limicon, which are free text and shown as a list to admins only.
+Steps before an account are counts without identities, with [limits](#from-visitor-to-account-what-cant-be-measured) on what they can show. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and how people say they heard about Limicon, which is free text and shown only as counts, sorted by the words in it.
 
 ### From visitor to account: what can't be measured
 
@@ -82,7 +82,7 @@ Steps before an account are counts without identities, with [limits](#from-visit
 
 ### Coming back (Q2)
 
-Ticket holders who have never opened the Members area; days from ticket to first visit; weekly active members, as a share of ticket holders; and, for each week's new ticket holders, how many were active in each later week. Needs `page_viewed`.
+Ticket holders who have never opened the Members area; days from ticket to first visit; weekly active members, as a share of ticket holders; and how many come in again in each of the six weeks after their first. Needs `page_viewed`.
 
 ### Hosting (Q3)
 
@@ -286,7 +286,7 @@ Under `/admin/insights`, the **Insights** item below Emails in the console menu,
 
 Every page has the same bar: **dates** (this edition, last 7 days, last 30 days, or chosen), **Include the team**, and **Download CSV**. Summary has no dates: it always shows the edition so far, the last 7 days and the last 12 weeks. All of them live in the address, so a view can be shared, and moving between tabs keeps them. In a funnel, the dates choose the people who started then, and show how far they've got since. Each page says when it was counted and the date recording began, so an empty chart isn't mistaken for no use.
 
-The rules (dates, small groups, funnel arithmetic) are in `app/lib/insights.ts`, the funnels' steps and queries in `app/lib/insight-funnels.server.ts`, the Features page's in `app/lib/insight-features.server.ts`, Summary's in `app/lib/insight-summary.server.ts`, Community's in `app/lib/insight-community.server.ts`, and Forms' in `app/lib/insight-forms.server.ts`. Rows of people stay in those five: pages and downloads get counts.
+The rules (dates, small groups, funnel arithmetic) are in `app/lib/insights.ts`, the funnels' steps and queries in `app/lib/insight-funnels.server.ts`, the Features page's in `app/lib/insight-features.server.ts`, Summary's in `app/lib/insight-summary.server.ts`, Community's in `app/lib/insight-community.server.ts`, and Forms' in `app/lib/insight-forms.server.ts`. Registration's coming back and where people come from are in `insight-returning.server.ts` and `insight-sources.server.ts`, and Needs attention's facts in `insight-attention.server.ts`. Rows of people, and anything they wrote, stay in those files: pages and downloads get counts.
 
 How the built pages settle what the plan leaves open:
 
@@ -302,6 +302,14 @@ How the built pages settle what the plan leaves open:
 - **An Update's reach** is the ticket holders who opened the Updates page in the 7 days after it. Posts from before recording began have none. The page can't say they read that post, and reading on the Members home isn't counted, in Community either.
 - **Notifications seen** means the bell was opened. Notifications about reports are left out.
 - **Kept for Community** by the daily job: `community_read_only`, and `update_opened` for each Update. The rest comes from the posts themselves or the ordinary totals.
+- **Coming back goes by each person's own first week.** They count toward a later week only once that whole week is over, so a week isn't lowered by people who haven't had it yet, and weeks that begin after the edition's last day aren't followed. Members who turned off being counted aren't followed. Someone hasn't come in once they've had a ticket for 7 days, as in the registration funnel. Dates chosen are when they got their ticket.
+- **Where people come from is told three ways that can't be joined:** arrivals (times, by signed-out visitors, from outside Limicon), what ticket holders say, and the tiers they bought. The `heard_about` answers are sorted by the words in them (`sortHeard`), so they're a rough guide; an answer naming two groups counts in both, groups under 5 are hidden, and no answer is shown.
+- **Kept for Registration** by the daily job: `returning` and `arrivals`, with each count as a dimension.
+- **Needs attention** on Summary checks the [first signs](#using-what-it-shows) each time it's opened (`needsAttention`). It names sessions, never people. Refused forms and failed links go back 14 days, so a warning goes once its cause is fixed, and harvests get 3 days after the session before too few is one. It's left out once an edition is over.
+- **What's wanted is RSVPs per session,** since sessions have no limit on places. `app/lib/insight-demand.server.ts` reads the app's own tables, so this covers every session whether or not recording was on.
+- **The most wanted type, day or time is named** once two of them have at least 3 sessions each, and only when it's ahead. Types nobody offers stay in the table, as gaps.
+- **Who came** is out of RSVPs to sessions that have ended, had a meeting link and weren't in person, since following the Join link is what shows it.
+- **Cancelled** means the member took back their own RSVP before the session began, from `change_log`, and has none now. RSVPs removed with a session taken off the calendar aren't in it.
 - **Forms counts forms, not people,** since someone is asked for one for each session: hosts and co-hosts for Host Feedback and session content, members with a place for a harvest. Each is in one row, the furthest it got: sent, draft, opened, not opened. "Can't tell" is for sessions that ended before recording began and for members whose visits aren't counted. Dates chosen are when the session ended.
 - **A harvest sent without being asked for,** by someone with no place in the session, is counted apart, so the share sent is of those asked.
 - **Kept for Forms** by the daily job: `form_use_host`, `form_use_harvest` and `form_use_content`, with each row and how soon forms came as dimensions.
@@ -315,15 +323,15 @@ How the built pages settle what the plan leaves open:
 - On Community: how many of an Update's readers went on to it from a notification, and Community searches that found nothing.
 - **Compare with** another edition, and the **Worse** mark that needs it. This waits for 2028, when 2027's kept totals are the first there are to compare with.
 - In a funnel: each gap's trend by week, splitting by tier, screen width or returning members, and time between steps. An opened gap shows failed links, refused fields, failed and cancelled checkouts, untouched drafts, sessions without a link and empty searches; the rest of [that table](#showing-where-people-drop-off) is still to come.
-- On Registration: tiers chosen, where visitors come from, and answers to how people heard about Limicon. On Sessions: supply against demand.
+- On Sessions: the hosts' own count of who came, and how far ahead people RSVP.
 
 ### What each page is for
 
 | Page | Shows | Answers |
 |---|---|---|
-| **Summary** | Weekly active members, ticket conversion, sessions published, RSVPs per member, harvest rate, each with its change; the largest drop-off in each funnel, with a link | All |
-| **Registration** | The registration funnel with in-progress people; time between steps; fields that refuse the form; sign-in failures; tiers; where visitors come from; ticket holders who haven't come in | Q1, Q2 |
-| **Sessions** | The hosting and attending funnels; supply against demand by type and hour; refusals; sessions without a link in the next 48 hours | Q3–Q5 |
+| **Summary** | Weekly active members, ticket conversion, sessions published, RSVPs per member, harvest rate, each with its change; the largest drop-off in each funnel, with a link; what needs attention now | All |
+| **Registration** | The registration funnel with in-progress people; time between steps; fields that refuse the form; sign-in failures; tiers; where visitors come from and how people say they heard; ticket holders who haven't come in, how soon the rest did, and whether they return | Q1, Q2 |
+| **Sessions** | The hosting and attending funnels; sessions offered against RSVPs by type, day and time; cancellations and who came; sessions without a link in the next 48 hours | Q3–Q5 |
 | **Community** | Readers, likers, commenters and posters each week; replies and time to first reply; Updates reach by post; notifications read | Q6, Q7 |
 | **Forms** | Owed, opened, refused and sent for both forms, by day since the session | Q8 |
 | **Features** | The adoption table; use by screen width | Q9 |
@@ -386,16 +394,16 @@ Numbers point at where to look; they don't say why. Each review pairs them with 
 - **After the event**, the team reviews Features and each funnel, and decides what to simplify, explain or remove for next year.
 - **Each change made from a finding** is noted with its date, the measure it should move and the result, so the next edition learns from it. A shared list is enough to start.
 
-First signs worth acting on *(proposed; replace with Limicon's own after one edition)*:
+First signs worth acting on *(proposed; replace with Limicon's own after one edition)*. Summary's **Needs attention** checks all of them:
 
 | Sign | Look at |
 |---|---|
 | Over 20% of people who saved answers haven't paid within 7 days | Checkout errors, the discount text, a follow-up email |
 | Over 10% of sign-in attempts by link fail | Expired, reused or superseded email links |
-| One field causes over a third of refused forms | That field's wording, or whether it's needed |
-| Over 15% of ticket holders haven't come in a week before the event | A welcome email |
+| One field, fixed by at least 10 people, sends back over a third of those whose form was refused | That field's wording, or whether it's needed |
+| Over 15% of ticket holders haven't come in within a week of getting their ticket | A welcome email |
 | A published session has no meeting link 48 hours before it starts | That host (NOT-3) |
-| A type or time of day fills over 80% of places with refusals | Asking hosts for more of it |
+| A session in the next 7 days has no RSVPs | Mentioning it in an Update, or asking its host |
 | Harvest rate under 30% | Timing and length of the form, emailing it |
 
 The PRD's success measure, 95% of members completing registration without organizer help, has its first half here. "Without help" needs the team to tag requests to team@limicon.org.

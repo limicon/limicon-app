@@ -3,11 +3,14 @@ import { toCsv } from "~/lib/admin-forms";
 import { EXPERIENCE_LABELS } from "~/lib/experience";
 import { FEEDBACK_KINDS } from "~/lib/feedback";
 import { getConversation, getNotificationReach, getTakingPart, getUpdatesReach } from "~/lib/insight-community.server";
+import { getDemand } from "~/lib/insight-demand.server";
 import { DEVICES, getFeatures, getViews } from "~/lib/insight-features.server";
 import { getFormUse, getOwnForms } from "~/lib/insight-forms.server";
 import { getFunnel, type FunnelKey } from "~/lib/insight-funnels.server";
 import { readInsightRequest } from "~/lib/insight-request.server";
-import { ACTS, funnelRows, GROUP_MIN, OUTCOMES, percent, SOONNESS } from "~/lib/insights";
+import { getReturning } from "~/lib/insight-returning.server";
+import { getSources, SOURCES } from "~/lib/insight-sources.server";
+import { ACTS, funnelRows, GROUP_MIN, OUTCOMES, percent, perSession, shownGroup, SOONNESS, type DemandRow } from "~/lib/insights";
 import { getSummary, MEASURES } from "~/lib/insight-summary.server";
 import { requireAdmin, requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/insights-csv";
@@ -19,11 +22,14 @@ const OUTCOME_NAMES = { sent: "Sent", draft: "Saved as a draft", opened: "Opened
 const SOON_NAMES = { day: "Sent within a day", three_days: "Sent 1 to 3 days after", week: "Sent 3 to 7 days after", later: "Sent more than a week after" };
 const DEVICE_NAMES = { phone: "On phones", desktop: "On computers" };
 
+const SOURCE_NAMES = { search: "Search engine", social: "Social media", email: "Email in a browser", other: "Somewhere else, or not known" };
+const PAGES = ["summary", "features", "registration", "returning", "sources", "sessions", "demand", "community", "forms"] as const;
+
 /** An Insights page as a spreadsheet, under its own filters and the same small-group rules. */
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, edition, filters, recording } = await readInsightRequest(context.get(servicesContext), request);
   const asked = new URL(request.url).searchParams.get("page");
-  const page = asked === "summary" || asked === "community" || asked === "forms" || asked === "registration" || asked === "sessions" ? asked : "features";
+  const page = PAGES.find((name) => name === asked) ?? "features";
   let header: string[];
   let rows: unknown[][];
   if (page === "summary") {
@@ -44,6 +50,37 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       ...updates.map((u) => row("Opened Updates within 7 days", u.title, u.opened, recording.over ? null : part.counted)),
       ...notifications.map((n) => row("Notifications seen", n.place === "updates" ? "Updates" : "Community", n.seen, n.sent)),
       ...part.weekly.read.flatMap(({ weekOf }, i) => ACTS.map((act) => row(`Week of ${weekOf}`, ACT_NAMES[act], part.weekly[act][i]!.count))),
+    ];
+  } else if (page === "demand") {
+    const demand = await getDemand(db, edition.id, filters);
+    header = ["Group", "Which", "Sessions", "RSVPs", "RSVPs per session", "Came", "RSVPs to sessions that show who came", "Came (%)"];
+    const row = (group: string, r: DemandRow) => [group, r.label, r.sessions, r.rsvps, perSession(r) ?? "", r.came, r.expected, percent(r.came, r.expected) ?? ""];
+    rows = [
+      row("All", demand.all), ...demand.byType.map((r) => row("Type", r)), ...demand.byWeekday.map((r) => row("Day (Toronto)", r)), ...demand.byTime.map((r) => row("Start time (Toronto)", r)),
+    ];
+  } else if (page === "returning") {
+    const r = await getReturning(db, edition.id, filters, recording);
+    const row = (what: string, count: number, of: number) => [what, count, of, percent(count, of) ?? ""];
+    header = ["What", "People", "Out of", "Share (%)"];
+    const timed = r ? r.soon.day + r.soon.week + r.soon.later : 0;
+    rows = !r ? [["Not recorded", "", "", ""]] : [
+      row("Opened the Members area", r.came, r.holders), row("Not yet, ticket under a week old", r.waiting, r.holders), row("Never, ticket over a week old", r.never, r.holders), row("Can't tell", r.unknown, r.holders),
+      row("First came in within a day", r.soon.day, timed), row("First came in after 1 to 7 days", r.soon.week, timed), row("First came in after more than a week", r.soon.later, timed),
+      ...r.weeks.map((week, i) => row(`Came in ${i + 1} ${i === 0 ? "week" : "weeks"} after their first`, week.back, week.reached)),
+    ];
+  } else if (page === "sources") {
+    const s = await getSources(db, edition.id, filters, recording);
+    const arrivals = s.arrivals;
+    const arrived = arrivals ? SOURCES.reduce((sum, from) => sum + arrivals[from], 0) : 0;
+    const bought = s.holders - s.comped;
+    const row = (part: string, which: string, count: number, of: number) => [part, which, count, of, percent(count, of) ?? ""];
+    const heard = (label: string, people: number) =>
+      shownGroup(people) === null ? ["Say they heard from", label, `Fewer than ${GROUP_MIN}`, s.heard.answered, ""] : row("Say they heard from", label, people, s.heard.answered);
+    header = ["Part", "Which", "Count", "Out of", "Share (%)"];
+    rows = [
+      ...SOURCES.map((from) => (arrivals ? row("Arrived from (times, not people)", SOURCE_NAMES[from], arrivals[from], arrived) : ["Arrived from (times, not people)", SOURCE_NAMES[from], "Not recorded", "", ""])),
+      ...s.heard.groups.map((g) => heard(g.label, g.people)), heard("Something else", s.heard.other),
+      ...s.tiers.map((t) => row("Bought", t.name, t.people, bought)), row("Given a ticket", "", s.comped, s.holders),
     ];
   } else if (page === "forms") {
     const [uses, own] = await Promise.all([getFormUse(db, edition.id, filters, recording), getOwnForms(db, filters)]);

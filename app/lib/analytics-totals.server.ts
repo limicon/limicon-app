@@ -6,6 +6,8 @@ import type { Db } from "~/lib/db.server";
 import { storeCommunityTotals } from "~/lib/insight-community.server";
 import { storeFormTotals } from "~/lib/insight-forms.server";
 import { getRecording, hasFunnelTotals, storeFunnelTotals } from "~/lib/insight-funnels.server";
+import { storeReturning } from "~/lib/insight-returning.server";
+import { storeArrivals } from "~/lib/insight-sources.server";
 import { storeActiveWeeks } from "~/lib/insight-summary.server";
 import { KEEP_DAYS } from "~/lib/insights";
 
@@ -74,6 +76,8 @@ export async function rollUpAnalytics(sql: Db, now = new Date()) {
         const recording = await getRecording(db, id, now);
         await storeCommunityTotals(db, { id, year }, recording, now);
         await storeFormTotals(db, { id, year }, recording, now);
+        await storeReturning(db, { id, year }, recording, now);
+        await storeArrivals(db, { id, year });
       }
       // The funnels, once a day until the edition is past its date, and in any case before its events go.
       if (!past || !(await hasFunnelTotals(db, id))) await storeFunnelTotals(db, { id, year }, now);

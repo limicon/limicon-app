@@ -1,6 +1,8 @@
 import { formatWhen } from "~/components/admin-ui";
 import { CountedNote, FunnelView, InsightFilterBar, RefusedFieldList } from "~/components/insights-ui";
+import { DemandSection } from "~/components/insight-demand";
 import { servicesContext } from "~/context";
+import { getDemand } from "~/lib/insight-demand.server";
 import { getAttendingHelp, getFunnel, getHostingHelp, getRefusedFields } from "~/lib/insight-funnels.server";
 import { fieldLabel } from "~/lib/insight-labels";
 import { readInsightRequest } from "~/lib/insight-request.server";
@@ -14,26 +16,27 @@ export function meta({}: Route.MetaArgs) {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, edition, filters, recording } = await readInsightRequest(context.get(servicesContext), request);
   const recorded = recording.since !== null && !recording.over;
-  const [hosting, attending, help, refused, attendingHelp] = await Promise.all([
+  const [hosting, attending, help, refused, attendingHelp, demand] = await Promise.all([
     getFunnel(db, "hosting", edition.id, filters, recording),
     getFunnel(db, "attending", edition.id, filters, recording),
     getHostingHelp(db, edition.id),
     recorded ? getRefusedFields(db, edition.id, "session", filters) : null,
     recorded ? getAttendingHelp(db, edition.id, filters) : null,
+    getDemand(db, edition.id, filters),
   ]);
   return {
-    year: edition.year, filters, recording, hosting: hosting.funnel, attending: attending.funnel, help, attendingHelp, countedAt: new Date(),
+    year: edition.year, filters, recording, hosting: hosting.funnel, attending: attending.funnel, help, attendingHelp, demand, countedAt: new Date(),
     refused: refused && { ...refused, fields: refused.fields.map((f) => ({ label: fieldLabel(f.field), people: f.people })) },
   };
 }
 
-/** Where hosts stop, and where members stop on the way into a session (docs/feature-analytics.md → Hosting, Attending). */
+/** Where hosts stop, where members stop on the way into a session, and which sessions are wanted (docs/feature-analytics.md → Hosting, Attending). */
 export default function InsightsSessions({ loaderData }: Route.ComponentProps) {
-  const { year, filters, recording, hosting, attending, help, refused, attendingHelp, countedAt } = loaderData;
+  const { year, filters, recording, hosting, attending, help, refused, attendingHelp, demand, countedAt } = loaderData;
   const chosen = filters.from || filters.to;
   return (
     <>
-      <p className="mb-4 max-w-[68ch]">Where hosts and members stop on the way to a Limicon {year} session. Every figure counts people, and nobody is named.</p>
+      <p className="mb-4 max-w-[68ch]">Where hosts and members stop on the way to a Limicon {year} session, and which sessions people want. Nobody is named.</p>
       <InsightFilterBar key={JSON.stringify(filters)} filters={filters} download="sessions" />
       <CountedNote recording={recording} countedAt={countedAt} />
 
@@ -68,6 +71,7 @@ export default function InsightsSessions({ loaderData }: Route.ComponentProps) {
           schedule: <p>Schedule searches that found nothing: {attendingHelp.emptySearches} times</p>,
         } : {}}
       />
+      <DemandSection demand={demand} filters={filters} />
     </>
   );
 }

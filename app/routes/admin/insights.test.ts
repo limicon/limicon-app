@@ -127,6 +127,41 @@ describe("the pages", () => {
     expect(csv.html).toContain("People,Only read it,9,12,75");
   }));
 
+  test("say who hasn't come in, where people come from and what needs attention, naming nobody and quoting nothing", () => inApp(async (app) => {
+    const { id } = await app.edition();
+    const reader = await app.helper(["insights"]);
+    const everyone = await members(app, 12);
+    await app.db`update public.tickets set created_at = ${new Date(Date.now() - 20 * 86_400_000)} where edition_id = ${id}`;
+    await view(app, id, everyone[0]!, { width: "large" }, "page_viewed", new Date(Date.now() - 20 * 86_400_000));
+    for (const who of everyone.slice(0, 6)) await app.db`insert into public.registration_answers (profile_id, edition_id, question, answer) values (${who.id}, ${id}, 'heard_about', 'My friend Zebedee')`;
+
+    const page = await app.as(reader).get("/admin/insights/registration");
+    expect(page.text).toMatch(/Never · over a week\s+11 \(92%\)/);
+    expect(page.text).toContain("11 people might need a welcome email.");
+    expect(page.text).toMatch(/A friend or someone they know\s+6/);
+    expect(page.html).not.toContain("Zebedee");
+    for (const who of everyone) expect(page.html).not.toContain(who.id);
+    const csv = async (part: string) => (await app.as(reader).get(`/admin/insights.csv?page=${part}`)).html;
+    expect(await csv("returning")).toContain('"Never, ticket over a week old",11,12,92');
+    expect(await csv("sources")).toContain("Say they heard from,A friend or someone they know,6,6,");
+
+    const summary = await app.as(reader).get("/admin/insights/summary");
+    expect(summary.text).toContain("11 of 12 (92%) ticket holders have had a ticket for over a week and haven't opened the Members area.");
+  }));
+
+  test("say which sessions are wanted, naming no members", () => inApp(async (app) => {
+    const reader = await app.helper(["insights"]);
+    const [host, guest] = await members(app, 2) as [Person, Person];
+    const session = await app.session({ host, types: ["practice"], startsAt: new Date(Date.now() + 48 * 3600_000) });
+    await app.session({ host, title: "Nobody yet", startsAt: new Date(Date.now() + 48 * 3600_000) });
+    await app.rsvp(guest, session);
+    const page = await app.as(reader).get("/admin/insights/sessions");
+    expect(page.text).toMatch(/Practice\/\s*Ritual\s+1\s+1\s+1/);
+    expect(page.text).toMatch(/with no RSVPs.*Nobody yet, /s);
+    for (const who of [host, guest]) expect(page.html).not.toContain(who.id);
+    expect((await app.as(reader).get("/admin/insights.csv?page=demand")).html).toContain("Type,Practice/Ritual,1,1,1,");
+  }));
+
   test("say how many of the forms asked for were sent, and never what they say", () => inApp(async (app) => {
     const reader = await app.helper(["insights"]);
     const [host, guest] = await members(app, 2) as [Person, Person];

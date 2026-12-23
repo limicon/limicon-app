@@ -33,8 +33,8 @@ export type Summary = {
   current: boolean;
 };
 
-const opensMembers = (sql: Db) => sql`e.name = 'page_viewed' and (e.route = '/members' or e.route like '/members/%')`;
-const weekOf = (sql: Db, at: ReturnType<Db>) => sql`date_trunc('week', ${at} at time zone 'America/Toronto')::date`;
+export const opensMembers = (sql: Db) => sql`e.name = 'page_viewed' and (e.route = '/members' or e.route like '/members/%')`;
+export const weekOf = (sql: Db, at: ReturnType<Db>) => sql`date_trunc('week', ${at} at time zone 'America/Toronto')::date`;
 
 type WeekRow = { measure: Measure; week: string; count: number; last: number; before: number };
 
