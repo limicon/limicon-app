@@ -783,7 +783,7 @@ main:focus { outline: none; }
   /* Dreamy and Immersive have photos behind them, so their boxes are a little more solid than Simple's. */
   .mem-sky, .mem-imm { --tint-box: rgb(253 243 232 / 0.6); --tint-hover: rgb(230 241 248 / 0.7); --tint-field: rgb(255 250 243 / 0.6); --tint-pop: rgb(253 243 232 / 0.95); }
   .mem-simple { --tint-box: rgb(253 243 232 / 0.5); }
-  /* Immersive's page glass is the thinnest, so its fields are more solid, to keep their hints readable. */
+  /* Immersive's picture shows most sharply through the page's glass, so its fields are more solid, to keep their hints readable. */
   .mem-imm { --tint-field: rgb(255 250 243 / 0.86); }
   .lm-root { --tint-box: #f6f0fb; --tint-hover: #eee4f8; --tint-field: #fbf8fd; }
   .adm-sky .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
