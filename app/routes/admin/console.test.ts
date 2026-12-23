@@ -22,11 +22,13 @@ describe("the Overview", () => {
     const clerk = await open(await app.helper(["orders"]));
     expect(clerk.data("routes/admin/overview").overview).toMatchObject({ totals: { paid: 1, revenueCents: 4200 }, recentBuyers: [{ name: "Ada Buyer" }], incomplete: [{ name: "Bo Browser" }] });
 
-    const editor = await open(await app.helper(["website"]));
+    const helper = await app.helper(["website"]);
+    const editor = await open(helper);
     const { overview } = editor.data("routes/admin/overview");
     expect(overview).toMatchObject({ totals: { paid: 1, revenueCents: 0 }, thisWeek: { paid: 1, revenueCents: 0 }, recentBuyers: [], incomplete: [] });
-    // Not in the data the page carries either.
-    for (const secret of ["Ada Buyer", "Bo Browser", "4200", "9900"]) expect(editor.html, secret).not.toContain(secret);
+    // Not in the data the page carries either. The viewer's own address is random, so it can hold "4200" by chance.
+    const html = editor.html.replaceAll(helper.email, "");
+    for (const secret of ["Ada Buyer", "Bo Browser", "4200", "9900"]) expect(html, secret).not.toContain(secret);
   }));
 
   test("the week's purchases are counted for everyone, buyers' names or not", () => inApp(async (app) => {

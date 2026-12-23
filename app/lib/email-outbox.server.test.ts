@@ -262,6 +262,8 @@ describe("automated emails", () => {
 
       await queueHostEmails(tx);
       await queueHostEmails(tx);
+      // `clean` passes over sessions another test has locked, so their hosts' emails can be queued too.
+      await keepOnly(tx, [host, done]);
       const sent = fakePostmark();
       expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 2, dropped: 1, failed: 0 });
       const reminder = sent.find((e) => e.Subject === "Thank you for hosting Soon")!;
@@ -275,6 +277,7 @@ describe("automated emails", () => {
 
       // The cron runs every minute, so it looks at the same sessions again: nobody is emailed twice.
       await queueHostEmails(tx);
+      await keepOnly(tx, [host, done]);
       expect(await sendDueEmails(tx, { token: "token", origin: ORIGIN })).toEqual({ sent: 0, dropped: 0, failed: 0 });
     });
   });
