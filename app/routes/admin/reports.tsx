@@ -13,7 +13,7 @@ import type { Route } from "./+types/reports";
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Reports · Admin · Limicon" }];
+  return [{ title: "Reported posts · Admin · Limicon" }];
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -46,7 +46,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
 
   return (
     <>
-      <PageHeading title="Reports">
+      <PageHeading title="Reported posts">
         <p>
           Community Discussions posts and comments members reported as violating the{" "}
           <a href="/conduct" target="_blank" rel="noopener" className="underline">
