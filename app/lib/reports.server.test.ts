@@ -45,16 +45,13 @@ const reportsOf = async (tx: Db, subjectId: string) => (await listReports(tx)).f
 describe("reports", () => {
   test("a report copies the comment and notifies active admins only, once per version", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await holdSnapshot(tx);
       const { ada, grace, alan, lin, mae, postId, commentId } = await scene(tx);
-      const before = await countOpenReports(tx);
       await tx`update public.profiles set deactivated_at = now() where id = ${mae}`;
 
       expect(await sendReport(tx, { kind: "comment", id: commentId, reporterId: grace })).toBe("missing");
       expect(await sendReport(tx, { kind: "comment", id: crypto.randomUUID(), reporterId: alan })).toBe("missing");
       expect(await sendReport(tx, { kind: "comment", id: commentId, reporterId: alan })).toBe("reported");
       expect(await sendReport(tx, { kind: "comment", id: commentId, reporterId: alan })).toBe("already");
-      expect(await countOpenReports(tx)).toBe(before + 1);
 
       const [report] = await reportsOf(tx, grace);
       expect(report).toMatchObject({ body: "Something unkind", subjectName: "Grace", reporterName: "Alan", addressedAt: null });
@@ -78,6 +75,23 @@ describe("reports", () => {
       expect(await sendReport(tx, { kind: "comment", id: commentId, reporterId: alan })).toBe("reported");
       const edited = (await reportsOf(tx, grace)).find((r) => r.body === "Something nice");
       expect(edited!.earlierVersions.map((v) => v.body)).toEqual(["Something unkind"]);
+    });
+  });
+
+  // The report goes straight into the table: sending one locks every admin, which a held snapshot
+  // can't do once another run has deleted one of them.
+  test("a report counts as open until an admin addresses it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
+      const mae = await account(tx, "Mae", true);
+      const before = await countOpenReports(tx);
+      const [report] = await tx<{ id: string }[]>`
+        insert into public.community_reports (kind, body, written_at, subject_name, reporter_name)
+        values ('comment', 'Something unkind', now(), 'Grace', 'Alan') returning id
+      `;
+      expect(await countOpenReports(tx)).toBe(before + 1);
+      expect(await addressReport(tx, { reportId: report!.id, adminId: mae, how: "Spoke with Grace" })).toBe(true);
+      expect(await countOpenReports(tx)).toBe(before);
     });
   });
 

@@ -87,16 +87,13 @@ describe("incident reports", () => {
 
   test("a report keeps every answer and notifies only other active admins, without its answers", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await holdSnapshot(tx);
       const alan = await account(tx, "Alan");
       const ada = await account(tx, "Ada");
       const lin = await account(tx, "Lin", true);
       const mae = await account(tx, "Mae", true);
       await tx`update public.profiles set deactivated_at = now() where id = ${mae.id}`;
-      const before = await countOpenIncidents(tx, VIEWER);
 
       const id = await submitIncident(tx, alan.id, answers);
-      expect(await countOpenIncidents(tx, VIEWER)).toBe(before + 1);
       expect(await find(tx, id)).toMatchObject({ ...answers, reporterId: alan.id, reporterName: "Alan", reporterEmail: alan.email, addressedAt: null });
 
       expect(await listNotifications(tx, lin.id)).toMatchObject([
@@ -161,9 +158,27 @@ describe("incident reports", () => {
     });
   });
 
-  test("a private report is hidden from the admins it tags, everywhere they'd see it", async () => {
+  // The report goes straight into the table: sending one locks every admin, which a held snapshot
+  // can't do once another run has deleted one of them.
+  test("a report counts as open until it's addressed, except to admins it's hidden from", async () => {
     await inRolledBackTransaction(async (tx) => {
       await holdSnapshot(tx);
+      const lin = await account(tx, "Lin", true);
+      const mae = await account(tx, "Mae", true);
+      const counts = async () => [await countOpenIncidents(tx, lin.id), await countOpenIncidents(tx, mae.id)];
+      const [forLin, forMae] = await counts() as [number, number];
+      const [report] = await tx<{ id: string }[]>`
+        insert into public.incident_reports (reporter_name, occurred_zone, types, affected_roles, others_roles, description, preferences, hidden_from)
+        values ('Alan', 'UTC', '{}', '{}', '{}', 'What happened', '{}', ${[lin.id]}::uuid[]) returning id
+      `;
+      expect(await counts()).toEqual([forLin, forMae + 1]);
+      expect(await addressIncident(tx, { incidentId: report!.id, adminId: mae.id, how: "Spoke with Alan" })).toBe(true);
+      expect(await counts()).toEqual([forLin, forMae]);
+    });
+  });
+
+  test("a private report is hidden from the admins it tags, everywhere they'd see it", async () => {
+    await inRolledBackTransaction(async (tx) => {
       const alan = await account(tx, "Alan");
       const lin = await account(tx, "Lin", true);
       const mae = await account(tx, "Mae", true);
@@ -174,7 +189,6 @@ describe("incident reports", () => {
       if (!tagged.ok) throw new Error("Should be valid");
       const id = await submitIncident(tx, alan.id, tagged.value);
 
-      const before = await countOpenIncidents(tx, lin.id);
       expect((await listIncidents(tx, lin.id)).some((i) => i.id === id)).toBe(false);
       expect(await listNotifications(tx, lin.id)).toEqual([]);
       expect(await addressIncident(tx, { incidentId: id, adminId: lin.id, how: "Myself" })).toBe(false);
@@ -186,7 +200,6 @@ describe("incident reports", () => {
       expect(await listIncidents(tx, mae.id)).toContainEqual(
         expect.objectContaining({ id, private: true, hiddenFrom: [lin.id], othersMentions: [{ id: lin.id, name: "Lin" }] }),
       );
-      expect(await countOpenIncidents(tx, mae.id)).toBe(before + 1);
       expect(await listNotifications(tx, mae.id)).toMatchObject([{ kind: "incident", incident: { id } }]);
       expect(await archive(mae.id)).toBe(1);
       expect(await addressIncident(tx, { incidentId: id, adminId: mae.id, how: "Spoke with Alan" })).toBe(true);
