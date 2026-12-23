@@ -142,7 +142,7 @@ describe("one person's page", () => {
 
   test("a comp ticket can be taken back with its order, but a paid one can't", () => inApp(async (app) => {
     const [admin, bo, cy] = [await app.admin(), await app.person(), await app.person()];
-    await app.as(admin).post("/admin/limicon", { intent: "comp", emails: bo.email });
+    await app.as(admin).post("/admin/limicon/discounts", { intent: "comp", emails: bo.email });
     await app.ticket(cy, "paid");
     const ticketsOf = (who: Person) => app.db<{ id: string }[]>`select id from public.tickets where profile_id = ${who.id}`;
     for (const who of [bo, cy]) await act(app, admin, who, { intent: "remove-comp", ticketId: (await ticketsOf(who))[0]!.id });

@@ -138,8 +138,8 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
           <ShowFormField title={form.title} whenShown={form.whenShown} shown={shown} onChange={setShown} />
         ) : (
           <p className={card}>
-            Members always see this form. The <Link to="/admin/limicon" className="underline">Turn Host a Session form on</Link>{" "}
-            switch under Limicon decides whether they can use it to host a new session.
+            Members always see this form. The <Link to="/admin/limicon/settings" className="underline">Turn Host a Session form on</Link>{" "}
+            switch under Limicon → Settings decides whether they can use it to host a new session.
           </p>
         )}
         {editorGroups(id, additions).map((group) => {

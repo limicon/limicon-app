@@ -121,7 +121,15 @@ export default [
       route("discussions/reactions", "routes/admin/discussions-reactions.ts"),
       route("discussions/pictures/:key?", "routes/admin/discussions-pictures.ts"),
       route("settings", "routes/admin/settings.tsx"),
-      route("limicon", "routes/admin/limicon.tsx"),
+      // The Limicon page's tabs.
+      route("limicon", "routes/admin/limicon-layout.tsx", [
+        index("routes/admin/limicon.ts"),
+        route("event", "routes/admin/limicon-event.tsx"),
+        route("tickets", "routes/admin/limicon-tickets.tsx"),
+        route("discounts", "routes/admin/limicon-discounts.tsx"),
+        route("settings", "routes/admin/limicon-settings.tsx"),
+        route("links", "routes/admin/limicon-links.tsx"),
+      ]),
       route("users", "routes/admin/users.tsx"),
       route("users/:userId", "routes/admin/user.tsx"),
       route("sessions/:sessionId", "routes/admin/session-edit.tsx"),

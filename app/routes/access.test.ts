@@ -29,7 +29,7 @@ const access: Record<string, Access> = {
   // Old addresses, which only lead to the pages that replaced them.
   ...every("admin", "admin", ["guests", "orders", "roles"]),
   ...every("admin", ["organizing"], ["discussions", "discussions-pictures", "discussions-reactions", "discussions-version", "phone-alerts", "schedule", "schedule-busy", "schedule-google", "schedule-mine"]),
-  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "form-submissions", "forms", "limicon", "registration-form"]),
+  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "form-submissions", "forms", "limicon-layout", "limicon", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
   ...every("admin", ["website"], ["faq", "policies", "policy-edit", "website", "website-page"]),
 };
 

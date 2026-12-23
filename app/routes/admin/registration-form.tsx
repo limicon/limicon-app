@@ -2,7 +2,7 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, dangerButton, FieldError, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
-import { servicesContext } from "~/context";
+import { currentEdition } from "~/lib/current-edition.server";
 import {
   checkFieldsForm,
   FIELD_HELP_MAX,
@@ -24,13 +24,6 @@ export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("setting
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Edit registration form · Admin · Limicon" }];
-}
-
-async function currentEdition(context: Route.LoaderArgs["context"]) {
-  const services = context.get(servicesContext);
-  const { edition } = await services.membership();
-  if (!edition) throw data("No Limicon edition is set up yet.", { status: 409 });
-  return { services, edition };
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -57,7 +50,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const result = checkFieldsForm(await request.formData(), (label, taken) => keyFromLabel(label, taken));
   if (!result.ok) return data({ input: result.input, errors: result.errors, message: result.message }, { status: 400 });
   await saveRegistrationFields(services.db(), edition.id, result.fields);
-  throw redirect("/admin/limicon?saved=form#tickets");
+  throw redirect("/admin/limicon/tickets?saved=form");
 }
 
 type Row = FieldInput & { id: number };
@@ -94,7 +87,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
   return (
     <>
       <p>
-        <Link to="/admin/limicon#tickets" className="underline">Back to Limicon</Link>
+        <Link to="/admin/limicon/tickets#registration" className="underline">Back to Limicon</Link>
       </p>
       <div className="mt-4">
         <PageHeading title="Edit the registration form">
@@ -155,7 +148,7 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
 
         <div className="mt-2 flex flex-wrap gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
           <button type="submit" disabled={busy} className={primaryButton}>Save form</button>
-          <Link to="/admin/limicon#tickets" className={secondaryButton}>Cancel</Link>
+          <Link to="/admin/limicon/tickets#registration" className={secondaryButton}>Cancel</Link>
         </div>
       </Form>
     </>

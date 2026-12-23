@@ -65,7 +65,7 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
               show only after a particular answer, and choose whether members see the form at all. Changes show on the
               form straight away, and answers people already gave stay as they were. Add New Form makes a form of your
               own questions. The registration form is under{" "}
-              <Link to="/admin/limicon#tickets" className="underline">Limicon</Link>.
+              <Link to="/admin/limicon/tickets#registration" className="underline">Limicon</Link>.
             </p>
           </PageHeading>
         </div>
