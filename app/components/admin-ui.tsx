@@ -22,10 +22,11 @@ export function PageHeading({ title, children }: { title: string; children?: Rea
   );
 }
 
+/** What's wrong with one field, announced to screen readers when it appears. */
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="mt-1 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">
+    <p id={id} role="alert"className="mt-1 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">
       {message}
     </p>
   );

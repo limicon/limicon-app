@@ -25,7 +25,7 @@ export function TeamsDropdown({ person, current, inline }: { person?: string; cu
 /** A person's roles as badges, Admin first, with the admin teams they're on. "Member" when they hold none. */
 export function RoleBadges({ current, teams, roles }: { current: string[]; teams: AdminTeam[]; roles: RoleOption[] }) {
   const held = roles.filter((r) => current.includes(r.key));
-  if (!held.length) return <span className="opacity-60">Member</span>;
+  if (!held.length) return <span className="opacity-75">Member</span>;
   return (
     <span className="inline-flex flex-wrap gap-1">
       {held.map((r) => (
@@ -78,7 +78,7 @@ export function RolePicker({
   const form = (
     <Form
       method="post"
-      className="grid gap-2"
+      className="grid grid-cols-1 gap-2"
       key={`${current.join(",")} ${teams.join(",")} ${pageKey}`}
       onChange={() => setChanged(true)}
       onSubmit={(event) => {
@@ -99,12 +99,12 @@ export function RolePicker({
       <input type="hidden" name="profileId" value={profileId} />
       {/* A disabled box doesn't post, so a locked Admin role posts here instead. */}
       {lockedAdmin && <input type="hidden" name="role" value={ADMIN_ROLE} />}
-      <fieldset className="grid gap-1">
+      <fieldset className="grid min-w-0 grid-cols-1 gap-1">
         <legend className="sr-only">Roles</legend>
         {roles.map((r) => {
           const locked = r.key === ADMIN_ROLE && lockedAdmin;
           return (
-            <div key={r.key} className="grid gap-1">
+            <div key={r.key} className="grid grid-cols-1 gap-1">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="role" value={r.key} defaultChecked={current.includes(r.key)} disabled={locked} className="size-4"
                   onChange={r.key === ADMIN_ROLE ? (event) => setAdminTicked(event.target.checked) : undefined} />

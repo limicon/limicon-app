@@ -215,9 +215,9 @@ export function LiminalEventForm({
       </fieldset>
 
       <div>
-        <p className={label} id="coHosts-label">
+        <label htmlFor="coHosts" className={label}>
           Co-hosts
-        </p>
+        </label>
         <p id="coHosts-help" className="text-sm opacity-80">
           Type @ and a name to add someone with an account. Co-hosts can edit the event and become Liminal hosts.
         </p>
@@ -225,7 +225,7 @@ export function LiminalEventForm({
           initial={initial.coHosts as Person[]}
           excludeIds={[hostId]}
           error={errors.coHosts}
-          describedBy="coHosts-label coHosts-help"
+          describedBy="coHosts-help"
           searchUrl="/liminal/host/people"
         />
       </div>

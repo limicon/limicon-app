@@ -51,8 +51,8 @@ export function QuestionBox({
   return (
     <div className={`${boxClass} ${open ? "ring-2 ring-brand-8cc7d3" : ""}`}>
       <div className="flex flex-wrap gap-4 sm:flex-nowrap">
-        <div className={`min-w-0 flex-1 ${!open && dimmed ? "opacity-60" : ""}`}>{open ? edit : view}</div>
-        <div className="flex shrink-0 flex-wrap items-start gap-1 sm:w-36 sm:flex-col sm:items-stretch">
+        <div className={`min-w-0 flex-1 ${!open && dimmed ? "opacity-75" : ""}`}>{open ? edit : view}</div>
+        <div className="flex flex-wrap items-start gap-1 sm:w-36 sm:shrink-0sm:flex-col sm:items-stretch">
           <button
             type="button"
             onClick={() => setEditing(!open)}

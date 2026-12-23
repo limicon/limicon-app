@@ -124,22 +124,22 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
       {entries.length === 0 ? (
         <p>No changes match.</p>
       ) : (
-        <ol className="grid gap-3">
+        <ol className="grid grid-cols-1 gap-3 wrap-anywhere">
           {entries.map((entry) => (
             <li key={entry.txid} className={`${card} p-4`}>
               <p className="text-sm opacity-80">
                 <time dateTime={new Date(entry.at).toISOString()}>{stamp(entry.at)}</time> ·{" "}
                 {entry.actor ?? "The system (no one signed in)"}
               </p>
-              <ul className="mt-2 grid gap-2">
+              <ul className="mt-2 grid grid-cols-1 gap-2">
                 {entry.lines.map((line) => (
                   <li key={line.id}>
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className={line.action === "delete" ? "font-semibold text-[#7A1C14] dark:text-[#F4B7B0]" : "font-semibold"}>
                         {line.what}
                       </span>
-                      {line.label && <span className="break-words">{line.label}</span>}
-                      {line.on && <span className="text-sm break-words opacity-80">on “{line.on}”</span>}
+                      {line.label && <span>{line.label}</span>}
+                      {line.on && <span className="text-sm opacity-80">on “{line.on}”</span>}
                       {line.alongWith && <span className="text-sm opacity-80">with {line.alongWith}</span>}
                       {line.restorable &&
                         (line.restoredAt ? (
@@ -155,7 +155,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                         ))}
                     </div>
                     {line.changes.length > 0 && (
-                      <ul className="mt-1 grid gap-0.5 text-sm">
+                      <ul className="mt-1 grid grid-cols-1 gap-0.5 text-sm">
                         {line.changes.map((c) => (
                           <li key={c.field} className="break-words whitespace-pre-wrap">
                             <span className="font-medium">{c.field}</span>: <span className="opacity-80 line-through"><Value text={c.from} /></span> → <Value text={c.to} />
@@ -198,7 +198,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                             <summary className="cursor-pointer underline">
                               {r.earlier.length === 1 ? "What it said before it was edited" : `${r.earlier.length} earlier versions`}
                             </summary>
-                            <ul className="mt-1 grid gap-2">
+                            <ul className="mt-1 grid grid-cols-1 gap-2">
                               {r.earlier.map((e, i) => (
                                 <li key={i}>
                                   <span className="block opacity-80">

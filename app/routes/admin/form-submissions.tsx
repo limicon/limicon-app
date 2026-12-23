@@ -82,7 +82,7 @@ export default function FormSubmissions({ loaderData }: Route.ComponentProps) {
               </h2>
               <p className="text-sm">{row.summary}</p>
             </div>
-            {row.count && <span className={`text-sm font-medium ${row.count.endsWith("to address") ? "text-[#B3261E]" : ""}`}>{row.count}</span>}
+            {row.count && <span className={`text-sm font-medium ${row.count.endsWith("to address") ? "text-[#B3261E] dark:text-[#F2B8B5]" : ""}`}>{row.count}</span>}
             <Link to={row.to} className={`${secondaryButton} py-2`}>Open</Link>
           </li>
         ))}

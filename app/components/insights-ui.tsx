@@ -123,7 +123,7 @@ export function FunnelView({ id, title, note, funnel, about = {}, extra }: {
           const gap = funnel.gaps[i];
           return (
             <li key={step.key}>
-              <div className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[14rem_1fr_3.5rem] ${step.reached === null ? "opacity-60" : ""}`}>
+              <div className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[14rem_1fr_3.5rem] ${step.reached === null ? "opacity-75" : ""}`}>
                 <span className="font-medium">{step.label}</span>
                 <div className="order-3 col-span-2 sm:order-none sm:col-span-1">
                   {step.reached === null ? <span className="text-sm italic">Not recorded yet</span> : <Bar share={step.reached / most} />}
@@ -155,7 +155,8 @@ export function FunnelView({ id, title, note, funnel, about = {}, extra }: {
       </p>
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer">Show as a table</summary>
-        <div className="mt-2 overflow-x-auto">
+        {/* Focusable, so the arrow keys can scroll it. */}
+        <div role="region" aria-labelledby={id} tabIndex={0} className="mt-2 overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr>{["Step", "Reached", "Continued", "Stopped", "In progress", "Can't tell"].map((h, i) => <th key={h} scope="col" className={`py-1 pr-3 font-semibold ${i ? "text-right" : ""}`}>{h}</th>)}</tr>

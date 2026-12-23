@@ -92,7 +92,7 @@ function DeviceCard({ title, use, note, kept }: { title: string; use: DeviceView
 
 function FeatureTable({ features }: { features: FeatureUse[] }) {
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+    <div role="region" aria-labelledby="features-heading" tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
       <table className="w-full text-left text-sm">
         <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
           <tr>

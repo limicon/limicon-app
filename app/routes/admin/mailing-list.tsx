@@ -111,7 +111,8 @@ export default function MailingListPage({ loaderData, actionData }: Route.Compon
             )}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          // Relative, so the table's words for screen readers scroll with it instead of widening the page.
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-brand-c9dadc dark:border-brand-24363b">

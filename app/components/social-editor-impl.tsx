@@ -143,7 +143,7 @@ export default function SocialEditorImpl({
             className={`relative min-w-0 flex-1 px-3 py-2 ${background ? "on-background grid min-h-64 content-center rounded-b p-8 text-center text-2xl font-bold" : ""}`}
           >
             {(!editor || editor.isEmpty) && placeholder && (
-              <span aria-hidden="true" className={`pointer-events-none absolute opacity-60 ${background ? "inset-x-8 top-1/2 -translate-y-1/2" : "right-3 left-3 truncate"}`}>
+              <span aria-hidden="true" className={`pointer-events-none absolute opacity-75 ${background ? "inset-x-8 top-1/2 -translate-y-1/2" : "right-3 left-3 truncate"}`}>
                 {placeholder}
               </span>
             )}

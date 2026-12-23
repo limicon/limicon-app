@@ -85,7 +85,7 @@ export function TaskStatusMenu({ taskId, title, people, status, disabled = false
           <option key={key} value={key} className="bg-white text-brand-15383f">{statusStyle[key].label}</option>
         ))}
       </select>
-      {fetcher.data?.problem && !confirming && <span role="alert" className="block text-xs font-medium text-[#B3261E]">{fetcher.data.problem}</span>}
+      {fetcher.data?.problem && !confirming && <span role="alert" className="block text-xs font-medium text-[#B3261E] dark:text-[#F2B8B5]">{fetcher.data.problem}</span>}
       <dialog
         ref={dialog}
         aria-labelledby={`${id}-title`}
@@ -119,7 +119,7 @@ export function TaskStatusMenu({ taskId, title, people, status, disabled = false
               />
             </div>
           )}
-          {fetcher.data?.problem && <p role="alert" className="mt-3 text-sm font-medium text-[#B3261E]">{fetcher.data.problem}</p>}
+          {fetcher.data?.problem && <p role="alert" className="mt-3 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{fetcher.data.problem}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save and complete"}</button>
             <button type="button" onClick={() => setConfirming(false)} className={secondaryButton}>Cancel</button>
@@ -132,7 +132,7 @@ export function TaskStatusMenu({ taskId, title, people, status, disabled = false
 
 /** A due date, marked when it's today or past. */
 export function DueDate({ dueOn, today, done = false }: { dueOn: string | null; today: string; done?: boolean }) {
-  if (!dueOn) return <span className="opacity-60">—</span>;
+  if (!dueOn) return <span className="opacity-75">—</span>;
   const state = done ? "later" : dueState(dueOn, today);
   const tone = state === "overdue" ? "font-semibold text-[#B3261E] dark:text-[#F2B8B5]" : state === "today" ? "font-semibold text-[#8A4B0F] dark:text-[#F9DCBD]" : "";
   return (

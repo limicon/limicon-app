@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { data, Form, Link, useFetcher, useNavigation } from "react-router";
 
@@ -133,14 +133,29 @@ const statusPill: Record<ThreadStatus, { label: string; className: string }> = {
 /** The folder's emails, like Gmail's list: Replied, star, sender, subject, then its status, who has it, and when. */
 export default function InboxPage({ loaderData }: Route.ComponentProps) {
   const { viewer, folder, all, search, myTopics, threads, drafts } = loaderData;
-  const [menu, setMenu] = useState<{ x: number; y: number; thread: (typeof threads)[number] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement | null; thread: (typeof threads)[number] } | null>(null);
+  const menuList = useRef<HTMLUListElement>(null);
   const menuFetcher = useFetcher();
   const busy = useNavigation().state !== "idle";
 
   useEffect(() => {
     if (!menu) return;
+    const items = [...menuList.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    // Scrolling closes the menu, so focusing its first item mustn't scroll.
+    items[0]?.focus({ preventScroll: true });
     const close = () => setMenu(null);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const onKey = (e: KeyboardEvent) => {
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 } as Record<string, number>)[e.key];
+      if (to !== undefined) {
+        e.preventDefault();
+        items.at(to % items.length)?.focus({ preventScroll: true });
+      } else if (e.key === "Escape" || e.key === "Tab") {
+        e.preventDefault();
+        menu.opener?.focus();
+        close();
+      }
+    };
     window.addEventListener("click", close);
     window.addEventListener("scroll", close, true);
     window.addEventListener("keydown", onKey);
@@ -154,6 +169,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
   const menuAction = (intent: string, extra: Record<string, string> = {}) => {
     if (!menu) return;
     void menuFetcher.submit({ intent, threadId: menu.thread.id, ...extra }, { method: "post" });
+    menu.opener?.focus();
     setMenu(null);
   };
 
@@ -222,8 +238,8 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
             {drafts.map((d) => (
               <li key={d.id}>
                 <Link to={d.href} className="grid grid-cols-[10rem_1fr_auto] items-baseline gap-4 px-4 py-2.5 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)]">
-                  <span className="truncate"><span className="font-semibold text-[#B3261E]">Draft</span> {d.to || "(no recipient)"}</span>
-                  <span className="truncate">{d.subject || "(no subject)"} <span className="opacity-60">— {d.preview}</span></span>
+                  <span className="truncate"><span className="font-semibold text-[#B3261E] dark:text-[#F2B8B5]">Draft</span> {d.to || "(no recipient)"}</span>
+                  <span className="truncate">{d.subject || "(no subject)"} <span className="opacity-75">— {d.preview}</span></span>
                   <span className="text-sm whitespace-nowrap">{d.when}</span>
                 </Link>
               </li>
@@ -260,7 +276,8 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
                     key={t.id}
                     thread={t}
                     folder={folder}
-                    onMenu={(x, y) => setMenu({ x, y, thread: t })}
+                    menuOpen={menu?.thread.id === t.id}
+                    onMenu={(x, y, opener) => setMenu({ x: Math.min(x, window.innerWidth - 200), y: Math.max(0, Math.min(y, window.innerHeight - 240)), opener, thread: t })}
                   />
                 ))}
               </tbody>
@@ -272,6 +289,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
       {/* On the body: the console's frosted sheet would otherwise place a fixed menu relative to itself. */}
       {menu && createPortal(
         <ul
+          ref={menuList}
           role="menu"
           aria-label={`Actions for ${menu.thread.subject}`}
           style={{ left: menu.x, top: menu.y }}
@@ -303,10 +321,13 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
 
 const unflagMessage = "Remove the flag? Its task, and any comments on it, will be erased.";
 
+/** A row's star or flag: above the row's link, and big enough to hit. */
+const rowIcon = "relative z-10 grid size-7 place-items-center text-lg leading-none";
+
 function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <li role="none">
-      <button type="button" role="menuitem" onClick={onClick} className="block w-full px-4 py-2 text-left hover:bg-black/5">
+      <button type="button" role="menuitem" tabIndex={-1} onClick={onClick} className="block w-full px-4 py-2 text-left hover:bg-black/5">
         {children}
       </button>
     </li>
@@ -316,11 +337,14 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: React.
 function ThreadRowView({
   thread,
   folder,
+  menuOpen,
   onMenu,
 }: {
   thread: ThreadRow & { when: string; preview: string; flag: EmailFlag | null };
   folder: string;
-  onMenu: (x: number, y: number) => void;
+  menuOpen: boolean;
+  /** Opens the row's menu there; `opener` gets focus back when it closes. */
+  onMenu: (x: number, y: number, opener: HTMLElement | null) => void;
 }) {
   const fetcher = useFetcher();
   // Shows a click on Replied or the star at once, before the server answers.
@@ -343,18 +367,21 @@ function ThreadRowView({
       className={`group relative border-b border-black/5 last:border-0 hover:z-10 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${status === "unread" ? "bg-white dark:bg-white/5" : "bg-[#F2F6FC] dark:bg-transparent"}`}
       onContextMenu={(e) => {
         e.preventDefault();
-        onMenu(Math.min(e.clientX, window.innerWidth - 200), Math.min(e.clientY, window.innerHeight - 160));
+        onMenu(e.clientX, e.clientY, document.activeElement as HTMLElement | null);
       }}
     >
       <td className="py-2 pl-3 align-middle">
+        {/* The label makes the box easier to hit; its name is on the box. */}
+        <label className="relative z-10 -ml-1.5 inline-grid size-7 place-items-center">
         <input
           type="checkbox"
           checked={status === "replied"}
           disabled={folder === "deleted"}
           aria-label={`Replied: ${thread.subject} from ${name}`}
           onChange={(e) => void fetcher.submit({ intent: "replied", threadId: thread.id, on: e.target.checked ? "1" : "0" }, { method: "post" })}
-          className="relative z-10 size-4 accent-brand-15383f"
+          className="size-4 accent-brand-15383f"
         />
+        </label>
       </td>
       <td className="py-2 align-middle">
         <button
@@ -363,7 +390,7 @@ function ThreadRowView({
           aria-label={starred ? `Remove star from ${thread.subject}` : `Star ${thread.subject}`}
           disabled={folder === "deleted"}
           onClick={() => void fetcher.submit({ intent: "star", threadId: thread.id, on: starred ? "0" : "1" }, { method: "post" })}
-          className={`relative z-10 text-lg leading-none ${starred ? "text-[#F4B400]" : "opacity-40 hover:opacity-80"}`}
+          className={`${rowIcon} ${starred ? "text-[#B07D00] dark:text-[#F4B400]" : "opacity-75 hover:opacity-100"}`}
         >
           {starred ? "★" : "☆"}
         </button>
@@ -379,7 +406,7 @@ function ThreadRowView({
             if (flagged && !window.confirm(unflagMessage)) return;
             void fetcher.submit({ intent: "flag", threadId: thread.id, on: flagged ? "0" : "1" }, { method: "post" });
           }}
-          className={`relative z-10 text-lg leading-none ${flagged ? "text-[#D93025]" : "opacity-40 hover:opacity-80"}`}
+          className={`${rowIcon} ${flagged ? "text-[#D93025] dark:text-[#F2B8B5]" : "opacity-75 hover:opacity-100"}`}
         >
           {flagged ? "⚑" : "⚐"}
         </button>
@@ -394,7 +421,7 @@ function ThreadRowView({
         <span className="block truncate">
           {thread.topic === ADMIN_TOPIC && <span className="mr-2 rounded-full bg-[#F9DCBD] px-2 py-0.5 text-[11px] font-semibold text-[#5A3612]">Admin only</span>}
           <span className={bold}>{thread.subject}</span>
-          <span className="opacity-60"> — {thread.preview}</span>
+          <span className="opacity-75"> — {thread.preview}</span>
         </span>
         {thread.forwardedBy && <span className="mt-0.5 block text-xs opacity-75">Forwarded to you by {thread.forwardedBy}</span>}
         <span className="sr-only">, {topicLabel(thread.topic)}</span>
@@ -405,6 +432,25 @@ function ThreadRowView({
       </td>
       <td className={`py-2 pr-4 text-right whitespace-nowrap ${bold}`}>
         {thread.when}
+        {/* The right-click menu for keyboards: over the date, once Tab or the mouse reaches the row. */}
+        {folder !== "deleted" && (
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={`More actions for ${thread.subject}`}
+            title="More actions"
+            onClick={(e) => {
+              // The window's click listener would close the menu this opens.
+              e.stopPropagation();
+              const at = e.currentTarget.getBoundingClientRect();
+              onMenu(at.left, at.bottom, e.currentTarget);
+            }}
+            className="absolute top-1/2 right-2 z-10 grid size-7 -translate-y-1/2 place-items-center rounded-lg bg-white text-lg leading-none text-brand-15383f opacity-0 shadow group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+          >
+            ⋯
+          </button>
+        )}
         {folder === "deleted" && (
           <button type="button" onClick={() => void fetcher.submit({ intent: "restore", threadId: thread.id }, { method: "post" })} className="relative z-10 ml-3 font-semibold underline">
             Restore

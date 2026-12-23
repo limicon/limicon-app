@@ -108,7 +108,7 @@ export default function RichTextEditorImpl({
   }
 
   return (
-    <div className="rounded-lg border border-brand-9db5b9 bg-white dark:border-brand-3a5359 dark:bg-brand-0f1c1e">
+    <div className="rounded-lg border border-brand-9db5b9 bg-white focus-within:outline-2 focus-within:outline-brand-15383f dark:border-brand-3a5359 dark:bg-brand-0f1c1e dark:focus-within:outline-brand-8cc7d3">
       {name && <input type="hidden" name={name} value={json} />}
       {editor ? <Toolbar editor={editor} onProblem={setProblem} blocks={!basic} media={!basic} /> : <div className="h-11 border-b border-brand-c9dadc dark:border-brand-24363b" />}
       {problem && (

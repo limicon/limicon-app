@@ -223,7 +223,7 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                         {user.tier && <span className="ml-1 opacity-80">{user.tier}</span>}
                       </>
                     ) : (
-                      <span className="opacity-60">None</span>
+                      <span className="opacity-75">None</span>
                     )}
                   </td>
                   <td className="px-3 py-2 tabular-nums">
@@ -242,7 +242,7 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                     {user.email && user.emailStopped.length > 0 ? (
                       <EmailStoppedFlag email={user.email} person={user.name ?? user.email} stopped={user.emailStopped} canChange={canResubscribe} />
                     ) : (
-                      <span className="opacity-60">—</span>
+                      <span className="opacity-75">—</span>
                     )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">{formatWhen(user.joinedAt)}</td>

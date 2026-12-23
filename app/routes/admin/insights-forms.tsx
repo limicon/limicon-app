@@ -108,7 +108,7 @@ function OwnForms({ forms }: { forms: OwnForm[] }) {
       <h2 id="own-heading" className="text-xl font-semibold">Forms the team made</h2>
       <p className="mt-1 max-w-[68ch] text-sm">How many answers each has, by when they were sent. Nobody in particular is asked for these, and who opens one isn't counted here, so there's no share.</p>
       {forms.length === 0 ? <p className={`${card} mt-3`}>The team hasn't made any forms.</p> : (
-        <div className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+        <div role="region" aria-labelledby="own-heading" tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>

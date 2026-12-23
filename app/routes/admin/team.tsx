@@ -109,7 +109,7 @@ export default function AdminTeam({ loaderData, actionData }: Route.ComponentPro
       </PageHeading>
       {done && doneMessages[done] && !actionData && <Notice>{doneMessages[done]}</Notice>}
 
-      <div className="grid gap-10">
+      <div className="grid grid-cols-1 gap-10">
         {roles.map((role) => (
           <RoleSection key={role.key} role={role} loaderData={loaderData} actionData={actionData?.permission === role.key ? actionData : undefined} />
         ))}

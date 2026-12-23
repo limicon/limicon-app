@@ -37,7 +37,7 @@ export default function LimiconSessions({ loaderData }: Route.ComponentProps) {
       <p role="status" className="mb-3">
         {sessions.length} {sessions.length === 1 ? "session" : "sessions"}{q && ` matching “${q}”`}
       </p>
-      <ul className="grid gap-3">
+      <ul className="grid grid-cols-1 gap-3 wrap-anywhere">
         {sessions.map((s) => (
           <li key={s.id} className={`${card} p-4`}>
             <div className="flex flex-wrap items-center gap-2">

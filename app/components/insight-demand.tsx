@@ -70,7 +70,7 @@ function DemandTable({ title, first, rows, note }: { title: string; first: strin
   return (
     <div className="mb-4">
       <h3 className="font-semibold">{title} <span className="text-sm font-normal opacity-80">· {note}</span></h3>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+      <div role="region" aria-label={title} tabIndex={0} className="mt-2 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
         <table className="w-full text-left text-sm">
           <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
             <tr>

@@ -120,7 +120,8 @@ function MembersChart({ members, access }: { members: LiminalMember[]; access: L
   const cell = "border-b border-[#E1D5EC] px-3 py-2 text-left align-middle dark:border-[#3A2D47]";
   const joined = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-[#E1D5EC] bg-white dark:border-[#3A2D47] dark:bg-[#211829]">
+    // Relative, so the role pickers' hidden labels scroll with the table instead of widening the page.
+    <div className="relative mt-3 overflow-x-auto rounded-lg border border-[#E1D5EC] bg-white dark:border-[#3A2D47] dark:bg-[#211829]">
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">Liminal Calendar's members, with when they joined and their role</caption>
         <thead className="bg-[#F1EAF8] dark:bg-[#33263F]">

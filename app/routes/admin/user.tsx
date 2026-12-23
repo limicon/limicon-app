@@ -184,7 +184,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
       {done && doneMessages[done] && !actionData && <Notice>{doneMessages[done]}</Notice>}
       {actionData?.form === "problem" && <Notice tone="problem">{actionData.error}</Notice>}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 wrap-anywhere lg:grid-cols-2">
         <section aria-labelledby="account-heading" className={card}>
           <h2 id="account-heading" className="text-lg font-semibold">Account</h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

@@ -65,7 +65,7 @@ export function MiniMonth({ date, today, busy, dateHref }: { date: string; today
             preventScrollReset
             aria-label={`${dayHeading(day)}${day === today ? ", today" : ""}${busy.has(day) ? ", has events" : ""}`}
             aria-current={day === date ? "date" : undefined}
-            className={`relative mx-auto grid size-8 place-items-center rounded-lg ${day === date ? "bg-brand-15383f font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : `hover:bg-black/5 dark:hover:bg-white/10 ${day === today ? "font-bold underline" : ""} ${inMonth ? "" : "opacity-50"}`}`}
+            className={`relative mx-auto grid size-8 place-items-center rounded-lg ${day === date ? "bg-brand-15383f font-semibold text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : `hover:bg-black/5 dark:hover:bg-white/10 ${day === today ? "font-bold underline" : ""} ${inMonth ? "" : "opacity-75"}`}`}
           >
             {Number(day.slice(8))}
             {busy.has(day) && <span aria-hidden="true" className="absolute bottom-0.5 size-1 rounded-full" style={{ background: CALENDARS.admin.color }} />}
@@ -200,7 +200,7 @@ export function MonthGrid({ date, today, zone, items, dayHref, onAdd, onOpen }: 
               <div key={day} className={`relative min-h-16 min-w-0 border-l p-1 first:border-l-0 sm:min-h-32 ${line} ${inMonth ? "" : "bg-brand-f4f7f7 dark:bg-brand-0b1417"}`}>
                 <button type="button" onClick={() => onAdd(day, "09:00")} aria-label={`Add an event on ${dayHeading(day)}`} className="absolute inset-0 hover:bg-black/5 dark:hover:bg-white/10" />
                 <Link to={dayHref(day)} aria-label={`Open ${dayHeading(day)}${day === today ? ", today" : ""}${list.length ? `, ${list.length} on it` : ""}`}
-                  className={`relative inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold hover:underline sm:text-sm ${day === today ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : inMonth ? "" : "opacity-60"}`}>
+                  className={`relative inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold hover:underline sm:text-sm ${day === today ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : inMonth ? "" : "opacity-75"}`}>
                   {Number(day.slice(8))}
                 </Link>
                 <span aria-hidden="true" className="pointer-events-none relative flex flex-wrap gap-0.5 px-1 sm:hidden">

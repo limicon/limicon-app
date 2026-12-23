@@ -85,7 +85,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         </Notice>
       )}
 
-      <section aria-label="Admin details" className={`${card} mb-8 grid gap-4 sm:grid-cols-2`}>
+      <section aria-label="Admin details" className={`${card} mb-8 grid grid-cols-1 gap-4 wrap-anywhere sm:grid-cols-2`}>
         <div>
           <h2 className="font-semibold">Hosts</h2>
           {meta.hosts.length === 0 ? (

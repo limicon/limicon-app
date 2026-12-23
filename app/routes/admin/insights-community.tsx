@@ -91,7 +91,7 @@ function PartCard({ part }: { part: TakingPart }) {
         {ACTS.map((act) => {
           const people = part.people[act];
           return (
-            <div key={act} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[12rem_1fr_7rem] ${people === null ? "opacity-60" : ""}`}>
+            <div key={act} className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[12rem_1fr_7rem] ${people === null ? "opacity-75" : ""}`}>
               <dt className="font-medium">{LABELS[act].label}</dt>
               <dd className="contents">
                 <span className="order-3 col-span-2 sm:order-none sm:col-span-1">{people === null ? <span className="text-sm italic">Not recorded yet</span> : <Bar share={people / most} />}</span>
@@ -138,7 +138,7 @@ function UpdatesCard({ updates, counted }: { updates: UpdateReach[]; counted: nu
         How many ticket holders opened the Updates page in the 7 days after each post{counted !== null && `, of the ${counted} whose visits are counted now`}. The latest 10. Opening the page isn't proof they read that post, and reading it on the Members home isn't counted.
       </p>
       {updates.length === 0 ? <p className={`${card} mt-3`}>No Updates were posted.</p> : (
-        <div className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+        <div role="region" aria-labelledby="updates-heading" tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>

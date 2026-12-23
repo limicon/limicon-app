@@ -14,6 +14,10 @@ The console's Limicon page is now a list of events, with viewing (Overview, Gues
 
 Someone who starts registering but doesn't pay is asked 24 hours later if they're interested, someone who stops at the profile step is reminded, and ticket holders are reminded a week before Limicon to complete their profile and check Settings. The reminder goes by the start time in Limicon Events → Event Info. The Automations page has a tab per category.
 
+## 2026-12-23 | Lauren (with Opus 5.6) | The console and Liminal Calendar are tested for accessibility
+
+`e2e/accessibility.spec.ts` opens every kind of admin and Liminal Calendar page. It fails on fields without a name, tables the keyboard can't scroll, words under 4.5:1 in light or dark, and pages wider than a phone. Quiet text there is `opacity-75`, not less. Add a new page's address to its list.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Bottles and the dive make sounds
 
 On the home page, opening a bottle and diving in to register play soft water sounds without anyone turning sound on, since browsers allow sound that follows a click. The speaker button adds the lake, then silences everything, and is remembered. `components/site-sound.ts` is the one place to play a new sound, so it obeys that choice.

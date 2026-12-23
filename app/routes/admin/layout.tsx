@@ -97,7 +97,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
       <aside className="adm-side text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:gap-y-2 md:px-5 md:pt-2 md:pb-3">
           <Link to="/admin" title="Admin overview" className="mr-auto md:mr-0 md:px-3">
-            <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Admin</span>
+            <span className="block text-xs font-semibold tracking-widest uppercase">Admin</span>
             <span className="mem-wordmark mt-1 block text-xl whitespace-nowrap md:mt-0 md:text-lg font-semibold">{name}</span>
           </Link>
           {/* The items spread out as the screen gets taller (.adm-menu-item), so the menu shows whole, sign-out included, without scrolling. */}
@@ -129,7 +129,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
             </ul>
           </nav>
           <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:gap-x-3 md:gap-y-1 md:px-3 md:pt-2 md:text-[0.8rem]">
-            {loaderData.email && <span className="opacity-80 md:w-full md:truncate" title={loaderData.email}>{loaderData.email}</span>}
+            {loaderData.email && <span className="min-w-0 break-all md:w-full md:truncate" title={loaderData.email}>{loaderData.email}</span>}
             <Link to="/members" className="underline">
               Members area
             </Link>

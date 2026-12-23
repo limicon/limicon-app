@@ -26,8 +26,8 @@
 @keyframes adm-rise { to { transform: translateY(-3vmax) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .adm-sky-lights i, .adm-sky-lights .d { animation: none; } }
 
-/* The menu: bronze glass where the members' is ink-blue glass. */
-.adm-side { background: linear-gradient(180deg, rgba(110, 40, 10, 0.5), rgba(140, 60, 16, 0.32)); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); border-right: 1px solid rgba(255, 255, 255, 0.28); text-shadow: 0 1px 10px rgba(70, 24, 0, 0.45); }
+/* The menu: bronze glass where the members' is ink-blue glass, deep enough for its white words to keep 4.5:1 wherever the lights drift. */
+.adm-side { background: linear-gradient(180deg, rgba(110, 40, 10, 0.6), rgba(116, 44, 12, 0.56)); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); border-right: 1px solid rgba(255, 255, 255, 0.28); text-shadow: 0 1px 10px rgba(70, 24, 0, 0.45); }
 .adm-current { background: rgba(214, 238, 250, 0.95); color: #3a1f06; text-shadow: none; box-shadow: 0 0 18px rgba(70, 170, 190, 0.5); }
 
 /*
@@ -44,6 +44,6 @@
   .adm-menu-break::before { content: ""; position: absolute; top: 0; left: 0.75rem; right: 28%; border-top: 1px solid rgba(255, 255, 255, 0.28); }
 }
 
-/* The page: one sheet of pale blue glass, where the members' boxes are warm parchment glass. */
-.adm-sheet { border-radius: 22px; border: 1px solid rgba(214, 238, 250, 0.62); background: linear-gradient(160deg, rgba(244, 250, 253, 0.74), rgba(226, 241, 249, 0.64)); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: inset 0 1px 0 #fff, 0 14px 36px rgba(90, 30, 0, 0.22); }
+/* The page: one sheet of pale blue glass, where the members' boxes are warm parchment glass. A long email address breaks rather than widen it. */
+.adm-sheet { overflow-wrap: break-word; border-radius: 22px; border: 1px solid rgba(214, 238, 250, 0.62); background: linear-gradient(160deg, rgba(244, 250, 253, 0.74), rgba(226, 241, 249, 0.64)); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: inset 0 1px 0 #fff, 0 14px 36px rgba(90, 30, 0, 0.22); }
 @media (prefers-color-scheme: dark) { .adm-sheet { border-color: rgba(214, 238, 250, 0.18); background: linear-gradient(160deg, rgba(16, 12, 8, 0.68), rgba(24, 16, 10, 0.6)); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4); } }

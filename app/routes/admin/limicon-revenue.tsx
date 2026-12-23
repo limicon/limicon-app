@@ -33,11 +33,11 @@ export default function LimiconRevenue({ loaderData }: Route.ComponentProps) {
           <dd className="mt-1 text-sm opacity-80">After coupons, before Stripe fees</dd>
         </div>
       </dl>
-      <h2 className="mt-8 mb-3 text-xl font-semibold">By ticket tier</h2>
+      <h2 id="tiers-heading" className="mt-8 mb-3 text-xl font-semibold">By ticket tier</h2>
       {tiers.length === 0 ? (
         <p>This event has no ticket tiers.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
+        <div role="region" aria-labelledby="tiers-heading" tabIndex={0} className="overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>

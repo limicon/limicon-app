@@ -55,6 +55,39 @@ test("an admin makes a group, finds it by any word of its name in To, and files 
   await expect(page.getByLabel("File under")).toHaveValue("admin");
 });
 
+test("an email's menu works from the keyboard", async ({ page, request }) => {
+  const admin = newEmail();
+  await signIn(page, request, admin);
+  await giveRole(admin, "full");
+  const subject = `Menu ${crypto.randomUUID().slice(0, 8)}`;
+  const [thread] = await withDb((sql) => sql<{ id: string }[]>`
+    insert into public.inbox_threads (topic, subject, correspondent_email) values ('admin', ${subject}, 'bo@example.org') returning id
+  `);
+  try {
+    await page.goto(`/admin/inbox?all=1&q=${encodeURIComponent(subject)}`);
+    await page.locator("html[data-hydrated]").waitFor();
+    const more = page.getByRole("button", { name: `More actions for ${subject}` });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Assign to me" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Add star" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: `Remove star from ${subject}` })).toBeVisible();
+    await expect(more).toBeFocused();
+  } finally {
+    await withDb((sql) => sql`delete from public.inbox_threads where id = ${thread!.id}`);
+  }
+});
+
 test("a role with the inbox but not Admin has no Admin subject or emails, and can't change groups", async ({ page, request }) => {
   const reader = newEmail();
   const role = `mail_${crypto.randomUUID().slice(0, 8).replace(/-/g, "")}`;

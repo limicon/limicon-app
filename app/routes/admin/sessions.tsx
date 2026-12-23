@@ -103,7 +103,7 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
       {sessions.length === 0 ? (
         <p>No sessions here yet.</p>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid grid-cols-1 gap-3 wrap-anywhere">
           {sessions.map((session) => (
             <li key={session.id} className={`${card} p-4`}>
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
