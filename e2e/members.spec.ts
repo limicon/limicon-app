@@ -50,7 +50,7 @@ test("an account opens the Members area once it has a ticket", async ({ page, re
   await expect(page).toHaveURL("/members");
   await expect(page.getByRole("heading", { level: 1, name: /^Welcome to Limicon \d{4}$/ })).toBeVisible();
   const membersMenu = page.getByRole("navigation", { name: "Members" });
-  for (const section of ["Updates", "Schedule", "Host a session", "Community Discussions"]) {
+  for (const section of ["Updates", "Schedule", "Host a session", "Discussions"]) {
     await expect(membersMenu.getByRole("link", { name: section })).toBeVisible();
   }
 });

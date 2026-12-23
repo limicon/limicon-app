@@ -104,7 +104,7 @@ Members home is the member's own dashboard of widgets, straight on the sky rathe
 
 "Since your last visit" comes from `profiles.home_seen_at` and `previous_visit_at`: opening Members home more than an hour after the last time starts a new visit, so moving around the Members area doesn't empty the widgets. New sessions count from when they were created, since sessions keep no publish time. Every widget shows only what every member may see; Replies & mentions lists the member's own mention, @everyone, comment and reply notifications.
 
-Members home has no boxes for each area: the menu holds them, with Members (All members) after Community Discussions, and under a line each form the member can fill in (the feedback forms once one is open to them, under short names that fit on one line such as Host Feedback and Submit Content (`FEEDBACK_KINDS[kind].menu`), with their counts, and the forms admins added). The Incident Report is in the picture menu instead.
+Members home has no boxes for each area: the menu holds them, with Members (All members) after Discussions (Community Discussions, shortened to fit on one line), and under a line each form the member can fill in (the feedback forms once one is open to them, under short names that fit on one line such as Host Feedback and Submit Content (`FEEDBACK_KINDS[kind].menu`), with their counts, and the forms admins added). The Incident Report is in the picture menu instead.
 
 ## Email notifications
 
