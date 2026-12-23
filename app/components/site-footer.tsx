@@ -152,9 +152,19 @@ function ContactButton({ isMember }: { isMember: boolean }) {
       setSubject("");
       setSentShown(true);
     }
+    // Send stays in view while the letter scrolls, so the line to fix may be out of sight.
+    if (fetcher.state === "idle" && result && "errors" in result) {
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
   }, [fetcher.state, result]);
 
   const close = () => dialog.current?.close();
+  const heading = (
+    <>
+      <p className="lc-eyebrow">A letter to the Organizing Team</p>
+      <h2 id={ids.title}>Contact the Organizing Team</h2>
+    </>
+  );
   const errorText = (id: string, text?: string) => (text ? <p id={id} className="lc-letter-error">{text}</p> : null);
 
   return (
@@ -178,18 +188,19 @@ function ContactButton({ isMember }: { isMember: boolean }) {
           <div className="lc-sheet" onClick={(event) => event.target === event.currentTarget && close()}>
             <button type="button" className="lc-x lc-x-paper" aria-label="Put the letter away" onClick={close}>×</button>
             <div className="lc-words lc-letter">
-              <p className="lc-eyebrow">A letter to the Organizing Team</p>
-              <h2 id={ids.title}>Contact the Organizing Team</h2>
-
               {sentShown ? (
                 <>
+                  {heading}
                   <p role="status">Thanks, your letter is on its way. We'll write back to the email address you gave.</p>
                   <div className="lc-row">
                     <button type="button" onClick={close} className="lc-btn lc-btn-gold">Close</button>
                   </div>
                 </>
               ) : (
-                <fetcher.Form ref={form} method="post" action="/contact" noValidate>
+                <fetcher.Form ref={form} method="post" action="/contact" noValidate className="lc-letter-form">
+                  {/* The letter scrolls when it's longer than the paper; Send stays in view below it. */}
+                  <div className="lc-letter-scroll">
+                  {heading}
                   <IncidentNote id={ids.note} isMember={isMember} prominent={subject === CONCERN_SUBJECT} />
 
                   <div className="lc-letter-line">
@@ -204,7 +215,7 @@ function ContactButton({ isMember }: { isMember: boolean }) {
                   {errorText(`${ids.subject}-error`, errors.subject)}
 
                   <label htmlFor={ids.message} className="lc-letter-dear">Dear Organizing Team,</label>
-                  <textarea id={ids.message} name="message" required rows={6} maxLength={CONTACT_LIMITS.message}
+                  <textarea id={ids.message} name="message" required rows={3} maxLength={CONTACT_LIMITS.message}
                     aria-invalid={!!errors.message} aria-describedby={errors.message ? `${ids.message}-error` : undefined} />
                   {errorText(`${ids.message}-error`, errors.message)}
 
@@ -226,6 +237,11 @@ function ContactButton({ isMember }: { isMember: boolean }) {
                     <label>Website <input name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" /></label>
                   </div>
 
+                  <p className="lc-letter-small">
+                    Every line is needed. Or email us at <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>.
+                  </p>
+                  </div>
+
                   {failed && <p role="alert" className="lc-letter-error">{failed}</p>}
 
                   <div className="lc-row">
@@ -234,9 +250,6 @@ function ContactButton({ isMember }: { isMember: boolean }) {
                     </button>
                     <button type="button" onClick={close} className="lc-btn lc-btn-ghost">Cancel</button>
                   </div>
-                  <p className="lc-letter-small">
-                    Every line is needed. Or email us at <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>.
-                  </p>
                 </fetcher.Form>
               )}
             </div>
