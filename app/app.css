@@ -400,8 +400,12 @@ body {
   /* Clear of the admins' Edit this page button. */
   body:has(.lc-edit-page) .lc-dock-ctas { bottom: max(76px, var(--cta-bottom, 0px)); }
 }
+/* On a phone that button is only a pencil, so they stay where visitors see them, a little to its left. */
+@media (max-aspect-ratio: 115/100) and (min-width: 360px) and (max-width: 767.98px) {
+  body:has(.lc-edit-page) .lc-dock-ctas { bottom: var(--cta-bottom, 22px); margin-left: -20px; }
+}
 @media (min-width: 1024px) and (min-aspect-ratio: 115/100) { body:has(.lc-edit-page) .lc-mailing-box { bottom: 76px; } }
-.lc-dock-diving .lc-dock-ctas { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+:is(.lc-dock-diving, .lc-diving) .lc-dock-ctas { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 
 /*
  * The sign: the photo's own, cut out of it (home-sign.webp) and laid over it, growing downward as far
@@ -446,7 +450,7 @@ body {
   font-size: clamp(13px, 1.45cqw, 21px); line-height: 1.45; padding-right: 0.4em; animation: lc-ink 1.4s ease 0.6s both;
 }
 .lc-words h2 { font-family: var(--lc-display); font-size: 2em; line-height: 1.1; color: #3a2408; margin: 0 0 0.35em; }
-.lc-words .lc-eyebrow { color: #7a5a2c; font-size: 0.75em; margin: 0 0 4px; }
+.lc-words .lc-eyebrow { color: #452f10; font-size: 0.75em; margin: 0 0 4px; }
 .lc-words p { margin: 0 0 0.6em; }
 .lc-words ul { margin: 0 0 0.6em; padding-left: 1.2em; list-style: disc; }
 .lc-words .lc-btn { font-size: 0.95em; padding: 0.55em 1.1em; min-height: 0; }
@@ -455,7 +459,7 @@ body {
 .lc-paper-note { --rh: 38px; overflow: hidden auto; place-items: safe center; padding: 26px 14px; }
 .lc-note { width: min(100%, 34rem); line-height: 1.4; animation: lc-pullout 1.1s cubic-bezier(0.25, 0.8, 0.25, 1); }
 .lc-note .lc-scroll { min-height: 0; font-size: 1em; padding: 36px clamp(34px, 10vw, 60px) 34px; }
-.lc-note .lc-eyebrow { color: #7a5a2c; font-size: 0.8em; margin: 0 2.5em 4px 0; }
+.lc-note .lc-eyebrow { color: #452f10; font-size: 0.8em; margin: 0 2.5em 4px 0; }
 .lc-note .lc-scroll h2 { font-size: 1.65em; line-height: 1.1; text-align: left; margin: 0 1em 0.4em 0; }
 .lc-note .lc-row { flex-wrap: nowrap; }
 .lc-note .lc-scroll .lc-btn { font-size: 1em; padding: 0.5em 1em; color: #3a2408; }
@@ -674,7 +678,7 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
  * The dive and the tunnel (components/dock-scene.tsx, components/tunnel-scene.tsx). Diving hides
  * the dock's sign, bottles and menu; the black of closed eyes carries over into the tunnel.
  */
-.lc-dock-diving .lc-on, .lc-dock-diving .lc-sign, .lc-dock-diving .lc-hint { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+:is(.lc-dock-diving, .lc-diving) :is(.lc-on, .lc-sign, .lc-hint) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .lc-diving .lc-head { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .lc-tunnel-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0; }
 .lc-dive-dark { background: #000; }

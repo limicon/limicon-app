@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "rea
 
 import { DIVE_EVENT, DIVE_STATE } from "~/components/dock-scene";
 import { CanRegister, RegistrationClosed } from "~/components/registration-closed";
+import { EARLY_DIVE_SCRIPT } from "~/lib/early-dive";
 import { canRegister } from "~/lib/membership";
 import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
@@ -24,7 +25,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     listMenuPages(services.db()),
     listPolicyLinks(services.db()),
   ]);
-  return { signedIn: services.viewer !== null, membership, canRegister: registering, menuPages, policies };
+  return { signedIn: services.viewer !== null, membership, canRegister: registering, menuPages, policies, nonce: services.nonce };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
@@ -74,6 +75,8 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
   }, [state, navigate]);
   return (
     <CanRegister value={loaderData.canRegister}>
+    {/* Browsers hide a nonce once it's read, so the page's copy never matches. */}
+    {look?.look === "dock" && loaderData.canRegister && <script nonce={loaderData.nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: EARLY_DIVE_SCRIPT }} />}
     <div
       onClickCapture={onClickCapture}
       className={`${loaderData.canRegister ? "" : "lc-reg-closed"} flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}

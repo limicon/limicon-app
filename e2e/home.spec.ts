@@ -17,6 +17,26 @@ test("a visitor lands on the dock at night, reads a bottle and finds the way in"
   await expect(message).toBeHidden();
 });
 
+test("tapping Register before the page is ready still dives in, on the same page", async ({ page }) => {
+  // The page shows, but its scripts come late, as on a phone with a slow connection.
+  let letIn = () => {};
+  const late = new Promise<void>((resolve) => (letIn = resolve));
+  await page.route("**/assets/*.js", async (route) => {
+    await late;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await page.getByRole("region", { name: "Welcome to Limicon" }).getByRole("link", { name: /^Register/ }).click();
+  await expect(page.locator("html")).toHaveClass(/lc-diving/);
+  await expect(page).toHaveURL("/");
+  await page.evaluate(() => (document.documentElement.dataset.samePage = ""));
+  letIn();
+  // The scripts load, then the dive takes two seconds.
+  await expect(page).toHaveURL("/tickets", { timeout: 15_000 });
+  // A dive goes on in the same page; opening the link outright would load a new one.
+  await expect(page.locator("html")).toHaveAttribute("data-same-page", "");
+});
+
 test("Next bottle stays until all three messages have been shown, whatever order they're opened in", async ({ page }) => {
   await page.goto("/");
   await page.locator("html[data-hydrated]").waitFor();

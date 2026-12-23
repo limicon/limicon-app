@@ -25,6 +25,8 @@ const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
 
 /** How long the bubbles rush past, in milliseconds, before the first step's form comes in. */
 const ARRIVAL_MS = 2000;
+/** For people who ask for less motion, how long the black takes to clear over a still tunnel. */
+const FADE_MS = 1000;
 
 /**
  * The underwater cave registration swims through, filling the screen behind the step's form. Each
@@ -34,6 +36,7 @@ const ARRIVAL_MS = 2000;
  *
  * - `arrive`: just dived in from the dock, eyes closed. The black clears over the whole tunnel, which
  *   glides in to the step through two seconds of bubbles; then `onSettled` runs, so the form can come in.
+ *   For people who ask for less motion, it only clears, slowly.
  * - `fadeToExit`: just back from payment. The profile step opens in the cave and fades to its exit;
  *   otherwise it opens at the exit, already looking up at the light.
  * - `surface`: the last step is done. The camera rises through the light at the exit until the
@@ -106,8 +109,11 @@ export function TunnelScene({
     const settle = () => {
       if (arrived) return;
       arrived = true;
-      if (arrive) {
-        if (!reduce.current) rising?.rise(ARRIVAL_MS / 1000, 1);
+      if (arrive && reduce.current) {
+        view.current.z = stepZoom(step);
+        tweens.current.push({ from: { flash: 1 }, to: { flash: 0 }, t0: performance.now(), dur: FADE_MS, ez: ease, done: () => callbacks.current.onSettled?.() });
+      } else if (arrive) {
+        rising?.rise(ARRIVAL_MS / 1000, 1);
         tween({ flash: 0 }, 500, easeOut);
         tween({ z: stepZoom(step) }, ARRIVAL_MS, ease, () => callbacks.current.onSettled?.());
       }

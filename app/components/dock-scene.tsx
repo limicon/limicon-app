@@ -32,6 +32,7 @@ import {
   type LitSpot,
   type SignPlace,
 } from "~/lib/dock";
+import { takeEarlyDive } from "~/lib/early-dive";
 import { REGISTER_PATH as REGISTER } from "~/lib/register-link";
 import { CAVE_VIEW } from "~/lib/tunnel";
 import { BOTTLE_MESSAGE_MAX, BOTTLE_TITLE_MAX, SIGN_MAX, type DockBottle, type Section } from "~/lib/site-pages";
@@ -60,6 +61,8 @@ const DIVE_MS = { lean: 900, fall: 850, dark: 300 };
 /** When the eyes begin to close, partway through the fall, and when the dive meets the water, just before they have. */
 const CLOSE_MS = DIVE_MS.lean + 480;
 const SPLASH_MS = DIVE_MS.lean + DIVE_MS.fall - 150;
+/** For people who ask for less motion, the lake fades to black and nothing moves. */
+const FADE_MS = 700;
 /** How far the view has tipped down toward the water by the end of the fall, in degrees. */
 const TIP = 16;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -583,14 +586,17 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   }, [editing, canRegister]);
 
   // Dives in, then opens registration in the cave, which opens its eyes from the same black.
+  const leaving = useRef(false);
   const dive = useCallback(() => {
-    if (diveStart.current !== null || !canRegister) return;
+    if (leaving.current || !canRegister) return;
+    leaving.current = true;
     setOpen(null);
+    new Image().src = CAVE_VIEW.src;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void navigate(REGISTER, { state: { dived: true } });
+      closing.current?.animate({ opacity: [0, 1] }, { duration: FADE_MS, easing: "ease-in-out", fill: "forwards" });
+      setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), FADE_MS + 100);
       return;
     }
-    new Image().src = CAVE_VIEW.src;
     diveStart.current = performance.now();
     void playDive(SPLASH_MS / 1000);
     setDiving(true);
@@ -601,6 +607,8 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   useEffect(() => {
     if (editing) return;
     addEventListener(DIVE_EVENT, dive);
+    // Someone tapped Register before the page was ready.
+    if (takeEarlyDive()) dive();
     return () => {
       removeEventListener(DIVE_EVENT, dive);
       document.documentElement.classList.remove("lc-diving");
