@@ -31,7 +31,7 @@ async function open(experience: string | null) {
   const router = createMemoryRouter(
     [{ path: "/", element: <Root />, children: [{
       id: "routes/members/layout", path: "members", loader: () => ({ experience, settingUp: false }), element: <Outlet />,
-      children: [{ index: true, element: <p>home</p> }, { path: "people/:profileId", element: <p>someone</p> }],
+      children: [{ index: true, element: <p>home</p> }, { path: "people/:profileId", element: <p>someone</p> }, { path: "feedback/:kind/:sessionId", element: <p>form</p> }],
     }] }],
     { initialEntries: ["/members"], hydrationData: { loaderData: { "routes/members/layout": { experience, settingUp: false } } } },
   );
@@ -57,6 +57,13 @@ test("a member who hasn't chosen counts under no view, a search isn't a new page
   await act(() => router.navigate(`/members/people/${ID}`));
   expect(sent.map((event) => [event.route, event.props])).toEqual([["/members", { width: "small" }], ["/members/people/:profileId", { width: "small" }]]);
   expect(JSON.stringify(sent)).not.toContain(ID);
+});
+
+test("a form about a session says which form it is", async () => {
+  phone = true;
+  const router = await open(null);
+  await act(() => router.navigate(`/members/feedback/harvest/${ID}`));
+  expect(sent.at(-1)).toEqual({ name: "page_viewed", route: "/members/feedback/:kind/:sessionId", session: ID, props: { width: "small", form: "harvest" } });
 });
 
 test("nothing is sent while statistics are off", async () => {

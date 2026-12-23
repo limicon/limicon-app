@@ -12,6 +12,7 @@ const TABS = [
   { to: "/admin/insights/registration", label: "Registration" },
   { to: "/admin/insights/sessions", label: "Sessions" },
   { to: "/admin/insights/community", label: "Community" },
+  { to: "/admin/insights/forms", label: "Forms" },
 ];
 
 /** Insights' heading and pages, in the Emails tabs' style. Moving between them keeps the dates and team choice. */
@@ -20,7 +21,7 @@ export function InsightTabs() {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <h1 className="text-3xl font-semibold">Insights</h1>
-      <nav aria-label="Insights" className="grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto sm:grid-cols-5 dark:border-brand-24363b dark:bg-brand-12201f">
+      <nav aria-label="Insights" className="grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto sm:grid-cols-3 lg:grid-cols-6 dark:border-brand-24363b dark:bg-brand-12201f">
         {TABS.map(({ to, label }) => (
           <NavLink
             key={to}

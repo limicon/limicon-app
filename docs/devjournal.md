@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-23 | Lauren (with Opus 5.6) | Insights shows whether people send their forms
+
+Admin → Insights → Forms counts the forms asked for after each session: sent, saved, opened or not opened, and how soon. It never shows answers. Limicon 2027 is the first edition whose use is analyzed, so nothing is compared with an earlier one until 2028.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Insights shows whether Community is a conversation
 
 Admin → Insights → Community counts who only reads, who takes part, posts nobody answers, and how many people each Update and notification reached. It names nobody and never counts private chats. The daily job keeps who only read and each Update's reach, which can't be worked out once events are deleted.

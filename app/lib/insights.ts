@@ -273,3 +273,11 @@ export function funnelRows(funnel: Funnel): { header: string[]; rows: unknown[][
 /** What the Community page counts people doing. */
 export const ACTS = ["read", "reacted", "commented", "posted"] as const;
 export type Act = (typeof ACTS)[number];
+
+/** Where each form that was asked for got to. Every form is in exactly one, so they add up to all of them. */
+export const OUTCOMES = ["sent", "draft", "opened", "unopened", "unknown"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+/** How long after the session a form was sent. */
+export const SOONNESS = ["day", "three_days", "week", "later"] as const;
+export type Soonness = (typeof SOONNESS)[number];

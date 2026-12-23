@@ -113,7 +113,8 @@ const RECORDED: (FeatureText & { event: string; route?: string; view?: string; a
   { key: "map", label: "Network map", event: "page_viewed", route: "/members/people/map", counts: "Opened the tab." },
 ];
 
-const activePeople = (sql: Db, team: boolean) => sql`
+/** People with a working account, without the team's unless asked. */
+export const activePeople = (sql: Db, team: boolean) => sql`
   select p.* from public.profiles p
   where p.deactivated_at is null and (${team} or not exists (select 1 from public.admin_permissions a where a.profile_id = p.id))
 `;

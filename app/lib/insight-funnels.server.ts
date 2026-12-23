@@ -3,6 +3,7 @@
  * reached which step, from the tables that already say so and, where nothing else does, from recorded
  * events. Rows of people stay in here: callers get counts.
  */
+import type { EventProps } from "~/lib/analytics";
 import type { Db } from "~/lib/db.server";
 import {
   buildFunnel, funnelFromTotals, funnelTotals, GROUP_MIN, KEEP_DAYS,
@@ -285,7 +286,7 @@ const within = (sql: Db, editionId: number, f: InsightFilters) => sql`
 export type RefusedFields = { fields: { field: string; people: number }[]; hidden: number };
 
 /** The fields a form was refused for, most people first. Fields that stopped only a few people are just counted. */
-export async function getRefusedFields(sql: Db, editionId: number, form: "registration" | "session", filters: InsightFilters): Promise<RefusedFields> {
+export async function getRefusedFields(sql: Db, editionId: number, form: EventProps["form_rejected"]["form"], filters: InsightFilters): Promise<RefusedFields> {
   const rows = await sql<{ field: string; people: number }[]>`
     select f as field, count(distinct e.profile_id)::int as people
     from public.analytics_events e cross join lateral jsonb_array_elements_text(e.props->'fields') f

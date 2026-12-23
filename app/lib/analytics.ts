@@ -7,6 +7,7 @@
 import { z } from "zod";
 
 import { EXPERIENCES } from "~/lib/experience";
+import { FEEDBACK_KIND_LIST } from "~/lib/feedback";
 import { ARRIVALS, WIDTHS } from "~/lib/page-view";
 import { SESSION_TYPES } from "~/lib/session-form";
 import { isUuid } from "~/lib/uuid";
@@ -17,8 +18,8 @@ const view = z.enum(EXPERIENCES);
 const fields = z.array(z.string().regex(/^[A-Za-z][\w.-]{0,59}$/)).max(40);
 
 const EVENTS = {
-  /** `view` is the look on screen in the Members area, which on a phone is never Immersive. */
-  page_viewed: z.object({ width, view: view.optional(), from: z.enum(ARRIVALS).optional() }),
+  /** `view` is the look on screen in the Members area, which on a phone is never Immersive. `form` is which form about a session it is. */
+  page_viewed: z.object({ width, view: view.optional(), from: z.enum(ARRIVALS).optional(), form: z.enum(FEEDBACK_KIND_LIST).optional() }),
   experience_chosen: z.object({ width, view }),
   checkout_cancelled: z.object({}),
   schedule_filtered: z.object({

@@ -3,6 +3,7 @@ import { useLocation, useMatches, useRouteLoaderData } from "react-router";
 
 import type { BrowserEventName, EventProps } from "~/lib/analytics";
 import { EXPERIENCES, PHONE_QUERY, shownExperience, type Experience } from "~/lib/experience";
+import { isFeedbackKind } from "~/lib/feedback";
 import { arrivedFrom, routePattern, widthOf } from "~/lib/page-view";
 
 /** This screen's width, for the events that compare phones with computers. */
@@ -58,6 +59,8 @@ export function usePageViews() {
       {
         width,
         ...(members?.experience && !members.settingUp ? { view: EXPERIENCES[shownExperience(members.experience, width === "small")]! } : {}),
+        // A session's host is asked for two forms, which its route alone can't tell apart.
+        ...(pathname.startsWith("/members/feedback/") && isFeedbackKind(params.kind) ? { form: params.kind } : {}),
         ...(inMembers ? {} : { from: arriving ? arrivedFrom(document.referrer, location.host) : "limicon" }),
       },
       { route: routePattern(pathname, params), session: params.sessionId },

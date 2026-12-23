@@ -127,6 +127,21 @@ describe("the pages", () => {
     expect(csv.html).toContain("People,Only read it,9,12,75");
   }));
 
+  test("say how many of the forms asked for were sent, and never what they say", () => inApp(async (app) => {
+    const reader = await app.helper(["insights"]);
+    const [host, guest] = await members(app, 2) as [Person, Person];
+    const session = await app.session({ host, startsAt: new Date(Date.now() - 48 * 3600_000) });
+    await app.db`insert into public.session_rsvps (session_id, profile_id, status) values (${session}, ${guest.id}, 'registered')`;
+    await app.db`insert into public.session_harvests (session_id, profile_id, takeaway) values (${session}, ${guest.id}, 'A secret worry')`;
+    const page = await app.as(reader).get("/admin/insights/forms");
+    expect(page.text).toContain("1 of 1 sent.");
+    expect(page.text).toContain("0 of 1 sent.");
+    expect(page.text).toMatch(/How soon after the session: in 1 to 3 days, 1\./);
+    expect(page.html).not.toContain("A secret worry");
+    for (const who of [host, guest]) expect(page.html).not.toContain(who.id);
+    expect((await app.as(reader).get("/admin/insights.csv?page=forms")).html).toContain("Session Harvest,Sent,1,1,");
+  }));
+
   test("show the funnels, with steps that aren't recorded grayed out, and link to unfinished checkouts only for roles that see orders", () => inApp(async (app) => {
     const [reader, clerk] = [await app.helper(["insights"]), await app.helper(["insights", "orders"])];
     const page = await app.as(reader).get("/admin/insights/registration");
