@@ -255,7 +255,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const formsTo = loaderData.waiting[0]?.list ?? shell.forms.find((form) => form.to !== "/members/incident")?.to;
   const doors: Record<DoorKey, Door> = {
     updates: { to: "/members/updates", news: shell.unseenUpdates },
-    people: { to: "/members/people", news: loaderData.joinedTotal },
+    content: { to: "/members/content", news: widgets.content.length },
     host: { to: "/members/host", news: 0, closed: shell.canHost ? undefined : shell.scheduleClosed ? LIMICON_ENDED : HOST_FORM_CLOSED },
     community: { to: "/members/community", news: widgets.posts.length },
     schedule: { to: "/members/schedule", news: widgets.newSessions.length, closed: shell.scheduleClosed ? LIMICON_ENDED : undefined },

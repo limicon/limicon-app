@@ -276,6 +276,8 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           tone="dark"
           onChangeExperience={experience.openPicker}
           incident={loaderData.forms.some((form) => form.to === "/members/incident")}
+          // Immersive has no doorway for Members and no side menu, so its way there is here.
+          members={experience.immersive}
         />
       </div>
     </>
@@ -316,6 +318,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
                   <div className="mt-4">{account}</div>
                 </DropMenu>
               )}
+              {loaderData.isAdmin && <Link to="/admin" className="mem-pill">Admin</Link>}
               {icons}
             </div>
           </header>

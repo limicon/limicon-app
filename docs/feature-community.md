@@ -107,4 +107,4 @@ The search bar (`?q=`) finds posts whose text, comments or author's name contain
 
 ## The profile menu
 
-Every Members page shows the member's picture (or initials) in the top right, beside the bell. Choosing it opens **View Profile**, **Edit Profile** and **Settings** (`/members/settings`), where members choose whether their profile shows their email, whether others can message them and whether they're listed under All members.
+Every Members page shows the member's picture (or initials) in the top right, beside the bell. Choosing it opens **View Profile**, **Edit Profile**, **Members** (in Immersive only, which has no side menu) and **Settings** (`/members/settings`), where members choose whether their profile shows their email, whether others can message them and whether they're listed under All members.

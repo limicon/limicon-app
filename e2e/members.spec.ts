@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, openHostForm, signIn } from "./support";
+import { giveTicket, newEmail, openHostForm, signIn, withDb } from "./support";
 
 const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -76,4 +76,28 @@ test("a member who chooses Immersive walks through doorways, and finds every pag
   await page.getByRole("link", { name: "← Members home" }).click();
   await expect(page).toHaveURL("/members");
   await expect(doorways.getByRole("link", { name: /^Community Discussions/ })).toBeVisible();
+
+  // Content has a doorway; Members is in the picture menu instead. Only admins get an Admin button.
+  await expect(doorways.getByRole("link", { name: /^All members/ })).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+  await doorways.getByRole("link", { name: /^Content/ }).click();
+  await expect(page).toHaveURL("/members/content");
+  await page.getByRole("button", { name: /^Your account/ }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Members", exact: true }).click();
+  await expect(page).toHaveURL("/members/people");
+});
+
+test("an admin in Immersive opens the console from the top bar", async ({ page, request }) => {
+  const email = newEmail();
+  await signIn(page, request, email);
+  await giveTicket(email);
+  await withDb((sql) => sql`
+    insert into public.admin_permissions (profile_id, permission)
+    select id, 'full' from auth.users where email = ${email}
+  `);
+  await page.request.post("/members/experience", { form: { experience: "immersive" } });
+
+  await page.goto("/members");
+  await page.getByRole("banner").getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin/);
 });
