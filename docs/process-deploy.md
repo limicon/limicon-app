@@ -4,7 +4,7 @@ How changes reach the hosted app. [`config-cloudflare.md`](config-cloudflare.md)
 
 ## Automatic deploys
 
-Every push to `main` that passes CI goes live. The CI workflow's **Migrate and deploy** job runs after the test jobs pass: it builds the app, applies the commit's new migrations to the hosted database with `supabase db push`, then uploads the build with `cf deploy`, Cloudflare's CLI. The upload replaces the Worker's settings with `cloudflare.config.ts`, including any changed in the dashboard, and keeps the Worker's secrets. Migrations aren't yet required to work with the code already live, so the schema and the code that needs it go out together, seconds apart.
+Every push to `main` that passes CI goes live. The CI workflow's **Migrate and deploy** job runs after the test jobs pass: it builds the app, copies the build's files to storage for servers the deploy hasn't reached yet ([`strategy-deployment.md`](strategy-deployment.md#while-a-deploy-spreads)), applies the commit's new migrations to the hosted database with `supabase db push`, then uploads the build with `cf deploy`, Cloudflare's CLI. The upload replaces the Worker's settings with `cloudflare.config.ts`, including any changed in the dashboard, and keeps the Worker's secrets. Migrations aren't yet required to work with the code already live, so the schema and the code that needs it go out together, seconds apart.
 
 CI runs for `main` go one at a time, in push order. A newer push replaces a run still waiting, and its deploy applies the skipped commits' migrations too. A run whose commit is no longer `main`'s latest skips its migrations and deploy, since the newer commit's run deploys it.
 

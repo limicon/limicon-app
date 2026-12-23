@@ -3,6 +3,7 @@ import { createRequestHandler } from "react-router";
 import { runAdminEventSync } from "../app/lib/admin-event-sync.server";
 import { rollUpAnalytics } from "../app/lib/analytics-totals.server";
 import { queueTimedAlerts } from "../app/lib/admin-alerts.server";
+import { serveBuildFile } from "../app/lib/build-files";
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
 import { purgeFinishedEmails, queueEventReminders, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
@@ -19,6 +20,12 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env) {
+    // While a deploy spreads, a page can ask for a file only another version has.
+    const buildFile = await serveBuildFile(request, env.MEDIA).catch((error) => {
+      console.error({ message: "Serving a build file's copy failed", error: describeError(error) });
+      return null;
+    });
+    if (buildFile) return buildFile;
     // Liminal Calendar's own domain points here too (docs/feature-liminal-calendar.md).
     const liminalUrl = (env as unknown as Record<string, string | undefined>).LIMINAL_URL;
     const elsewhere = liminalHostRedirect(new URL(request.url), env.APP_URL, liminalUrl);

@@ -65,6 +65,8 @@ jobs:
       - run: npm run build:hosted
       # Checks the build and cloudflare.config.ts as a deploy would, without contacting Cloudflare.
       - run: npx cf deploy --prebuilt --mode hosted --dry-run
+      # Fails on a kind of file the app couldn't serve a copy of.
+      - run: node scripts/copy-build-files.mjs --dry-run
 
   e2e:
     name: End-to-end tests
@@ -134,6 +136,15 @@ jobs:
           else
             echo "::notice::main has moved past this commit; its own run deploys it."
           fi
+      # Copies of the build's files, for servers the deploy hasn't reached yet
+      # (docs/strategy-deployment.md). A failure shows on the run but doesn't hold up the deploy:
+      # without the copies, some pages may load incompletely for a minute or two.
+      - if: ${{ steps.latest.outputs.latest == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/copy-build-files.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Applies only migrations the hosted database hasn't recorded, so a re-run after a failed
       # deploy is safe.
       - if: ${{ steps.latest.outputs.latest == 'true' }}

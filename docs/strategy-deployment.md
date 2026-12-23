@@ -6,14 +6,24 @@ Status: draft, 2026-12-03.
 
 ## What a deploy does to an open tab
 
-A deploy replaces the Worker for every request at once, including requests from tabs loaded before it. Cloudflare keeps no old versions running for them.
+A deploy replaces the Worker for every request, including requests from tabs loaded before it. Cloudflare keeps no old versions running for them, apart from the minute or two the deploy takes to [reach every location](#while-a-deploy-spreads).
 
 The tab keeps running its old JavaScript. React Router moves it onto the new build in two cases:
 
 - **A route the tab hasn't visited yet.** The tab asks the server for that part of the route list, sees the build has changed, and loads the page whole.
-- **Code the tab hasn't loaded yet.** The old build's files are gone, so the import fails and React Router reloads the page.
+- **Code the tab hasn't loaded yet.** The new build doesn't have the old build's files, so the tab gets [their copies](#while-a-deploy-spreads) and carries on with the old code. When there's no copy, the import fails and React Router reloads the page.
 
 Nothing else is checked. Once a tab has visited a page, its loaders, actions and fetchers go to the new server with the old code's requests, and the old code shows what comes back. Chat and schedule tabs can stay open for days, across any number of deploys.
+
+## While a deploy spreads
+
+Cloudflare's locations switch to a new version at slightly different moments, and each request a page makes can go to a different one. So a page from the new version can ask a server still on the old one for a script or style it doesn't have, or the other way round. Cloudflare calls this [version skew](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/). Without the file, the page loads half-broken.
+
+So CI copies each build's files under `/assets` into the `limicon-media` bucket, under `build/assets/`, before it deploys (`scripts/copy-build-files.mjs`). Cloudflare serves the files a version has. A request for one it doesn't have reaches the Worker, which serves the copy (`app/lib/build-files.ts`). Every version reads the same bucket, so old servers have the new files and new servers the old ones.
+
+- **What isn't covered.** Files in `public/`, such as `/images`, have no copies: a new picture can be missing until the deploy has spread. Neither do builds deployed [by hand](process-deploy.md#deploying-by-hand).
+- **If copying fails,** the deploy goes ahead without the copies, and the CI run shows the failed step.
+- **Storage.** A build has about 5 MB of these files. Those that didn't change replace their earlier copies, so each deploy adds only the changed ones. Nothing deletes old copies. Each deploy sends every file again, so a copy's upload date is the last deploy that used it, and any older than a month or so can go.
 
 ## Compatibility rules
 
