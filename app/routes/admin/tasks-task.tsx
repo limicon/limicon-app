@@ -5,13 +5,14 @@ import { AdminTagField } from "~/components/admin-tag-field";
 import { FieldError, formatWhen, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { MentionText } from "~/components/mention-text";
 import { MentionTextarea } from "~/components/mention-textarea";
-import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
+import { DueDate, Responsible, SubjectSelect, taskStatus, TaskStatusMenu } from "~/components/task-ui";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { getTaskDiscussion } from "~/lib/discussions.server";
+import { topicLabel } from "~/lib/inbox";
 import { runTaskAction } from "~/lib/task-actions.server";
 import { taskAccess, TASK_COMMENT_MAX, TASK_TITLE_MAX, todayIn } from "~/lib/tasks";
-import { getTask, listComments, listTaskPeople } from "~/lib/tasks.server";
+import { getTask, listComments, listTaskPeople, markCommentsSeen } from "~/lib/tasks.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/tasks-task";
 
@@ -36,6 +37,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     listTaskPeople(db),
     canDiscuss ? getTaskDiscussion(db, task.id) : null,
   ]);
+  if (task.unread) await markCommentsSeen(db, task.id, viewer.id);
   return { viewerId: viewer.id, canInbox: viewer.canInbox, zone, today: todayIn(zone), task, comments, people, discussedIn };
 }
 
@@ -84,8 +86,14 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
             </span>
           )}
         </dd>
+        {task.topic && (
+          <>
+            <dt className="font-medium">Subject</dt>
+            <dd>{topicLabel(task.topic)}</dd>
+          </>
+        )}
         <dt className="font-medium">Responsible</dt>
-        <dd><Responsible people={task.people} viewer={viewerId} /></dd>
+        <dd><Responsible people={task.people} teams={task.teams} viewer={viewerId} /></dd>
         <dt className="font-medium">Opened</dt>
         <dd>{day(task.openedAt)}</dd>
         <dt className="font-medium">Due</dt>
@@ -130,17 +138,24 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
               />
               <FieldError id="edit-title-error" message={editErrors.title} />
             </div>
+            {/* An email's task goes by the email's subject. */}
+            {!task.fromEmail && (
+              <div className="max-w-sm">
+                <label htmlFor="edit-subject" className="block font-medium">Subject <span className="font-normal opacity-75">(optional)</span></label>
+                <SubjectSelect key={task.topic} id="edit-subject" initial={task.topic} />
+              </div>
+            )}
             <div>
               <label htmlFor="edit-people" className="block font-medium">Responsible</label>
-              <p id="edit-people-help" className="mb-2 text-sm opacity-80">Everyone here has it on their list. Leave it empty to make it yours.</p>
+              <p id="edit-people-help" className="mb-2 text-sm opacity-80">Everyone here has it on their list, and so does anyone who joins a team here later. Leave it empty to make it yours.</p>
               <AdminTagField
-                key={task.people.map((p) => p.id).join()}
+                key={[...task.teams, ...task.people.map((p) => p.id)].join()}
                 id="edit-people"
                 name="person"
                 admins={people}
-                initial={task.people.map((p) => p.id)}
+                initial={[...task.teams, ...task.people.map((p) => p.id)]}
                 describedBy="edit-people-help"
-                placeholder="Type a name, or Organizing Team"
+                placeholder="Type a name or a team"
                 noMatch="Nobody with a role by that name."
                 chosenLabel="People responsible"
               />
@@ -196,7 +211,7 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
             people={people}
             rows={3}
             maxLength={TASK_COMMENT_MAX}
-            placeholder="Type @ and a name, or @Organizing Team. They'll see it under Tagged in comments."
+            placeholder="Type @ and a name, or a team such as @Tech Team. They'll see it under Tagged in comments."
             className={`${inputClass} mt-1`}
           />
           <div>

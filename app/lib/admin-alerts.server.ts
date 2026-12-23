@@ -6,6 +6,7 @@
  */
 import { ADMIN_ALERTS, type AlertKey, type AlertSettings } from "./admin-alerts";
 import { ADMIN_ROLE, type Privilege } from "./admin-roles";
+import { isResponsible } from "./task-people.server";
 import type { Db } from "./db.server";
 import { isValidTimeZone } from "./zoned-time";
 
@@ -84,8 +85,7 @@ export async function queueTimedAlerts(db: Db): Promise<void> {
     from public.admin_email_settings s
     join public.profiles p on p.id = s.profile_id
     cross join lateral (select now() at time zone coalesce(p.time_zone, s.time_zone) as at) local
-    join public.admin_task_people tp on tp.profile_id = p.id
-    join public.admin_tasks t on t.id = tp.task_id
+    join public.admin_tasks t on ${isResponsible(db, db`p.id`)}
     where not s.scheduled and 'task_due' = any (s.alerts) and p.deactivated_at is null
       and t.completed_at is null and t.due_on = local.at::date and local.at::time >= '09:00' and local.at::time < '12:00'
     on conflict (dedupe) do nothing

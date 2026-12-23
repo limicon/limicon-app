@@ -2,15 +2,15 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Avatar } from "~/components/profile-ui";
 import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
-import { EVERYONE, isGroupMention, mentionQuery, mentionsIn, ORGANIZING_TEAM, type Mention, type TagPerson } from "~/lib/mentions";
+import { EVERYONE, isGroupMention, mentionQuery, mentionsIn, teamsAmong, type Mention, type TagPerson } from "~/lib/mentions";
 
 export type Suggestion = Mention & { avatarKey: string | null };
 
 /**
  * A text box that suggests members while someone types "@" and a name, as Facebook does. Choosing
  * one writes "@Full Name"; each name still in the text posts its member's id as `mention`.
- * Admins also get "@everyone", and `people` with the Organizing Team among them "@Organizing Team";
- * the server reads both from the text.
+ * Admins also get "@everyone", and `people` the teams they're on, such as
+ * "@Tech Team"; the server reads these from the text.
  */
 export function MentionTextarea({
   name,
@@ -155,7 +155,7 @@ export function MentionTextarea({
 
 /**
  * Members whose names match `query`, and "@everyone" for those who may use it. Empty for an empty
- * query. Given `people`, matches among them and their Organizing Team alone, with no request to the server.
+ * query. Given `people`, matches among them and their teams alone, with no request to the server.
  */
 export function useMentionSuggestions(query: string, canMentionEveryone: boolean, people?: readonly TagPerson[]) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -166,8 +166,7 @@ export function useMentionSuggestions(query: string, canMentionEveryone: boolean
       return;
     }
     if (people) {
-      const team = people.some((p) => p.organizing) ? matchAdmins([ORGANIZING_TEAM], query) : [];
-      setSuggestions([...team, ...matchAdmins(people, query).slice(0, MAX_SUGGESTIONS)].map(({ id, name }) => ({ id, name, avatarKey: null })));
+      setSuggestions([...matchAdmins(teamsAmong(people), query), ...matchAdmins(people, query).slice(0, MAX_SUGGESTIONS)].map(({ id, name }) => ({ id, name, avatarKey: null })));
       setActive(0);
       return;
     }

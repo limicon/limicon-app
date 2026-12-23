@@ -188,6 +188,7 @@ describe("row-level security backstop", () => {
         insert into public.admin_task_comments (task_id, author_id, body) values (${task!.id}, ${user!.id}, 'On it') returning id
       `;
       await tx`insert into public.admin_task_comment_tags (comment_id, profile_id) values (${taskComment!.id}, ${user!.id})`;
+      await tx`insert into public.admin_task_reads (profile_id, task_id, seen_at) values (${user!.id}, ${task!.id}, now())`;
       // campaign_templates has its starting Newsletter template.
       const [campaign] = await tx<{ id: string }[]>`
         insert into public.email_campaigns (audience, audience_label, subject, body) values ('team', 'Team', 'Hi', '{}') returning id

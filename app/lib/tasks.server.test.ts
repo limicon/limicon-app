@@ -15,6 +15,7 @@ import {
   listTaggedComments,
   listTaskPeople,
   listTasks,
+  markCommentsSeen,
   resolveTaskMentions,
   setTaskStatus,
   unflagEmail,
@@ -115,23 +116,72 @@ describe("tasks", () => {
     });
   });
 
-  test("tagging the Organizing Team tags everyone on it once, but not the writer or other roles", async () => {
+  test("a team's tasks and tags reach whoever is on it now, those who join later included", async () => {
     await inRolledBackTransaction(async (tx) => {
       const t = await team(tx);
       const dee = await account(tx, "Dee");
       await setUserRoles(tx, dee, ["full"], t.id.ada);
-      await tx`update public.admin_permissions set teams = '{organizing}' where profile_id in ${tx([t.id.ada, dee])} and permission = 'full'`;
+      const setTeams = (id: string, teams: string[]) => tx`update public.admin_permissions set teams = ${teams}::text[] where profile_id = ${id} and permission = 'full'`;
+      await setTeams(t.id.ada, ["organizing"]);
+      // Not as an Admin who sees all, so only the team lets Dee in.
+      const viewer: TaskViewer = { id: dee, isAdmin: false, canInbox: false };
       const people = await listTaskPeople(tx);
-      expect(people.filter((p) => [t.id.ada, t.id.bo, t.id.cy, dee].includes(p.id) && p.organizing).map((p) => p.name)).toEqual(["Ada", "Dee"]);
+      expect(people.find((p) => p.id === t.id.ada)?.teams).toEqual(["organizing"]);
+      expect(people.find((p) => p.id === t.id.bo)?.teams).toEqual([]);
 
-      const task = await createTask(tx, t.id.ada, { title: "Read the budget", people: [t.id.bo], dueOn: null });
-      const body = "@organizing team please read, @Dee first";
-      const mentions = resolveTaskMentions(body, [dee], people);
-      expect(mentions).toEqual([{ id: "organizing", name: "organizing team" }, { id: dee, name: "Dee" }]);
-      expect(await addComment(tx, task, t.ada, body, mentions)).toBe(true);
+      const open = await createTask(tx, t.id.ada, { title: "Fix the site", people: [], teams: ["tech"], dueOn: null });
+      const done = await createTask(tx, t.id.ada, { title: "Buy a domain", people: [], teams: ["tech", "organizing"], dueOn: null });
+      expect(await completeTask(tx, done, { ...t.ada, isAdmin: false })).toBe(true);
+      const tagged = await createTask(tx, t.id.ada, { title: "Read the budget", people: [t.id.bo], dueOn: null });
+      const body = "@tech team please read, @Cy too";
+      const mentions = resolveTaskMentions(body, [t.id.cy], people);
+      expect(mentions).toEqual([{ id: "tech", name: "tech team" }, { id: t.id.cy, name: "Cy" }]);
+      expect(await addComment(tx, tagged, t.ada, body, mentions)).toBe(true);
+      expect(await listTaggedComments(tx, t.id.cy)).toHaveLength(1);
+      expect(await listTasks(tx, viewer, false)).toEqual({ open: [], completed: [] });
+      expect(await getTask(tx, tagged, viewer)).toBeNull();
+
+      await setTeams(dee, ["tech"]);
+      const hers = await listTasks(tx, viewer, false);
+      expect([titles(hers.open), titles(hers.completed)]).toEqual([["Fix the site"], ["Buy a domain"]]);
+      expect(await countMyOpenTasks(tx, viewer)).toBe(1);
+      expect(await getTask(tx, open, viewer)).toMatchObject({ teams: ["tech"], people: [], canWork: true, onList: true });
       expect(await listTaggedComments(tx, dee)).toHaveLength(1);
-      expect(await listTaggedComments(tx, t.id.ada)).toEqual([]);
-      expect(await listTaggedComments(tx, t.id.cy)).toEqual([]);
+      expect(await getTask(tx, tagged, viewer)).toMatchObject({ canWork: false, onList: false });
+      // Her own comment to her team doesn't tag her.
+      await addComment(tx, open, viewer, "@Tech Team done?", resolveTaskMentions("@Tech Team done?", [], people));
+      expect(await listTaggedComments(tx, dee)).toHaveLength(1);
+
+      // A form that didn't offer teams leaves them; one that did can take them off.
+      await updateTask(tx, open, viewer, { title: "Fix it", people: [], dueOn: null });
+      expect(await getTask(tx, open, viewer)).toMatchObject({ title: "Fix it", teams: ["tech"] });
+      await updateTask(tx, open, viewer, { title: "Fix it", people: [t.id.bo], teams: [], dueOn: null });
+      expect((await listTasks(tx, viewer, false)).open).toEqual([]);
+
+      await setTeams(dee, []);
+      expect(await getTask(tx, tagged, viewer)).toBeNull();
+    });
+  });
+
+  test("counts other people's comments as unread until the viewer opens the task", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const t = await team(tx);
+      const id = await createTask(tx, t.id.ada, { title: "Book the band", dueOn: null, people: [t.id.bo, t.id.cy] });
+      const unread = async (who: TaskViewer) => (await listTasks(tx, who, false)).open.map((r) => r.unread);
+      expect(await unread(t.bo)).toEqual([0]);
+
+      await addComment(tx, id, t.cy, "Which one?", []);
+      expect([await unread(t.bo), await unread(t.cy)]).toEqual([[1], [0]]);
+
+      await markCommentsSeen(tx, id, t.id.bo);
+      expect(await unread(t.bo)).toEqual([0]);
+
+      // Dated by hand: everything in this one transaction has the same time.
+      await addComment(tx, id, t.cy, "The loud one", []);
+      await tx`update public.admin_task_comments set created_at = created_at + interval '1 minute' where body = 'The loud one'`;
+      expect(await unread(t.bo)).toEqual([1]);
+      await markCommentsSeen(tx, id, t.id.bo);
+      expect(await unread(t.bo)).toEqual([0]);
     });
   });
 
@@ -146,7 +196,7 @@ describe("tasks", () => {
       const id = (await flagEmail(tx, thread, t.id.bo))!;
       expect(await listEmailFlags(tx, [thread])).toEqual({ [thread]: { taskId: id, open: true } });
       expect((await listTasks(tx, t.bo, false)).open).toEqual([
-        expect.objectContaining({ title: "Email from Dee", threadId: thread, emailSubject: expect.stringContaining("Contact Form"), people: [{ id: t.id.bo, name: "Bo" }] }),
+        expect.objectContaining({ title: "Email from Dee", threadId: thread, emailSubject: expect.stringContaining("Contact Form"), topic: "tech", people: [{ id: t.id.bo, name: "Bo" }] }),
       ]);
       // Flagging it again adds whoever flags it, still one task.
       expect(await flagEmail(tx, thread, t.id.cy)).toBe(id);

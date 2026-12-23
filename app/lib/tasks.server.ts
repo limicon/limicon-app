@@ -6,10 +6,11 @@
  * Callers pass who is looking as a `TaskViewer`; these functions check it themselves.
  */
 import { queueAlert } from "./admin-alerts.server";
-import { ADMIN_ROLE } from "./admin-roles";
+import { ADMIN_ROLE, type AdminTeam } from "./admin-roles";
 import type { Db } from "./db.server";
 import { ADMIN_TOPIC } from "./inbox";
-import { mentionsIn, ORGANIZING_TEAM, organizingTeamMention, type Mention } from "./mentions";
+import { isTeam, mentionsIn, teamMentions, type Mention } from "./mentions";
+import { isResponsible, isTagged } from "./task-people.server";
 import type { TaskInput } from "./tasks";
 
 export type TaskPerson = { id: string; name: string };
@@ -28,13 +29,21 @@ export type TaskRow = {
   title: string;
   threadId: string | null;
   emailSubject: string | null;
+  /** Stands for a flagged email, even one the viewer can't see. */
+  fromEmail: boolean;
+  /** Its subject: what its email is filed under (app/lib/inbox.ts), or the one chosen for it. */
+  topic: string | null;
   openedAt: Date;
   dueOn: string | null;
   inProgress: boolean;
   completedAt: Date | null;
   completedByName: string | null;
   people: TaskPerson[];
+  /** Teams responsible as a whole, whoever is on them. */
+  teams: AdminTeam[];
   comments: number;
+  /** Other people's comments since the viewer last opened the task. */
+  unread: number;
 };
 
 export type TaskComment = {
@@ -52,13 +61,13 @@ const personName = (alias: string, users: string) =>
   `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), ${users}.email, 'Someone')`;
 
 /**
- * Everyone who holds a role and can still sign in: the people tasks and comments can tag, with who
- * is on the Organizing Team, which can be tagged as one.
+ * Everyone who holds a role and can still sign in: the people tasks and comments can tag, with the
+ * teams each is on, which can be tagged as one.
  */
-export async function listTaskPeople(db: Db): Promise<(TaskPerson & { organizing: boolean })[]> {
-  return db<(TaskPerson & { organizing: boolean })[]>`
+export async function listTaskPeople(db: Db): Promise<(TaskPerson & { teams: AdminTeam[] })[]> {
+  return db<(TaskPerson & { teams: AdminTeam[] })[]>`
     select p.id::text as id, ${db.unsafe(personName("p", "u"))} as name,
-           bool_or(a.permission = ${ADMIN_ROLE} and 'organizing' = any (a.teams)) as organizing
+           coalesce((select t.teams from public.admin_permissions t where t.profile_id = p.id and t.permission = ${ADMIN_ROLE}), '{}') as teams
     from public.admin_permissions a
     join public.profiles p on p.id = a.profile_id
     left join auth.users u on u.id = p.id
@@ -70,17 +79,14 @@ export async function listTaskPeople(db: Db): Promise<(TaskPerson & { organizing
 
 /** The tasks on someone's own list, as SQL on `t`: those they're responsible for. */
 function onMyList(db: Db, viewer: TaskViewer) {
-  return db`exists (select 1 from public.admin_task_people tp where tp.task_id = t.id and tp.profile_id = ${viewer.id})`;
+  return isResponsible(db, db`${viewer.id}::uuid`);
 }
 
 /** The tasks someone can open: their list, every task for Admins, and tasks whose comments tag them. */
 function canOpen(db: Db, viewer: TaskViewer) {
   return db`(
     ${viewer.isAdmin} or ${onMyList(db, viewer)}
-    or exists (
-      select 1 from public.admin_task_comments c join public.admin_task_comment_tags g on g.comment_id = c.id
-      where c.task_id = t.id and g.profile_id = ${viewer.id}
-    )
+    or exists (select 1 from public.admin_task_comments c where c.task_id = t.id and ${isTagged(db, db`${viewer.id}::uuid`)})
   )`;
 }
 
@@ -93,16 +99,22 @@ function canWork(db: Db, viewer: TaskViewer) {
 const emailJoin = (db: Db, viewer: TaskViewer) =>
   db`left join public.inbox_threads th on th.id = t.thread_id and (${viewer.isAdmin} or th.topic <> ${ADMIN_TOPIC})`;
 
-const taskColumns = (db: Db) => db`
-  t.id, t.title, th.id as "threadId", th.subject as "emailSubject", t.opened_at as "openedAt",
+const taskColumns = (db: Db, viewer: TaskViewer) => db`
+  t.id, t.title, th.id as "threadId", th.subject as "emailSubject", t.thread_id is not null as "fromEmail", coalesce(th.topic, t.topic) as topic, t.opened_at as "openedAt",
   to_char(t.due_on, 'YYYY-MM-DD') as "dueOn", t.in_progress as "inProgress", t.completed_at as "completedAt",
   case when t.completed_at is not null then ${db.unsafe(personName("cp", "cu"))} end as "completedByName",
   coalesce((
     select json_agg(json_build_object('id', pp.id, 'name', ${db.unsafe(personName("pp", "pu"))}) order by tp.added_at, pp.id)
     from public.admin_task_people tp join public.profiles pp on pp.id = tp.profile_id left join auth.users pu on pu.id = pp.id
     where tp.task_id = t.id
-  ), '[]') as people,
-  (select count(*) from public.admin_task_comments c where c.task_id = t.id)::int as comments
+  ), '[]') as people, t.teams,
+  (select count(*) from public.admin_task_comments c where c.task_id = t.id)::int as comments,
+  (
+    select count(*) from public.admin_task_comments c
+    where c.task_id = t.id and c.author_id is distinct from ${viewer.id}::uuid and c.created_at > coalesce(
+      (select r.seen_at from public.admin_task_reads r where r.task_id = t.id and r.profile_id = ${viewer.id}), '-infinity'
+    )
+  )::int as unread
 `;
 
 /**
@@ -112,7 +124,7 @@ const taskColumns = (db: Db) => db`
 export async function listTasks(db: Db, viewer: TaskViewer, all: boolean): Promise<{ open: TaskRow[]; completed: TaskRow[] }> {
   const which = all && viewer.isAdmin ? db`true` : onMyList(db, viewer);
   const rows = await db<TaskRow[]>`
-    select ${taskColumns(db)}
+    select ${taskColumns(db, viewer)}
     from public.admin_tasks t
     ${emailJoin(db, viewer)}
     left join public.profiles cp on cp.id = t.completed_by left join auth.users cu on cu.id = cp.id
@@ -130,10 +142,10 @@ export async function countMyOpenTasks(db: Db, viewer: TaskViewer): Promise<numb
   return row!.n;
 }
 
-/** A task someone can open, with whether they can work on it; null otherwise. */
-export async function getTask(db: Db, taskId: string, viewer: TaskViewer): Promise<(TaskRow & { canWork: boolean }) | null> {
-  const [row] = await db<(TaskRow & { canWork: boolean })[]>`
-    select ${taskColumns(db)}, ${canWork(db, viewer)} as "canWork"
+/** A task someone can open, with whether they can work on it and it's on their list; null otherwise. */
+export async function getTask(db: Db, taskId: string, viewer: TaskViewer): Promise<(TaskRow & { canWork: boolean; onList: boolean }) | null> {
+  const [row] = await db<(TaskRow & { canWork: boolean; onList: boolean })[]>`
+    select ${taskColumns(db, viewer)}, ${canWork(db, viewer)} as "canWork", ${onMyList(db, viewer)} as "onList"
     from public.admin_tasks t
     ${emailJoin(db, viewer)}
     left join public.profiles cp on cp.id = t.completed_by left join auth.users cu on cu.id = cp.id
@@ -157,37 +169,44 @@ export async function listComments(db: Db, taskId: string): Promise<TaskComment[
   `;
 }
 
+/** The task's comments so far are seen by the viewer. The caller has checked they can open the task. */
+export async function markCommentsSeen(db: Db, taskId: string, viewerId: string): Promise<void> {
+  await db`
+    insert into public.admin_task_reads as r (profile_id, task_id, seen_at)
+    select ${viewerId}::uuid, c.task_id, max(c.created_at) from public.admin_task_comments c where c.task_id = ${taskId} group by c.task_id
+    on conflict (profile_id, task_id) do update set seen_at = excluded.seen_at where r.seen_at < excluded.seen_at
+  `;
+}
+
 /** The comments that tag someone, newest first: their Tagged in comments list. */
 export async function listTaggedComments(db: Db, viewerId: string, limit = 50): Promise<TaggedComment[]> {
   return db<TaggedComment[]>`
     select ${commentColumns(db)}, t.id as "taskId", t.title as "taskTitle", t.completed_at is not null as "taskCompleted"
-    from public.admin_task_comment_tags g
-    join public.admin_task_comments c on c.id = g.comment_id
+    from public.admin_task_comments c
     join public.admin_tasks t on t.id = c.task_id
     left join public.profiles ap on ap.id = c.author_id left join auth.users au on au.id = ap.id
-    where g.profile_id = ${viewerId}
+    where ${isTagged(db, db`${viewerId}::uuid`)}
     order by c.created_at desc
     limit ${limit}
   `;
 }
 
 /**
- * The tagged people whose "@Name" is still in `body`, from the ids posted, among `people`, and the
- * Organizing Team when `body` tags it.
+ * The tagged people whose "@Name" is still in `body`, from the ids posted, among `people`, and
+ * the teams `body` tags.
  */
 export function resolveTaskMentions(body: string, ids: string[], people: readonly TaskPerson[]): Mention[] {
   const posted = new Set(ids);
   const found = mentionsIn(body, people.filter((p) => posted.has(p.id)).map(({ id, name }) => ({ id, name })));
-  const team = organizingTeamMention(body);
-  return team ? [team, ...found] : found;
+  return [...teamMentions(body), ...found];
 }
 
-/** The people `mentions` tag, each once: those named, and everyone now on the Organizing Team when it's tagged. */
-async function taggedPeople(db: Db, mentions: Mention[]): Promise<string[]> {
-  const named = mentions.filter((m) => m.id !== ORGANIZING_TEAM.id).map((m) => m.id);
-  if (named.length === mentions.length) return named;
-  const team = (await listTaskPeople(db)).filter((p) => p.organizing).map((p) => p.id);
-  return [...new Set([...named, ...team])];
+/** Everyone responsible for a task now, by name or through a team. */
+async function listResponsible(db: Db, taskId: string): Promise<string[]> {
+  const rows = await db<{ id: string }[]>`
+    select p.id from public.profiles p, public.admin_tasks t where t.id = ${taskId} and ${isResponsible(db, db`p.id`)}
+  `;
+  return rows.map((p) => p.id);
 }
 
 async function insertComment(db: Db, taskId: string, authorId: string, body: string, mentions: Mention[], onCompleting: boolean) {
@@ -196,23 +215,29 @@ async function insertComment(db: Db, taskId: string, authorId: string, body: str
     values (${taskId}, ${authorId}, ${body}, ${db.json(mentions)}, ${onCompleting})
     returning id
   `;
-  const taggedIds = (await taggedPeople(db, mentions)).filter((id) => id !== authorId);
-  if (taggedIds.length) {
-    await db`insert into public.admin_task_comment_tags ${db(taggedIds.map((id) => ({ comment_id: comment!.id, profile_id: id })))} on conflict do nothing`;
+  // Teams are kept only in `mentions`, since who is on them changes.
+  const named = mentions.filter((m) => !isTeam(m.id) && m.id !== authorId);
+  if (named.length) {
+    await db`insert into public.admin_task_comment_tags ${db(named.map((m) => ({ comment_id: comment!.id, profile_id: m.id })))} on conflict do nothing`;
   }
+  const taggedIds = (await db<{ id: string }[]>`
+    select p.id from public.profiles p, public.admin_task_comments c where c.id = ${comment!.id} and ${isTagged(db, db`p.id`)}
+  `).map((p) => p.id);
   const about = { event: comment!.id, actor: authorId, taskCommentId: comment!.id };
   await queueAlert(db, "task_tagged", { ...about, to: taggedIds });
   // Completing with a note is told as completing. Someone tagged hears of the tag, not both.
   if (onCompleting) return;
-  const others = await db<{ id: string }[]>`
-    select profile_id as id from public.admin_task_people where task_id = ${taskId} and not (profile_id = any (${taggedIds}::uuid[]))
-  `;
-  await queueAlert(db, "task_comment", { ...about, to: others.map((p) => p.id) });
+  const others = (await listResponsible(db, taskId)).filter((id) => !taggedIds.includes(id));
+  await queueAlert(db, "task_comment", { ...about, to: others });
 }
 
 /** Tells people they've been given a task, unless they took it themselves. */
 async function tellAssigned(db: Db, taskId: string, by: string, people: string[]) {
   await queueAlert(db, "task_assigned", { event: `${taskId}:${crypto.randomUUID()}`, actor: by, to: people, taskId });
+}
+
+async function addPeople(db: Db, taskId: string, people: string[]) {
+  if (people.length) await db`insert into public.admin_task_people ${db(people.map((p) => ({ task_id: taskId, profile_id: p })))} on conflict do nothing`;
 }
 
 /**
@@ -221,28 +246,28 @@ async function tellAssigned(db: Db, taskId: string, by: string, people: string[]
  */
 export async function createTask(db: Db, viewerId: string, task: TaskInput, comment?: { body: string; mentions: Mention[] }): Promise<string> {
   const [row] = await db<{ id: string }[]>`
-    insert into public.admin_tasks (title, due_on, created_by) values (${task.title}, ${task.dueOn}, ${viewerId}) returning id
+    insert into public.admin_tasks (title, due_on, created_by, teams, topic) values (${task.title}, ${task.dueOn}, ${viewerId}, ${task.teams ?? []}::text[], ${task.topic ?? null}) returning id
   `;
-  await db`insert into public.admin_task_people ${db(task.people.map((p) => ({ task_id: row!.id, profile_id: p })))}`;
-  await tellAssigned(db, row!.id, viewerId, task.people);
+  await addPeople(db, row!.id, task.people);
+  await tellAssigned(db, row!.id, viewerId, await listResponsible(db, row!.id));
   if (comment?.body) await insertComment(db, row!.id, viewerId, comment.body, comment.mentions, false);
   return row!.id;
 }
 
-/** Changes a task's name, people and due date. Answers whether the viewer could. */
+/** Changes a task's name, people, teams, subject and due date. Answers whether the viewer could. A form that didn't offer teams or a subject leaves them. */
 export async function updateTask(db: Db, taskId: string, viewer: TaskViewer, task: TaskInput): Promise<boolean> {
+  const before = await listResponsible(db, taskId);
   const rows = await db`
-    update public.admin_tasks t set title = ${task.title}, due_on = ${task.dueOn}
+    update public.admin_tasks t set title = ${task.title}, due_on = ${task.dueOn}, teams = coalesce(${task.teams ?? null}::text[], t.teams),
+      topic = ${task.topic === undefined ? db`t.topic` : task.topic}
     where t.id = ${taskId} and ${canWork(db, viewer)}
     returning t.id
   `;
   if (!rows.length) return false;
-  await db`delete from public.admin_task_people where task_id = ${taskId} and profile_id not in ${db(task.people)}`;
-  const added = await db<{ id: string }[]>`
-    insert into public.admin_task_people ${db(task.people.map((p) => ({ task_id: taskId, profile_id: p })))}
-    on conflict do nothing returning profile_id as id
-  `;
-  await tellAssigned(db, taskId, viewer.id, added.map((p) => p.id));
+  await db`delete from public.admin_task_people where task_id = ${taskId} and profile_id <> all (${task.people}::uuid[])`;
+  await addPeople(db, taskId, task.people);
+  const added = (await listResponsible(db, taskId)).filter((id) => !before.includes(id));
+  await tellAssigned(db, taskId, viewer.id, added);
   return true;
 }
 

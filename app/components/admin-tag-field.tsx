@@ -2,13 +2,14 @@ import { useId, useState } from "react";
 
 import { inputClass } from "~/components/admin-ui";
 import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
-import { ORGANIZING_TEAM, type TagPerson } from "~/lib/mentions";
+import { isTeam, TEAM_TAGS, teamsAmong, type TagPerson } from "~/lib/mentions";
 
 /**
  * A Tag admins answer: the member types part of an admin's name, picks from the admins it
  * suggests, and each one picked shows as a name with × to take it off. Only admins are suggested,
- * and the form posts their ids under `name`. When `admins` marks who's on the Organizing Team, the
- * team is suggested too: choosing it adds each of its people, so any of them can be taken off.
+ * and the form posts their ids under `name`. When `admins` says which teams
+ * they're on, those are suggested too and posted as `team`, with `teams` to say they were offered
+ * (admin-roles.ts → readTeams).
  */
 export function AdminTagField({
   id,
@@ -33,33 +34,33 @@ export function AdminTagField({
   noMatch?: string;
   chosenLabel?: string;
 }) {
-  const [chosen, setChosen] = useState<string[]>(() => initial.filter((tagged) => admins.some((a) => a.id === tagged)));
+  const [chosen, setChosen] = useState<string[]>(() => initial.filter((tagged) => isTeam(tagged) || admins.some((a) => a.id === tagged)));
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
-  const team = admins.filter((a) => a.organizing && !chosen.includes(a.id)).map((a) => a.id);
   const matches = typed.trim()
-    ? [...(team.length ? matchAdmins([ORGANIZING_TEAM], typed) : []), ...matchAdmins(admins, typed, chosen).slice(0, MAX_SUGGESTIONS)]
+    ? [...matchAdmins(teamsAmong(admins), typed, chosen), ...matchAdmins(admins, typed, chosen).slice(0, MAX_SUGGESTIONS)]
     : [];
   const showList = open && matches.length > 0;
 
   const choose = (picked: { id: string }) => {
-    setChosen((now) => [...now, ...(picked.id === ORGANIZING_TEAM.id ? team : [picked.id])]);
+    setChosen((now) => [...now, picked.id]);
     setTyped("");
     setActive(0);
   };
 
   return (
     <div className="grid gap-2">
+      {admins.some((a) => a.teams) && <input type="hidden" name="teams" value="1" />}
       {chosen.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label={chosenLabel}>
           {chosen.map((tagged) => {
-            const admin = admins.find((a) => a.id === tagged)!;
+            const admin = [...TEAM_TAGS, ...admins].find((a) => a.id === tagged)!;
             return (
               <li key={tagged} className="flex items-center gap-1 rounded-full bg-brand-e2e8e9 py-1 pr-1 pl-3 text-sm dark:bg-brand-24363b">
                 {admin.name}
-                <input type="hidden" name={name} value={tagged} />
+                <input type="hidden" name={isTeam(tagged) ? "team" : name} value={tagged} />
                 <button
                   type="button"
                   disabled={disabled}
@@ -135,7 +136,7 @@ export function AdminTagField({
                 className={`cursor-pointer px-3 py-2 ${i === active ? "bg-brand-e2e8e9 dark:bg-brand-24363b" : ""}`}
               >
                 {admin.name}
-                {admin.id === ORGANIZING_TEAM.id && <span className="text-sm opacity-75"> · adds everyone on it</span>}
+                {isTeam(admin.id) && <span className="text-sm opacity-75"> · everyone on it</span>}
               </li>
             ))}
           </ul>

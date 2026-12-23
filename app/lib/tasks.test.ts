@@ -22,6 +22,22 @@ describe("tasks", () => {
     });
   });
 
+  test("a team can be responsible with nobody named, and a form that didn't offer teams says so", () => {
+    expect(checkTaskForm(form([["title", "Book"], ["teams", "1"], ["team", "tech"], ["team", "made-up"]]), allowed, "me")).toEqual({
+      ok: true, task: { title: "Book", people: [], teams: ["tech"], dueOn: null },
+    });
+    expect(checkTaskForm(form([["title", "Book"], ["teams", "1"]]), allowed, "me")).toMatchObject({ task: { people: ["me"], teams: [] } });
+    expect(checkTaskForm(form([["title", "Book"], ["team", "tech"]]), allowed, "me")).toMatchObject({ task: { people: ["me"], teams: undefined } });
+  });
+
+  test("a subject is one of the contact form's or none, and a form that didn't offer it says so", () => {
+    const topic = (...fields: [string, string][]) => {
+      const checked = checkTaskForm(form([["title", "Book"], ...fields]), allowed, "me");
+      return checked.ok && checked.task.topic;
+    };
+    expect([topic(["topic", "hosting"]), topic(["topic", ""]), topic(["topic", "made-up"]), topic()]).toEqual(["hosting", null, undefined, undefined]);
+  });
+
   test("a task needs a name of reasonable length and a real due date", () => {
     expect(checkTaskForm(form([["title", " "]]), allowed, "me")).toEqual({ ok: false, errors: { title: "Give the task a name." } });
     expect(checkTaskForm(form([["title", "x".repeat(201)]]), allowed, "me")).toMatchObject({ ok: false, errors: { title: expect.stringContaining("200") } });

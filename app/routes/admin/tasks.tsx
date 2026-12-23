@@ -1,10 +1,12 @@
 import { data, Link } from "react-router";
 
-import { formatWhen } from "~/components/admin-ui";
+import { formatWhen, secondaryButton } from "~/components/admin-ui";
 import { MentionText } from "~/components/mention-text";
 import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
 import { servicesContext } from "~/context";
 import { runTaskAction } from "~/lib/task-actions.server";
+import { topicLabel } from "~/lib/inbox";
+import { subjectColor } from "~/lib/task-colors";
 import { taskAccess, todayIn } from "~/lib/tasks";
 import { listTaggedComments, listTaskPeople, listTasks } from "~/lib/tasks.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
@@ -81,18 +83,20 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
               <th scope="col" className="w-44 py-2 pr-4">Responsible</th>
               <th scope="col" className="w-28 py-2 pr-4">Opened</th>
               <th scope="col" className="w-28 py-2 pr-4">Due</th>
+              <th scope="col" className="w-44 py-2 pr-3"><span className="sr-only">View and edit</span></th>
             </tr>
           </thead>
           <tbody>
             {open.map((t) => (
-              <tr key={t.id} className="relative border-b border-black/5 bg-white last:border-0 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 dark:bg-white/5">
+              <tr key={t.id} className={`relative border-b border-black/5 last:border-0 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${subjectColor(t.topic)}`}>
                 <td className="py-2 pl-3 align-top">
                   <TaskStatusMenu taskId={t.id} title={t.title} people={people} status={taskStatus(t)} />
                 </td>
                 <TaskCell task={t} />
-                <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} viewer={viewerId} /></td>
+                <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} teams={t.teams} viewer={viewerId} /></td>
                 <td className="py-2.5 pr-4 align-top whitespace-nowrap">{day(t.openedAt)}</td>
                 <td className="py-2.5 pr-4 align-top whitespace-nowrap"><DueDate dueOn={t.dueOn} today={today} /></td>
+                <OpenCell task={t} />
               </tr>
             ))}
           </tbody>
@@ -115,21 +119,23 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
                   <th scope="col" className="w-40 py-2 pr-4">Responsible</th>
                   <th scope="col" className="w-28 py-2 pr-4">Opened</th>
                   <th scope="col" className="w-40 py-2 pr-4">Completed</th>
+                  <th scope="col" className="w-44 py-2 pr-3"><span className="sr-only">View and edit</span></th>
                 </tr>
               </thead>
               <tbody>
                 {completed.map((t) => (
-                  <tr key={t.id} className="relative border-b border-black/5 last:border-0 dark:border-white/5">
+                  <tr key={t.id} className={`relative border-b border-black/5 last:border-0 dark:border-white/5 ${subjectColor(t.topic)}`}>
                     <td className="py-2 pl-3 align-top">
                       <TaskStatusMenu taskId={t.id} title={t.title} people={people} status="completed" />
                     </td>
                     <TaskCell task={t} done />
-                    <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} viewer={viewerId} /></td>
+                    <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} teams={t.teams} viewer={viewerId} /></td>
                     <td className="py-2.5 pr-4 align-top whitespace-nowrap">{day(t.openedAt)}</td>
                     <td className="py-2.5 pr-4 align-top">
                       {day(t.completedAt!)}
                       {t.completedByName && <span className="block text-xs opacity-75">by {t.completedByName}</span>}
                     </td>
+                    <OpenCell task={t} />
                   </tr>
                 ))}
               </tbody>
@@ -168,25 +174,40 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
 function TaskTable({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-black/10 bg-white dark:border-white/10 dark:bg-transparent">
-      <table className="w-full min-w-[42rem] table-fixed text-left text-sm">{children}</table>
+      <table className="w-full min-w-[53rem] table-fixed text-left text-sm">{children}</table>
     </div>
   );
 }
 
-/** The task's name, linking to its page over the whole row, with the email's subject and comment count under it. */
-function TaskCell({ task, done = false }: { task: { id: string; title: string; emailSubject: string | null; comments: number }; done?: boolean }) {
+/** The end of a task's row: the way into its page, then a red number when it has comments the viewer hasn't seen. */
+function OpenCell({ task }: { task: { id: string; title: string; unread: number } }) {
+  return (
+    <td className="py-1.5 pr-3 align-top whitespace-nowrap">
+      <Link to={`/admin/tasks/${task.id}`} aria-label={`View and edit ${task.title}`} className={`relative z-10 inline-block ${secondaryButton}`}>
+        View and edit
+      </Link>
+      {task.unread > 0 && (
+        <span title={`${task.unread} unread ${task.unread === 1 ? "comment" : "comments"}`} className="relative z-10 ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold text-white">
+          {task.unread}
+          <span className="sr-only"> unread {task.unread === 1 ? "comment" : "comments"}</span>
+        </span>
+      )}
+    </td>
+  );
+}
+
+/** The task's name, linking to its page over the whole row, with its subject and the comment count under it. */
+function TaskCell({ task, done = false }: { task: { id: string; title: string; emailSubject: string | null; topic: string | null; comments: number }; done?: boolean }) {
+  const subject = task.topic && topicLabel(task.topic);
+  // A contact form email's subject line only repeats the subject's name.
+  const line = task.emailSubject && task.emailSubject !== `Contact Form: ${subject}` ? `“${task.emailSubject}”` : null;
+  const details = [subject, line, task.comments > 0 && `${task.comments} ${task.comments === 1 ? "comment" : "comments"}`].filter(Boolean);
   return (
     <td className="py-2.5 pr-4 align-top">
       <Link to={`/admin/tasks/${task.id}`} className={`font-semibold after:absolute after:inset-0 ${done ? "opacity-80" : ""}`}>
         {task.title}
       </Link>
-      {(task.emailSubject || task.comments > 0) && (
-        <span className="mt-0.5 block truncate text-xs opacity-75">
-          {task.emailSubject && <>“{task.emailSubject}”</>}
-          {task.emailSubject && task.comments > 0 && " · "}
-          {task.comments > 0 && `${task.comments} ${task.comments === 1 ? "comment" : "comments"}`}
-        </span>
-      )}
+      {details.length > 0 && <span className="mt-0.5 block truncate text-xs opacity-75">{details.join(" · ")}</span>}
     </td>
   );
 }

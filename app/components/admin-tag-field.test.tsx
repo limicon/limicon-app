@@ -47,21 +47,24 @@ test("someone tagged earlier who's no longer an admin is left out", async () => 
   expect((await field(["gone", "b"])).tagged()).toEqual(["b"]);
 });
 
-test("choosing the Organizing Team adds each of its people once, and any can be taken off", async () => {
-  const people = admins.map((a) => ({ ...a, organizing: a.id !== "b" }));
-  const { user, input, tagged, getByRole, queryByRole } = await field(["a"], people);
-  await user.type(input, "@organizing team");
-  await user.click(getByRole("option", { name: /^Organizing Team/ }));
-  expect(tagged()).toEqual(["a", "c"]);
-  // With everyone on it chosen, there's nobody left to add.
+test("teams are offered, posted apart from people, and stay when nobody is on them any more", async () => {
+  const people = admins.map((a) => ({ ...a, teams: a.id === "b" ? ["tech"] : [] }));
+  const { user, input, tagged, container, getByRole, getAllByRole, queryByRole } = await field(["organizing", "a"], people);
+  const posted = (name: string) => new FormData(container.querySelector("form")!).getAll(name);
+  expect(posted("team")).toEqual(["organizing"]);
+  await user.type(input, "@team");
+  expect(getAllByRole("option").map((o) => o.textContent)).toEqual(["Tech Team · everyone on it"]);
+  await user.click(getByRole("option"));
+  expect([posted("team"), posted("teams"), tagged()]).toEqual([["organizing", "tech"], ["1"], ["a"]]);
   await user.type(input, "team");
   expect(queryByRole("option")).toBeNull();
-  await user.click(getByRole("button", { name: "Remove Ada Lovelace" }));
-  expect(tagged()).toEqual(["c"]);
+  await user.click(getByRole("button", { name: "Remove Organizing Team" }));
+  expect(posted("team")).toEqual(["tech"]);
 });
 
-test("the Organizing Team isn't offered where nobody is marked as on it", async () => {
-  const { user, input, queryByRole } = await field();
+test("teams aren't offered, or posted, where people's teams aren't given", async () => {
+  const { user, input, queryByRole, container } = await field();
   await user.type(input, "organizing");
   expect(queryByRole("option")).toBeNull();
+  expect(new FormData(container.querySelector("form")!).has("teams")).toBe(false);
 });

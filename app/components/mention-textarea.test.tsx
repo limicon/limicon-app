@@ -108,11 +108,11 @@ test("given the people to suggest, it asks no server", async () => {
   expect(search).not.toHaveBeenCalled();
 });
 
-test("@Organizing Team is offered among people who are on it, and isn't posted as a person", async () => {
-  const { user, text, tags, findByRole } = await box({ people: [{ id: "l", name: "Lin", organizing: true }] });
-  await user.type(text, "@org");
-  await user.click(await findByRole("option", { name: /@Organizing Team/ }));
-  expect(text.value).toBe("@Organizing Team ");
+test("teams with someone on them are offered, and one isn't posted as a person", async () => {
+  const { user, text, tags, findByRole } = await box({ people: [{ id: "l", name: "Lin", teams: ["tech"] }] });
+  await user.type(text, "@team");
+  await user.click(await findByRole("option", { name: /@Tech Team/ }));
+  expect(text.value).toBe("@Tech Team ");
   expect(tags()).toEqual([]);
 });
 

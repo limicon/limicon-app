@@ -104,6 +104,21 @@ describe("emails as things happen", () => {
     });
   });
 
+  test("tell everyone on a team given a task or tagged, once each", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await clean(tx);
+      const [ada, bo, cy] = [await person(tx, "Ada"), await person(tx, "Bo"), await person(tx, "Cy")];
+      await tx`update public.admin_permissions set teams = '{tech}' where profile_id = any (${[ada.id, bo.id]}::uuid[])`;
+      for (const who of [ada, bo, cy]) await wants(tx, who.id, "task_assigned", "task_tagged", "task_comment");
+      const task = await createTask(tx, ada.id, { title: "Fix the site", people: [bo.id], teams: ["tech"], dueOn: null });
+      expect(subjects(await deliver(tx))).toEqual(["bo: Ada gave you a task"]);
+      await updateTask(tx, task, ada.viewer, { title: "Fix the site", people: [cy.id], teams: ["tech"], dueOn: null });
+      expect(subjects(await deliver(tx))).toEqual(["cy: Ada gave you a task"]);
+      await addComment(tx, task, ada.viewer, "@Tech Team?", [{ id: "tech", name: "Tech Team" }]);
+      expect(subjects(await deliver(tx))).toEqual(["bo: Ada tagged you on the task “Fix the site”", "cy: Ada commented on the task “Fix the site”"]);
+    });
+  });
+
   test("cover the inbox, reports and hosts, and never what's hidden from someone", async () => {
     await inRolledBackTransaction(async (tx) => {
       await clean(tx);
@@ -204,7 +219,7 @@ describe("emails by the clock", () => {
     });
   });
 
-  test("a task due today is emailed once, in the morning where they are", async () => {
+  test("a task due today, hers or her team's, is emailed once, in the morning where they are", async () => {
     await inRolledBackTransaction(async (tx) => {
       await clean(tx);
       const ada = await person(tx, "Ada");
@@ -216,13 +231,15 @@ describe("emails by the clock", () => {
         select name from pg_timezone_names where name like 'Etc/GMT%' and (now() at time zone name)::time >= '13:00' limit 1`;
       await wants(tx, ada.id, "task_due");
       await createTask(tx, ada.id, { title: "Call the venue", people: [ada.id], dueOn: morning!.day });
+      await tx`update public.admin_permissions set teams = '{tech}' where profile_id = ${ada.id}`;
+      await createTask(tx, ada.id, { title: "Fix the site", people: [], teams: ["tech"], dueOn: morning!.day });
       await tx`update public.profiles set time_zone = ${evening!.name} where id = ${ada.id}`;
       await queueTimedAlerts(tx);
       expect(await deliver(tx)).toEqual([]);
       await tx`update public.profiles set time_zone = ${morning!.name} where id = ${ada.id}`;
       await queueTimedAlerts(tx);
       await queueTimedAlerts(tx);
-      expect(subjects(await deliver(tx))).toEqual(["ada: A task of yours is due today"]);
+      expect(subjects(await deliver(tx))).toEqual(["ada: A task of yours is due today", "ada: A task of yours is due today"]);
       await queueTimedAlerts(tx);
       expect(await deliver(tx)).toEqual([]);
     });

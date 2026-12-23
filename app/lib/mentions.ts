@@ -1,3 +1,5 @@
+import { ADMIN_TEAMS } from "./admin-roles";
+
 /**
  * @mentions in Community posts and comments. The text keeps "@Name" as typed; alongside it, each
  * post or comment stores who those names are, so pages can link them and the server knows whom to
@@ -7,14 +9,19 @@ export type Mention = { id: string; name: string };
 
 export const EVERYONE = "everyone";
 
-/** Someone who can be tagged, marked when they're on the Organizing Team, which can be tagged as one. */
-export type TagPerson = Mention & { organizing?: boolean };
+/** Someone who can be tagged, with the admin teams they're on, each of which can be tagged as one. */
+export type TagPerson = Mention & { teams?: readonly string[] };
 
-/** Tags everyone on the Organizing Team, in the console's Tasks. */
-export const ORGANIZING_TEAM: Mention = { id: "organizing", name: "Organizing Team" };
+/** The admin teams as tags, in the console's Tasks. */
+export const TEAM_TAGS: readonly Mention[] = ADMIN_TEAMS.map(({ key, name }) => ({ id: key, name }));
+
+export const isTeam = (id: string) => TEAM_TAGS.some((team) => team.id === id);
+
+/** The teams with anyone among `people` on them: those worth suggesting. */
+export const teamsAmong = (people: readonly TagPerson[]) => TEAM_TAGS.filter((team) => people.some((p) => p.teams?.includes(team.id)));
 
 /** Whether a mention stands for a group of people, with no profile to link to. */
-export const isGroupMention = (mention: Mention) => mention.id === EVERYONE || mention.id === ORGANIZING_TEAM.id;
+export const isGroupMention = (mention: Mention) => mention.id === EVERYONE || isTeam(mention.id);
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -24,10 +31,12 @@ const pattern = (name: string) => new RegExp(`@${escape(name)}(?![\\p{L}\\p{N}_]
 /** Whether `body` says "@everyone". */
 export const mentionsEveryone = (body: string) => pattern(EVERYONE).test(body.toLowerCase());
 
-/** The Organizing Team's mention, named as `body` writes it in whatever capitals, or null when it isn't there. */
-export function organizingTeamMention(body: string): Mention | null {
-  const match = new RegExp(pattern(ORGANIZING_TEAM.name).source, "iu").exec(body);
-  return match && { id: ORGANIZING_TEAM.id, name: match[0].slice(1) };
+/** The teams `body` tags, each named as it's written there, in whatever capitals. */
+export function teamMentions(body: string): Mention[] {
+  return TEAM_TAGS.flatMap(({ id, name }) => {
+    const match = new RegExp(pattern(name).source, "iu").exec(body);
+    return match ? [{ id, name: match[0].slice(1) }] : [];
+  });
 }
 
 /** The mentions whose "@Name" still appears in `body`, each person once. */

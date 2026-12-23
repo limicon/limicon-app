@@ -57,7 +57,7 @@ export async function alertWords(db: Db, row: AlertRow): Promise<AlertWords | nu
       if (!task) return null;
       const path = `/admin/tasks/${task.id}`;
       if (alert === "task_completed") return task.completedAt ? { what: `${actor} completed a task you added`, details: task.title, path } : null;
-      if (task.completedAt || !task.people.some((p) => p.id === row.profileId)) return null;
+      if (task.completedAt || !task.onList) return null;
       return { what: alert === "task_due" ? "A task of yours is due today" : `${actor} gave you a task`, details: task.title, path };
     }
     case "task_tagged":

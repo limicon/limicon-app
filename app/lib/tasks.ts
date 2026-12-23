@@ -3,10 +3,13 @@
  * how a due date reads. Shared by the pages, the server and their tests.
  */
 
+import { type AdminTeam, readTeams } from "./admin-roles";
+import { CONTACT_SUBJECTS } from "./contact";
+
 export const TASK_TITLE_MAX = 200;
 export const TASK_COMMENT_MAX = 4000;
 
-type FormLike = { get(name: string): unknown; getAll(name: string): unknown[] };
+type FormLike = { has(name: string): boolean; get(name: string): unknown; getAll(name: string): unknown[] };
 
 const text = (form: FormLike, name: string) => {
   const value = form.get(name);
@@ -30,12 +33,20 @@ export function parseDueDate(value: string): string | null | "bad" {
   return value;
 }
 
-export type TaskInput = { title: string; people: string[]; dueOn: string | null };
+/** The subject posted as `topic`: null for none, and undefined when the form didn't offer one it knows. */
+function readSubject(form: FormLike): string | null | undefined {
+  if (!form.has("topic")) return undefined;
+  const topic = text(form, "topic");
+  return topic ? CONTACT_SUBJECTS.find((s) => s.value === topic)?.value : null;
+}
+
+/** `teams` and `topic`, the task's subject, are missing when the form didn't offer them. */
+export type TaskInput = { title: string; people: string[]; teams?: AdminTeam[]; topic?: string | null; dueOn: string | null };
 export type TaskErrors = { title?: string; dueOn?: string };
 
 /**
  * A new or changed task from its form: a name, the people responsible (`person`, only those in
- * `allowed`) and an optional due date. Nobody chosen makes it the viewer's own task.
+ * `allowed`), any teams, and an optional subject and due date. Nobody chosen makes it the viewer's own task.
  */
 export function checkTaskForm(form: FormLike, allowed: ReadonlySet<string>, viewer: string):
   | { ok: true; task: TaskInput }
@@ -48,7 +59,8 @@ export function checkTaskForm(form: FormLike, allowed: ReadonlySet<string>, view
   if (due === "bad") errors.dueOn = "Choose a date from the calendar, or leave it empty.";
   if (errors.title || errors.dueOn) return { ok: false, errors };
   const people = chosenPeople(form, "person", allowed);
-  return { ok: true, task: { title, people: people.length ? people : [viewer], dueOn: due as string | null } };
+  const teams = readTeams(form);
+  return { ok: true, task: { title, people: people.length || teams?.length ? people : [viewer], teams, topic: readSubject(form), dueOn: due as string | null } };
 }
 
 /** A comment's words, or an error. Empty is allowed only when `optional`, as on completing. */

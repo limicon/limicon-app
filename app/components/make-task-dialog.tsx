@@ -87,7 +87,7 @@ export function MakeTaskDialog({ id, kind, suggestion, people, onClose }: {
             <label htmlFor={`${field}-people`} className="block text-sm font-medium">Responsible</label>
             <p id={`${field}-people-help`} className="mb-1 text-xs opacity-80">Leave it empty to make it yours.</p>
             <AdminTagField id={`${field}-people`} name="person" admins={people} initial={[]} describedBy={`${field}-people-help`}
-              placeholder="Type a name, or Organizing Team" noMatch="Nobody with a role by that name." chosenLabel="People responsible" />
+              placeholder="Type a name or a team" noMatch="Nobody with a role by that name." chosenLabel="People responsible" />
           </div>
           <div>
             <label htmlFor={`${field}-due`} className="block text-sm font-medium">Due date</label>

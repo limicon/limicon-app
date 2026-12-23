@@ -16,7 +16,7 @@ export type AdminAlert = {
 
 export const ADMIN_ALERTS = [
   { key: "task_assigned", group: "Tasks", label: "Someone gives me a task", help: "", needs: [] },
-  { key: "task_tagged", group: "Tasks", label: "Someone tags me or @Organizing Team in a task's comment", help: "", needs: [] },
+  { key: "task_tagged", group: "Tasks", label: "Someone tags me or my team in a task's comment", help: "", needs: [] },
   { key: "task_comment", group: "Tasks", label: "Someone comments on a task I'm responsible for", help: "", needs: [] },
   { key: "task_completed", group: "Tasks", label: "Someone completes a task I added", help: "", needs: [] },
   { key: "task_due", group: "Tasks", label: "One of my tasks is due today", help: "At 9:00 in the morning.", needs: [] },

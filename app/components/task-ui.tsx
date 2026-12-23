@@ -3,7 +3,8 @@ import { useFetcher } from "react-router";
 
 import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { MentionTextarea } from "~/components/mention-textarea";
-import type { Mention, TagPerson } from "~/lib/mentions";
+import { CONTACT_SUBJECTS } from "~/lib/contact";
+import { TEAM_TAGS, type Mention, type TagPerson } from "~/lib/mentions";
 import { dueState, formatDay, TASK_COMMENT_MAX } from "~/lib/tasks";
 
 export type TaskStatus = "open" | "in_progress" | "completed";
@@ -13,6 +14,16 @@ const statusStyle: Record<TaskStatus, { label: string; className: string }> = {
   in_progress: { label: "In progress", className: "border-[#B88A00] bg-[#FCE8B2] text-[#5A3612]" },
   completed: { label: "Completed", className: "border-[#B3261E] bg-[#F9DEDC] text-[#8C1D18]" },
 };
+
+/** A task form's Subject menu: the contact form's subjects, which color the task's row on the list. */
+export function SubjectSelect({ id, initial = null }: { id: string; initial?: string | null }) {
+  return (
+    <select id={id} name="topic" defaultValue={initial ?? ""} className={`${inputClass} mt-1`}>
+      <option value="">No subject</option>
+      {CONTACT_SUBJECTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+    </select>
+  );
+}
 
 /** A task's status, from its row. */
 export const taskStatus = (task: { completedAt: Date | string | null; inProgress: boolean }): TaskStatus =>
@@ -102,7 +113,7 @@ export function TaskStatusMenu({ taskId, title, people, status, disabled = false
                 people={people}
                 rows={3}
                 maxLength={TASK_COMMENT_MAX}
-                placeholder="Type @ and a name, or @Organizing Team"
+                placeholder="Type @ and a name, or a team such as @Tech Team"
                 autoFocus
                 className={`${inputClass} mt-1`}
               />
@@ -133,8 +144,9 @@ export function DueDate({ dueOn, today, done = false }: { dueOn: string | null; 
   );
 }
 
-/** Who is responsible, or that nobody is yet. */
-export function Responsible({ people, viewer }: { people: readonly Mention[]; viewer: string }) {
-  if (!people.length) return <span className="italic opacity-75">Not assigned</span>;
-  return <>{people.map((p) => (p.id === viewer ? "You" : p.name)).join(", ")}</>;
+/** Who is responsible, teams first, or that nobody is yet. */
+export function Responsible({ people, teams, viewer }: { people: readonly Mention[]; teams: readonly string[]; viewer: string }) {
+  const names = [...TEAM_TAGS.filter((t) => teams.includes(t.id)).map((t) => t.name), ...people.map((p) => (p.id === viewer ? "You" : p.name))];
+  if (!names.length) return <span className="italic opacity-75">Not assigned</span>;
+  return <>{names.join(", ")}</>;
 }

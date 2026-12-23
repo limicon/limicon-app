@@ -3,6 +3,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { AdminTagField } from "~/components/admin-tag-field";
 import { FieldError, formatWhen, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { MentionTextarea } from "~/components/mention-textarea";
+import { SubjectSelect } from "~/components/task-ui";
 import { servicesContext } from "~/context";
 import { checkComment, checkTaskForm, TASK_COMMENT_MAX, TASK_TITLE_MAX } from "~/lib/tasks";
 import { createTask, listTaskPeople, resolveTaskMentions } from "~/lib/tasks.server";
@@ -38,7 +39,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   return redirect("/admin/tasks");
 }
 
-/** The New task form: its name, who's responsible, an optional due date and a first comment. */
+/** The New task form: its name, an optional subject, who's responsible, an optional due date and a first comment. */
 export default function NewTaskPage({ loaderData, actionData }: Route.ComponentProps) {
   const { people, opened } = loaderData;
   const errors: Partial<Record<"title" | "dueOn" | "comment", string>> = actionData?.errors ?? {};
@@ -62,10 +63,15 @@ export default function NewTaskPage({ loaderData, actionData }: Route.ComponentP
           <FieldError id="task-title-error" message={errors.title} />
         </div>
 
+        <div className="max-w-sm">
+          <label htmlFor="task-subject" className="block font-medium">Subject <span className="font-normal opacity-75">(optional)</span></label>
+          <SubjectSelect id="task-subject" />
+        </div>
+
         <div>
           <label htmlFor="task-people" className="block font-medium">Responsible</label>
           <p id="task-people-help" className="mb-2 text-sm opacity-80">
-            Type a name and choose from the people with roles, or Organizing Team to add everyone on it. It goes on each one's list. Leave it empty to make it yours.
+            Type a name and choose from the people with roles, or a team, such as Tech Team. It goes on each one's list, and on the list of anyone who joins the team later. Leave it empty to make it yours.
           </p>
           <AdminTagField
             id="task-people"
@@ -73,7 +79,7 @@ export default function NewTaskPage({ loaderData, actionData }: Route.ComponentP
             admins={people}
             initial={[]}
             describedBy="task-people-help"
-            placeholder="Type a name, or Organizing Team"
+            placeholder="Type a name or a team"
             noMatch="Nobody with a role by that name."
             chosenLabel="People responsible"
           />
@@ -108,7 +114,7 @@ export default function NewTaskPage({ loaderData, actionData }: Route.ComponentP
             people={people}
             rows={4}
             maxLength={TASK_COMMENT_MAX}
-            placeholder="Type @ and a name, or @Organizing Team"
+            placeholder="Type @ and a name, or a team such as @Tech Team"
             invalid={Boolean(errors.comment)}
             describedBy={errors.comment ? "task-comment-error" : undefined}
             className={`${inputClass} mt-1`}

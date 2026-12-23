@@ -31,6 +31,20 @@ describe("adding a task", () => {
     expect(await page(app, ada, shared.path)).toMatchObject({ task: { dueOn: "2030-02-28" }, comments: [{ body: "Please", authorName: "Helper Example" }] });
   }));
 
+  test("keeps its subject until it's changed or taken off", () => inApp(async (app) => {
+    const writer = await app.helper(["website"]);
+    const task = await add(app, writer, { topic: "hosting" });
+    const subject = async () => (await list(app, writer)).open[0].topic;
+    const update = (fields: Record<string, string>) => app.as(writer).post(task.path, { intent: "update", taskId: task.id, title: task.title, ...fields });
+    expect(await subject()).toBe("hosting");
+    await update({});
+    expect(await subject()).toBe("hosting");
+    await update({ topic: "tech" });
+    expect(await subject()).toBe("tech");
+    await update({ topic: "" });
+    expect(await subject()).toBeNull();
+  }));
+
   test("says everything that's wrong at once, and adds nothing", () => inApp(async (app) => {
     const writer = await app.helper(["website"]);
     const wrong = await app.as(writer).post("/admin/tasks/new", { title: " ", dueOn: "2030-02-30", comment: "x".repeat(10_000) });

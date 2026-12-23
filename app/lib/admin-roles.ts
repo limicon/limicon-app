@@ -44,7 +44,7 @@ export const ORGANIZING_ONLY = "Only someone on the Organizing Team can change w
  * The teams ticked in a form, or undefined when the form didn't show them: an unticked box
  * posts nothing, so the form says it has them with a hidden `teams` field.
  */
-export function readTeams(form: FormData): AdminTeam[] | undefined {
+export function readTeams(form: { has(name: string): boolean; getAll(name: string): unknown[] }): AdminTeam[] | undefined {
   if (!form.has("teams")) return undefined;
   const ticked = form.getAll("team");
   return ADMIN_TEAMS.map((t) => t.key).filter((key) => ticked.includes(key));
