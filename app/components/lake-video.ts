@@ -13,6 +13,9 @@ const BLEND = 60;
  *
  * The whole video is downloaded before it plays, rather than linked to, because Safari only
  * plays linked videos from servers that send files in parts, which Cloudflare's static assets don't.
+ *
+ * Safari starts no video by itself in Low Power Mode, on phones and Macs alike, so a refused one
+ * starts with the visitor's first tap, click or key.
  */
 export function lakeVideo(spec: LakeVideo, photo: { w: number; h: number }, [brightness, saturate]: readonly [number, number]) {
   const canvas = () => Object.assign(document.createElement("canvas"), { width: photo.w, height: photo.h });
@@ -26,6 +29,13 @@ export function lakeVideo(spec: LakeVideo, photo: { w: number; h: number }, [bri
   video.playsInline = true;
   const stopped = new AbortController();
   let url = "";
+  const play = () => {
+    if (url && video.paused) video.play().catch(() => {});
+  };
+  // Each does nothing while it's already playing. Browsers may also pause it in a hidden tab.
+  const listen = { capture: true, signal: stopped.signal };
+  for (const name of ["touchend", "click", "keydown"]) addEventListener(name, play, listen);
+  document.addEventListener("visibilitychange", () => document.hidden || play(), listen);
   void (async () => {
     try {
       const response = await fetch(spec.src, { signal: stopped.signal });
@@ -33,7 +43,7 @@ export function lakeVideo(spec: LakeVideo, photo: { w: number; h: number }, [bri
       const blob = await response.blob();
       if (stopped.signal.aborted) return;
       video.src = url = URL.createObjectURL(blob);
-      await video.play();
+      play();
     } catch {
       // The photo stays.
     }

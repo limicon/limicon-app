@@ -14,11 +14,11 @@ export type LakeVideo = { src: string; x: number; y: number; w: number; h: numbe
 export const DOCK_VIDEO: LakeVideo = { src: "/images/dock/home-loop.mp4", x: 13.9, y: 0, w: 1645, h: 941, sides: "mirror" };
 export const DOCK_PHONE_VIDEO: LakeVideo = { src: "/images/dock/home-phone-loop.mp4", x: 78, y: -1, w: 866, h: 1538, sides: "photo" };
 /** The lake's sound. It loops between `start` and `end`, in seconds; the file runs a little past both, so players that pad it leave no gap. `volume` is out of 1. */
-export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 9.5, volume: 0.6 } as const;
+export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 9.5, volume: 0.45 } as const;
 /** A bottle coming out of the water. Soft, like the dive, since nobody asked for either. */
-export const BOTTLE_SOUND = { src: "/images/dock/bottle.m4a", volume: 0.45 } as const;
+export const BOTTLE_SOUND = { src: "/images/dock/bottle.m4a", volume: 0.3375 } as const;
 /** Jumping in: a run-up, then the splash, `splash` seconds into the recording. */
-export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.35 } as const;
+export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.2625 } as const;
 /** Phones and upright tablets, as a media query: the lake rests lighter there, its sounds are quieter and messages come on a paper scroll. */
 export const HANDHELD = "(max-aspect-ratio: 115/100), (max-height: 500px)";
 /** How loud the sounds are on those screens, next to a computer. */
