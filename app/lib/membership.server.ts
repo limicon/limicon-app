@@ -1,6 +1,14 @@
 import type { Db } from "~/lib/db.server";
 import { membershipStatus, type Membership } from "~/lib/membership";
 
+/** Whether `email` is the sign-in address of someone who can open the current edition's Members area. */
+export async function isMemberEmail(sql: Db, email: string): Promise<boolean> {
+  const [user] = await sql<{ id: string }[]>`select id from auth.users where lower(email) = ${email.toLowerCase()} limit 1`;
+  if (!user) return false;
+  const { status, mustRegister } = await getMembership(sql, user.id);
+  return status === "member" && !mustRegister;
+}
+
 /**
  * Looks up whether `userId` may open the current edition's Members area. The current edition is
  * the one with the latest year. Pass the signed-in member's id, or null for a visitor.

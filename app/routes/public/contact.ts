@@ -1,12 +1,15 @@
 import { data, redirect } from "react-router";
 
 import { servicesContext } from "~/context";
-import { HONEYPOT_FIELD, TEAM_EMAIL, contactEmail, parseContact } from "~/lib/contact";
+import { CHECK_MEMBER, CONCERN_SUBJECT, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, contactEmail, parseContact } from "~/lib/contact";
 import type { Db } from "~/lib/db.server";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { replyAddress } from "~/lib/inbox";
 import { createContactThread } from "~/lib/inbox.server";
 import { describeError } from "~/lib/log-error";
+import { isMemberEmail } from "~/lib/membership.server";
 import { sendEmail } from "~/lib/postmark.server";
+import { normalizeEmail } from "~/lib/validation";
 import type { Route } from "./+types/contact";
 
 const NOT_SENT = `We couldn't send your message. Please email us at ${TEAM_EMAIL} instead.`;
@@ -16,10 +19,26 @@ export function loader() {
   throw redirect("/#contact");
 }
 
+/** Whether the letter's sender could submit an Incident Report: a current member, while the form is shown. */
+async function couldReport(db: Db, email: string): Promise<boolean> {
+  try {
+    // A savepoint, so a failure here leaves the letter still sendable.
+    return await db.begin(async (tx) => {
+      const sql = tx as unknown as Db;
+      return (await isMemberEmail(sql, email)) && (await getMemberForm(sql, "incident")).shown;
+    });
+  } catch (error) {
+    console.error({ message: "Contact form couldn't check for a member", error: describeError(error) });
+    return false;
+  }
+}
+
 /**
  * The footer's Contact us form: files the message in the admin console's team inbox and emails the
  * team at team@ with "Contact Form: <subject>" as its subject, replying to the sender. Anyone can
- * send, signed in or not. It counts as sent when either worked.
+ * send, signed in or not. It counts as sent when either worked. A member writing about a tension is
+ * first asked whether they'd rather submit an Incident Report: the page checks as soon as they pick
+ * that subject (`CHECK_MEMBER`), and Send checks again, sending nothing until they answer.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== "POST") return data({ error: "Not allowed." }, { status: 405 });
@@ -29,8 +48,16 @@ export async function action({ request, context }: Route.ActionArgs) {
   const honeypot = form.get(HONEYPOT_FIELD);
   if (typeof honeypot === "string" && honeypot !== "") return { sent: true as const };
 
+  if (form.get("intent") === CHECK_MEMBER) {
+    const email = normalizeEmail(String(form.get("email") ?? ""));
+    return { askIncident: email !== null && (await couldReport(services.db(), email)) };
+  }
+
   const parsed = parseContact(form);
   if (!parsed.ok) return data({ errors: parsed.errors }, { status: 400 });
+  if (parsed.value.subject === CONCERN_SUBJECT && !form.has(INCIDENT_ASKED_FIELD) && (await couldReport(services.db(), parsed.value.email))) {
+    return { askIncident: true };
+  }
   const signedInAs = services.viewer?.email ?? null;
 
   let thread: { id: string; replyToken: string } | null = null;

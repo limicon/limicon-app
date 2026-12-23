@@ -479,6 +479,11 @@ dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
 .lc-letter .lc-letter-small { margin: 0.6em 0 0; font-size: 0.8em; color: #6b5030; }
 .lc-letter-small a { text-decoration: underline; }
 .lc-letter .lc-btn:disabled { opacity: 0.6; }
+/* The question over the letter: whether a member would rather submit an Incident Report. */
+dialog.lc-ask { margin: auto; width: min(30rem, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid rgba(110, 80, 30, 0.5); border-radius: 16px; background: #f3e0b5; color: #3b2a14; font-size: 1rem; line-height: 1.5; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+dialog.lc-ask::backdrop { background: rgba(0, 0, 0, 0.55); }
+.lc-ask h2 { font-family: var(--lc-display); font-size: 1.5rem; line-height: 1.2; color: #3a2408; margin: 0 0 0.5rem; }
+.lc-ask .lc-btn-ghost { background: rgba(255, 255, 255, 0.4); border-color: rgba(110, 80, 30, 0.5); color: #3b2a14; }
 .lc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 0.8em; }
 
 .lc-btn { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 0.7em 1.3em; font-weight: 600; min-height: 44px; text-decoration: none; transition: transform 0.2s, box-shadow 0.3s; }

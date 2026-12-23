@@ -15,6 +15,7 @@ describe("allowedReturn", () => {
     `/liminal/events/${ID}`,
     `/liminal/host/${ID}`,
     `/members/schedule/${ID}/join`,
+    "/members/incident",
   ])("allows %s", (path) => {
     expect(allowedReturn(path)).toBe(path);
   });
@@ -35,6 +36,8 @@ describe("allowedReturn", () => {
     "/admin",
     "/members",
     "/sign-out",
+    "/members/incident/../../admin",
+    "/members/incident?sent=1",
     "/liminal/../admin",
     "/liminal/%2e%2e/admin",
     `/members/schedule/${ID}`,
@@ -71,6 +74,10 @@ describe("returnPath", () => {
     expect(returnPath("a=1; liminal_return=%2Fliminal%2Fmembers")).toBe("/liminal/members");
     expect(returnPath(`join_return=${ID}`)).toBe(joinPath(ID));
     expect(returnPath(`join_return=${ID}; liminal_return=%2Fliminal`)).toBe("/liminal");
+  });
+
+  test("goes on to the Incident Report form", () => {
+    expect(returnPath("a=1; join_return=incident; b=2")).toBe("/members/incident");
   });
 
   test("goes nowhere in particular without a cookie, or with one naming another page", () => {

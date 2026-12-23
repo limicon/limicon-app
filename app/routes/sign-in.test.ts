@@ -22,6 +22,14 @@ describe("signing in", () => {
     expect(app.auth.signInWithOtp).toHaveBeenCalledWith({ email: "ada@example.org", options: { emailRedirectTo: `${ORIGIN}/auth/callback?next=${JOIN}` } });
   }));
 
+  test("comes back to the Incident Report form, or goes straight there when signed in", () => inApp(async (app) => {
+    const opened = await app.visitor.get("/sign-in?incident");
+    expect(opened.text).toContain("Sign in to open the Incident Report form");
+    await app.visitor.post("/sign-in", { email: "ada@example.org" }, { cookie: cookiesFrom(opened) });
+    expect(app.auth.signInWithOtp).toHaveBeenCalledWith({ email: "ada@example.org", options: { emailRedirectTo: `${ORIGIN}/auth/callback?next=/members/incident` } });
+    expect((await app.as(await app.member()).get("/sign-in?incident")).location).toBe("/members/incident");
+  }));
+
   test("asks again for an address that can't be one, and says when the email couldn't be sent", () => inApp(async (app) => {
     for (const email of ["", "ada", "ada@example", "a b@example.org"]) {
       const page = await app.visitor.post("/sign-in", { email });

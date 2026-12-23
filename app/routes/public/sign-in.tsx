@@ -5,6 +5,7 @@ import { servicesContext } from "~/context";
 import { joinPath, joinReturnCookie, joinSessionId } from "~/lib/attendance";
 import { RETURN_COOKIE } from "~/lib/liminal";
 import { landingPath } from "~/lib/membership";
+import { INCIDENT_PATH, INCIDENT_RETURN } from "~/lib/sign-in-return";
 import { startSignIn } from "~/lib/sign-in.server";
 import type { Route } from "./+types/sign-in";
 
@@ -17,17 +18,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const query = new URL(request.url).searchParams;
   // A session's Join link sends visitors here first, and signing in goes on to the meeting.
   const join = joinSessionId(query.get("join"));
-  if (viewer) throw redirect(join ? joinPath(join) : landingPath((await membership()).status));
+  // So does the contact form, for a member who'd rather submit an Incident Report.
+  const incident = !join && query.has("incident");
+  if (viewer) throw redirect(join ? joinPath(join) : incident ? INCIDENT_PATH : landingPath((await membership()).status));
   // Signing in here lands in Limicon, even after starting to sign in on Liminal Calendar.
   const headers = new Headers();
   headers.append("Set-Cookie", `${RETURN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
-  headers.append("Set-Cookie", joinReturnCookie(join));
+  headers.append("Set-Cookie", joinReturnCookie(incident ? INCIDENT_RETURN : join));
   return data(
     {
       googleEnabled: settings.googleSignInEnabled,
       linkFailed: query.has("error"),
       deactivated: query.has("deactivated"),
       joining: Boolean(join),
+      reporting: incident,
     },
     { headers },
   );
@@ -55,6 +59,7 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
     <main className="mx-auto max-w-md p-4 pt-16">
       <h1 className="text-2xl font-semibold">Sign In or Create an Account</h1>
       {loaderData.joining && <p className="mt-4">Sign in to join your session. We'll take you straight there.</p>}
+      {loaderData.reporting && <p className="mt-4">Sign in to open the Incident Report form. We'll take you straight there.</p>}
       {loaderData.deactivated && (
         <p role="status" className="mt-4">
           Your account is deactivated, and you're signed out. The Organizing Team has kept its information. To

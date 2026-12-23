@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
-import { CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
+import { CHECK_MEMBER, CONCERN_SUBJECT, CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
+import { INCIDENT_SIGN_IN } from "~/lib/sign-in-return";
 import { policyPath } from "~/lib/site-documents";
 
 type FooterItem = { to: string; label: string };
@@ -104,7 +105,7 @@ function FooterColumn({ title, links, children }: { title: string; links: Footer
   );
 }
 
-type ContactResult = { sent: true } | { errors: ContactErrors } | { error: string };
+type ContactResult = { sent: true } | { askIncident: boolean } | { errors: ContactErrors } | { error: string };
 
 /** Opens the Contact the Organizing Team pop-up from anywhere on a public page, such as the FAQ. */
 export const CONTACT_EVENT = "lc-contact";
@@ -117,14 +118,19 @@ export const CONTACT_EVENT = "lc-contact";
 function ContactButton() {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const ask = useRef<HTMLDialogElement>(null);
+  const send = useRef<HTMLButtonElement>(null);
   const fetcher = useFetcher<ContactResult>();
+  const member = useFetcher<ContactResult>();
   const location = useLocation();
   const [subject, setSubject] = useState("");
   const [sentShown, setSentShown] = useState(false);
+  // They've said whether they'd rather submit an Incident Report, so Send sends.
+  const [asked, setAsked] = useState(false);
   // The form is on the page only while the pop-up is open, so its fields never stand beside the
   // page's own, such as sign-in's Email box.
   const [isOpen, setIsOpen] = useState(false);
-  const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId() };
+  const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId(), ask: useId() };
 
   const result = fetcher.data;
   const errors = result && "errors" in result ? result.errors : {};
@@ -151,12 +157,32 @@ function ContactButton() {
       form.current?.reset();
       setSubject("");
       setSentShown(true);
+      setAsked(false);
     }
+    if (fetcher.state === "idle" && result && "askIncident" in result) askAboutIncident();
     // Send stays in view while the letter scrolls, so the line to fix may be out of sight.
     if (fetcher.state === "idle" && result && "errors" in result) {
       form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
   }, [fetcher.state, result]);
+
+  // A tension from a member is asked about before they write the letter, so they don't write it
+  // twice. Send checks again, in case this answer hasn't come back.
+  function checkMember(chosen: string) {
+    const email = form.current && String(new FormData(form.current).get("email") ?? "");
+    if (chosen !== CONCERN_SUBJECT || asked || !email) return;
+    void member.submit({ intent: CHECK_MEMBER, email }, { method: "post", action: "/contact" });
+  }
+
+  function askAboutIncident() {
+    if (ask.current && !ask.current.open) ask.current.showModal();
+  }
+
+  useEffect(() => {
+    const found = member.data && "askIncident" in member.data && member.data.askIncident;
+    // They may have answered, or picked another subject, while it was checking.
+    if (member.state === "idle" && found && !asked && subject === CONCERN_SUBJECT) askAboutIncident();
+  }, [member.state, member.data]);
 
   const close = () => dialog.current?.close();
   const heading = (
@@ -178,7 +204,12 @@ function ContactButton() {
         ref={dialog}
         aria-labelledby={ids.title}
         className="lc-contact"
-        onClose={() => setIsOpen(false)}
+        onClose={(event) => {
+          // React passes the question's own closing up to here too.
+          if (event.target !== event.currentTarget) return;
+          setIsOpen(false);
+          setAsked(false);
+        }}
         onClick={(event) => {
           // A click on the veil around the paper lands on the dialog itself: close it.
           if (event.target === event.currentTarget) close();
@@ -202,8 +233,23 @@ function ContactButton() {
                   <div className="lc-letter-scroll">
                   {heading}
                   <div className="lc-letter-line">
+                    <label htmlFor={ids.name}>From</label>
+                    <input id={ids.name} name="name" required autoComplete="name" maxLength={CONTACT_LIMITS.name} placeholder="your name"
+                      aria-invalid={!!errors.name} aria-describedby={errors.name ? `${ids.name}-error` : undefined} />
+                  </div>
+                  {errorText(`${ids.name}-error`, errors.name)}
+                  <div className="lc-letter-line">
+                    <label htmlFor={ids.email}>Write back to</label>
+                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder="your email address" onBlur={() => checkMember(subject)}
+                      aria-invalid={!!errors.email} aria-describedby={errors.email ? `${ids.email}-error` : undefined} />
+                  </div>
+                  {errorText(`${ids.email}-error`, errors.email)}
+                  <div className="lc-letter-line">
                     <label htmlFor={ids.subject}>About</label>
-                    <select id={ids.subject} name="subject" required value={subject} onChange={(e) => setSubject(e.target.value)}
+                    <select id={ids.subject} name="subject" required value={subject} onChange={(e) => {
+                        setSubject(e.target.value);
+                        checkMember(e.target.value);
+                      }}
                       aria-invalid={!!errors.subject}
                       aria-describedby={errors.subject ? `${ids.subject}-error` : undefined}>
                       <option value="" disabled>choose a subject</option>
@@ -217,23 +263,12 @@ function ContactButton() {
                     aria-invalid={!!errors.message} aria-describedby={errors.message ? `${ids.message}-error` : undefined} />
                   {errorText(`${ids.message}-error`, errors.message)}
 
-                  <div className="lc-letter-line">
-                    <label htmlFor={ids.name}>Signed,</label>
-                    <input id={ids.name} name="name" required autoComplete="name" maxLength={CONTACT_LIMITS.name} placeholder="your name"
-                      aria-invalid={!!errors.name} aria-describedby={errors.name ? `${ids.name}-error` : undefined} />
-                  </div>
-                  {errorText(`${ids.name}-error`, errors.name)}
-                  <div className="lc-letter-line">
-                    <label htmlFor={ids.email}>Write back to</label>
-                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder="your email address"
-                      aria-invalid={!!errors.email} aria-describedby={errors.email ? `${ids.email}-error` : undefined} />
-                  </div>
-                  {errorText(`${ids.email}-error`, errors.email)}
-
                   {/* Only bots fill this in: it's off screen and skipped by keyboard and screen readers. */}
                   <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
                     <label>Website <input name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" /></label>
                   </div>
+
+                  {asked && <input type="hidden" name={INCIDENT_ASKED_FIELD} value="1" />}
 
                   <p className="lc-letter-small">
                     Every line is needed. Or email us at <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>.
@@ -243,7 +278,7 @@ function ContactButton() {
                   {failed && <p role="alert" className="lc-letter-error">{failed}</p>}
 
                   <div className="lc-row">
-                    <button type="submit" disabled={sending} className="lc-btn lc-btn-gold">
+                    <button ref={send} type="submit" disabled={sending} className="lc-btn lc-btn-gold">
                       {sending ? "Sending…" : "Send"}
                     </button>
                     <button type="button" onClick={close} className="lc-btn lc-btn-ghost">Cancel</button>
@@ -252,6 +287,46 @@ function ContactButton() {
               )}
             </div>
           </div>
+        )}
+        {/* Asked over the letter, which keeps everything written in it. Escape answers No. */}
+        {isOpen && (
+          <dialog
+            ref={ask}
+            aria-labelledby={ids.ask}
+            className="lc-ask"
+            onKeyDown={(event) => {
+              // Browsers can close both pop-ups on one Escape, losing the letter, when the second
+              // opened without a click of its own.
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              ask.current?.close();
+            }}
+            onClose={() => {
+              setAsked(true);
+              // On to what's left: the letter, or sending it.
+              const letter = form.current?.querySelector("textarea");
+              (letter && !letter.value ? letter : send.current)?.focus();
+            }}
+          >
+            <h2 id={ids.ask}>Would you like to submit an Incident Report instead?</h2>
+            <p>
+              It's the Members area's form for a tension or conflict that needs to be addressed, so the right people can
+              follow up. If not, you can carry on with your letter.
+            </p>
+            <div className="lc-row">
+              <Link
+                to={INCIDENT_SIGN_IN}
+                className="lc-btn lc-btn-gold"
+                onClick={() => {
+                  ask.current?.close();
+                  close();
+                }}
+              >
+                Yes, open the form
+              </Link>
+              <button type="button" className="lc-btn lc-btn-ghost" onClick={() => ask.current?.close()}>No, back to my letter</button>
+            </div>
+          </dialog>
         )}
       </dialog>
     </>

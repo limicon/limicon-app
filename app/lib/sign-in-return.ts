@@ -1,10 +1,18 @@
 /**
  * Where someone goes after signing in, when they were on their way somewhere: a Liminal Calendar
- * page or a session's Join link. The sign-in pages remember it in cookies, and an emailed link
+ * page, a session's Join link or the Incident Report form. The sign-in pages remember it in cookies, and an emailed link
  * carries it too, since the link may be opened on a device without them.
  */
-import { joinPath, joinReturnCookie, joinSessionId, readJoinReturnCookie } from "~/lib/attendance";
+import { JOIN_RETURN_COOKIE, joinPath, joinReturnCookie, joinSessionId, readJoinReturnCookie } from "~/lib/attendance";
 import { liminalReturnPath, readReturnCookie, RETURN_COOKIE } from "~/lib/liminal";
+
+export const INCIDENT_PATH = "/members/incident";
+
+/** Goes to the Incident Report form, through sign-in for someone signed out. */
+export const INCIDENT_SIGN_IN = "/sign-in?incident";
+
+/** The Join link cookie's value for the Incident Report form, in place of a session id. */
+export const INCIDENT_RETURN = "incident";
 
 /**
  * A page signing in may go on to, or null for anything else. The callback checks every value with
@@ -13,6 +21,7 @@ import { liminalReturnPath, readReturnCookie, RETURN_COOKIE } from "~/lib/limina
  */
 export function allowedReturn(value: unknown): string | null {
   if (typeof value !== "string") return null;
+  if (value === INCIDENT_PATH) return value;
   const join = joinSessionId(/^\/members\/schedule\/([^/]+)\/join$/.exec(value)?.[1]);
   return join ? joinPath(join) : liminalReturnPath(value);
 }
@@ -21,6 +30,7 @@ export function allowedReturn(value: unknown): string | null {
 export function returnPath(cookieHeader: string | null): string | null {
   const liminal = readReturnCookie(cookieHeader);
   if (liminal) return liminal;
+  if (cookieHeader?.split(";").some((part) => part.trim() === `${JOIN_RETURN_COOKIE}=${INCIDENT_RETURN}`)) return INCIDENT_PATH;
   const join = readJoinReturnCookie(cookieHeader);
   return join && joinPath(join);
 }

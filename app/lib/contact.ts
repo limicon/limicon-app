@@ -21,6 +21,15 @@ export const CONTACT_SUBJECTS = [
 
 export type ContactSubject = (typeof CONTACT_SUBJECTS)[number]["value"];
 
+/** The choice that asks a member whether they'd rather submit an Incident Report. */
+export const CONCERN_SUBJECT: ContactSubject = "concern";
+
+/** The `intent` that only asks whether an email address is a member's, before the letter is written. */
+export const CHECK_MEMBER = "check-member";
+
+/** Sent once the sender has answered that question, so it's asked only once a letter. */
+export const INCIDENT_ASKED_FIELD = "incident_asked";
+
 export const CONTACT_LIMITS = { name: 100, message: 5000 } as const;
 
 /**

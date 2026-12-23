@@ -37,9 +37,12 @@ export function readJoinReturnCookie(cookieHeader: string | null): string | null
   return joinSessionId(raw);
 }
 
-/** Sets the cookie to come back to a session's Join link, or with null clears it. Lasts an hour. */
-export function joinReturnCookie(sessionId: string | null): string {
-  return sessionId
-    ? `${JOIN_RETURN_COOKIE}=${sessionId}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`
+/**
+ * Sets the cookie to come back to a session's Join link, or to the Incident Report form
+ * (sign-in-return.ts → INCIDENT_RETURN), or with null clears it. Lasts an hour.
+ */
+export function joinReturnCookie(to: string | null): string {
+  return to
+    ? `${JOIN_RETURN_COOKIE}=${to}; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`
     : `${JOIN_RETURN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 }

@@ -137,6 +137,33 @@ describe("the Contact us form", () => {
     expect(await threads(app, email)).toHaveLength(2);
   }));
 
+  test("asks a member writing about a tension whether they'd rather submit an Incident Report, once", () => inApp(async (app) => {
+    const { email } = await app.member();
+    const letter = { ...MESSAGE, subject: "concern", email: email!.toUpperCase() };
+    expect((await app.visitor.post("/contact", letter)).actionData).toEqual({ askIncident: true });
+    // The page asks this as soon as they pick the subject, before they write anything.
+    const check = async (email: string) => (await app.visitor.post("/contact", { intent: "check-member", email })).actionData;
+    expect(await check(letter.email)).toEqual({ askIncident: true });
+    for (const other of [address(), "ada@", ""]) expect(await check(other)).toEqual({ askIncident: false });
+    // Nothing goes out until they've answered.
+    expect(await threads(app, email!)).toHaveLength(0);
+    expect((await app.visitor.post("/contact", { ...letter, incident_asked: "1" })).actionData).toEqual({ sent: true });
+    expect(await threads(app, email!)).toHaveLength(1);
+    // Other subjects just send.
+    expect((await app.visitor.post("/contact", { ...letter, subject: "tech" })).actionData).toEqual({ sent: true });
+  }));
+
+  test("doesn't ask people who couldn't open the Incident Report form", () => inApp(async (app) => {
+    expect((await app.visitor.post("/contact", { ...MESSAGE, subject: "concern", email: address() })).actionData).toEqual({ sent: true });
+    const { email, id } = await app.member();
+    const letter = { ...MESSAGE, subject: "concern", email: email! };
+    await app.db`insert into public.member_forms (id, shown) values ('incident', false) on conflict (id) do update set shown = false`;
+    expect((await app.visitor.post("/contact", letter)).actionData).toEqual({ sent: true });
+    await app.db`update public.member_forms set shown = true where id = 'incident'`;
+    await app.db`delete from public.tickets where profile_id = ${id}`;
+    expect((await app.visitor.post("/contact", letter)).actionData).toEqual({ sent: true });
+  }));
+
   test("asks for every field, and quietly drops a bot's", () => inApp(async (app) => {
     const empty = await app.visitor.post("/contact", {});
     expect([empty.status, Object.keys(empty.actionData.errors).sort()]).toEqual([400, ["email", "message", "name", "subject"]]);
