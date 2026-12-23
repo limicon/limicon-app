@@ -67,7 +67,7 @@ export const SIGN_CUT = [106, 222, 606, 304] as const;
 export const SIGN_EDGE = [38, 38, 35, 44] as const;
 /** Space between the frame and the words. */
 export const SIGN_PAD = [22, 30, 24, 30] as const;
-/** The sign grows downward, never wider, up to this much taller than the photo's. */
+/** The wide photo's sign grows downward, never wider, up to this much taller than the photo's. */
 const SIGN_GROWS = 1.45;
 /** Room kept for Learn More and Register on the dock, with a gap above and below them, on screen. */
 const CTA_ROOM = 88;
@@ -118,8 +118,6 @@ const TALL_SCENE: LakeScene = {
   caveSpot: { w: 290, h: 170 },
   knot: 84,
 };
-/** How high the upright sign may grow, just under the bottles and the cave's floor. */
-const TALL_CEILING = 822;
 /** The photo's width an upright screen always shows, the sign and a little beside it. */
 const TALL_SHOWN = 790;
 
@@ -175,7 +173,7 @@ export function onScreen(frame: Frame, x: number, y: number): [number, number] {
 
 /**
  * How the sign is shown. "photo" is the wide photo, whose sign grows downward. A screen held
- * upright ("tall") has its own photo, whose sign grows upward and then down over the dock.
+ * upright ("tall") has its own photo, whose sign grows downward over the dock, clear of the cave and the bottles.
  */
 export type SignMode = "photo" | "tall";
 
@@ -212,23 +210,18 @@ export function homeFrame(mode: SignMode, w: number, h: number): Frame {
 }
 
 /**
- * Where the sign sits on screen: its left edge and width, its top and foot in the photo, how high
- * its top may rise (`ceiling`), the tallest it may grow, and `k`, how much the cut is scaled.
+ * Where the sign sits on screen: its left edge, width and top in the photo, the tallest it may grow
+ * downward, and `k`, how much the cut is scaled.
  */
-export type SignPlace = { mode: SignMode; left: number; width: number; top: number; foot: number; ceiling: number; maxHeight: number; k: number };
+export type SignPlace = { mode: SignMode; left: number; width: number; top: number; maxHeight: number; k: number };
 
 export function signPlace(frame: Frame, mode: SignMode, h: number): SignPlace {
   const { cut } = lakeScene(mode).sign;
   const k = frame.scale;
   const [left, top] = onScreen(frame, cut[0], cut[1]);
-  const place = { mode, left, width: cut[2] * k, top, foot: top + cut[3] * k, k };
-  if (mode === "photo") return { ...place, ceiling: top, maxHeight: Math.min(h - top - CTA_ROOM, cut[3] * k * SIGN_GROWS) };
-  const ceiling = onScreen(frame, 0, TALL_CEILING)[1];
-  return { ...place, ceiling, maxHeight: h - CTA_ROOM - ceiling };
+  const room = h - top - CTA_ROOM;
+  return { mode, left, width: cut[2] * k, top, k, maxHeight: mode === "photo" ? Math.min(room, cut[3] * k * SIGN_GROWS) : room };
 }
-
-/** The top of a sign this tall: it rises as far as its ceiling, and past that grows downward. */
-export const signTop = (place: SignPlace, height: number) => Math.max(place.ceiling, Math.min(place.top, place.foot - height));
 
 /** The sign's text size: as large as fits, between these, in pixels. */
 export function signFontRange(place: SignPlace): { min: number; max: number } {

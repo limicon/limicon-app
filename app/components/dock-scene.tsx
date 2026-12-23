@@ -22,7 +22,6 @@ import {
   signHeight,
   signMode,
   signPlace,
-  signTop,
   tintPixels,
   type Frame,
   type LakeScene,
@@ -166,11 +165,10 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       fit();
     }
     const height = signHeight(place, need());
-    const top = signTop(place, height);
-    sg.style.top = `${top}px`;
+    sg.style.top = `${place.top}px`;
     ctas.current?.style.setProperty("--cta-x", `${place.left + place.width / 2}px`);
     // Upright, the dock is a short strip at the foot of the screen: midway down it.
-    const under = (wrap.current?.clientHeight ?? 0) - top - height;
+    const under = (wrap.current?.clientHeight ?? 0) - place.top - height;
     ctas.current?.style.setProperty("--cta-bottom", place.mode === "tall" ? `${Math.max(10, (under - (ctas.current?.offsetHeight ?? 0)) / 2)}px` : "22px");
     sg.classList.toggle("lc-scrolls", body.scrollHeight > body.clientHeight + 1);
     sg.classList.toggle("lc-at-end", body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
@@ -660,12 +658,8 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
           onClick={() => void openBottle(i)}
         >
           <span className="lc-q" aria-hidden>{bottle.title}</span>
-          {i === 0 && read.length === 0 && (
-            <span className="lc-tip" aria-hidden>
-              <span className="lc-fine-only">Click</span>
-              <span className="lc-touch-only">Tap</span> a bottle to read its message
-            </span>
-          )}
+          {read.length === 0 && i === 0 && <BottleTip className="lc-tip-over" />}
+          {read.length === 0 && i === Math.min(1, section.bottles.length - 1) && <BottleTip className="lc-tip-under" />}
         </button>
       ))}
       {!editing && <LakeSoundButton className={`absolute top-16 right-3 z-[4] dockwide:top-24 transition-opacity duration-500 ${diving ? "pointer-events-none opacity-0" : ""}`} />}
@@ -721,6 +715,16 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   );
 }
 
+
+/** Says the bottles can be opened. Each screen shape shows the one that's clear of LIMICON (app.css → .lc-tip). */
+function BottleTip({ className }: { className: string }) {
+  return (
+    <span className={`lc-tip ${className}`} aria-hidden>
+      <span className="lc-fine-only">Click</span>
+      <span className="lc-touch-only">Tap</span> a bottle to read its message
+    </span>
+  );
+}
 
 /** Marks a scrolled sign as read to its end, which drops the fade at its foot. */
 const fitSignEnd = (sign: React.RefObject<HTMLDivElement | null>) => (event: React.UIEvent<HTMLDivElement>) => {

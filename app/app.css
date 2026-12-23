@@ -366,13 +366,22 @@ body {
 .lc-bottle:is(:hover, :focus-visible) .lc-q { opacity: 1; transform: translate(-50%, 0); }
 .lc-bottle.lc-read .lc-q::before { content: "✓ "; color: var(--lc-gold); }
 .lc-on:focus-visible { outline: 2px solid rgba(255, 243, 207, 0.9); outline-offset: 2px; }
-/* Until a message is read, a quiet tip says the bottles can be opened. */
+/*
+ * Until a message is read, a quiet tip says the bottles can be opened: over the first one on a wide
+ * screen, and under the middle one, the lowest, on an upright screen, where LIMICON is just above them.
+ */
 .lc-tip {
-  position: absolute; left: -6px; bottom: calc(100% + 14px); white-space: nowrap; font-family: var(--lc-display);
+  position: absolute; white-space: nowrap; font-family: var(--lc-display);
   font-size: 0.92rem; padding: 0.3em 0.9em; border-radius: 18px 24px 20px 26px; background: rgba(14, 10, 34, 0.5);
   color: #fff4e2; border: 1px solid rgba(255, 235, 200, 0.3); backdrop-filter: blur(4px); pointer-events: none; transition: opacity 0.35s;
 }
-.lc-tip::after { content: ""; position: absolute; top: 100%; left: 22px; border: 7px solid transparent; border-top-color: rgba(14, 10, 34, 0.5); }
+.lc-tip::after { content: ""; position: absolute; border: 7px solid transparent; }
+.lc-tip-over { left: -6px; bottom: calc(100% + 14px); }
+.lc-tip-over::after { top: 100%; left: 22px; border-top-color: rgba(14, 10, 34, 0.5); }
+.lc-tip-under { left: 50%; top: calc(100% + 6px); transform: translateX(-50%); }
+.lc-tip-under::after { bottom: 100%; left: calc(50% - 7px); border-bottom-color: rgba(14, 10, 34, 0.5); }
+@media (max-aspect-ratio: 115/100) { .lc-tip-over { display: none; } }
+@media (min-aspect-ratio: 115/100) { .lc-tip-under { display: none; } }
 .lc-bottle:is(:hover, :focus-visible) .lc-tip { opacity: 0; }
 .lc-hint {
   position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 0.88rem; opacity: 0.85;
@@ -395,7 +404,7 @@ body {
 /*
  * The sign: the photo's own, cut out of it (home-sign.webp) and laid over it, growing downward as far
  * as the words need, with only the parchment between its top and bottom bars stretched. The upright
- * photo's own sign (home-sign-phone.webp) grows upward first. It rests as dim as the night and lights up when the light
+ * photo's own sign is home-sign-phone.webp. It rests as dim as the night and lights up when the light
  * falls on it (hover, or a tap that focuses it).
  */
 .lc-sign {

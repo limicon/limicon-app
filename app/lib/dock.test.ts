@@ -15,7 +15,6 @@ import {
   signHeight,
   signMode,
   signPlace,
-  signTop,
   tintPixels,
 } from "./dock";
 
@@ -86,13 +85,15 @@ describe("homeFrame", () => {
       expect(onScreen(f, ...cave)[0]).toBeLessThan(w);
       expect(onScreen(f, ...cave)[1]).toBeGreaterThan(0);
       const place = signPlace(f, "tall", h);
-      expect(place.foot).toBeLessThan(h - 80);
+      expect(place.top + signHeight(place, 0)).toBeLessThan(h - 80);
       for (const b of bottles) {
         const [x, y] = onScreen(f, b.hit.x, b.hit.y);
         expect(x).toBeGreaterThan(0);
         expect(x).toBeLessThan(w);
-        expect(y + (b.hit.h / 2) * f.scale).toBeLessThanOrEqual(place.ceiling + 1);
+        expect(y + (b.hit.h / 2) * f.scale).toBeLessThan(place.top - 30);
       }
+      const [, caveY, , caveHalf] = lakeScene("tall").caveOpen;
+      expect(onScreen(f, 0, caveY + caveHalf)[1]).toBeLessThan(place.top - 30);
     }
   });
 });
@@ -125,16 +126,14 @@ describe("signPlace", () => {
     expect(place.top + signHeight(place, 1e6)).toBeLessThanOrEqual(h - 80);
   });
 
-  it("covers the upright photo's sign, then rises to its ceiling, then grows down over the dock", () => {
+  it("keeps its top on the upright photo's sign, growing down over the dock with room for the buttons", () => {
     const [w, h] = [375, 812];
-    const place = signPlace(frameAt(w, h), "tall", h);
-    const short = signHeight(place, 0);
-    expect(signTop(place, short)).toBeCloseTo(place.top);
-    const taller = short + 20;
-    expect(signTop(place, taller) + taller).toBeCloseTo(place.foot);
+    const f = frameAt(w, h);
+    const place = signPlace(f, "tall", h);
+    expect(place.top).toBeCloseTo(onScreen(f, 0, lakeScene("tall").sign.cut[1])[1]);
     const tallest = signHeight(place, 1e6);
-    expect(signTop(place, tallest)).toBeCloseTo(place.ceiling);
-    expect(place.ceiling + tallest).toBeLessThan(h - 80);
+    expect(tallest).toBeGreaterThan(signHeight(place, 0));
+    expect(place.top + tallest).toBeLessThan(h - 80);
   });
 
   it("keeps the words a comfortable size", () => {
