@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { data, Form, Link, useFetcher } from "react-router";
+import { data, Form, Link, useFetcher, useNavigation } from "react-router";
 
-import { inputClass, secondaryButton } from "~/components/admin-ui";
+import { dangerButton, inputClass, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { ADMIN_TOPIC, DELETED_DAYS, listDate, parseFolder, snippet, threadStatus, topicLabel, type ThreadStatus } from "~/lib/inbox";
@@ -10,6 +11,7 @@ import {
   canSeeThread,
   claimThread,
   deleteThread,
+  emptyDeleted,
   getMyTopics,
   listDrafts,
   listThreads,
@@ -78,6 +80,12 @@ export async function action({ context, request }: Route.ActionArgs) {
   const db = services.db();
   const viewer = services.viewer!.userId;
   const form = await request.formData();
+  if (form.get("intent") === "empty") {
+    const upTo = new Date(String(form.get("upTo")));
+    if (Number.isNaN(upTo.getTime())) throw data("Unknown time", { status: 400 });
+    await emptyDeleted(db, viewer, upTo);
+    return { ok: true };
+  }
   const threadId = form.get("threadId");
   if (!isUuid(threadId)) throw data("Unknown email", { status: 400 });
   if (!(await canSeeThread(db, threadId, viewer))) throw data("No such email", { status: 404 });
@@ -127,6 +135,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
   const { viewer, folder, all, search, myTopics, threads, drafts } = loaderData;
   const [menu, setMenu] = useState<{ x: number; y: number; thread: (typeof threads)[number] } | null>(null);
   const menuFetcher = useFetcher();
+  const busy = useNavigation().state !== "idle";
 
   useEffect(() => {
     if (!menu) return;
@@ -190,9 +199,19 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
         </p>
       )}
       {folder === "deleted" && (
-        <p className="mb-4 rounded-lg bg-black/5 px-4 py-2 text-sm dark:bg-white/10">
-          Deleted emails are erased for good {DELETED_DAYS} days after they're deleted. Right-click one, or use Restore, to put it back in the inbox.
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-black/5 px-4 py-2 text-sm dark:bg-white/10">
+          <p>Deleted emails are erased for good {DELETED_DAYS} days after they're deleted. Right-click one, or use Restore, to put it back in the inbox.</p>
+          {/* Not while searching, when it would erase more than the list shows. */}
+          {!search && threads.length > 0 && (
+            <Form method="post">
+              <input type="hidden" name="upTo" value={new Date(threads[0]!.deletedAt!).toISOString()} />
+              <ConfirmButton name="intent" value="empty" disabled={busy} className={dangerButton}
+                message="Empty Deleted? Every email in it is erased for the whole team, and can't be brought back.">
+                Empty Deleted
+              </ConfirmButton>
+            </Form>
+          )}
+        </div>
       )}
 
       {folder === "drafts" ? (

@@ -388,6 +388,20 @@ export async function restoreThread(db: Db, threadId: string): Promise<void> {
   await db`update public.inbox_threads set deleted_at = null, deleted_by = null where id = ${threadId}`;
 }
 
+/**
+ * Erases the threads in Deleted that the viewer can see, with their messages. `upTo` is when the
+ * newest one they were shown was deleted, so one a teammate deletes meanwhile stays. It's compared
+ * in milliseconds, all a Date holds of Postgres's microseconds.
+ */
+export async function emptyDeleted(db: Db, viewer: string, upTo: Date): Promise<number> {
+  const rows = await db`
+    delete from public.inbox_threads t
+    where date_trunc('milliseconds', t.deleted_at) <= ${upTo} and ${canSee(db, viewer)}
+    returning t.id
+  `;
+  return rows.length;
+}
+
 /** Erases threads deleted more than 30 days ago, with their messages. Runs every minute from the cron. */
 export async function purgeDeletedThreads(db: Db): Promise<number> {
   const rows = await db`

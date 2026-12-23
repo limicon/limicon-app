@@ -150,6 +150,26 @@ describe("changing an email from the list", () => {
     expect([await lists(app, helper, id, "?all=1"), await lists(app, helper, id, "?folder=deleted")]).toEqual([true, false]);
   }));
 
+  test("Empty Deleted erases what the person was shown: not newer ones, kept emails or Admin ones they can't see", () => inApp(async (app) => {
+    const [admin, helper] = [await app.admin(), await app.helper(["inbox"])];
+    const [shown, later, kept, hidden] = [await email(app), await email(app), await email(app), await adminOnly(app, admin)];
+    await app.db`update public.inbox_threads set deleted_at = '2026-12-20T10:00:00.123456Z' where id in (${shown}, ${hidden})`;
+    await app.db`update public.inbox_threads set deleted_at = '2026-12-20T10:00:01Z' where id = ${later}`;
+    const left = async () => (await app.db`select id from public.inbox_threads where id in (${shown}, ${later}, ${kept}, ${hidden})`).map((r) => r.id).sort();
+    const empty = (who: Person, upTo: string) => app.as(who).post("/admin/inbox?index&folder=deleted", { intent: "empty", upTo });
+
+    expect((await app.as(helper).get("/admin/inbox?folder=deleted")).text).toContain("Empty Deleted");
+    expect((await app.as(helper).get("/admin/inbox?folder=deleted&q=help")).text).not.toContain("Empty Deleted");
+    expect((await empty(helper, "soon")).status).toBe(400);
+    expect(await left()).toEqual([shown, later, kept, hidden].sort());
+
+    await empty(helper, "2026-12-20T10:00:00.123Z");
+    expect(await left()).toEqual([later, kept, hidden].sort());
+    expect(await app.db`select 1 from public.inbox_messages where thread_id = ${shown}`).toHaveLength(0);
+    await empty(admin, "2026-12-20T10:00:01.000Z");
+    expect(await left()).toEqual([kept]);
+  }));
+
   test("an unknown email or action is refused", () => inApp(async (app) => {
     const helper = await app.helper(["inbox"]);
     const id = await email(app);
