@@ -4,10 +4,15 @@ import { createAccount, giveTicket, newEmail, openHostForm, publishSession, rsvp
 
 test.beforeAll(openHostForm);
 
-// Other tests publish sessions at these times too, and a host hears about them (overlap.spec.ts).
+// Other tests publish sessions at these times too, and hosts hear about them in a pop-up, which
+// overlap.spec.ts covers. It can open in the middle of a click here and swallow it, so these pages ask
+// about a day long past instead, and never get one.
 test.beforeEach(async ({ page }) => {
-  const overlap = page.getByRole("dialog", { name: /at this time$/ });
-  await page.addLocatorHandler(overlap, () => overlap.getByRole("button", { name: "OK" }).click());
+  await page.route(/\/members\/host\/overlaps/, async (route) => {
+    const url = new URL(route.request().url());
+    url.searchParams.set("date", "2000-01-01");
+    await route.continue({ url: url.href });
+  });
 });
 
 test("a member accepts the guidelines, then drafts, publishes and deletes a session", async ({ page, request }) => {
