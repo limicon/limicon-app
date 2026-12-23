@@ -269,3 +269,7 @@ export function funnelRows(funnel: Funnel): { header: string[]; rows: unknown[][
     }),
   };
 }
+
+/** What the Community page counts people doing. */
+export const ACTS = ["read", "reacted", "commented", "posted"] as const;
+export type Act = (typeof ACTS)[number];

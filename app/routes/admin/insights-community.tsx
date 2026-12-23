@@ -2,9 +2,9 @@ import { card, formatWhen } from "~/components/admin-ui";
 import { Bar, CountedNote, InsightFilterBar, WhatCounts } from "~/components/insights-ui";
 import { missingNote, WeeklyChart } from "~/components/weekly-chart";
 import { servicesContext } from "~/context";
-import { ACTS, getConversation, getNotificationReach, getTakingPart, getUpdatesReach, type Act, type Conversation, type TakingPart, type UpdateReach } from "~/lib/insight-community.server";
+import { getConversation, getNotificationReach, getTakingPart, getUpdatesReach, type Conversation, type TakingPart, type UpdateReach } from "~/lib/insight-community.server";
 import { readInsightRequest } from "~/lib/insight-request.server";
-import { countOf, RATE_MIN, roughTime, shareOf, TEAM_ZONE } from "~/lib/insights";
+import { ACTS, type Act, countOf, RATE_MIN, roughTime, shareOf, TEAM_ZONE } from "~/lib/insights";
 import type { Route } from "./+types/insights-community";
 
 export function meta({}: Route.MetaArgs) {

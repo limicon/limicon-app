@@ -6,10 +6,7 @@
 import type { Db } from "~/lib/db.server";
 import { ticketHolders } from "~/lib/insight-features.server";
 import type { Recording } from "~/lib/insight-funnels.server";
-import { CHART_WEEKS, fillWeeks, firstRecordedWeek, lastChartDay, RATE_MIN, weeksUpTo, type InsightFilters, type WeekCount } from "~/lib/insights";
-
-export const ACTS = ["read", "reacted", "commented", "posted"] as const;
-export type Act = (typeof ACTS)[number];
+import { ACTS, CHART_WEEKS, fillWeeks, firstRecordedWeek, lastChartDay, RATE_MIN, weeksUpTo, type Act, type InsightFilters, type WeekCount } from "~/lib/insights";
 
 type Dates = Pick<InsightFilters, "from" | "to" | "team">;
 
