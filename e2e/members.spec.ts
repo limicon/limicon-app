@@ -64,6 +64,9 @@ test("a member who chooses Immersive walks through doorways, and finds every pag
   await page.goto("/members");
   const doorways = page.getByRole("navigation", { name: "Doorways" });
   await expect(page.getByRole("region", { name: "Your dashboard" }).getByRole("heading", { name: "Limicon Updates" })).toBeVisible();
+  // Its fonts are Dreamy's: Kalnia headings over DM Sans.
+  await expect(page.getByRole("heading", { name: "Limicon Updates" })).toHaveCSS("font-family", /^"Kalnia Variable"/);
+  await expect(page.getByRole("region", { name: "Your dashboard" })).toHaveCSS("font-family", /^"DM Sans Variable"/);
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
   await doorways.getByRole("link", { name: /^Schedule/ }).click();
   await expect(page).toHaveURL("/members/schedule");
