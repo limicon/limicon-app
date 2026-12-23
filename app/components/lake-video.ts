@@ -2,6 +2,8 @@ import type { LakeVideo } from "~/lib/dock";
 
 /** How long the moving lake takes to fade in over the still photo, in seconds. */
 const FADE = 1.5;
+/** How far the still photo's sides reach into the video as they fade out, in the photo's pixels. */
+const BLEND = 60;
 
 /**
  * The home page's lake, moving: a short silent video, made from the photo, that loops over it.
@@ -37,11 +39,33 @@ export function lakeVideo(spec: LakeVideo, photo: { w: number; h: number }, [bri
     }
   })();
 
-  // The video stops just short of the photo's sides, where its own edge, mirrored, fills in. The
-  // mirrored strips come from the picture just drawn: each copy out of a video is slow.
-  const drawVideo = () => {
+  // The still photo's sides, fading out where the video begins.
+  let sides: HTMLCanvasElement | null = null;
+  const photoSides = (still: CanvasImageSource) => {
+    const strips = canvas();
+    const s = strips.getContext("2d")!;
+    const [from, to] = [Math.ceil(spec.x) + 2, Math.floor(spec.x + spec.w) - 2];
+    const fade = s.createLinearGradient(0, 0, photo.w, 0);
+    fade.addColorStop(from / photo.w, "#000");
+    fade.addColorStop((from + BLEND) / photo.w, "transparent");
+    fade.addColorStop((to - BLEND) / photo.w, "transparent");
+    fade.addColorStop(to / photo.w, "#000");
+    s.fillStyle = fade;
+    s.fillRect(0, 0, photo.w, photo.h);
+    s.globalCompositeOperation = "source-in";
+    s.drawImage(still, 0, 0, photo.w, photo.h);
+    return strips;
+  };
+
+  // The video stops short of the photo's sides, which `spec.sides` says how to fill. Mirrored
+  // strips come from the picture just drawn: each copy out of a video is slow.
+  const drawVideo = (still: CanvasImageSource) => {
     const { x, y, w, h } = spec;
     l.drawImage(video, x, y, w, h);
+    if (spec.sides === "photo") {
+      l.drawImage((sides ??= photoSides(still)), 0, 0);
+      return;
+    }
     const mirror = (from: number, to: number, width: number) => {
       if (width <= 0) return;
       l.save();
@@ -81,7 +105,7 @@ export function lakeVideo(spec: LakeVideo, photo: { w: number; h: number }, [bri
       l.globalAlpha = 1;
       if (fade < 1) l.drawImage(still, 0, 0);
       l.globalAlpha = fade;
-      drawVideo();
+      drawVideo(still);
       // As tintPixels dims the photo, but cheap enough for every frame: some gray, then some black.
       d.globalAlpha = 1;
       d.drawImage(lit, 0, 0);

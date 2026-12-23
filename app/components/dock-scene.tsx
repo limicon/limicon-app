@@ -6,6 +6,7 @@ import { LakeSoundButton } from "~/components/lake-sound";
 import { lakeVideo } from "~/components/lake-video";
 import { PlainText } from "~/components/plain-text";
 import { risingBubbles } from "~/components/rising-bubbles";
+import { playBottle, playDive, readyEffects } from "~/components/site-sound";
 import { glow, light, sparkle } from "~/components/star-light";
 import {
   BOTTLE,
@@ -50,6 +51,8 @@ const NIGHT = [0.74, 0.85] as const;
 
 /** The dive's two parts: rushing toward the cave, then plunging through its opening. */
 const DIVE_MS = [2000, 500] as const;
+/** When the dive meets the water, just before its plunge. */
+const SPLASH_MS = DIVE_MS[0] - 350;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const TAU = Math.PI * 2;
 
@@ -97,8 +100,8 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
  * underwater cave at the right with a small knot glowing inside it. A screen held upright gets its
  * own photo, with the dock across its foot. Visitors carry a light that shows the photo as it really is, at full brightness and
  * colour; elsewhere it rests dim, while the moon, the cave's pulse, LIMICON and the bottles glow on
- * their own. The wide photo moves, as a looping video over it, unless the visitor asked for less motion
- * or less data; the lake's sound waits for its button. The sign's words shrink to fit it, down to a size that's still easy to read, and then
+ * their own. The photo moves, as a looping video over it, unless the visitor asked for less motion
+ * or less data; the lake's sound waits for its button, while bottles and the dive have soft sounds of their own. The sign's words shrink to fit it, down to a size that's still easy to read, and then
  * scroll, so whatever admins write never breaks the layout. A bottle opens its message on a sheet
  * of paper held out over a dark veil. The cave is the way in to register: the dive rushes toward it
  * and plunges through its opening, then registration opens in the cave.
@@ -402,7 +405,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         const near = diveFrame(scene, w, h, "near");
         fr = p2 > 0 ? frameBetween(near, diveFrame(scene, w, h, "in"), scene.cave, p2 * p2 * p2) : frameBetween(rest, near, scene.cave, p1);
         // Into the water: the first bubbles, which registration's tunnel carries on.
-        if (!plunged && ms > DIVE_MS[0] - 350) {
+        if (!plunged && ms > SPLASH_MS) {
           plunged = true;
           bubbles.rise(4, 1);
         }
@@ -429,6 +432,11 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       c.fillStyle = "#050817";
       c.fillRect(0, 0, w, h);
       if (photo.ready && dimPhoto.drawn) {
+        // Turned, or resized past the other photo's shape: that one's video takes over.
+        if (moving && moving.scene !== scene) {
+          moving.video.stop();
+          moving = null;
+        }
         if (scene.video && !still) moving ??= { scene, video: lakeVideo(scene.video, scene.photo, NIGHT), ready: false };
         if (moving?.scene === scene) moving.ready = moving.video.update(photo.img, dimPhoto.drawn, dt);
         drawPhoto(c, moving?.ready && moving.scene === scene ? moving.video.dim : dimPhoto.drawn, scene, fr);
@@ -562,6 +570,10 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     return () => removeEventListener("pointermove", onMove);
   }, []);
 
+  useEffect(() => {
+    if (!editing) readyEffects();
+  }, [editing]);
+
   // Dives in, then opens registration in the cave, which carries on from the water's flash.
   const dive = useCallback(() => {
     if (diveStart.current !== null) return;
@@ -571,6 +583,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       return;
     }
     diveStart.current = performance.now();
+    void playDive(SPLASH_MS / 1000);
     setDiving(true);
     document.documentElement.classList.add("lc-diving");
     setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS[0] + DIVE_MS[1]);
@@ -601,6 +614,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   // opens that one instead, and leaves the first unread, so Next bottle still offers it.
   const openBottle = async (i: number) => {
     const ask = ++asked.current;
+    if (!editing) void playBottle();
     const fr = frameRef.current;
     const box = wrap.current?.getBoundingClientRect();
     const spot = spotsRef.current[i]!;

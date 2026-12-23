@@ -24,6 +24,15 @@ const frameAt = (w: number, h: number) => homeFrame(signMode(w, h), w, h);
 const wide = SCREENS.filter(([w, h]) => signMode(w, h) === "photo");
 const upright = [...SCREENS, [360, 640], [390, 664], [1100, 1000]].filter(([w, h]) => signMode(w!, h!) === "tall") as [number, number][];
 
+it("lays each lake's video squarely over its photo, covering it from top to foot", () => {
+  for (const mode of ["photo", "tall"] as const) {
+    const { photo, video } = lakeScene(mode);
+    expect(Math.abs(video!.x + video!.w / 2 - photo.w / 2)).toBeLessThan(2);
+    expect(video!.y).toBeLessThanOrEqual(0);
+    expect(video!.y + video!.h).toBeGreaterThanOrEqual(photo.h);
+  }
+});
+
 describe("frameOf", () => {
   it("covers the screen with the photo, leaving no gap at an edge", () => {
     for (const [w, h] of wide) {

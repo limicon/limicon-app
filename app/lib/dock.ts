@@ -5,11 +5,20 @@
  */
 
 export const DOCK_PHOTO = { src: "/images/dock/home.jpg", w: 1672, h: 941 } as const;
-/** The lake moving: a short loop made from the wide photo, and where it lies on it, just short of the photo's sides. */
-export type LakeVideo = { src: string; x: number; y: number; w: number; h: number };
-export const DOCK_VIDEO: LakeVideo = { src: "/images/dock/home-loop.mp4", x: 13.9, y: 0, w: 1645, h: 941 };
+/**
+ * The lake moving: a short loop made from the photo, and where it lies on it, short of the photo's
+ * sides. What fills them: the video's own edge, mirrored, for a sliver of water, or the still photo,
+ * fading into the video, for wider strips with the dock's posts in them.
+ */
+export type LakeVideo = { src: string; x: number; y: number; w: number; h: number; sides: "mirror" | "photo" };
+export const DOCK_VIDEO: LakeVideo = { src: "/images/dock/home-loop.mp4", x: 13.9, y: 0, w: 1645, h: 941, sides: "mirror" };
+export const DOCK_PHONE_VIDEO: LakeVideo = { src: "/images/dock/home-phone-loop.mp4", x: 78, y: -1, w: 866, h: 1538, sides: "photo" };
 /** The lake's sound. It loops between `start` and `end`, in seconds; the file runs a little past both, so players that pad it leave no gap. `volume` is out of 1. */
 export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 9.5, volume: 0.6 } as const;
+/** A bottle coming out of the water. Soft, like the dive, since nobody asked for either. */
+export const BOTTLE_SOUND = { src: "/images/dock/bottle.m4a", volume: 0.45 } as const;
+/** Jumping in: a run-up, then the splash, `splash` seconds into the recording. */
+export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.35 } as const;
 export const PAPER = "/images/dock/paper.png";
 /** A real bottle with its own ripples; its waterline sits at (330, 322) and its cork at (715, 40). */
 export const BOTTLE = { src: "/images/dock/bottle.webp", w: 820, h: 460, waterline: [330, 322], cork: [715, 40] } as const;
@@ -98,6 +107,7 @@ const WIDE_SCENE: LakeScene = {
 /** The upright photo: the sign stands in the middle of the dock, with the cave above it at the right. */
 const TALL_SCENE: LakeScene = {
   photo: { src: "/images/dock/home-phone.jpg", w: 1024, h: 1536 },
+  video: DOCK_PHONE_VIDEO,
   sign: { cut: [133, 917, 758, 361], edge: [40, 47, 38, 47], pad: [16, 20, 16, 20] },
   moon: [520, 214, 56],
   title: { x: 512, y: 560, size: 92 },

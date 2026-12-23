@@ -5,6 +5,7 @@ import { DIVE_EVENT, DIVE_STATE } from "~/components/dock-scene";
 import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
 import { SiteFooter } from "~/components/site-footer";
+import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
 import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
@@ -51,7 +52,10 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
     if (!a || a.target === "_blank" || !isRegisterLink(a.href, location.origin) || pathname === REGISTER_PATH) return;
     e.preventDefault();
     if (document.querySelector(".lc-dock")) dispatchEvent(new Event(DIVE_EVENT));
-    else void navigate("/", { state: { [DIVE_STATE]: true } });
+    else {
+      wakeSound();
+      void navigate("/", { state: { [DIVE_STATE]: true } });
+    }
   };
   // Back home to dive, but the home page has no dock: go straight to registering.
   const state = useLocation().state as Record<string, unknown> | null;
