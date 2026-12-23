@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-23 | Lauren (with Opus 5.6) | The home page's lake moves and has sound
+
+Wide screens play a nine-second loop over the lake photo, and a speaker button turns the lake's sound on. The page downloads the video whole before playing it, because Safari only plays linked videos from servers that send files in parts, which Cloudflare's static assets don't; the CSP's `media-src` allows `blob:` for it.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Insights shows whether people send their forms
 
 Admin → Insights → Forms counts the forms asked for after each session: sent, saved, opened or not opened, and how soon. It never shows answers. Limicon 2027 is the first edition whose use is analyzed, so nothing is compared with an earlier one until 2028.

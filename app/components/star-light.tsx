@@ -140,12 +140,14 @@ export function StarLight() {
         }
       }
       if (light.active && !light.touch) {
-        const tw = 1 + 0.15 * Math.sin(now * 0.006);
+        // A slow, calm twinkle: a breath every three seconds or so, and a gentle turn.
+        const tw = 1 + 0.15 * Math.sin(now * 0.002);
+        const turn = now * 0.0004;
         glow(ctx, light.x, light.y, 80 * tw, "255,214,130", 0.9);
         ctx.fillStyle = "rgba(255,253,244,.97)";
-        star4(ctx, light.x, light.y, 12 * tw, now * 0.0012);
+        star4(ctx, light.x, light.y, 12 * tw, turn);
         ctx.fillStyle = "rgba(255,230,170,.8)";
-        star4(ctx, light.x, light.y, 6, now * 0.0012 + Math.PI / 4);
+        star4(ctx, light.x, light.y, 6, turn + Math.PI / 4);
       }
       ctx.restore();
       frame = requestAnimationFrame(draw);

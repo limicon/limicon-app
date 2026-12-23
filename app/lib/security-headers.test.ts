@@ -10,6 +10,10 @@ describe("contentSecurityPolicy", () => {
     expect(directive("script-src")).toBe("script-src 'self' 'nonce-abc123'");
   });
 
+  test("plays media only from the app, or that it downloaded itself", () => {
+    expect(directive("media-src")).toBe("media-src 'self' blob:");
+  });
+
   test("lets no other site frame the app", () => {
     expect(directive("frame-ancestors")).toBe("frame-ancestors 'none'");
   });

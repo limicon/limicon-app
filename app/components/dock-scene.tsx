@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { EditableLine, EditablePlain } from "~/components/edit-in-place";
+import { LakeSoundButton } from "~/components/lake-sound";
+import { lakeVideo } from "~/components/lake-video";
 import { PlainText } from "~/components/plain-text";
 import { risingBubbles } from "~/components/rising-bubbles";
 import { glow, light, sparkle } from "~/components/star-light";
@@ -42,6 +44,9 @@ export type DockEditing = {
 export const DIVE_EVENT = "lc-dive";
 /** Navigation state that asks the dock to dive in as soon as it's shown: a Register link on another page sends it. */
 export const DIVE_STATE = "diveIn";
+
+/** How the photo is dimmed for the night: its brightness and saturation. */
+const NIGHT = [0.74, 0.85] as const;
 
 /** The dive's two parts: rushing toward the cave, then plunging through its opening. */
 const DIVE_MS = [2000, 500] as const;
@@ -92,7 +97,8 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
  * underwater cave at the right with a small knot glowing inside it. A screen held upright gets its
  * own photo, with the dock across its foot. Visitors carry a light that shows the photo as it really is, at full brightness and
  * colour; elsewhere it rests dim, while the moon, the cave's pulse, LIMICON and the bottles glow on
- * their own. The sign's words shrink to fit it, down to a size that's still easy to read, and then
+ * their own. The wide photo moves, as a looping video over it, unless the visitor asked for less motion
+ * or less data; the lake's sound waits for its button. The sign's words shrink to fit it, down to a size that's still easy to read, and then
  * scroll, so whatever admins write never breaks the layout. A bottle opens its message on a sheet
  * of paper held out over a dark veil. The cave is the way in to register: the dive rushes toward it
  * and plunges through its opening, then registration opens in the cave.
@@ -100,6 +106,7 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
 export function DockScene({ section, editing }: { section: DockSection; editing?: DockEditing }) {
   const wrap = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const lettering = useRef<HTMLCanvasElement>(null);
   const limi = useRef<HTMLAnchorElement>(null);
   const bottleEls = useRef<(HTMLButtonElement | null)[]>([]);
   const sign = useRef<HTMLDivElement>(null);
@@ -175,6 +182,8 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     const el = wrap.current!;
     const cv = canvas.current!;
     const c = cv.getContext("2d")!;
+    const over = lettering.current!;
+    const o = over.getContext("2d")!;
     const mask = document.createElement("canvas");
     const m = mask.getContext("2d")!;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -183,9 +192,12 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     const lakes = new Map<LakeScene, { photo: ReturnType<typeof picture>; dim: ReturnType<typeof picture> }>();
     const lakeFor = (scene: LakeScene) => {
       let lake = lakes.get(scene);
-      if (!lake) lakes.set(scene, (lake = { photo: picture(scene.photo.src), dim: picture(scene.photo.src, [0.74, 0.85]) }));
+      if (!lake) lakes.set(scene, (lake = { photo: picture(scene.photo.src), dim: picture(scene.photo.src, [...NIGHT]) }));
       return lake;
     };
+    // The lake moving, over the photo, from when it's first needed.
+    const still = reduce || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    let moving: { scene: LakeScene; video: ReturnType<typeof lakeVideo>; ready: boolean } | null = null;
     const bubbles = risingBubbles();
     let plunged = false;
     const bottle = picture(BOTTLE.src, [0.7, 1]);
@@ -193,6 +205,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     let w = 0;
     let h = 0;
     let dpr = 1;
+    let sharp = 1;
     const resize = () => {
       dpr = Math.min(devicePixelRatio || 1, 1.5);
       w = el.clientWidth;
@@ -201,6 +214,9 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         k.width = Math.round(w * dpr);
         k.height = Math.round(h * dpr);
       }
+      sharp = Math.min(devicePixelRatio || 1, 3);
+      over.width = Math.round(w * sharp);
+      over.height = Math.round(h * sharp);
       fitKey.current = "";
     };
     resize();
@@ -241,7 +257,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         m.restore();
       }
       // One picture at a time keeps only what the last one covers, so the photo and the sky above it go on as one.
-      const lit = lakeFor(scene).photo.img;
+      const lit = moving?.ready && moving.scene === scene ? moving.video.lit : lakeFor(scene).photo.img;
       m.globalCompositeOperation = "source-atop";
       drawPhoto(m, lit, scene, fr);
       m.globalCompositeOperation = "source-over";
@@ -251,25 +267,32 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       c.restore();
     };
 
-    // LIMICON over the water, drawn once per size into its own canvas, then mirrored in the lake.
+    // LIMICON over the water, drawn once per size into its own canvas, then mirrored in the lake. It
+    // shows on a layer of its own at the screen's full resolution, so its edges stay sharp; the lake
+    // under it is drawn a little coarser. `base`, `pad` and `width` are in screen pixels.
     const title = document.createElement("canvas");
-    const titleAt = { key: "", base: 0, pad: 0, per: 0 };
+    const titleAt = { key: "", res: 1, base: 0, pad: 0, width: 0 };
     let fontReady = false;
     void document.fonts?.load(`76px ${TITLE_FONT}`).then(() => {
       fontReady = true;
       titleAt.key = "";
     });
-    const makeTitle = (size: number, scale: number) => {
-      const key = `${fontReady}|${size}|${scale.toFixed(3)}`;
+    const makeTitle = (size: number, scale: number, res: number) => {
+      const key = `${fontReady}|${size}|${scale.toFixed(3)}|${res}|${w}`;
       if (key === titleAt.key) return;
       titleAt.key = key;
       const x = title.getContext("2d")!;
-      const fs = size * scale;
-      const sp = fs * 0.16;
       const word = [..."LIMICON"];
-      x.font = `400 ${fs}px ${TITLE_FONT}`;
-      const ws = word.map((ch) => x.measureText(ch).width);
-      const tw = ws.reduce((a, b) => a + b, 0) + sp * (word.length - 1);
+      const measure = (fs: number) => {
+        x.font = `400 ${fs}px ${TITLE_FONT}`;
+        const ws = word.map((ch) => x.measureText(ch).width);
+        return { ws, tw: ws.reduce((p, n) => p + n, 0) + fs * 0.16 * (word.length - 1) };
+      };
+      // Never wider than nine tenths of the screen.
+      let fs = size * scale * res;
+      fs *= Math.min(1, (w * res * 0.9) / (measure(fs).tw + fs * 1.2));
+      const { ws, tw } = measure(fs);
+      const sp = fs * 0.16;
       const pad = fs * 0.6;
       title.width = Math.ceil(tw + pad * 2);
       title.height = Math.ceil(fs * 1.4 + pad * 2);
@@ -292,34 +315,32 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       x.shadowBlur = 0;
       x.globalAlpha = 0.9;
       write();
-      Object.assign(titleAt, { base, pad, per: (tw + pad * 2) / scale });
+      Object.assign(titleAt, { res, base: base / res, pad: pad / res, width: title.width / res });
     };
     const drawTitle = ({ title: at, water }: LakeScene, fr: Frame, t: number) => {
-      makeTitle(at.size, fr.scale);
-      makeTitle(at.size, Math.min(fr.scale, (w * 0.9) / titleAt.per));
-      const tw = title.width;
+      // The dive resizes it every frame and rushes past it, so full resolution would be wasted there.
+      makeTitle(at.size, fr.scale, diveStart.current === null ? sharp : 1);
+      const { res, base, width: tw } = titleAt;
       const [cx0, by] = onScreen(fr, at.x, at.y + Math.sin(t * 0.5) * 2);
       const hw = tw / 2 - titleAt.pad;
       const cx = Math.max(hw + 20, Math.min(w - hw - 20, cx0));
-      const x0 = cx - tw / 2;
-      const y0 = by - titleAt.base;
-      c.save();
-      c.globalAlpha = 0.94;
-      c.drawImage(title, x0, y0);
+      const x0 = Math.round((cx - tw / 2) * sharp) / sharp;
+      const y0 = by - base;
+      o.globalAlpha = 0.94;
+      o.drawImage(title, x0, y0, tw, title.height / res);
       // The reflection: the word upside down about the water's surface, broken by gentle ripples.
       const axis = onScreen(fr, 0, water)[1];
-      const rows = Math.ceil(titleAt.base);
+      const rows = Math.ceil(base);
       const step = 2;
       for (let r = 0; r < rows; r += step) {
-        const src = titleAt.base - r;
+        const src = base - r;
         const dy = axis + (axis - (y0 + src));
         const d = (dy - axis) / (rows * 1.2);
         const a = 0.22 * (1 - Math.max(0, Math.min(1, d))) * (0.75 + 0.25 * Math.sin(t * 2 + r * 0.3));
-        if (a <= 0.01 || src < 0) continue;
-        c.globalAlpha = a;
-        c.drawImage(title, 0, src - step, tw, step, x0 + Math.sin(t * 1.7 + r * 0.22) * 3 * fr.scale, dy, tw, step);
+        if (a <= 0.01 || src < step) continue;
+        o.globalAlpha = a;
+        o.drawImage(title, 0, (src - step) * res, title.width, step * res, x0 + Math.sin(t * 1.7 + r * 0.22) * 3 * fr.scale, dy, tw, step);
       }
-      c.restore();
     };
 
     // A bottle bobbing on the water, a little darker than the photo, in a soft warm glow that breathes.
@@ -403,10 +424,14 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       const hv = Math.max(limiHover.current, diveGlow);
 
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      o.setTransform(sharp, 0, 0, sharp, 0, 0);
+      o.clearRect(0, 0, w, h);
       c.fillStyle = "#050817";
       c.fillRect(0, 0, w, h);
       if (photo.ready && dimPhoto.drawn) {
-        drawPhoto(c, dimPhoto.drawn, scene, fr);
+        if (scene.video && !still) moving ??= { scene, video: lakeVideo(scene.video, scene.photo, NIGHT), ready: false };
+        if (moving?.scene === scene) moving.ready = moving.video.update(photo.img, dimPhoto.drawn, dt);
+        drawPhoto(c, moving?.ready && moving.scene === scene ? moving.video.dim : dimPhoto.drawn, scene, fr);
         // The night: darker away from the visitor's light.
         const px = light.x - box.left;
         const py = light.y - box.top;
@@ -526,6 +551,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      moving?.video.stop();
     };
   }, [fitSign]);
 
@@ -593,6 +619,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   return (
     <section ref={wrap} aria-label="Welcome to Limicon" data-starlight className={`lc-dock ${diving ? "lc-dock-diving" : ""}`}>
       <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
+      <canvas ref={lettering} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
       <Link
         ref={limi}
         to={REGISTER}
@@ -627,6 +654,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
           )}
         </button>
       ))}
+      {!editing && <LakeSoundButton className={`absolute top-16 right-3 z-[4] dockwide:top-24 transition-opacity duration-500 ${diving ? "pointer-events-none opacity-0" : ""}`} />}
       <p className={`lc-hint ${hintGone ? "lc-gone" : ""}`} aria-hidden>Move your light to look around</p>
       <div ref={ctas} className="lc-dock-ctas" data-no-light>
         {section.bottles.length > 0 && (

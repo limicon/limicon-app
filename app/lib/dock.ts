@@ -5,6 +5,11 @@
  */
 
 export const DOCK_PHOTO = { src: "/images/dock/home.jpg", w: 1672, h: 941 } as const;
+/** The lake moving: a short loop made from the wide photo, and where it lies on it, just short of the photo's sides. */
+export type LakeVideo = { src: string; x: number; y: number; w: number; h: number };
+export const DOCK_VIDEO: LakeVideo = { src: "/images/dock/home-loop.mp4", x: 13.9, y: 0, w: 1645, h: 941 };
+/** The lake's sound. It loops between `start` and `end`, in seconds; the file runs a little past both, so players that pad it leave no gap. `volume` is out of 1. */
+export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 9.5, volume: 0.6 } as const;
 export const PAPER = "/images/dock/paper.png";
 /** A real bottle with its own ripples; its waterline sits at (330, 322) and its cork at (715, 40). */
 export const BOTTLE = { src: "/images/dock/bottle.webp", w: 820, h: 460, waterline: [330, 322], cork: [715, 40] } as const;
@@ -61,6 +66,8 @@ const CTA_ROOM = 88;
 /** One of the two photos of the lake, and where everything is in it. Which one shows goes by the screen's shape. */
 export type LakeScene = {
   photo: { src: string; w: number; h: number };
+  /** The photo moving, if it has a video. */
+  video?: LakeVideo;
   /** The sign in the photo, and its frame and the space inside that, as SIGN_CUT, SIGN_EDGE and SIGN_PAD. */
   sign: { cut: readonly [number, number, number, number]; edge: readonly [number, number, number, number]; pad: readonly [number, number, number, number] };
   moon: readonly [x: number, y: number, r: number];
@@ -76,6 +83,7 @@ export type LakeScene = {
 
 const WIDE_SCENE: LakeScene = {
   photo: DOCK_PHOTO,
+  video: DOCK_VIDEO,
   sign: { cut: SIGN_CUT, edge: SIGN_EDGE, pad: SIGN_PAD },
   moon: [...MOON, 62],
   title: TITLE,

@@ -34,6 +34,8 @@ export function contentSecurityPolicy({ nonce, supabaseUrl }: { nonce: string; s
     "style-src 'self' 'unsafe-inline'",
     // blob: shows a photo in the cropper before it uploads.
     "img-src 'self' data: blob: https:",
+    // blob: plays the home page's lake, which is downloaded whole first (components/lake-video.ts).
+    "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     ["form-action 'self'", ...formTargets].join(" "),
