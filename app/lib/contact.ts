@@ -21,9 +21,6 @@ export const CONTACT_SUBJECTS = [
 
 export type ContactSubject = (typeof CONTACT_SUBJECTS)[number]["value"];
 
-/** The choice that brings the Incident Report form to the front of the pop-up. */
-export const CONCERN_SUBJECT: ContactSubject = "concern";
-
 export const CONTACT_LIMITS = { name: 100, message: 5000 } as const;
 
 /**

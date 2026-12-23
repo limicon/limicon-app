@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
-import { CONCERN_SUBJECT, CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
+import { CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
 import { policyPath } from "~/lib/site-documents";
 
 type FooterItem = { to: string; label: string };
@@ -53,7 +53,7 @@ export function SiteFooter({
           <p>Want to share a suggestion, concern, or get involved?</p>
           <p>Hesitant due to <FooterLink to="/accessibility">accessibility</FooterLink> concerns?</p>
           <p>Not sure who left that weird manuscript under your pillow?</p>
-          <ContactButton isMember={isMember} />
+          <ContactButton />
         </section>
 
         <div aria-label="Site map" role="group" className="grid content-start gap-8 sm:grid-cols-3">
@@ -114,7 +114,7 @@ export const CONTACT_EVENT = "lc-contact";
  * .lc-letter), emailed to team@. Without JavaScript the button can't open it, so the email address
  * below still works. /contact (limicon.org's old contact page) lands on the home page with it open.
  */
-function ContactButton({ isMember }: { isMember: boolean }) {
+function ContactButton() {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const fetcher = useFetcher<ContactResult>();
@@ -124,7 +124,7 @@ function ContactButton({ isMember }: { isMember: boolean }) {
   // The form is on the page only while the pop-up is open, so its fields never stand beside the
   // page's own, such as sign-in's Email box.
   const [isOpen, setIsOpen] = useState(false);
-  const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId(), note: useId() };
+  const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId() };
 
   const result = fetcher.data;
   const errors = result && "errors" in result ? result.errors : {};
@@ -201,13 +201,11 @@ function ContactButton({ isMember }: { isMember: boolean }) {
                   {/* The letter scrolls when it's longer than the paper; Send stays in view below it. */}
                   <div className="lc-letter-scroll">
                   {heading}
-                  <IncidentNote id={ids.note} isMember={isMember} prominent={subject === CONCERN_SUBJECT} />
-
                   <div className="lc-letter-line">
                     <label htmlFor={ids.subject}>About</label>
                     <select id={ids.subject} name="subject" required value={subject} onChange={(e) => setSubject(e.target.value)}
                       aria-invalid={!!errors.subject}
-                      aria-describedby={[errors.subject ? `${ids.subject}-error` : "", subject === CONCERN_SUBJECT ? ids.note : ""].filter(Boolean).join(" ") || undefined}>
+                      aria-describedby={errors.subject ? `${ids.subject}-error` : undefined}>
                       <option value="" disabled>choose a subject</option>
                       {CONTACT_SUBJECTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
@@ -215,7 +213,7 @@ function ContactButton({ isMember }: { isMember: boolean }) {
                   {errorText(`${ids.subject}-error`, errors.subject)}
 
                   <label htmlFor={ids.message} className="lc-letter-dear">Dear Organizing Team,</label>
-                  <textarea id={ids.message} name="message" required rows={3} maxLength={CONTACT_LIMITS.message}
+                  <textarea id={ids.message} name="message" required rows={4} maxLength={CONTACT_LIMITS.message}
                     aria-invalid={!!errors.message} aria-describedby={errors.message ? `${ids.message}-error` : undefined} />
                   {errorText(`${ids.message}-error`, errors.message)}
 
@@ -257,38 +255,5 @@ function ContactButton({ isMember }: { isMember: boolean }) {
         )}
       </dialog>
     </>
-  );
-}
-
-/**
- * Tensions between people go to the Incident Report form, which only admins read and which keeps
- * a record. It's in the Members area, so people without a ticket write here instead.
- */
-function IncidentNote({ id, isMember, prominent }: { id: string; isMember: boolean; prominent: boolean }) {
-  return (
-    <p
-      id={id}
-      className={prominent ? "lc-letter-note lc-letter-strong" : "lc-letter-note"}
-    >
-      Is this about a tension or conflict with someone that needs to be addressed?{" "}
-      {isMember ? (
-        <>
-          Please use the{" "}
-          <Link
-            to="/members/incident"
-            onClick={(event) => event.currentTarget.closest("dialog")?.close()}
-            className="font-semibold underline"
-          >
-            Incident Report form
-          </Link>{" "}
-          instead, so the right people can follow up.
-        </>
-      ) : (
-        <>
-          Members can use the Incident Report form in the Members area. Without a ticket, tell us here and we'll
-          follow up.
-        </>
-      )}
-    </p>
   );
 }

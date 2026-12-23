@@ -465,7 +465,7 @@ dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
 .lc-letter select option { font-family: var(--lc-body); font-size: 1rem; color: #1d2b55; }
 .lc-letter :is(input, textarea)::placeholder { color: rgba(59, 42, 20, 0.42); }
 .lc-letter textarea {
-  display: block; margin: 0.15em 0 0.2em; border: 0; resize: vertical; line-height: 1.3em; min-height: calc(1.3em * 3);
+  display: block; margin: 0.15em 0 0.2em; border: 0; resize: vertical; line-height: 1.3em; min-height: calc(1.3em * 4);
   background: repeating-linear-gradient(transparent 0 calc(1.3em - 1px), rgba(90, 60, 20, 0.35) calc(1.3em - 1px) 1.3em) local;
 }
 .lc-letter :is(input, select, textarea):focus { outline: none; border-bottom-color: #1d2b55; background-color: rgba(255, 236, 190, 0.28); }
@@ -476,9 +476,6 @@ dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
 .lc-letter-line label { white-space: nowrap; }
 .lc-letter-dear { display: block; margin-top: 0.5em; font-size: 1.15em; }
 .lc-letter-error { margin: 0.2em 0 0; color: #9b2414; font-size: 0.9em; }
-.lc-letter-note { margin: 0 0 0.4em; font-size: 0.85em; color: #5b4220; }
-.lc-letter-note a { color: #6b3f10; font-weight: 600; text-decoration: underline; }
-.lc-letter-strong { padding: 0.5em 0.7em; border-left: 3px solid #8a5a22; background: rgba(255, 236, 190, 0.45); color: #3b2a14; font-size: 0.95em; }
 .lc-letter .lc-letter-small { margin: 0.6em 0 0; font-size: 0.8em; color: #6b5030; }
 .lc-letter-small a { text-decoration: underline; }
 .lc-letter .lc-btn:disabled { opacity: 0.6; }
