@@ -128,6 +128,19 @@ describe("My Schedule", () => {
 });
 
 describe("getSessionDetails", () => {
+  test("says whether bots may record: only when the assistant is allowed, and to record", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { editionId, host, ids } = await setUp(tx);
+      const allow = async (allowed: boolean, permissions: string[]) => {
+        await tx`update public.sessions set ai_assistant_allowed = ${allowed}, ai_permissions = ${permissions}::text[] where id = ${ids.later}`;
+        return (await getSessionDetails(tx, ids.later, editionId, host))!.botsMayRecord;
+      };
+      expect(await allow(false, [])).toBe(false);
+      expect(await allow(true, ["transcription"])).toBe(false);
+      expect(await allow(true, ["transcription", "recording"])).toBe(true);
+    });
+  });
+
   test("shows a published session, and whether the viewer hosts it", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, host, coHost, ids } = await setUp(tx);

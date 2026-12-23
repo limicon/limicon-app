@@ -78,6 +78,8 @@ export type SessionDetails = ScheduledSession & {
   hasMeetingLink: boolean;
   venueNote: string | null;
   privacy: "private" | "participants" | "members" | "public";
+  /** Whether the host lets the AI assistant record, which it may do even when the host doesn't. */
+  botsMayRecord: boolean;
   /** Whether the viewer hosts it, so the page can offer to edit. */
   viewerHosts: boolean;
 };
@@ -181,6 +183,7 @@ export async function getSessionDetails(
            s.meeting_link is not null and (hosting.profile_id is not null or mine.status is not distinct from 'registered') as "canJoin",
            s.meeting_link is not null as "hasMeetingLink",
            s.venue_note as "venueNote", s.privacy,
+           coalesce(s.ai_assistant_allowed and 'recording' = any(s.ai_permissions), false) as "botsMayRecord",
            exists (
              select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewerId}
            ) as "viewerHosts",

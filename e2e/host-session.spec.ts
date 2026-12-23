@@ -54,7 +54,7 @@ test("a member accepts the guidelines, then drafts, publishes and deletes a sess
   await page.getByLabel("Length in minutes").fill("90");
   await page.getByLabel("Time zone").selectOption("America/Toronto");
   await page.getByLabel(/Meeting link/).fill("https://zoom.us/j/123");
-  await page.getByRole("radio", { name: /^No: I won't record it/ }).check();
+  await page.getByRole("group", { name: "Will you record this session?" }).getByRole("radio", { name: "No", exact: true }).check();
   await page.getByRole("button", { name: "Publish to the calendar" }).click();
   await expect(page.getByText("Saved, and on the calendar.")).toBeVisible();
 
@@ -135,7 +135,7 @@ test("a host publishes a series in parts, each with its own title, and the sched
   await page.getByLabel("Date", { exact: true }).fill("2027-03-17");
   await page.getByLabel("Start time", { exact: true }).fill("12:00");
   await page.getByLabel("Time zone").selectOption("America/Toronto");
-  await page.getByRole("radio", { name: /^No: I won't record it/ }).check();
+  await page.getByRole("group", { name: "Will you record this session?" }).getByRole("radio", { name: "No", exact: true }).check();
   await page.getByLabel("Does this session repeat?").selectOption("On other dates I choose");
   await page.getByLabel("Date 2", { exact: true }).fill("2027-03-24");
   await page.getByLabel("Start time").nth(1).fill("12:00");

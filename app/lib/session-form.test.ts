@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkSessionForm, nextSeriesDate, readSessionForm, repeatRows, sessionHasEnded, sessionToFormInput, type SessionFormInput } from "./session-form";
+import { checkSessionForm, nextSeriesDate, notRecordedByHost, readSessionForm, repeatRows, sessionHasEnded, sessionToFormInput, type SessionFormInput } from "./session-form";
 
 const complete: SessionFormInput = {
   title: "Thresholds and transitions",
@@ -365,4 +365,9 @@ describe("the formatted description", () => {
   test("limits its length", () => {
     expect(draft({ title: "An idea", description: "x".repeat(10_001) })).toMatchObject({ ok: false, errors: { description: expect.any(String) } });
   });
+});
+
+test("says bots may record when the host isn't recording but allows them to", () => {
+  expect(notRecordedByHost(false)).toBe("Being recorded: No");
+  expect(notRecordedByHost(true)).toBe("Being recorded: Not by the host, but bots are allowed to record");
 });

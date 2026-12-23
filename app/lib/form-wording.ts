@@ -185,8 +185,8 @@ export const FORMS: Record<FormId, FormInfo> = {
         items: [
           item("recording.heading", "Section heading", "Recording"),
           item("recorded.label", "Question", "Will you record this session?"),
-          item("recorded.yes", "Choice", "Yes: I'll record it to my device or the cloud."),
-          item("recorded.no", "Choice", "No: I won't record it, or allow anyone else to."),
+          item("recorded.yes", "Choice", "Yes"),
+          item("recorded.no", "Choice", "No"),
           item("audience.label", "Question", "Who will you share the recording with?"),
           ...RECORDING_AUDIENCES.flatMap((audience) => [
             ...(audience.value === "members" ? [] : [item(`audience.${audience.value}`, "Choice", audience.label)]),

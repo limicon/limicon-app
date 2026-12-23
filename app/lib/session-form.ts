@@ -44,6 +44,10 @@ export const RECORDING_AUDIENCES = [
   { value: "public", label: "Public", help: "You may post the recording anywhere online." },
 ] as const;
 
+/** What a session's page says when its host isn't recording. */
+export const notRecordedByHost = (botsMayRecord: boolean) =>
+  botsMayRecord ? "Being recorded: Not by the host, but bots are allowed to record" : "Being recorded: No";
+
 /** Provisional until the AI co-creation sessions reach consensus (PRD → AI and privacy). */
 export const AI_PERMISSIONS = [
   { value: "recording", label: "Recording" },

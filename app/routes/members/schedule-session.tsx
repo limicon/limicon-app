@@ -18,7 +18,7 @@ import { canJoinNow } from "~/lib/rsvps";
 import { cancelRsvp, getRsvpSummary, rsvp, type RsvpSummary } from "~/lib/rsvps.server";
 import { getSessionDetails, scheduleVersion, type SessionDetails } from "~/lib/schedule.server";
 import { listOtherDates } from "~/lib/sessions.server";
-import { EXPERIENCE, RECORDING_AUDIENCES } from "~/lib/session-form";
+import { EXPERIENCE, notRecordedByHost, RECORDING_AUDIENCES } from "~/lib/session-form";
 import { sessionColor } from "~/lib/type-colors";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/schedule-session";
@@ -91,7 +91,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
   const hostZoneDiffers = session.timeZone !== viewerZone.zone;
   const recording =
     session.privacy === "private"
-      ? "Not recorded"
+      ? notRecordedByHost(session.botsMayRecord)
       : `Recorded, shared with ${
           session.privacy === "members" ? (year ? `Limicon ${year} members` : "Limicon members") : label(RECORDING_AUDIENCES, session.privacy).toLowerCase()
         }`;
