@@ -284,7 +284,7 @@ About 100,000 events an edition *(estimate: 400 members × 10 visits × 15 event
 
 ## The admin pages
 
-Under `/admin/insights`, the **Insights** item first in the console menu, shown to roles with the privilege. It opens Features; Registration and Sessions are tabs beside it.
+Under `/admin/insights`, the **Insights** item below Emails in the console menu, shown to roles with the privilege. It opens Features; Registration and Sessions are tabs beside it.
 
 Every page has the same bar: **dates** (this edition, last 7 days, last 30 days, or chosen), **Include the team**, and **Download CSV**. All of them live in the address, so a view can be shared, and moving between tabs keeps them. In a funnel, the dates choose the people who started then, and show how far they've got since. Each page says when it was counted and the date recording began, so an empty chart isn't mistaken for no use.
 
