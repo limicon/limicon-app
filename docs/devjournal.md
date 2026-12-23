@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-23 | Lauren (with Opus 5.6) | Insights shows whether Community is a conversation
+
+Admin → Insights → Community counts who only reads, who takes part, posts nobody answers, and how many people each Update and notification reached. It names nobody and never counts private chats. The daily job keeps who only read and each Update's reach, which can't be worked out once events are deleted.
+
 ## 2026-12-22 | Lauren (with Opus 5.6) | Insights opens with a Summary
 
 Admin → Insights → Summary shows active members, ticket holders, sessions, RSVPs and harvests, each against the 7 days before and week by week, and where most people stop. The daily job keeps weekly active members, which can't be worked out once events are deleted. The Overview and Insights share one `WeeklyChart`.

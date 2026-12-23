@@ -107,6 +107,7 @@ export default [
         route("features", "routes/admin/insights-features.tsx"),
         route("registration", "routes/admin/insights-registration.tsx"),
         route("sessions", "routes/admin/insights-sessions.tsx"),
+        route("community", "routes/admin/insights-community.tsx"),
       ]),
       route("schedule", "routes/admin/schedule.tsx"),
       route("schedule/busy", "routes/admin/schedule-busy.ts"),

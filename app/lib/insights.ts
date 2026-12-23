@@ -80,6 +80,33 @@ export function weeksUpTo(day: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => addDays(day, -sinceMonday - 7 * (count - 1 - i)));
 }
 
+/** How far back the weekly charts go. */
+export const CHART_WEEKS = 12;
+
+/** The day a page's charts end with: today, or the edition's last day once only its totals are left. */
+export const lastChartDay = (over: boolean, endsOn: string | null, now: Date) => (over && endsOn) || instantToZoned(now, TEAM_ZONE).date;
+
+/**
+ * The first week a recorded figure covers. Weeks before it have no figure, rather than nobody in them.
+ * `kept` is the weeks left once events are deleted, when they're all there is to go by.
+ */
+export function firstRecordedWeek({ since, over }: { since: Date | null; over: boolean }, kept: { week: string }[]): string {
+  const never = "9999";
+  if (over) return kept.map((row) => row.week).sort()[0] ?? never;
+  return since ? weeksUpTo(instantToZoned(since, TEAM_ZONE).date, 1)[0]! : never;
+}
+
+/** Counts by week as a chart needs them, a week without a row being none, or not recorded before `first`. */
+export const fillWeeks = (weeks: string[], rows: { week: string; count: number }[], first: string | null = null): WeekCount[] =>
+  weeks.map((week) => ({ weekOf: week, count: first !== null && week < first ? null : rows.find((row) => row.week === week)?.count ?? 0 }));
+
+/** A length of time in words, such as "5 hours" or "3 days". */
+export function roughTime(hours: number): string {
+  if (hours < 1) return "an hour";
+  const [amount, unit] = hours < 48 ? [Math.round(hours), "hour"] : [Math.round(hours / 24), "day"];
+  return `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+}
+
 /** "3 more than the 7 days before". */
 export function changeFrom(now: number, before: number): string {
   if (now === before) return "the same as the 7 days before";
@@ -93,8 +120,13 @@ export const percent = (part: number, whole: number): number | null => (whole < 
 
 /** "14 of 22 (64%)", or without the rate when it's of too few people. */
 export function countOf(part: number, whole: number): string {
+  return `${part} of ${whole}${shareOf(part, whole)}`;
+}
+
+/** " (64%)" to follow a count, or nothing when it's of too few people. */
+export function shareOf(part: number, whole: number): string {
   const rate = percent(part, whole);
-  return `${part} of ${whole}${rate === null ? "" : ` (${rate}%)`}`;
+  return rate === null ? "" : ` (${rate}%)`;
 }
 
 /** A group in a breakdown: its people, or null when there are too few to show. Nobody at all is safe to say. */

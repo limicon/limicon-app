@@ -110,6 +110,23 @@ describe("the pages", () => {
     expect(csv.html.trim().split("\n").at(-1)).toMatch(/^\d{4}-\d\d-\d\d,12,12,0,0,0\s*$/);
   }));
 
+  test("say whether Community is a conversation, naming nobody", () => inApp(async (app) => {
+    const { id, year } = await app.edition();
+    const at = new Date(`${year}-03-10T17:00:00Z`);
+    const reader = await app.helper(["insights"]);
+    const everyone = await members(app, 12);
+    for (const who of everyone) await app.db`insert into public.analytics_events (edition_id, profile_id, signed_in, name, route, at) values (${id}, ${who.id}, true, 'page_viewed', '/members/community', ${at})`;
+    for (const who of everyone.slice(0, 3)) await app.db`insert into public.community_posts (author_id, body, created_at) values (${who.id}, 'A secret worry', ${at})`;
+    const page = await app.as(reader).get("/admin/insights/community");
+    expect(page.text).toContain("9 of 12 (75%) who opened Community only read it.");
+    expect(page.text).toMatch(/Posted\s+3 \(25%\)/);
+    expect(page.text).toContain("Fewer than 10 people have posted");
+    for (const who of everyone) expect(page.html).not.toContain(who.id);
+    expect(page.html).not.toContain("A secret worry");
+    const csv = await app.as(reader).get("/admin/insights.csv?page=community");
+    expect(csv.html).toContain("People,Only read it,9,12,75");
+  }));
+
   test("show the funnels, with steps that aren't recorded grayed out, and link to unfinished checkouts only for roles that see orders", () => inApp(async (app) => {
     const [reader, clerk] = [await app.helper(["insights"]), await app.helper(["insights", "orders"])];
     const page = await app.as(reader).get("/admin/insights/registration");

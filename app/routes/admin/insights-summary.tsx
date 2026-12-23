@@ -2,12 +2,12 @@ import { Link } from "react-router";
 
 import { card } from "~/components/admin-ui";
 import { CountedNote, InsightFilterBar, WhatCounts } from "~/components/insights-ui";
-import { WeeklyChart } from "~/components/weekly-chart";
+import { missingNote, WeeklyChart } from "~/components/weekly-chart";
 import { servicesContext } from "~/context";
 import { getFunnel, type FunnelKey } from "~/lib/insight-funnels.server";
 import { readInsightRequest } from "~/lib/insight-request.server";
 import { getSummary, type Measure, type SummaryMeasure } from "~/lib/insight-summary.server";
-import { changeFrom, dropOffSentence, percent } from "~/lib/insights";
+import { changeFrom, dropOffSentence, shareOf } from "~/lib/insights";
 import type { Route } from "./+types/insights-summary";
 
 export function meta({}: Route.MetaArgs) {
@@ -49,12 +49,12 @@ export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
   const headline: Record<Measure, { value: string | number; detail: string }> = {
     active: {
       value: measures.active.lastWeek ?? "—",
-      detail: measures.active.lastWeek === null ? (recording.over ? "Only the weekly figures were kept" : "Not recorded yet") : `in the last 7 days, of ${counted} ticket holders${share(measures.active.lastWeek, counted)}`,
+      detail: measures.active.lastWeek === null ? (recording.over ? "Only the weekly figures were kept" : "Not recorded yet") : `in the last 7 days, of ${counted} ticket holders${shareOf(measures.active.lastWeek, counted)}`,
     },
-    tickets: { value: members, detail: bought.account === 0 ? "with a ticket now" : `${bought.ticket} of ${bought.account} people with an account bought one${share(bought.ticket, bought.account)}` },
+    tickets: { value: members, detail: bought.account === 0 ? "with a ticket now" : `${bought.ticket} of ${bought.account} people with an account bought one${shareOf(bought.ticket, bought.account)}` },
     sessions: { value: summary.sessions, detail: "published" },
     rsvps: { value: members ? (summary.rsvps / members).toFixed(1) : "—", detail: `${summary.rsvps} RSVPs in all` },
-    harvests: { value: summary.harvestsSent, detail: summary.harvestsOwed ? `of ${summary.harvestsOwed} asked for${share(summary.harvestsSent, summary.harvestsOwed)}` : "None asked for yet: no session with RSVPs has ended" },
+    harvests: { value: summary.harvestsSent, detail: summary.harvestsOwed ? `of ${summary.harvestsOwed} asked for${shareOf(summary.harvestsSent, summary.harvestsOwed)}` : "None asked for yet: no session with RSVPs has ended" },
   };
   return (
     <>
@@ -99,7 +99,7 @@ export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
         </p>
         <div className="mt-3 grid gap-4 lg:grid-cols-2">
           {COUNTS.map(({ key, chart, unit }) => (
-            <WeeklyChart key={key} title={chart} unit={unit} weeks={measures[key].weekly} last={summary.current ? "This week" : undefined} note={missingNote(measures[key])} />
+            <WeeklyChart key={key} title={chart} unit={unit} weeks={measures[key].weekly} last={summary.current ? "This week" : undefined} note={missingNote(measures[key].weekly)} />
           ))}
         </div>
       </section>
@@ -108,18 +108,9 @@ export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** " (64%)", or nothing when it's of too few. */
-function share(part: number, whole: number): string {
-  const rate = percent(part, whole);
-  return rate === null ? "" : ` (${rate}%)`;
-}
-
 function changeLine(key: Measure, { lastWeek, weekBefore }: SummaryMeasure): string {
   if (lastWeek === null) return "";
   if (weekBefore === null) return "Nothing to compare with until two weeks have been recorded.";
   const change = changeFrom(lastWeek, weekBefore);
   return key === "active" ? `${change[0]!.toUpperCase()}${change.slice(1)}.` : `${lastWeek} in the last 7 days, ${change}.`;
 }
-
-const missingNote = ({ weekly }: SummaryMeasure) =>
-  weekly.every((w) => w.count === null) ? "not recorded" : weekly.some((w) => w.count === null) ? "weeks before recording began are blank" : undefined;

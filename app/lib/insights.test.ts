@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  buildFunnel, changeFrom, countOf, dropOffSentence, filterQuery, funnelFromTotals, funnelRows, funnelTotals, largestDropOff, percent, readFilters, shownGroup, startToFinish, weeksUpTo,
+  buildFunnel, changeFrom, countOf, dropOffSentence, filterQuery, funnelFromTotals, funnelRows, funnelTotals, largestDropOff, percent, readFilters, roughTime, shownGroup, startToFinish, weeksUpTo,
   type FunnelPerson, type FunnelStep,
 } from "./insights";
 
@@ -127,6 +127,10 @@ describe("weeks", () => {
     expect(weeksUpTo("2027-03-08", 1)).toEqual(["2027-03-08"]);
     expect(weeksUpTo("2027-03-14", 1)).toEqual(["2027-03-08"]);
     expect(weeksUpTo("2027-01-01", 1)).toEqual(["2026-12-28"]);
+  });
+
+  test("say roughly how long something took", () => {
+    expect([0.2, 1, 5.4, 47, 48, 80].map(roughTime)).toEqual(["an hour", "1 hour", "5 hours", "47 hours", "2 days", "3 days"]);
   });
 
   test("say how they differ from the ones before", () => {

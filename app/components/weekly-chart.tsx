@@ -58,3 +58,7 @@ export function WeeklyChart({ title, note, unit, weeks, last }: { title: string;
     </figure>
   );
 }
+
+/** What a chart says about weeks nothing was recorded in. */
+export const missingNote = (weeks: WeekCount[]) =>
+  weeks.every((w) => w.count === null) ? "not recorded" : weeks.some((w) => w.count === null) ? "weeks before recording began are blank" : undefined;

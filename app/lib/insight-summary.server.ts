@@ -5,13 +5,9 @@
 import type { Db } from "~/lib/db.server";
 import { ticketHolders } from "~/lib/insight-features.server";
 import type { Recording } from "~/lib/insight-funnels.server";
-import { TEAM_ZONE, weeksUpTo, type WeekCount } from "~/lib/insights";
-import { instantToZoned } from "~/lib/zoned-time";
+import { CHART_WEEKS, fillWeeks, firstRecordedWeek, lastChartDay, weeksUpTo, type WeekCount } from "~/lib/insights";
 
 const DAY = 86_400_000;
-
-/** Weeks each chart goes back. */
-const WEEKS = 12;
 
 export const MEASURES = ["active", "tickets", "sessions", "rsvps", "harvests"] as const;
 export type Measure = (typeof MEASURES)[number];
@@ -103,20 +99,17 @@ export async function getSummary(sql: Db, editionId: number, { team }: { team: b
         `,
   ]);
 
-  const day = (at: Date) => instantToZoned(at, TEAM_ZONE).date;
-  const weeks = weeksUpTo(recording.over ? totals!.endsOn! : day(now), WEEKS);
+  const weeks = weeksUpTo(lastChartDay(recording.over, totals!.endsOn, now), CHART_WEEKS);
   const rows = [...made, ...active];
   const daysRecorded = recording.since ? (now.getTime() - recording.since.getTime()) / DAY : 0;
   const measure = (key: Measure): SummaryMeasure => {
     const own = rows.filter((row) => row.measure === key);
     const sum = (part: "last" | "before") => own.reduce((total, row) => total + row[part], 0);
     const recorded = key === "active" ? recording : null;
-    // A week before recording began has no figure, rather than nobody in it.
-    const firstWeek = !recorded ? null : recorded.over ? own.map((row) => row.week).sort()[0] ?? "9999" : recorded.since ? weeksUpTo(day(recorded.since), 1)[0]! : "9999";
     return {
       lastWeek: recorded && (recorded.over || !recorded.since) ? null : sum("last"),
       weekBefore: recorded && (recorded.over || daysRecorded < 14) ? null : sum("before"),
-      weekly: weeks.map((week) => ({ weekOf: week, count: firstWeek !== null && week < firstWeek ? null : own.find((row) => row.week === week)?.count ?? 0 })),
+      weekly: fillWeeks(weeks, own, recorded && firstRecordedWeek(recorded, own)),
     };
   };
   const { endsOn: _, ...figures } = totals!;
