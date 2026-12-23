@@ -29,15 +29,15 @@ export function AiIntegrationField({ initial }: { initial: AiLevel }) {
           onChange={(event) => setLevel(AI_LEVELS[Number(event.target.value)]!)}
           className="mt-4 block w-full cursor-pointer rounded-lg accent-brand-15383f dark:accent-brand-8cc7d3"
         />
-        {/* Equal thirds, so each name sits under its stop, unless a narrow screen needs a long one to take more. */}
-        <div className="mt-1 flex gap-2 text-sm" aria-hidden="true">
+        {/* Equal thirds, so each name sits under its stop. On a phone they are small enough for the longest word to fit. */}
+        <div className="mt-1 flex gap-1 text-xs sm:gap-2 sm:text-sm" aria-hidden="true">
           {AI_LEVELS.map((value, i) => (
             <button
               key={value}
               type="button"
               tabIndex={-1}
               onClick={() => setLevel(value)}
-              className={`flex-1 ${i === 0 ? "text-left" : i === AI_LEVELS.length - 1 ? "text-right" : "text-center"} ${value === level ? "font-semibold" : "opacity-70"}`}
+              className={`min-w-0 flex-1 wrap-break-word ${i === 0 ? "text-left" : i === AI_LEVELS.length - 1 ? "text-right" : "text-center"} ${value === level ? "font-semibold" : "opacity-70"}`}
             >
               {AI_LEVEL_LABELS[value].name}
             </button>
