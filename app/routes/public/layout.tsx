@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "rea
 import { DIVE_EVENT, DIVE_STATE } from "~/components/dock-scene";
 import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
-import { SiteFooter } from "~/components/site-footer";
+import { CONTACT_EVENT, SiteFooter } from "~/components/site-footer";
 import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
 import { listPolicyLinks } from "~/lib/site-documents.server";
@@ -115,6 +115,18 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
             <NavLink to="/faq" className={nav}>
               FAQ
             </NavLink>
+            {/* Opens the footer's Contact the Organizing Team letter; without JavaScript, the link goes to the home page. */}
+            <a
+              href="/#contact"
+              className={nav}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.preventDefault();
+                dispatchEvent(new Event(CONTACT_EVENT));
+              }}
+            >
+              Contact
+            </a>
             <MembersLink membership={membership} className={nav} />
             {!signedIn && (
               <NavLink to="/sign-in" className={nav}>

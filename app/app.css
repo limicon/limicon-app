@@ -460,9 +460,11 @@ dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
   font-family: "Caveat Variable", cursive; font-size: 1.5em; line-height: 1.25; color: #1d2b55;
   background: transparent; border: 0; border-bottom: 1px solid rgba(90, 60, 20, 0.4); border-radius: 0; padding: 0 0.15em; width: 100%; min-width: 0;
 }
-.lc-letter select { appearance: none; cursor: pointer; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%235b4220' stroke-width='1.6'/></svg>") right 0.2em center / 0.5em no-repeat; padding-right: 1em; }
+.lc-letter select { appearance: none; cursor: pointer; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%235b4220' stroke-width='1.6'/></svg>") right 0.3em center / 0.75em no-repeat; padding-right: 1.5em; }
+/* The open list takes the select's own size and font on a Mac, whatever its options say, so the select is in the page's plain ones. */
+.lc-letter select { font-family: var(--lc-body); font-size: 1rem; line-height: 1.6; }
 .lc-letter select:invalid { color: rgba(59, 42, 20, 0.5); }
-.lc-letter select option { font-family: var(--lc-body); font-size: 1rem; color: #1d2b55; }
+.lc-letter select option { color: #1d2b55; }
 .lc-letter :is(input, textarea)::placeholder { color: rgba(59, 42, 20, 0.42); }
 .lc-letter textarea {
   display: block; margin: 0.15em 0 0.2em; border: 0; resize: vertical; line-height: 1.3em; min-height: calc(1.3em * 4);
