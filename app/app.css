@@ -636,6 +636,14 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
  */
 .lc-dock-only > footer { position: absolute; width: 0; height: 0; margin: 0; overflow: hidden; visibility: hidden; }
 .lc-dock-only > footer dialog[open] { visibility: visible; }
+/*
+ * A phone's browser bars come and go, so its screen has two heights. The page and its dock both take
+ * the one showing now: a page any taller would scroll to a second lake under the dock.
+ */
+.lc-dock-only { min-height: 100dvh; }
+.lc-dock-only .lc-dock { height: 100dvh; }
+/* Pulling at the edge of a page that doesn't scroll shows nothing behind it. */
+html:has(.lc-dock-only .lc-dock) { overscroll-behavior: none; background: #050817; }
 /* The footer (components/site-footer.tsx): white words on see-through black, in the dock's fonts. */
 .lc-foot { font-family: var(--lc-body); background: rgba(0, 0, 0, 0.42); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
 .lc-foot .lc-btn { text-shadow: none; }

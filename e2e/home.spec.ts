@@ -37,6 +37,19 @@ test("tapping Register before the page is ready still dives in, on the same page
   await expect(page.locator("html")).toHaveAttribute("data-same-page", "");
 });
 
+test("the dock fills a phone's screen while its browser bars show, with nothing to scroll to", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  // This browser has no bars, so the styles are told of a taller screen: vh is the height without bars, svh and dvh with them.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    const css = (await response.text()).replaceAll("100vh", "calc(100VH + 90px)").replace(/100[sd]vh/g, "100VH");
+    await route.fulfill({ response, body: css });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Welcome to Limicon" })).toHaveCSS("height", "664px");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(664);
+});
+
 test("Next bottle stays until all three messages have been shown, whatever order they're opened in", async ({ page }) => {
   await page.goto("/");
   await page.locator("html[data-hydrated]").waitFor();
