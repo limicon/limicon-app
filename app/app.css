@@ -780,8 +780,11 @@ main:focus { outline: none; }
 @media not (prefers-color-scheme: dark) {
   :root, .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
   .adm-sky { --tint-box: rgb(238 246 251 / 0.5); --tint-hover: rgb(253 239 224 / 0.7); --tint-field: rgb(246 250 253 / 0.6); --tint-pop: rgb(238 246 251 / 0.95); }
-  .mem-sky, .mem-imm { --tint-box: #fdf3e8; --tint-hover: #e6f1f8; --tint-field: #fffaf3; }
-  .mem-simple { --tint-box: rgb(253 243 232 / 0.5); --tint-hover: rgb(230 241 248 / 0.7); --tint-field: rgb(255 250 243 / 0.6); --tint-pop: rgb(253 243 232 / 0.95); }
+  /* Dreamy and Immersive have photos behind them, so their boxes are a little more solid than Simple's. */
+  .mem-sky, .mem-imm { --tint-box: rgb(253 243 232 / 0.6); --tint-hover: rgb(230 241 248 / 0.7); --tint-field: rgb(255 250 243 / 0.6); --tint-pop: rgb(253 243 232 / 0.95); }
+  .mem-simple { --tint-box: rgb(253 243 232 / 0.5); }
+  /* Immersive's page glass is the thinnest, so its fields are more solid, to keep their hints readable. */
+  .mem-imm { --tint-field: rgb(255 250 243 / 0.86); }
   .lm-root { --tint-box: #f6f0fb; --tint-hover: #eee4f8; --tint-field: #fbf8fd; }
   .adm-sky .site-preview { --tint-box: #fbf5ec; --tint-hover: #f4ead9; --tint-field: #fffaf3; }
   .bg-white { background-color: var(--tint-box); }
@@ -790,13 +793,13 @@ main:focus { outline: none; }
   :is(.adm-sky, .mem-sky, .mem-imm) :is([class*="hover:bg-black/5"], [class*="hover:bg-black/10"], [class*="hover:bg-brand-15383f/5"], [class*="hover:bg-brand-15383f/10"], [class*="hover:bg-brand-e"], [class*="hover:bg-brand-f"], [class*="hover:bg-brand-c9dfe3"]):hover { background-color: var(--tint-hover); }
 }
 /*
- * Nothing in the console or the Members area's Simple look is solid: boxes let the page's glass show
+ * Nothing in the console or the Members area is solid: boxes let the page's glass show
  * through, so no page is glaringly bright. Whatever opens over other words (menus, pop-ups, a heading
  * that stays put while its page scrolls) is only just see-through, to stay readable. The website
  * preview keeps the public site's own colors.
  */
 @media not (prefers-color-scheme: dark) {
-  :is(.adm-sky, .mem-simple) {
+  :is(.adm-sky, .mem-sky, .mem-imm) {
     & [class~="bg-brand-f7fafa"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-f7fafa) 55%, transparent); }
     & [class~="bg-brand-f4f7f7"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-f4f7f7) 55%, transparent); }
     & [class~="bg-brand-eef3f3"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-eef3f3) 55%, transparent); }
@@ -813,7 +816,7 @@ main:focus { outline: none; }
   }
 }
 @media (prefers-color-scheme: dark) {
-  :is(.adm-sky, .mem-simple) {
+  :is(.adm-sky, .mem-sky, .mem-imm) {
     & [class~="dark:bg-brand-12201f"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-12201f) 60%, transparent); }
     & [class~="dark:bg-brand-12201f"]:is(dialog, .absolute, .fixed, .sticky, .shadow-lg, .shadow-xl, .shadow-2xl):not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-12201f) 95%, transparent); }
     & [class~="dark:bg-brand-0f1c1e"]:not(.site-preview *) { background-color: color-mix(in oklab, var(--color-brand-0f1c1e) 60%, transparent); }
