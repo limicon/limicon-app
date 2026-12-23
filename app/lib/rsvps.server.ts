@@ -3,39 +3,28 @@ import { isCurrentMember } from "~/lib/profiles.server";
 import type { Attendee } from "~/lib/rsvps";
 import { isUuid } from "~/lib/uuid";
 
-export type RsvpStatus = "registered" | "waitlisted";
-
 /** A member's place at a session: an RSVP, or hosting it, which counts as going without one. */
-export type Attendance = RsvpStatus | "hosting";
+export type Attendance = "registered" | "hosting";
 
 /** What happened when a member asked to RSVP. */
-export type RsvpOutcome = Attendance | "full" | "not-found";
+export type RsvpOutcome = Attendance | "not-found";
 
 /** A session's RSVPs as one member sees them. */
-export type RsvpSummary = {
-  registered: number;
-  waitlisted: number;
-  capacity: number | null;
-  waitlistEnabled: boolean;
-  mine: Attendance | null;
-};
+export type RsvpSummary = { registered: number; mine: Attendance | null };
 
 /**
- * RSVPs a member to a published session that hasn't finished (CAL-5). The capacity check and the
- * insert happen in one transaction that locks the session's row, so two members can't take the
- * last place at once. A full session puts the member on its waitlist when the host keeps one, and
- * refuses otherwise. RSVPing again changes nothing. Hosts and co-hosts are already going, so they
- * get "hosting" and no RSVP, which keeps their places free for others.
+ * RSVPs a member to a published session that hasn't finished (CAL-5). Sessions have no limit on
+ * places. The session's row is locked, so it can't come off the calendar partway. RSVPing again
+ * changes nothing. Hosts and co-hosts are already going, so they get "hosting" and no RSVP.
  */
 export async function rsvp(sql: Db, args: { sessionId: string; userId: string }): Promise<RsvpOutcome> {
   const { sessionId, userId } = args;
   if (!isUuid(sessionId)) return "not-found";
   return (await sql.begin(async (tx) => {
-    const [session] = await tx<{ capacity: number | null; waitlistEnabled: boolean }[]>`
-      select max_participants as capacity, waitlist_enabled as "waitlistEnabled"
-      from public.sessions
+    const [session] = await tx`
+      select 1 from public.sessions
       where id = ${sessionId} and published and ends_at > now()
-      for update
+      for share
     `;
     if (!session) return "not-found";
 
@@ -44,72 +33,28 @@ export async function rsvp(sql: Db, args: { sessionId: string; userId: string })
     `;
     if (host) return "hosting";
 
-    const [existing] = await tx<{ status: RsvpStatus }[]>`
-      select status from public.session_rsvps where session_id = ${sessionId} and profile_id = ${userId}
-    `;
-    if (existing) return existing.status;
-
-    const [count] = await tx<{ registered: number }[]>`
-      select count(*)::int as registered from public.session_rsvps
-      where session_id = ${sessionId} and status = 'registered'
-    `;
-    const hasPlace = session.capacity === null || (count?.registered ?? 0) < session.capacity;
-    if (!hasPlace && !session.waitlistEnabled) return "full";
-
-    const status: RsvpStatus = hasPlace ? "registered" : "waitlisted";
     await tx`
       insert into public.session_rsvps (session_id, profile_id, status)
-      values (${sessionId}, ${userId}, ${status})
+      values (${sessionId}, ${userId}, 'registered')
+      on conflict do nothing
     `;
-    return status;
+    return "registered";
   })) as RsvpOutcome;
 }
 
-/**
- * Cancels a member's RSVP. When that frees a place before the session ends, the earliest
- * waitlisted RSVP becomes registered, in the same locked transaction. Nobody is moved up once it
- * has ended: at an in-person session, a registered RSVP is what opens a "Session participants
- * only" recording (docs/feature-content.md), so it can't be gained after the fact.
- */
+/** Cancels a member's RSVP. */
 export async function cancelRsvp(sql: Db, args: { sessionId: string; userId: string }) {
   const { sessionId, userId } = args;
   if (!isUuid(sessionId)) return;
-  await sql.begin(async (tx) => {
-    const [session] = await tx<{ capacity: number | null; ended: boolean }[]>`
-      select max_participants as capacity, ends_at <= now() as ended from public.sessions where id = ${sessionId} for update
-    `;
-    const [removed] = await tx<{ status: RsvpStatus }[]>`
-      delete from public.session_rsvps where session_id = ${sessionId} and profile_id = ${userId}
-      returning status
-    `;
-    if (!session || session.ended || removed?.status !== "registered") return;
-    await tx`
-      update public.session_rsvps set status = 'registered'
-      where (session_id, profile_id) = (
-        select session_id, profile_id from public.session_rsvps
-        where session_id = ${sessionId} and status = 'waitlisted'
-          and (
-            ${session.capacity}::int is null
-            or (select count(*) from public.session_rsvps where session_id = ${sessionId} and status = 'registered') < ${session.capacity}
-          )
-        order by created_at
-        limit 1
-      )
-    `;
-  });
+  await sql`delete from public.session_rsvps where session_id = ${sessionId} and profile_id = ${userId}`;
 }
 
 /** Counts a session's RSVPs, and finds the member's own. */
 export async function getRsvpSummary(sql: Db, sessionId: string, userId: string): Promise<RsvpSummary> {
-  if (!isUuid(sessionId)) return { registered: 0, waitlisted: 0, capacity: null, waitlistEnabled: false, mine: null };
-  const [row] = await sql<
-    { registered: number; waitlisted: number; capacity: number | null; waitlistEnabled: boolean; mine: Attendance | null }[]
-  >`
+  if (!isUuid(sessionId)) return { registered: 0, mine: null };
+  const [row] = await sql<RsvpSummary[]>`
     select
-      (select count(*)::int from public.session_rsvps r where r.session_id = s.id and r.status = 'registered') as registered,
-      (select count(*)::int from public.session_rsvps r where r.session_id = s.id and r.status = 'waitlisted') as waitlisted,
-      s.max_participants as capacity,
-      s.waitlist_enabled as "waitlistEnabled",
+      (select count(*)::int from public.session_rsvps r where r.session_id = s.id) as registered,
       case
         when exists (select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${userId}) then 'hosting'
         else (select r.status from public.session_rsvps r where r.session_id = s.id and r.profile_id = ${userId})
@@ -117,13 +62,7 @@ export async function getRsvpSummary(sql: Db, sessionId: string, userId: string)
     from public.sessions s
     where s.id = ${sessionId}
   `;
-  return {
-    registered: row?.registered ?? 0,
-    waitlisted: row?.waitlisted ?? 0,
-    capacity: row?.capacity ?? null,
-    waitlistEnabled: row?.waitlistEnabled ?? false,
-    mine: row?.mine ?? null,
-  };
+  return row ?? { registered: 0, mine: null };
 }
 
 /** Whether the member hosts or co-hosts the session. */
@@ -152,7 +91,7 @@ export async function listAttendees(sql: Db, args: { sessionId: string; userId: 
 
 /**
  * The sign-in emails of the members going to a session, for its hosts and co-hosts to write to;
- * null for anyone else. Leaves out the waitlist and deactivated accounts.
+ * null for anyone else. Leaves out deactivated accounts.
  */
 export async function listAttendeeEmails(sql: Db, args: { sessionId: string; userId: string }): Promise<string[] | null> {
   const { sessionId, userId } = args;
@@ -162,7 +101,7 @@ export async function listAttendeeEmails(sql: Db, args: { sessionId: string; use
     from public.session_rsvps r
     join public.profiles p on p.id = r.profile_id
     join auth.users u on u.id = p.id
-    where r.session_id = ${sessionId} and r.status = 'registered' and p.deactivated_at is null and u.email <> ''
+    where r.session_id = ${sessionId} and p.deactivated_at is null and u.email <> ''
     order by r.created_at, u.email
   `;
   return rows.map((row) => row.email);

@@ -51,11 +51,6 @@ async function setUp(tx: Db) {
   };
 }
 
-/** A limit of one with a waitlist, which sessions can have but the form doesn't set. */
-async function limitToOne(tx: Db, sessionId: string) {
-  await tx`update public.sessions set max_participants = 1, waitlist_enabled = true where id = ${sessionId}`;
-}
-
 const form: SessionFormInput = {
   title: "Thresholds and transitions", description: "", intention: "", imageKey: "3f2a1b4c-0000-4000-8000-000000000001.webp",
   sessionTypes: ["dialog", "fun"], experience: ["kid_friendly"], date: "2027-03-17", start: "12:00",
@@ -175,9 +170,7 @@ describe("sessions", () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, ada, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
-      await limitToOne(tx, id);
-      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'registered')`;
-      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${ada}, 'waitlisted')`;
+      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'registered'), (${id}, ${ada}, 'registered')`;
 
       await updateSession(tx, id, values(), false, editionId, { userId: host, isAdmin: false });
       expect(await getEditableSession(tx, id, { userId: host, isAdmin: false })).toMatchObject({ published: false });
@@ -185,30 +178,28 @@ describe("sessions", () => {
     });
   });
 
-  test("the take-off warning counts places and the waitlist apart, and an ended session keeps its RSVPs", async () => {
+  test("the take-off warning counts places, and an ended session keeps its RSVPs", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const { host, other, ada, grace, editionId } = await setUp(tx);
+      const { host, other, ada, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
       await tx`
         insert into public.session_rsvps (session_id, profile_id, status)
-        values (${id}, ${other}, 'registered'), (${id}, ${ada}, 'registered'), (${id}, ${grace}, 'waitlisted')
+        values (${id}, ${other}, 'registered'), (${id}, ${ada}, 'registered')
       `;
-      expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, waitlisted: 1, ended: false });
+      expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, ended: false });
 
       await tx`update public.sessions set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = ${id}`;
-      expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, waitlisted: 1, ended: true });
+      expect(await getTakeOffImpact(tx, id)).toEqual({ registered: 2, ended: true });
       await updateSession(tx, id, values(), false, editionId, { userId: host, isAdmin: false });
-      expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(3);
+      expect(await tx`select 1 from public.session_rsvps where session_id = ${id}`).toHaveLength(2);
     });
   });
 
-  test("co-hosts are saved and changed with the session, and their RSVPs give way to the waitlist", async () => {
+  test("co-hosts are saved and changed with the session, and hosting replaces their RSVPs", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { host, other, ada, grace, editionId } = await setUp(tx);
       const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
-      await limitToOne(tx, id);
-      await tx`insert into public.session_rsvps (session_id, profile_id, status, created_at) values (${id}, ${ada}, 'registered', now() - interval '1 minute')`;
-      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${other}, 'waitlisted')`;
+      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${ada}, 'registered'), (${id}, ${other}, 'registered')`;
 
       const coHosts = (ids: string[]) => ids.map((personId) => ({ id: personId, name: "" }));
       await updateSession(tx, id, values({ coHosts: coHosts([ada, grace, host]) }), true, editionId, { userId: host, isAdmin: false });
@@ -218,12 +209,7 @@ describe("sessions", () => {
         { id: ada, name: "Ada Lovelace" },
         { id: grace, name: "Grace Hopper" },
       ]);
-      const rsvps = await tx<{ profile_id: string; status: string }[]>`select profile_id, status from public.session_rsvps where session_id = ${id}`;
-      expect(rsvps).toEqual([{ profile_id: other, status: "registered" }]);
-      // Saving the form, which has no limit, keeps the session's own.
-      expect(await tx`select max_participants, waitlist_enabled from public.sessions where id = ${id}`).toEqual([
-        { max_participants: 1, waitlist_enabled: true },
-      ]);
+      expect(await tx`select profile_id from public.session_rsvps where session_id = ${id}`).toEqual([{ profile_id: other }]);
 
       await updateSession(tx, id, values({ coHosts: coHosts([grace]) }), true, editionId, { userId: host, isAdmin: false });
       expect((await getEditableSession(tx, id, { userId: host, isAdmin: false }))?.coHosts.map((p) => p.name)).toEqual(["Grace Hopper"]);

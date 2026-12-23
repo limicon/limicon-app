@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 
 import { PAGE_ROUTES } from "../../lib/analytics";
 import { rollUpAnalytics } from "../../lib/analytics-totals.server";
-import { cancelRsvp } from "../../lib/rsvps.server";
 import { allRoutes, connectTestApp, type TestApp } from "../../test/app";
 import type { Person } from "../../test/factories";
 
@@ -100,21 +99,6 @@ describe("what the server records", () => {
     expect(await events(app)).toMatchObject([
       { name: "sign_in_requested", profile_id: null, signed_in: false, props: { method: "email", ok: false } },
       { name: "sign_in_failed", profile_id: null, props: { reason: "no_code" } },
-    ]);
-  }));
-
-  test("a full session that refuses someone, and the place that opens for someone waiting", () => inApp(async (app) => {
-    await turnOn(app);
-    const [ada, grace, edith] = [await app.member(), await app.member(), await app.member()];
-    const id = await app.session({ host: edith });
-    await app.db`update public.sessions set max_participants = 1 where id = ${id}`;
-    await app.rsvp(ada, id);
-    await app.as(grace).post(`/members/schedule/${id}`, { intent: "rsvp" });
-    await app.rsvp(grace, id, "waitlisted");
-    await cancelRsvp(app.db, { sessionId: id, userId: ada.id });
-    expect(await events(app)).toMatchObject([
-      { name: "rsvp_refused", profile_id: grace.id, session_id: id },
-      { name: "rsvp_promoted", profile_id: grace.id, session_id: id },
     ]);
   }));
 

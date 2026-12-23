@@ -66,7 +66,6 @@ export default function InsightsSessions({ loaderData }: Route.ComponentProps) {
         funnel={attending}
         about={attendingHelp ? {
           schedule: <p>Schedule searches that found nothing: {attendingHelp.emptySearches} times</p>,
-          session: <p>RSVPs refused because the session was full: {attendingHelp.refusedByFull} times</p>,
         } : {}}
       />
     </>

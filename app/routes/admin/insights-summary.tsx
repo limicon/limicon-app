@@ -38,7 +38,7 @@ const COUNTS: { key: Measure; label: string; chart: string; unit: string; counts
   { key: "active", label: "Active members", chart: "Active members", unit: "People", counts: "Ticket holders who opened any page of the Members area in those days, out of those whose visits are counted. Someone who came five times counts once, so the weeks can't be added up." },
   { key: "tickets", label: "Ticket holders", chart: "New ticket holders", unit: "People", counts: "People with a paid or comp ticket now, by the week they got it. Refunded tickets aren't in it. The share who bought leaves out comped people, who don't go through checkout, and includes people refunded later." },
   { key: "sessions", label: "Sessions on the calendar", chart: "Sessions published", unit: "Sessions", counts: "Published sessions, by the week each was first published. Each date of a repeating session counts. A session taken off the calendar leaves its week too." },
-  { key: "rsvps", label: "RSVPs per ticket holder", chart: "RSVPs", unit: "RSVPs", counts: "RSVPs ticket holders have now, waitlists included, by the week they were made. Cancelled ones aren't in it, so earlier weeks can go down." },
+  { key: "rsvps", label: "RSVPs per ticket holder", chart: "RSVPs", unit: "RSVPs", counts: "RSVPs ticket holders have now, by the week they were made. Cancelled ones aren't in it, so earlier weeks can go down." },
   { key: "harvests", label: "Session Harvests sent", chart: "Session Harvests", unit: "Forms", counts: "Forms sent for sessions that have ended, out of one for each RSVP with a place. By week, it counts every form sent, including from people who came without an RSVP." },
 ];
 

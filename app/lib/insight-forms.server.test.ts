@@ -10,7 +10,7 @@ const { inApp } = connectTestApp();
 const ALL = { from: null, to: null, team: false };
 const HOUR = 3600_000;
 
-const rsvp = (app: TestApp, session: string, who: Person, status = "registered") => app.db`insert into public.session_rsvps (session_id, profile_id, status) values (${session}, ${who.id}, ${status})`;
+const rsvp = (app: TestApp, session: string, who: Person) => app.rsvp(who, session);
 const harvest = (app: TestApp, session: string, who: Person, at: Date) => app.db`insert into public.session_harvests (session_id, profile_id, takeaway, submitted_at) values (${session}, ${who.id}, 'Mine', ${at})`;
 const opened = (app: TestApp, edition: number, session: string, who: Person, at: Date, form = "harvest") => app.db`
   insert into public.analytics_events (edition_id, profile_id, signed_in, name, route, session_id, props, at)
@@ -23,10 +23,9 @@ test("puts each form asked for where it got to, and counts who sent one unasked 
   const now = new Date(`${year}-03-20T17:00:00Z`);
   const ended = new Date(`${year}-03-10T17:00:00Z`);
   const after = (hours: number) => new Date(ended.getTime() + hours * HOUR);
-  const [host, soon, late, drafting, looked, never, uncounted, waiting, dropIn] = await members(app, 9) as Person[] as [Person, Person, Person, Person, Person, Person, Person, Person, Person];
+  const [host, soon, late, drafting, looked, never, uncounted, dropIn] = await members(app, 8) as Person[] as [Person, Person, Person, Person, Person, Person, Person, Person];
   const session = await app.session({ host, startsAt: after(-1), minutes: 60 });
   for (const who of [soon, late, drafting, looked, never, uncounted]) await rsvp(app, session, who);
-  await rsvp(app, session, waiting, "waitlisted");
   await app.db`update public.profiles set count_visits = false where id = ${uncounted.id}`;
   await harvest(app, session, soon, after(5));
   await harvest(app, session, late, after(24 * 8));

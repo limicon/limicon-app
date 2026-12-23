@@ -188,9 +188,7 @@ export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: 
 }
 
 /**
- * Saves a session's fields and whether it's published. The form has no participant limit, so a
- * limit and waitlist already on the session stay as they are. A year-round date moved past the
- * event's last day leaves the edition, and one moved back into it joins `editionId`. Callers
+ * Saves a session's fields and whether it's published. A year-round date moved past the event's last day leaves the edition, and one moved back into it joins `editionId`. Callers
  * check permission first. Liminal Calendar passes a null `editionId`, so its events never join one.
  * What it changes on the series' other dates reaches only those `editor` may change.
  */
@@ -272,20 +270,19 @@ export async function hostIsDeactivated(sql: Db, sessionId: string): Promise<boo
 /** What taking a session off the calendar would affect, for the warning (`takeOffNotice`). */
 export async function getTakeOffImpact(sql: Db, sessionId: string): Promise<TakeOffImpact> {
   const [row] = await sql<TakeOffImpact[]>`
-    select (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered')::int as registered,
-           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'waitlisted')::int as waitlisted,
+    select (select count(*) from public.session_rsvps r where r.session_id = s.id)::int as registered,
            coalesce(s.ends_at <= now(), false) as ended
     from public.sessions s
     where s.id = ${sessionId}
   `;
-  return row ?? { registered: 0, waitlisted: 0, ended: false };
+  return row ?? { registered: 0, ended: false };
 }
 
 /**
- * Before a published session that hasn't ended is taken off the calendar, removes its RSVPs and
- * waitlist, so publishing it again doesn't silently re-invite them. Ended sessions keep their
- * RSVPs as the record of who went. Either way the calendar sync cancels every invite. Waitlisted
- * members have none, so nothing tells them. Call it before setting `published` to false.
+ * Before a published session that hasn't ended is taken off the calendar, removes its RSVPs, so
+ * publishing it again doesn't silently re-invite them. Ended sessions keep their RSVPs as the
+ * record of who went. Either way the calendar sync cancels every invite. Call it before setting
+ * `published` to false.
  */
 export async function uninviteOnTakeOff(sql: Db, sessionId: string) {
   await sql`
@@ -377,7 +374,7 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
           insert into public.sessions (
             edition_id, created_by, published, title, description, description_doc, intention, image_key,
             session_types, experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
-            max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
+            privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
           )
           select
             -- A date during a Limicon joins its schedule, unless the series began on Liminal
@@ -387,7 +384,7 @@ export async function extendOpenSeries(sql: Db, now = new Date(), limit = 50): P
             end,
             created_by, published, title, description, description_doc, intention, image_key,
             session_types, experience, ${next.startsAt}, ${next.endsAt}, time_zone, meeting_link, city, venue_note,
-            max_participants, waitlist_enabled, privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, true
+            privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, true
           from public.sessions where id = ${latest.id}
           returning id
         `;
@@ -457,7 +454,7 @@ export async function deleteSession(sql: Db, sessionId: string) {
 
 /**
  * Sets a session's co-hosts to `ids`, leaving its host alone. Hosting counts as going, so a new
- * co-host's RSVP is removed, and anyone waitlisted moves up into the freed places.
+ * co-host's RSVP is removed.
  */
 async function saveCoHosts(sql: Db, sessionId: string, ids: string[]) {
   await sql`
@@ -469,27 +466,10 @@ async function saveCoHosts(sql: Db, sessionId: string, ids: string[]) {
     select ${sessionId}, id, 'co-host' from unnest(${ids}::uuid[]) as id
     on conflict do nothing
   `;
-  const removed = await sql`
+  await sql`
     delete from public.session_rsvps r
     using public.session_hosts h
     where r.session_id = ${sessionId} and h.session_id = r.session_id and h.profile_id = r.profile_id
-    returning r.status
-  `;
-  if (removed.length === 0) return;
-  await sql`
-    update public.session_rsvps set status = 'registered'
-    where (session_id, profile_id) in (
-      select w.session_id, w.profile_id from public.session_rsvps w
-      where w.session_id = ${sessionId} and w.status = 'waitlisted'
-      order by w.created_at
-      limit (
-        select case when s.max_participants is null then null
-               else greatest(0, s.max_participants - (
-                 select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered'
-               )) end
-        from public.sessions s where s.id = ${sessionId}
-      )
-    )
   `;
 }
 

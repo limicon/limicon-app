@@ -7,7 +7,7 @@ Status, 2026-12-22: **recording is built, and Lauren turned it on before registr
 ## Summary
 
 - **Most answers are already in the database.** Registrations, RSVPs, sessions, posts, forms and profiles are rows with times on them. The first console pages read those and record nothing new.
-- **The gaps are what leaves no row:** pages opened, forms started or refused, searches, RSVPs refused because a session was full, and the view of the Members area on screen. One table, `analytics_events`, holds those.
+- **The gaps are what leaves no row:** pages opened, forms started or refused, searches, and the view of the Members area on screen. One table, `analytics_events`, holds those.
 - **The console's Insights section** has Summary, Features, Registration, Sessions, Community and Forms, each with a team filter and download, and all but Summary with a date range.
 - **Everything stays in Limicon's own database,** unless the team chooses [a provider](#build-it-ourselves-or-use-a-provider). No third-party tracker, no cookie, no recording of what people write or search for. Raw events are deleted after the edition, and daily totals without identities remain.
 
@@ -107,7 +107,7 @@ Alongside: drafts untouched for 14 days; publish attempts refused, by field (`fo
 | Followed the Join link | `session_attendance.joined_at`, where `marked_by` is null | Now |
 | Sent a Session Harvest | `session_harvests.submitted_at` | Now |
 
-Alongside, by type, weekday and hour: sessions offered, RSVPs per session, fill rate (registered over `max_participants`), waitlists, refusals from full sessions without one (`rsvp_refused`), cancellations and how long before the start, and the hosts' own count in `host_feedback.participant_count`. Filters and layouts used come from `schedule_filtered`.
+Alongside, by type, weekday and hour: sessions offered, RSVPs per session, cancellations and how long before the start, and the hosts' own count in `host_feedback.participant_count`. Filters and layouts used come from `schedule_filtered`.
 
 **Following the Join link is the nearest measure of attending.** Members only ever get the app's own Join link, calendar invites included, so every way in is counted. It records people with a place who follow it from 15 minutes before the start until the end, once each; hosts and in-person sessions aren't in it. People a host ticks off have `marked_by` set, so the two can be told apart ([`feature-sessions.md`](feature-sessions.md#attendance)).
 
@@ -159,7 +159,6 @@ Known traps for anyone writing these queries:
 - **An account isn't a sign-in.** Supabase normally creates the `auth.users` row when someone asks for an email link, and the trigger adds a profile, before they open it. The Overview's Accounts figure would then include people who never signed in, so the funnel counts "signed in at least once" separately. The local Supabase has email confirmation off (`enable_confirmations` in `supabase/config.toml`), so there asking for a link marks the account as signed in at once and nobody stops at that step. Unconfirmed: how the hosted project behaves, which depends on its own setting.
 - **A restarted checkout overwrites the first.** `startOrder` reuses a person's pending order and resets its `created_at`. `change_log` keeps each start: an insert, or an update that changes `created_at` while pending. A checkout Stripe refuses rolls back and leaves nothing.
 - **Cancelled RSVPs are deleted.** `change_log` holds each deleted row. It's the member's own cancellation when `actor_id` is the RSVP's `profile_id` and the transaction logged no `sessions` or `session_hosts` change; otherwise the session was taken off the calendar, or they became a co-host.
-- **Waitlist promotions leave no time.** The row's status changes in place, and RSVP updates aren't logged.
 - **Unlikes and deleted Community posts leave nothing.** Community tables aren't in `change_log`.
 - **`change_log` starts on 2026-11-28.** Earlier checkouts, publishes and cancellations aren't in it. It also holds private notes and whole profiles, so queries name the tables and fields they need and never return its rows.
 - **The Overview's Schedule views count every account**, with or without a ticket. Insights counts current ticket holders.
@@ -232,8 +231,6 @@ Names are `thing_happened` in the past tense. **Browser** events come from the p
 | `form_rejected` | Server | A registration, session, profile, Host Feedback, Session Harvest or session content form is refused by its checks | `form`, `fields`: the field keys, never what was typed; questions admins added count together as `added` | Q1, Q3, Q8 |
 | `checkout_cancelled` | Browser | Someone returns from Stripe without paying | | Q1 |
 | `checkout_failed` | Server | Stripe doesn't open a checkout | `tier` id | Q1 |
-| `rsvp_refused` | Server | A full session without a waitlist refuses an RSVP | | Q5 |
-| `rsvp_promoted` | Database trigger | A waitlisted member gets a place, however it opened; the event is theirs, not the person's who cancelled | | Q5 |
 | `schedule_filtered` | Browser | A view, layout or filter is chosen on the schedule | `view`, `layout`, `filters`: which kinds, and the `type` chosen | Q4, Q5 |
 | `calendar_subscribe_opened` | Browser | The subscribe panel opens | | Q9 |
 | `calendar_subscribe_chosen` | Browser | One of its links or Copy is chosen | `kind`: google, webcal or copy | Q9 |
@@ -317,8 +314,8 @@ How the built pages settle what the plan leaves open:
 - On Forms: how many people open a form the team made.
 - On Community: how many of an Update's readers went on to it from a notification, and Community searches that found nothing.
 - **Compare with** another edition, and the **Worse** mark that needs it. This waits for 2028, when 2027's kept totals are the first there are to compare with.
-- In a funnel: each gap's trend by week, splitting by tier, screen width or returning members, and time between steps. An opened gap shows failed links, refused fields, failed and cancelled checkouts, untouched drafts, sessions without a link, empty searches and full sessions; the rest of [that table](#showing-where-people-drop-off) is still to come.
-- On Registration: tiers chosen, where visitors come from, and answers to how people heard about Limicon. On Sessions: supply against demand, fill rates and waitlists.
+- In a funnel: each gap's trend by week, splitting by tier, screen width or returning members, and time between steps. An opened gap shows failed links, refused fields, failed and cancelled checkouts, untouched drafts, sessions without a link and empty searches; the rest of [that table](#showing-where-people-drop-off) is still to come.
+- On Registration: tiers chosen, where visitors come from, and answers to how people heard about Limicon. On Sessions: supply against demand.
 
 ### What each page is for
 
@@ -326,7 +323,7 @@ How the built pages settle what the plan leaves open:
 |---|---|---|
 | **Summary** | Weekly active members, ticket conversion, sessions published, RSVPs per member, harvest rate, each with its change; the largest drop-off in each funnel, with a link | All |
 | **Registration** | The registration funnel with in-progress people; time between steps; fields that refuse the form; sign-in failures; tiers; where visitors come from; ticket holders who haven't come in | Q1, Q2 |
-| **Sessions** | The hosting and attending funnels; supply against demand by type and hour; fill rates, waitlists and refusals; sessions without a link in the next 48 hours | Q3–Q5 |
+| **Sessions** | The hosting and attending funnels; supply against demand by type and hour; refusals; sessions without a link in the next 48 hours | Q3–Q5 |
 | **Community** | Readers, likers, commenters and posters each week; replies and time to first reply; Updates reach by post; notifications read | Q6, Q7 |
 | **Forms** | Owed, opened, refused and sent for both forms, by day since the session | Q8 |
 | **Features** | The adoption table; use by screen width | Q9 |
@@ -366,7 +363,7 @@ Started to finished: 90 of 180 (50%)     Comped without checkout: 14
 | Opened Host a session → accepted the guidelines | Screen width |
 | Accepted → saved → published | Fields that refuse publishing; days drafts have sat untouched |
 | Published → had a link → sent feedback | Sessions without a link, by name; form refusals |
-| Opened the schedule → a session's page → followed the link | Layout, filters and screen width; searches that found nothing; full sessions that refused an RSVP |
+| Opened the schedule → a session's page → followed the link | Layout, filters and screen width; searches that found nothing |
 | Followed the link → sent a harvest | Days since the session; forms opened and not sent |
 
 - **Evidence, not cause.** These are headed "What we know about this step", since a failure beside a drop-off needn't explain it.

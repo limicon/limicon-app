@@ -85,7 +85,6 @@ export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; t
   }
 
   const going = attendees?.filter((person) => person.status === "registered") ?? [];
-  const waitlisted = attendees?.filter((person) => person.status === "waitlisted") ?? [];
   const walkIns = attendees?.filter((person) => person.status === null) ?? [];
   const came = attendees?.filter((person) => person.attended).length ?? 0;
   const list = (heading: string, people: Attendee[]) => (
@@ -142,7 +141,6 @@ export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; t
               {markFailed && <p role="alert" className="mt-2 text-sm font-medium">That didn't save. Please try again.</p>}
               {attendees.length === 0 && <p className="mt-4">No one has RSVPed yet.</p>}
               {going.length > 0 && list(`Going (${going.length})`, going)}
-              {waitlisted.length > 0 && list(`Waitlist (${waitlisted.length})`, waitlisted)}
               {walkIns.length > 0 && list(`Came without an RSVP (${walkIns.length})`, walkIns)}
               {marking && <AddSomeone sessionId={sessionId} known={attendees} onAdd={(person) => mark(person, true)} />}
             </>

@@ -71,12 +71,11 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 }
 
 /** An event's page: when, who, what, and RSVPing; the meeting link once someone is going. */
-export default function LiminalEventPage({ loaderData, actionData }: Route.ComponentProps) {
+export default function LiminalEventPage({ loaderData }: Route.ComponentProps) {
   const { event, viewerZone, rsvps, otherDates, finished, signedIn, mayRsvp, canEdit, registerUrl } = loaderData;
   useBrowserZone(viewerZone.source, viewerZone.zone);
   const navigation = useNavigation();
   const busy = navigation.state !== "idle" && navigation.formMethod === "POST";
-  const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
   const button = "rounded-lg bg-[#3E2A57] px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-[#E4D6F3] dark:text-[#3E2A57]";
   const secondary = "rounded-lg border border-[#3E2A57] px-4 py-2 font-semibold disabled:opacity-60 dark:border-[#CBB9DD]";
   return (
@@ -104,19 +103,16 @@ export default function LiminalEventPage({ loaderData, actionData }: Route.Compo
         <h2 id="going" className="font-semibold">
           Going
         </h2>
-        <p>
-          {rsvps.capacity === null ? `${rsvps.registered} going` : `${rsvps.registered} of ${rsvps.capacity} places taken`}
-          {rsvps.waitlisted > 0 && ` · ${rsvps.waitlisted} on the waitlist`}
-        </p>
+        <p>{rsvps.registered} going</p>
         {finished ? (
           <p>This event has finished.</p>
         ) : rsvps.mine === "hosting" ? (
           <p className="font-semibold">You're hosting.</p>
         ) : rsvps.mine ? (
           <Form method="post" className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold">{rsvps.mine === "registered" ? "You're going." : "You're on the waitlist."}</span>
+            <span className="font-semibold">You're going.</span>
             <button type="submit" name="intent" value="cancel" disabled={busy} className={secondary}>
-              {rsvps.mine === "registered" ? "Cancel my RSVP" : "Leave the waitlist"}
+              Cancel my RSVP
             </button>
           </Form>
         ) : !signedIn ? (
@@ -136,17 +132,14 @@ export default function LiminalEventPage({ loaderData, actionData }: Route.Compo
           ) : (
             <p>Your account can't RSVP right now.</p>
           )
-        ) : full && !rsvps.waitlistEnabled ? (
-          <p>This event is full.</p>
         ) : (
           <Form method="post">
             <button type="submit" name="intent" value="rsvp" disabled={busy} className={button}>
-              {full ? "Join the waitlist" : "RSVP"}
+              RSVP
             </button>
           </Form>
         )}
-        {actionData?.outcome === "full" && <p role="alert">Sorry, the last place was just taken.</p>}
-        {(rsvps.mine === "registered" || rsvps.mine === "hosting") && !finished && (
+        {rsvps.mine && !finished && (
           <div>
             <h3 className="font-semibold">How to join</h3>
             {event.inPerson ? (

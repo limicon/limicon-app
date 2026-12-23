@@ -131,8 +131,8 @@ export async function listMyAdminEvents(
 
 /**
  * What someone is booked for in `range`: published sessions they have a place at or host, on either
- * calendar, and with `meetings` the Organizing Team's events they're invited to. A waitlisted
- * session isn't booked yet, and an all-day event, such as a holiday, takes up no time.
+ * calendar, and with `meetings` the Organizing Team's events they're invited to. An all-day
+ * event, such as a holiday, takes up no time.
  */
 export async function listCommitments(db: Db, profileId: string, range: { from: Date; to: Date }, meetings: boolean): Promise<Commitment[]> {
   const [sessions, events] = await Promise.all([

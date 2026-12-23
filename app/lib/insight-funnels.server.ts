@@ -343,13 +343,12 @@ export async function getHostingHelp(sql: Db, editionId: number, now = new Date(
   return { oldDrafts: drafts!.count, withoutLink: [...withoutLink] };
 }
 
-export type AttendingHelp = { emptySearches: number; refusedByFull: number };
+export type AttendingHelp = { emptySearches: number };
 
-/** Schedule searches that found nothing, and RSVPs a full session refused, as totals. */
+/** Schedule searches that found nothing, as a total. */
 export async function getAttendingHelp(sql: Db, editionId: number, filters: InsightFilters): Promise<AttendingHelp> {
   const [row] = await sql<AttendingHelp[]>`
-    select count(*) filter (where e.name = 'search_empty' and e.props->>'where' = 'schedule')::int as "emptySearches",
-           count(*) filter (where e.name = 'rsvp_refused')::int as "refusedByFull"
+    select count(*) filter (where e.name = 'search_empty' and e.props->>'where' = 'schedule')::int as "emptySearches"
     from public.analytics_events e where ${within(sql, editionId, filters)}
   `;
   return row!;

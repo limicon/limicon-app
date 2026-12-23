@@ -47,7 +47,7 @@ export type ScheduledSession = {
   description: string | null;
   descriptionDoc: RichDoc | null;
   /** The viewer's RSVP, if they have one, or "hosting" when they host it (hosts are always going). */
-  myRsvp: "registered" | "waitlisted" | "hosting" | null;
+  myRsvp: "registered" | "hosting" | null;
   /** Set on an Organizing Team event the viewer is invited to, which My Schedule shows among their sessions. `href` is null for guests outside the team, who can't open its calendar. */
   meeting?: { href: string | null; link: string | null; allDay?: boolean };
   /** What else the viewer is booked for at the same time, when they're going to this. */
@@ -77,7 +77,6 @@ export type SessionDetails = ScheduledSession & {
   /** Whether the host has added a meeting link, for members who can't see it yet. */
   hasMeetingLink: boolean;
   venueNote: string | null;
-  maxParticipants: number | null;
   privacy: "private" | "participants" | "members" | "public";
   /** Whether the viewer hosts it, so the page can offer to edit. */
   viewerHosts: boolean;
@@ -181,7 +180,7 @@ export async function getSessionDetails(
            s.description, s.description_doc as "descriptionDoc", s.intention, s.experience,
            s.meeting_link is not null and (hosting.profile_id is not null or mine.status is not distinct from 'registered') as "canJoin",
            s.meeting_link is not null as "hasMeetingLink",
-           s.venue_note as "venueNote", s.max_participants as "maxParticipants", s.privacy,
+           s.venue_note as "venueNote", s.privacy,
            exists (
              select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${viewerId}
            ) as "viewerHosts",

@@ -15,16 +15,15 @@ describe("Members home", () => {
   test("lists published sessions in the next 24 hours, with who hosts and whether the member is going", () => inApp(async (app) => {
     const [ada, grace, lin] = [await app.member(), await app.member({ first: "Grace" }), await app.member({ first: "Lin" })];
     const going = await app.session({ host: grace, coHosts: [lin], title: "Going", startsAt: fromNow(2) });
-    const waiting = await app.session({ host: grace, title: "Waiting", startsAt: fromNow(3) });
+    await app.session({ host: grace, title: "Not going", startsAt: fromNow(3) });
     await app.session({ host: ada, title: "Mine", startsAt: fromNow(4) });
     await app.session({ host: grace, title: "Draft", startsAt: fromNow(5), published: false });
     await app.session({ host: grace, title: "Later", startsAt: fromNow(30) });
     await app.session({ host: grace, title: "Started", startsAt: fromNow(-0.5) });
     await app.rsvp(ada, going);
-    await app.rsvp(ada, waiting, "waitlisted");
     const { widgets } = await home(app, ada);
     expect(widgets.upcoming.map((s: { text: string; who: string; going: boolean }) => [s.text, s.who, s.going])).toEqual([
-      ["Going", "with Grace Example, Lin Example", true], ["Waiting", "with Grace Example", false], ["Mine", "with Pat Example", true],
+      ["Going", "with Grace Example, Lin Example", true], ["Not going", "with Grace Example", false], ["Mine", "with Pat Example", true],
     ]);
     expect(titles(widgets.newSessions)).toContain("Later");
     expect(titles(widgets.newSessions)).not.toContain("Draft");

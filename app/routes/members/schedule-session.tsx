@@ -70,7 +70,6 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
   const outcome = await rsvp(services.db(), { sessionId, userId });
   if (outcome === "not-found") throw data("Session not found", { status: 404 });
-  if (outcome === "full") services.track("rsvp_refused", {}, { sessionId });
   const invite = outcome === "registered" && services.settings.calendarInvites;
   if (form.get("intent") !== "join") return { outcome, invite };
   const { edition } = await services.membership();
@@ -84,7 +83,6 @@ const label = <T extends { value: string; label: string }>(options: readonly T[]
 export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
   const { session, clashes, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl, canEdit, year } = loaderData;
   const now = useNow(loaderData.now);
-  const full = rsvps.capacity !== null && rsvps.registered >= rsvps.capacity;
   const finished = new Date(session.endsAt).getTime() <= now;
   useScheduleRefresh(version);
   useBrowserZone(viewerZone.source, viewerZone.zone);
@@ -127,12 +125,9 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
       <section className="mt-6 grid gap-3 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" aria-labelledby="rsvp">
         <h2 id="rsvp" className="font-semibold">Going</h2>
         <p>
-          {rsvps.capacity === null
-            ? `${rsvps.registered} going`
-            : `${rsvps.registered} of ${rsvps.capacity} places taken`}
-          {/* Hosts are going without RSVPs, and don't take places. */}
+          {rsvps.registered} going
+          {/* Hosts are going without RSVPs. */}
           {session.hosts.length > 0 && `, plus ${session.hosts.length === 1 ? "the host" : `${session.hosts.length} hosts`}`}
-          {rsvps.waitlisted > 0 && ` · ${rsvps.waitlisted} on the waitlist`}
         </p>
         {finished ? (
           <p className="text-sm">
@@ -150,14 +145,9 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
             sessionId={session.id}
             status={rsvps.mine}
             title={session.title}
-            full={full}
-            waitlistEnabled={rsvps.waitlistEnabled}
             // An online session's RSVP button is under How to join, where its link appears.
             hideRsvp={!inPerson}
           />
-        )}
-        {rsvps.mine === "waitlisted" && !finished && (
-          <p className="text-sm">If a place opens, you'll move up automatically.</p>
         )}
       </section>
 
@@ -166,7 +156,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         {inPerson ? (
           <p className="mt-1">{[session.city, session.venueNote].filter(Boolean).join(" · ") || "Location coming soon."}</p>
         ) : (
-          <HowToJoin key={session.id} session={session} joinUrl={joinUrl} rsvps={rsvps} full={full} now={now} />
+          <HowToJoin key={session.id} session={session} joinUrl={joinUrl} rsvps={rsvps} now={now} />
         )}
       </section>
 
@@ -229,11 +219,10 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
  * RSVP button, and the link takes its place once they have a place. From 15 minutes before the
  * start, the button also opens the meeting.
  */
-function HowToJoin({ session, joinUrl, rsvps, full, now }: {
+function HowToJoin({ session, joinUrl, rsvps, now }: {
   session: SessionDetails;
   joinUrl: string | null;
   rsvps: RsvpSummary;
-  full: boolean;
   now: number;
 }) {
   const rsvpAndJoin = useRsvpAndJoin(session.id);
@@ -257,28 +246,24 @@ function HowToJoin({ session, joinUrl, rsvps, full, now }: {
       </div>
     );
   }
-  if (rsvps.mine === "registered" || rsvps.mine === "hosting") return <p className="mt-1">Link coming soon.</p>;
+  if (rsvps.mine) return <p className="mt-1">Link coming soon.</p>;
   if (new Date(session.endsAt).getTime() <= now) return <p className="mt-1">This session has finished.</p>;
-  if (rsvps.mine === "waitlisted") return <p className="mt-1">The link will be here if a place opens for you.</p>;
 
   return (
     <div className="mt-2 grid justify-items-start gap-3">
       <p>{session.hasMeetingLink ? "RSVP to get the link." : "The link is coming soon. RSVP, and it will be here when it's ready."}</p>
-      {session.hasMeetingLink && !full && canJoinNow(session, now) ? (
-        <>
-          <button
-            type="button"
-            onClick={rsvpAndJoin.join}
-            disabled={rsvpAndJoin.busy}
-            aria-label={`RSVP and Join ${session.title}`}
-            className="rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
-          >
-            {rsvpAndJoin.busy ? "Joining…" : "RSVP and Join"}
-          </button>
-          {rsvpAndJoin.full && <span role="alert" className="text-sm font-medium">That session just filled up.</span>}
-        </>
+      {session.hasMeetingLink && canJoinNow(session, now) ? (
+        <button
+          type="button"
+          onClick={rsvpAndJoin.join}
+          disabled={rsvpAndJoin.busy}
+          aria-label={`RSVP and Join ${session.title}`}
+          className="rounded-lg bg-brand-15383f px-4 py-2 font-semibold text-warm-f3e6d7 disabled:opacity-60 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+        >
+          {rsvpAndJoin.busy ? "Joining…" : "RSVP and Join"}
+        </button>
       ) : (
-        <RsvpButton sessionId={session.id} status={rsvps.mine} title={session.title} full={full} waitlistEnabled={rsvps.waitlistEnabled} />
+        <RsvpButton sessionId={session.id} status={rsvps.mine} title={session.title} />
       )}
     </div>
   );

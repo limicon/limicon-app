@@ -113,14 +113,12 @@ describe("My Schedule", () => {
   test("shows only the sessions the viewer RSVPed to or hosts, with their status", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, coHost, ids } = await setUp(tx);
-      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${ids.later}, ${coHost}, 'waitlisted')`;
       await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${ids.happening}, ${coHost}, 'registered')`;
 
       const mine = await listScheduledSessions(tx, editionId, { ...upcoming, viewerId: coHost, mineOnly: true });
       expect(mine.map((s) => [s.title, s.myRsvp])).toEqual([
         ["Happening now", "registered"],
         ["Sooner", "hosting"],
-        ["Later", "waitlisted"],
       ]);
 
       const everything = await listScheduledSessions(tx, editionId, { ...upcoming, viewerId: coHost });
@@ -152,9 +150,7 @@ describe("getSessionDetails", () => {
 
       expect(await canJoin(host)).toBe(true);
       expect(await canJoin(coHost)).toBe(false);
-      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${ids.later}, ${coHost}, 'waitlisted')`;
-      expect(await canJoin(coHost)).toBe(false);
-      await tx`update public.session_rsvps set status = 'registered' where session_id = ${ids.later}`;
+      await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${ids.later}, ${coHost}, 'registered')`;
       expect(await canJoin(coHost)).toBe(true);
     });
   });

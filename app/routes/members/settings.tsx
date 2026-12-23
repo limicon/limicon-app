@@ -165,7 +165,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <input type="checkbox" name="showRsvps" defaultChecked={settings.showRsvps} className="mt-1 size-4" />
           <span>
             <span className={label}>Show my RSVPs on my profile</span>
-            <span className={help}>Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown.</span>
+            <span className={help}>Members will see the sessions you've RSVP'd to.</span>
           </span>
         </label>
         <label className="flex items-start gap-3">

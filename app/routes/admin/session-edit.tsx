@@ -104,7 +104,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         <div>
           <h2 className="font-semibold">RSVPs</h2>
           <p className="mt-1 text-sm">
-            {meta.rsvps.registered} going{meta.rsvps.waitlisted ? ` · ${meta.rsvps.waitlisted} waitlisted` : ""}
+            {meta.rsvps} going
           </p>
           <p className="mt-1 text-sm opacity-80">
             Created {formatWhen(meta.createdAt)} · updated {formatWhen(meta.updatedAt)}

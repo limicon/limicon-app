@@ -15,7 +15,7 @@ async function account(tx: Db) {
   return user!.id;
 }
 
-async function session(tx: Db, opts: { capacity?: number; waitlist?: boolean; published?: boolean; past?: boolean } = {}) {
+async function session(tx: Db, opts: { published?: boolean; past?: boolean } = {}) {
   // One test edition, shared by every session a test makes.
   const [edition] = await tx<{ id: number }[]>`
     insert into public.editions (year) values (2103)
@@ -24,9 +24,9 @@ async function session(tx: Db, opts: { capacity?: number; waitlist?: boolean; pu
   `;
   const startsAt = opts.past ? "2001-01-01T12:00:00Z" : "2099-03-17T12:00:00Z";
   const [row] = await tx<{ id: string }[]>`
-    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published, max_participants, waitlist_enabled)
+    insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published)
     values (${edition!.id}, 'RSVP test', '{dialog}', ${startsAt},
-            ${startsAt}::timestamptz + interval '1 hour', 'UTC', ${opts.published ?? true}, ${opts.capacity ?? null}, ${opts.waitlist ?? false})
+            ${startsAt}::timestamptz + interval '1 hour', 'UTC', ${opts.published ?? true})
     returning id
   `;
   return row!.id;
@@ -42,19 +42,6 @@ describe("rsvp", () => {
     });
   });
 
-  test("a full session waitlists when the host keeps a waitlist, and refuses otherwise", async () => {
-    await inRolledBackTransaction(async (tx) => {
-      const withWaitlist = await session(tx, { capacity: 1, waitlist: true });
-      const without = await session(tx, { capacity: 1 });
-      const [first, second] = [await account(tx), await account(tx)];
-
-      expect(await rsvp(tx, { sessionId: withWaitlist, userId: first })).toBe("registered");
-      expect(await rsvp(tx, { sessionId: withWaitlist, userId: second })).toBe("waitlisted");
-      expect(await rsvp(tx, { sessionId: without, userId: first })).toBe("registered");
-      expect(await rsvp(tx, { sessionId: without, userId: second })).toBe("full");
-    });
-  });
-
   test("refuses drafts, finished sessions and ids that aren't sessions", async () => {
     await inRolledBackTransaction(async (tx) => {
       const member = await account(tx);
@@ -66,7 +53,7 @@ describe("rsvp", () => {
 
   test("hosts and co-hosts are going without an RSVP", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const [sessionId, host] = [await session(tx, { capacity: 1 }), await account(tx)];
+      const [sessionId, host] = [await session(tx), await account(tx)];
       await tx`insert into public.session_hosts (session_id, profile_id, role) values (${sessionId}, ${host}, 'co-host')`;
       expect(await rsvp(tx, { sessionId, userId: host })).toBe("hosting");
       expect(await getRsvpSummary(tx, sessionId, host)).toMatchObject({ registered: 0, mine: "hosting" });
@@ -75,56 +62,29 @@ describe("rsvp", () => {
 });
 
 describe("cancelRsvp", () => {
-  test("frees the place for the earliest waitlisted member", async () => {
+  test("removes only the member's own RSVP", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const sessionId = await session(tx, { capacity: 1, waitlist: true });
-      const [first, second, third] = [await account(tx), await account(tx), await account(tx)];
-      for (const userId of [first, second, third]) await rsvp(tx, { sessionId, userId });
-
-      await cancelRsvp(tx, { sessionId, userId: first });
-
-      expect((await getRsvpSummary(tx, sessionId, first)).mine).toBeNull();
-      expect((await getRsvpSummary(tx, sessionId, second)).mine).toBe("registered");
-      expect(await getRsvpSummary(tx, sessionId, third)).toMatchObject({ registered: 1, waitlisted: 1, mine: "waitlisted" });
-    });
-  });
-
-  test("leaving the waitlist promotes no one", async () => {
-    await inRolledBackTransaction(async (tx) => {
-      const sessionId = await session(tx, { capacity: 1, waitlist: true });
-      const [first, second, third] = [await account(tx), await account(tx), await account(tx)];
-      for (const userId of [first, second, third]) await rsvp(tx, { sessionId, userId });
-
-      await cancelRsvp(tx, { sessionId, userId: second });
-
-      expect(await getRsvpSummary(tx, sessionId, third)).toMatchObject({ registered: 1, waitlisted: 1, mine: "waitlisted" });
-    });
-  });
-
-  test("promotes no one once the session has ended, so nobody gains a place after the fact", async () => {
-    await inRolledBackTransaction(async (tx) => {
-      const sessionId = await session(tx, { capacity: 1, waitlist: true });
+      const sessionId = await session(tx);
       const [first, second] = [await account(tx), await account(tx)];
       for (const userId of [first, second]) await rsvp(tx, { sessionId, userId });
-      await tx`update public.sessions set starts_at = '2001-01-01T12:00:00Z', ends_at = '2001-01-01T13:00:00Z' where id = ${sessionId}`;
 
       await cancelRsvp(tx, { sessionId, userId: first });
 
-      expect(await getRsvpSummary(tx, sessionId, second)).toMatchObject({ registered: 0, waitlisted: 1, mine: "waitlisted" });
-      expect(await rsvp(tx, { sessionId, userId: first })).toBe("not-found");
+      expect(await getRsvpSummary(tx, sessionId, first)).toEqual({ registered: 1, mine: null });
+      expect(await getRsvpSummary(tx, sessionId, second)).toEqual({ registered: 1, mine: "registered" });
     });
   });
 });
 
 describe("a session's attendees", () => {
-  test("are listed for its hosts, with emails only for active accounts that have a place", async () => {
+  test("are listed for its hosts, with emails only for active accounts", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const sessionId = await session(tx, { capacity: 2, waitlist: true });
+      const sessionId = await session(tx);
       const host = await account(tx);
       await tx`insert into public.session_hosts (session_id, profile_id, role) values (${sessionId}, ${host}, 'co-host')`;
-      const [going, deactivated, waiting] = [await account(tx), await account(tx), await account(tx)];
+      const [going, deactivated] = [await account(tx), await account(tx)];
       await tx`update public.profiles set deactivated_at = now() where id = ${deactivated}`;
-      for (const [i, userId] of [going, deactivated, waiting].entries()) {
+      for (const [i, userId] of [going, deactivated].entries()) {
         await rsvp(tx, { sessionId, userId });
         await tx`update public.session_rsvps set created_at = now() + ${`${i} seconds`}::interval where profile_id = ${userId}`;
       }
@@ -133,7 +93,6 @@ describe("a session's attendees", () => {
       expect(attendees?.map((person) => [person.id, person.status])).toEqual([
         [going, "registered"],
         [deactivated, "registered"],
-        [waiting, "waitlisted"],
       ]);
       expect(attendees?.[1]?.hasProfile).toBe(false);
       const [user] = await tx<{ email: string }[]>`select email from auth.users where id = ${going}`;

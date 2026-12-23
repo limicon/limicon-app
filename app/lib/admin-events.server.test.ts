@@ -187,9 +187,9 @@ test("people are booked for sessions they have a place at or host, and events th
       insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published)
       values (${edition!.id}, ${title}, '{dialog}', '2099-03-24T13:30:00Z', '2099-03-24T14:30:00Z', 'UTC', true) returning id
     `)[0]!.id;
-    const [going, waiting, hosting] = [await session("Going"), await session("Waiting"), await session("Hosting")];
+    const [going, hosting] = [await session("Going"), await session("Hosting")];
     await session("Neither");
-    await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${going}, ${ada.id}, 'registered'), (${waiting}, ${ada.id}, 'waitlisted')`;
+    await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${going}, ${ada.id}, 'registered')`;
     await tx`insert into public.session_hosts (session_id, profile_id, role) values (${hosting}, ${ada.id}, 'host')`;
     const { id } = (await saveAdminEvent(tx, bo.id, input([{ profileId: ada.id }], { repeat: "weekly" }))) as { id: string };
     const day = { from: new Date("2099-03-24T00:00:00Z"), to: new Date("2099-03-25T00:00:00Z") };

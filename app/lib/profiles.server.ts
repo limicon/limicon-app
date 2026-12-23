@@ -236,8 +236,7 @@ export type ProfileRsvp = { sessionId: string; title: string; startsAt: Date; en
 
 /**
  * The current edition's published sessions the member has a place at, or none unless they chose to
- * show them. Waitlisted RSVPs stay private, since they may never become a place. Upcoming sessions
- * come first, soonest first, then finished ones, most recent first.
+ * show them. Upcoming sessions come first, soonest first, then finished ones, most recent first.
  */
 export async function listProfileRsvps(sql: Db, profileId: string): Promise<ProfileRsvp[]> {
   return sql<ProfileRsvp[]>`

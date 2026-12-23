@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { show } from "../test/dom";
 import { HostRsvps } from "./host-rsvps";
 
-const person = (id: string, name: string, status: "registered" | "waitlisted" | null, attended = false) => ({ id, name, status, attended, hasProfile: true });
+const person = (id: string, name: string, status: "registered" | null, attended = false) => ({ id, name, status, attended, hasProfile: true });
 const HOUR = 3_600_000;
 
 /** `answers` maps the start of a request ("GET ?emails=1", "POST", "GET /members/host/people") to what it gets. */
@@ -19,12 +19,11 @@ function stub(answers: Record<string, (body?: FormData) => Response | Promise<Re
 }
 const buttons = (startsAt: Date) => show(<HostRsvps sessionId="s1" title="Dreaming" startsAt={startsAt} />);
 
-test("View RSVPs lists who's going and waiting, with nothing to tick before the session", async () => {
-  stub({ GET: () => Response.json({ attendees: [person("a", "Ada", "registered"), person("b", "Bo", "waitlisted")] }) });
+test("View RSVPs lists who's going, with nothing to tick before the session", async () => {
+  stub({ GET: () => Response.json({ attendees: [person("a", "Ada", "registered"), person("b", "Bo", "registered")] }) });
   const { user, getByRole, findByRole, queryByRole } = await buttons(new Date(Date.now() + 48 * HOUR));
   await user.click(getByRole("button", { name: "View RSVPs for Dreaming" }));
-  await findByRole("heading", { name: "Going (1)" });
-  getByRole("heading", { name: "Waitlist (1)" });
+  await findByRole("heading", { name: "Going (2)" });
   expect(queryByRole("checkbox")).toBeNull();
   expect(queryByRole("searchbox")).toBeNull();
 });

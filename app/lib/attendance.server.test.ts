@@ -16,7 +16,7 @@ async function account(tx: Db) {
   return user!.id;
 }
 
-/** A session starting `startsIn` from now ('-10 minutes' has started), with a host, a registered member and a waitlisted one. */
+/** A session starting `startsIn` from now ('-10 minutes' has started), with a host, two registered members and a stranger. */
 async function setUp(tx: Db, startsIn: string) {
   const [edition] = await tx<{ id: number }[]>`
     insert into public.editions (year) values (2096) on conflict (year) do update set year = excluded.year returning id
@@ -27,11 +27,11 @@ async function setUp(tx: Db, startsIn: string) {
             now() + ${startsIn}::interval + interval '1 hour', 'UTC', true, 'https://zoom.us/j/9')
     returning id
   `;
-  const [host, guest, waiting, stranger] = [await account(tx), await account(tx), await account(tx), await account(tx)];
+  const [host, guest, second, stranger] = [await account(tx), await account(tx), await account(tx), await account(tx)];
   await tx`insert into public.session_hosts (session_id, profile_id, role) values (${session!.id}, ${host}, 'host')`;
   await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${session!.id}, ${guest}, 'registered')`;
-  await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${session!.id}, ${waiting}, 'waitlisted')`;
-  return { editionId: edition!.id, sessionId: session!.id, host, guest, waiting, stranger };
+  await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${session!.id}, ${second}, 'registered')`;
+  return { editionId: edition!.id, sessionId: session!.id, host, guest, second, stranger };
 }
 
 async function attended(tx: Db, sessionId: string) {
@@ -44,11 +44,10 @@ async function attended(tx: Db, sessionId: string) {
 describe("joinSession", () => {
   test("opens the meeting for its hosts and members with a place, and records members who join while it's on", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const { editionId, sessionId, host, guest, waiting, stranger } = await setUp(tx, "-10 minutes");
+      const { editionId, sessionId, host, guest, stranger } = await setUp(tx, "-10 minutes");
       expect(await joinSession(tx, { sessionId, userId: host, editionId })).toBe("https://zoom.us/j/9");
       expect(await joinSession(tx, { sessionId, userId: guest, editionId })).toBe("https://zoom.us/j/9");
       expect(await joinSession(tx, { sessionId, userId: guest, editionId })).toBe("https://zoom.us/j/9");
-      expect(await joinSession(tx, { sessionId, userId: waiting, editionId })).toBeNull();
       expect(await joinSession(tx, { sessionId, userId: stranger, editionId })).toBeNull();
       expect(await joinSession(tx, { sessionId, userId: guest, editionId: editionId + 1 })).toBeNull();
       expect(await joinSession(tx, { sessionId: "not-a-session", userId: guest, editionId })).toBeNull();
@@ -81,27 +80,27 @@ describe("joinSession", () => {
 describe("setAttendance", () => {
   test("lets hosts tick off who came, RSVP or not, once the session is about to start", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const { editionId, sessionId, host, guest, waiting, stranger } = await setUp(tx, "-10 minutes");
+      const { editionId, sessionId, host, guest, second, stranger } = await setUp(tx, "-10 minutes");
       await tx`insert into public.tickets (profile_id, edition_id, status) values (${stranger}, ${editionId}, 'comp')`;
 
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: waiting, attended: true })).toBe(true);
+      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: second, attended: true })).toBe(true);
       expect(await setAttendance(tx, { sessionId, hostId: host, profileId: stranger, attended: true })).toBe(true);
       expect(await setAttendance(tx, { sessionId, hostId: host, profileId: stranger, attended: true })).toBe(true);
       // Hosts are there already; non-hosts can't mark anyone.
       expect(await setAttendance(tx, { sessionId, hostId: host, profileId: host, attended: true })).toBe(false);
       expect(await setAttendance(tx, { sessionId, hostId: guest, profileId: guest, attended: true })).toBe(false);
-      expect((await attended(tx, sessionId)).sort()).toEqual([stranger, waiting].sort());
+      expect((await attended(tx, sessionId)).sort()).toEqual([stranger, second].sort());
 
       // RSVPs made in one transaction share a time, so their order isn't fixed here.
       const list = await listAttendees(tx, { sessionId, userId: host });
       expect(list).toHaveLength(3);
       expect(list).toEqual(expect.arrayContaining([
         expect.objectContaining({ id: guest, status: "registered", attended: false }),
-        expect.objectContaining({ id: waiting, status: "waitlisted", attended: true }),
+        expect.objectContaining({ id: second, status: "registered", attended: true }),
       ]));
       expect(list![2]).toMatchObject({ id: stranger, status: null, attended: true });
 
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: waiting, attended: false })).toBe(true);
+      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: second, attended: false })).toBe(true);
       expect(await attended(tx, sessionId)).toEqual([stranger]);
     });
   });

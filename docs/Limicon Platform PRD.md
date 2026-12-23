@@ -120,7 +120,7 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **AUTH-1** Sign up and sign in with Google or with email (magic link or password; the team picks one in Phase 0).
 - **AUTH-2** Sessions persist for at least 30 days on a device so members stay signed in.
 - **AUTH-3** One account per person. Accounts persist across years and keep their history.
-- **AUTH-4** Members can reset access themselves and deactivate their account. Deactivating closes the account, and the Organizing Team keeps its record; only the team can reactivate it. A deactivated account, whoever deactivated it, loses its roles, with the reason "Account was deactivated". For sessions that haven't ended, the ones it hosts come off the calendar, it stops co-hosting others, and its RSVPs are cancelled, with freed places going to the waitlist. The button says "Deactivate my account" because "delete" would suggest that the data is erased.
+- **AUTH-4** Members can reset access themselves and deactivate their account. Deactivating closes the account, and the Organizing Team keeps its record; only the team can reactivate it. A deactivated account, whoever deactivated it, loses its roles, with the reason "Account was deactivated". For sessions that haven't ended, the ones it hosts come off the calendar, it stops co-hosting others, and its RSVPs are cancelled. The button says "Deactivate my account" because "delete" would suggest that the data is erased.
 - **AUTH-5** Access beyond membership comes from roles: a name and a set of privileges, which admins define in the console. A person may hold several roles, and their privileges add up. All admins hold the built-in Admin role. Admins can give anyone any role, including Admin, but can only remove admin status from themselves. Removing anyone from a role needs a short reason, kept with who removed whom and when for admins to read. A person's roles show beside their name.
 
 ### Registration and ticketing
@@ -203,7 +203,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 - **CAL-11** Sessions are color-coded by session type, with a legend. Each session also shows its types' names, so the coding doesn't rely on color alone. Session type is also a filter.
 - **CAL-3** Times display in the viewer's time zone, with a selector in their Settings to change it. The server stores UTC and each session's time zone. Daylight-saving changes during the event window display correctly for every viewer.
 - **CAL-4** Any create, edit or cancel shows on every open calendar within 10 seconds, without a page reload. Open calendar pages check for changes every 10 seconds while they're visible, and reload their data when something changed.
-- **CAL-5** Members RSVP and cancel an RSVP in one click. The host form sets no participant limit; a session that has one keeps its capacity and waitlist. An online session's meeting link shows only to members with a place and its hosts. From 15 minutes before the start, RSVPing also opens it. Hosts can see who RSVPed, with links to their profiles, and start an email to everyone going, in BCC.
+- **CAL-5** Members RSVP and cancel an RSVP in one click. Sessions have no participant limit. An online session's meeting link shows only to members with a place and its hosts. From 15 minutes before the start, RSVPing also opens it. Hosts can see who RSVPed, with links to their profiles, and start an email to everyone going, in BCC.
 - **CAL-6** Reminders before a session come from the member's own calendar, once the session is on it (CAL-8), with the notification settings they already use there. Limicon doesn't send its own reminder emails.
 - **CAL-7** My Schedule lists the sessions a member joined and updates the moment they RSVP.
 - **CAL-8** Members subscribe to My Schedule through an ICS feed and add single sessions to Google, Apple or Outlook calendars.
@@ -289,7 +289,7 @@ The session editor is shared for host create, host edit and admin edit. It adapt
 
 - Save draft: stores the session unpublished and skips publish-only validation.
 - Publish to calendar: validates the publish-required fields, then sets the status to published.
-- Delete session: hosts can delete their own sessions after a confirmation, which says they won't be able to undo it, says who loses their place, and points to taking the session off the calendar to keep a draft. Members holding a calendar invite get Google's cancellation. Cancelling a session means taking it off the calendar, which unpublishes it. A warning comes first, and if the session hasn't ended, its RSVPs and waitlist are removed.
+- Delete session: hosts can delete their own sessions after a confirmation, which says they won't be able to undo it, says who loses their place, and points to taking the session off the calendar to keep a draft. Members holding a calendar invite get Google's cancellation. Cancelling a session means taking it off the calendar, which unpublishes it. A warning comes first, and if the session hasn't ended, its RSVPs are removed.
 
 ## Phase 2 requirements
 
@@ -370,10 +370,10 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | registration\_answers | Answers to registration questions, given before paying | profile, edition, question (a field's key), answer, answered\_at (when agreed, for agreements) |
 | registrations | Each person's place in registering for an edition | profile, edition, tier, questions\_saved\_at, welcome\_step, tour\_stop |
 | contacts, contact\_tags | Migrated and mailing list contacts | email, name, source, tags |
-| sessions | A session | edition, title, description, intention, session types, online or in person, start, end, time zone, meeting\_link, max\_participants, waitlist\_enabled, privacy\_option, ai\_consent fields, status |
+| sessions | A session | edition, title, description, intention, session types, online or in person, start, end, time zone, meeting\_link, privacy\_option, ai\_consent fields, status |
 | session\_hosts | Host and co-host link | session, profile, role |
 | host\_guideline\_acceptances | Guideline sign-off | profile, edition, accepted\_at |
-| session\_rsvps | Attendance | session, profile, status (registered or waitlisted), wants\_reminder, created\_at |
+| session\_rsvps | Attendance | session, profile, status (always registered), wants\_reminder, created\_at |
 | session\_resources | Pre-reading, content uploads and recordings | session, kind, title, url or file path, visibility |
 | forms, form\_questions, form\_responses | Harvest, host feedback, content and surveys | scope (event or session), question type, answer, respondent |
 | notifications\_log | Email sent, for idempotency | profile, type, session, sent\_at |

@@ -36,7 +36,6 @@ const EVENTS = {
   signed_in: z.object({}),
   form_rejected: z.object({ form: z.enum(["registration", "session", "profile", "host", "harvest", "content"]), fields }),
   checkout_failed: z.object({ tier: z.number().int().nullable() }),
-  rsvp_refused: z.object({}),
   member_search: z.object({ source: z.enum(["ai", "words", "failed"]), results: z.number().int().min(0), seconds: z.number().min(0) }),
 };
 

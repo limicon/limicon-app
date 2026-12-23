@@ -366,8 +366,7 @@ export default function ProfileEdit({ loaderData, actionData }: Route.ComponentP
             <span>
               <span className={label}>Show my RSVPs on my profile</span>
               <span className={`block ${help}`}>
-                Members will see the sessions you've RSVP'd to. Sessions you're waitlisted for aren't shown. You can also change
-                this in Settings.
+                Members will see the sessions you've RSVP'd to. You can also change this in Settings.
               </span>
             </span>
           </label>

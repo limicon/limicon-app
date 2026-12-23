@@ -237,8 +237,7 @@ export async function listAllSessions(sql: Db, editionId: number): Promise<Admin
     select s.id, s.title, s.published,
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.updated_at as "updatedAt",
-           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered')::int as registered,
-           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'waitlisted')::int as waitlisted,
+           (select count(*) from public.session_rsvps r where r.session_id = s.id)::int as registered,
            coalesce(s.ends_at <= now(), false) as ended,
            coalesce(array(
              select coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), u.email, 'Unknown')
@@ -256,14 +255,14 @@ export async function listAllSessions(sql: Db, editionId: number): Promise<Admin
 
 export type AdminSessionMeta = {
   hosts: { id: string; name: string; role: "host" | "co-host" }[];
-  rsvps: { registered: number; waitlisted: number };
+  rsvps: number;
   createdAt: Date;
   updatedAt: Date;
 };
 
 /** What the console shows beside a session's editor: hosts and RSVPs. */
 export async function getAdminSessionMeta(sql: Db, editionId: number, sessionId: string): Promise<AdminSessionMeta | null> {
-  const [row] = await sql<(Omit<AdminSessionMeta, "rsvps"> & { registered: number; waitlisted: number })[]>`
+  const [row] = await sql<AdminSessionMeta[]>`
     select s.created_at as "createdAt", s.updated_at as "updatedAt",
            coalesce((
              select json_agg(json_build_object(
@@ -275,14 +274,11 @@ export async function getAdminSessionMeta(sql: Db, editionId: number, sessionId:
              left join auth.users u on u.id = p.id
              where h.session_id = s.id
            ), '[]') as hosts,
-           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'registered')::int as registered,
-           (select count(*) from public.session_rsvps r where r.session_id = s.id and r.status = 'waitlisted')::int as waitlisted
+           (select count(*) from public.session_rsvps r where r.session_id = s.id)::int as rsvps
     from public.sessions s
     where s.id = ${sessionId} and s.edition_id = ${editionId}
   `;
-  if (!row) return null;
-  const { registered, waitlisted, ...meta } = row;
-  return { ...meta, rsvps: { registered, waitlisted } };
+  return row ?? null;
 }
 
 /** Takes a session off the calendar (SES-4), clearing its RSVPs unless it has ended. Its hosts keep it as a draft. */

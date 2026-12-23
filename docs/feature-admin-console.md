@@ -17,9 +17,9 @@ Status: draft, 2026-11-19. Built: Overview, Calendar, Inbox, Discussions, Limico
 - A deactivated account (`profiles.deactivated_at`) can't open the Members area, the console or registration, whatever it holds (MSG-4). Signing in leads to `/members-only`, which says who closed the account. Its data stays: the profile is hidden from other members, but posts and comments keep the person's name.
 - Deactivating, by the member or an admin, also does these in one transaction (`deactivateAccount` in `app/lib/deactivation.server.ts`):
   - It removes every role the person holds, recorded with the reason "Account was deactivated".
-  - Sessions they host that haven't ended come off the calendar as drafts, and lose their RSVPs and waitlist. Ended sessions stay as they were. While the host is deactivated, nobody, co-hosts and admins included, can publish those drafts from the session editor or Hosting (`hostIsDeactivated`). To run one without them, someone hosts it as a new session.
+  - Sessions they host that haven't ended come off the calendar as drafts, and lose their RSVPs. Ended sessions stay as they were. While the host is deactivated, nobody, co-hosts and admins included, can publish those drafts from the session editor or Hosting (`hostIsDeactivated`). To run one without them, someone hosts it as a new session.
   - It removes them as a co-host of sessions that haven't ended, which stay with their hosts.
-  - It cancels their RSVPs and waitlist spots for sessions that haven't ended. Each place that frees goes to the first person waiting (`cancelRsvp`).
+  - It cancels their RSVPs for sessions that haven't ended.
 
   Reactivating doesn't bring back roles, RSVPs, co-hosting or places on the calendar. None of this happens to accounts deactivated before it was added.
 - Members deactivate their own account in Settings (AUTH-4), after a dialog that says what happens and what's kept. They're signed out on every device, and only an admin can reactivate the account. `profiles.deactivated_by` records who did it, and the person's page shows that with the date: "by the member", or the admin's name.

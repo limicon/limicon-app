@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 
 import { ConfirmButton } from "~/components/confirm-button";
 
-type Status = "registered" | "waitlisted" | "hosting" | null;
+type Status = "registered" | "hosting" | null;
 
 type RsvpResult = { outcome?: string; invite?: boolean; joinLink?: string | null };
 
@@ -22,16 +22,12 @@ export function RsvpButton({
   sessionId,
   status,
   title,
-  full = false,
-  waitlistEnabled = true,
   hideRsvp = false,
 }: {
   sessionId: string;
   status: Status;
   /** The session's title, so screen readers know which session a button is for. */
   title: string;
-  full?: boolean;
-  waitlistEnabled?: boolean;
   /** Shows only an RSVP already made, where the page has its RSVP button somewhere else. */
   hideRsvp?: boolean;
 }) {
@@ -39,7 +35,6 @@ export function RsvpButton({
   const pending = fetcher.formData?.get("intent");
   const shown: Status | "pending" =
     pending === "rsvp" || pending === "join" ? "pending" : pending === "cancel" ? null : status;
-  const refused = fetcher.data?.outcome === "full";
 
   // Hosts are always going, with no RSVP to make or cancel.
   if (status === "hosting") {
@@ -50,16 +45,14 @@ export function RsvpButton({
     );
   }
 
-  if (shown === "registered" || shown === "waitlisted") {
+  if (shown === "registered") {
     return (
       <fetcher.Form method="post" action={`/members/schedule/${sessionId}`} className="flex flex-wrap items-center gap-3">
-        <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${shown === "registered" ? "bg-[#CDEBE3] text-[#0F4A3C]" : "bg-[#F9DCBD] text-[#5A3612]"}`}>
-          {shown === "registered" ? "Going" : "Waitlisted"}
-        </span>
-        {shown === "registered" && fetcher.data?.invite && (
+        <span className="rounded-full bg-[#CDEBE3] px-3 py-0.5 text-sm font-semibold text-[#0F4A3C]">Going</span>
+        {fetcher.data?.invite && (
           <span role="status" className="text-sm">A calendar invite is on its way to your email.</span>
         )}
-        <ConfirmButton name="intent" value="cancel" message={shown === "registered" ? `Cancel your RSVP to ${title}?` : `Leave the waitlist for ${title}?`} className={secondary} aria-label={`Cancel your RSVP to ${title}`}>
+        <ConfirmButton name="intent" value="cancel" message={`Cancel your RSVP to ${title}?`} className={secondary} aria-label={`Cancel your RSVP to ${title}`}>
           Cancel
         </ConfirmButton>
       </fetcher.Form>
@@ -68,20 +61,18 @@ export function RsvpButton({
 
   if (hideRsvp) return null;
 
-  const label = full ? (waitlistEnabled ? "Join the waitlist" : "Full") : "RSVP";
   return (
     <fetcher.Form method="post" action={`/members/schedule/${sessionId}`} className="flex flex-wrap items-center gap-3">
       <button
         type="submit"
         name="intent"
         value="rsvp"
-        disabled={shown === "pending" || (full && !waitlistEnabled)}
+        disabled={shown === "pending"}
         className={primary}
-        aria-label={`${label} for ${title}`}
+        aria-label={`RSVP for ${title}`}
       >
-        {shown === "pending" ? "Saving…" : label}
+        {shown === "pending" ? "Saving…" : "RSVP"}
       </button>
-      {refused && <span role="alert" className="text-sm font-medium">That session just filled up.</span>}
     </fetcher.Form>
   );
 }
@@ -112,7 +103,6 @@ export function useRsvpAndJoin(sessionId: string) {
 
   return {
     busy: fetcher.state !== "idle",
-    full: fetcher.data?.outcome === "full",
     join() {
       if (waiting.current) return;
       const tab = window.open("about:blank", "_blank");

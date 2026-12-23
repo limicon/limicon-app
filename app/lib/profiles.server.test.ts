@@ -118,7 +118,7 @@ describe("profiles", () => {
   test("lists RSVPs only when the member shows them: places at published sessions, upcoming first", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await account(tx);
-      const session = async (title: string, hoursAway: number, opts: { published?: boolean; status?: string } = {}) => {
+      const session = async (title: string, hoursAway: number, opts: { published?: boolean } = {}) => {
         const startsAt = new Date(Date.now() + hoursAway * 3_600_000);
         const [row] = await tx<{ id: string }[]>`
           insert into public.sessions (edition_id, title, session_types, starts_at, ends_at, time_zone, published)
@@ -129,14 +129,13 @@ describe("profiles", () => {
         `;
         await tx`
           insert into public.session_rsvps (session_id, profile_id, status)
-          values (${row!.id}, ${ada.id}, ${opts.status ?? "registered"})
+          values (${row!.id}, ${ada.id}, 'registered')
         `;
       };
       await session("Long ago", -48);
       await session("Later", 48);
       await session("Yesterday", -24);
       await session("Soon", 24);
-      await session("Waitlisted", 24, { status: "waitlisted" });
       await session("Taken off", 24, { published: false });
 
       // Off by default, even before the member has saved their profile.

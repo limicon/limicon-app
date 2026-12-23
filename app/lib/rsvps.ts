@@ -3,7 +3,7 @@ export type Attendee = {
   id: string;
   name: string;
   /** Their RSVP; null when they came without one. */
-  status: "registered" | "waitlisted" | null;
+  status: "registered" | null;
   /** Whether they joined through the Join link or a host ticked them off. */
   attended: boolean;
   /** Whether their profile page opens: not for deactivated accounts or people without a ticket now. */

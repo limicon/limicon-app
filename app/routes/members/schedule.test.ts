@@ -60,20 +60,18 @@ describe("the schedule", () => {
     expect(fallback.data("routes/members/schedule").filters.date).toBe(`${year}-03-20`);
   }));
 
-  test("My Schedule has what the member is going to, hosting or waiting for, and marks two at once", () => inApp(async (app) => {
+  test("My Schedule has what the member is going to or hosting, and marks two at once", () => inApp(async (app) => {
     const [ada, grace] = [await app.member(), await app.member()];
     const at = fromNow(48 * HOUR);
-    const [talk, hosted, waiting] = [
+    const [talk, hosted] = [
       await app.session({ host: grace, title: "Talk", startsAt: at }),
       await app.session({ host: ada, title: "Mine", startsAt: at }),
-      await app.session({ host: grace, title: "Waiting", startsAt: at }),
     ];
     await app.session({ host: grace, title: "Not going", startsAt: at });
     await app.rsvp(ada, talk);
-    await app.rsvp(ada, waiting, "waitlisted");
     const { sessions } = (await app.as(ada).get("/members/schedule?view=mine")).data("routes/members/schedule");
     const seen = Object.fromEntries(sessions.map((s: any) => [s.id, [s.myRsvp, s.clashes ?? []]]));
-    expect(seen).toEqual({ [talk]: ["registered", ["Mine"]], [hosted]: ["hosting", ["Talk"]], [waiting]: ["waitlisted", []] });
+    expect(seen).toEqual({ [talk]: ["registered", ["Mine"]], [hosted]: ["hosting", ["Talk"]] });
   }));
 
   test("its version changes when a session joins the calendar, for open pages to notice", () => inApp(async (app) => {
@@ -147,17 +145,16 @@ describe("publishing a draft from Hosting", () => {
 
 describe("a session's page", () => {
   test("never shows the meeting's own address, and gives the Join link only to people with a place", () => inApp(async (app) => {
-    const [host, going, waiting, passing] = [await app.member(), await app.member(), await app.member(), await app.member()];
+    const [host, going, passing] = [await app.member(), await app.member(), await app.member()];
     const id = await app.session({ host, meetingLink: "https://meet.example.org/secret-room" });
     await app.rsvp(going, id);
-    await app.rsvp(waiting, id, "waitlisted");
     const joinUrl = async (who: Person) => {
       const page = await app.as(who).get(`/members/schedule/${id}`);
       expect(page.html).not.toContain("secret-room");
       return page.data("routes/members/schedule-session").joinUrl;
     };
     const link = `http://localhost:5173/members/schedule/${id}/join`;
-    expect([await joinUrl(host), await joinUrl(going), await joinUrl(waiting), await joinUrl(passing)]).toEqual([link, link, null, null]);
+    expect([await joinUrl(host), await joinUrl(going), await joinUrl(passing)]).toEqual([link, link, null]);
   }));
 
   test("offers Edit to its hosts and admins until it ends", () => inApp(async (app) => {
@@ -188,26 +185,18 @@ describe("a session's page", () => {
 });
 
 describe("RSVPs", () => {
-  test("a full session waitlists, and a cancelled place goes to whoever has waited longest", () => inApp(async (app) => {
-    const [host, ada, bo, cy] = [await app.member(), await app.member(), await app.member(), await app.member()];
+  test("everyone who asks gets a place, and cancelling gives up only their own", () => inApp(async (app) => {
+    const [host, ada, bo] = [await app.member(), await app.member(), await app.member()];
     const id = await app.session({ host });
-    await app.db`update public.sessions set max_participants = 1, waitlist_enabled = true where id = ${id}`;
-    const outcomes = [];
-    for (const [n, who] of [ada, bo, cy].entries()) {
-      outcomes.push((await app.as(who).post(`/members/schedule/${id}`)).actionData.outcome);
-      await app.db`update public.session_rsvps set created_at = ${fromNow(n * MINUTE - HOUR)} where session_id = ${id} and profile_id = ${who.id}`;
-    }
-    expect(outcomes).toEqual(["registered", "waitlisted", "waitlisted"]);
+    for (const who of [ada, bo]) expect((await app.as(who).post(`/members/schedule/${id}`)).actionData.outcome).toBe("registered");
     expect((await app.as(ada).post(`/members/schedule/${id}`, { intent: "cancel" })).actionData).toEqual({ outcome: "cancelled" });
-    expect(await goingTo(app, id)).toEqual([[bo.id, "registered"], [cy.id, "waitlisted"]]);
+    expect(await goingTo(app, id)).toEqual([[bo.id, "registered"]]);
   }));
 
-  test("RSVP and Join gives the link only to someone who gets a place", () => inApp(async (app) => {
-    const [host, ada, bo] = [await app.member(), await app.member(), await app.member()];
+  test("RSVP and Join gives the link with the RSVP", () => inApp(async (app) => {
+    const [host, ada] = [await app.member(), await app.member()];
     const id = await app.session({ host, startsAt: fromNow(5 * MINUTE) });
-    await app.db`update public.sessions set max_participants = 1, waitlist_enabled = true where id = ${id}`;
     expect((await app.as(ada).post(`/members/schedule/${id}`, { intent: "join" })).actionData).toMatchObject({ outcome: "registered", joinLink: `/members/schedule/${id}/join` });
-    expect((await app.as(bo).post(`/members/schedule/${id}`, { intent: "join" })).actionData).toMatchObject({ outcome: "waitlisted", joinLink: null });
   }));
 
   test("a draft or finished session can't be RSVPed to", () => inApp(async (app) => {
@@ -222,12 +211,11 @@ describe("RSVPs", () => {
 
 describe("the Join link", () => {
   test("opens the meeting for people with a place, and sends anyone else to RSVP", () => inApp(async (app) => {
-    const [host, going, waiting] = [await app.member(), await app.member(), await app.member()];
+    const [host, going, other] = [await app.member(), await app.member(), await app.member()];
     const id = await app.session({ host, startsAt: fromNow(5 * MINUTE), meetingLink: "https://meet.example.org/room" });
     await app.rsvp(going, id);
-    await app.rsvp(waiting, id, "waitlisted");
     const join = async (who: Person | null, session = id) => (await app.as(who).get(`/members/schedule/${session}/join`)).location;
-    expect([await join(host), await join(going), await join(waiting)]).toEqual(["https://meet.example.org/room", "https://meet.example.org/room", `/members/schedule/${id}`]);
+    expect([await join(host), await join(going), await join(other)]).toEqual(["https://meet.example.org/room", "https://meet.example.org/room", `/members/schedule/${id}`]);
     expect((await app.db`select profile_id from public.session_attendance where session_id = ${id}`).map((row) => row.profile_id)).toEqual([going.id]);
     expect(await join(going, "-".repeat(36))).toBe(`/members/schedule/${"-".repeat(36)}`);
   }));

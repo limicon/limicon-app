@@ -32,7 +32,7 @@ Decided with Erik, who runs Liminal Calendar: it runs on this app at liminalcale
 - **LIM-6** The calendar shows every published year-round session: Limicon sessions with the box ticked (during Limicon they're on both calendars) and events created on Liminal Calendar. It uses the schedule's List, 3 Day and Monthly layouts, search, filters, time zones and live updates.
 - **LIM-7** Visitors who aren't signed in can browse the calendar as guests: titles, times, hosts, descriptions and "Online" or the city. They sign in to RSVP.
 - **LIM-8** Signed-in people RSVP as on Limicon, and get a calendar invite if invites are set up. The meeting link shows only to people with a place, and to hosts.
-- **LIM-8a** Dates during Limicon are for Limicon ticket holders only. Liminal Calendar lists them with "Part of Limicon: ticket holders only" and a link to Limicon's tickets page, and takes no RSVPs for them from people without a ticket. Ticket holders RSVP from either site, to one set of RSVPs and one capacity.
+- **LIM-8a** Dates during Limicon are for Limicon ticket holders only. Liminal Calendar lists them with "Part of Limicon: ticket holders only" and a link to Limicon's tickets page, and takes no RSVPs for them from people without a ticket. Ticket holders RSVP from either site, to one set of RSVPs.
 - **LIM-9** Events reach Liminal Calendar two ways. A Limicon session with the box ticked is on both calendars: its dates during a Limicon are on Limicon's schedule too, and edits made on Liminal during the year show on both, so the schedule is up to date when the next Limicon opens. An event added on Liminal Calendar (LIM-12) is on Liminal only.
 
 ### Accounts and roles

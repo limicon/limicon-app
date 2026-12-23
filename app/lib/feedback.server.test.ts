@@ -68,7 +68,7 @@ describe("session feedback", () => {
   test("hosts owe host feedback and registered members owe a harvest, once a session ends", async () => {
     await inRolledBackTransaction(async (tx) => {
       const editionId = await edition(tx);
-      const [host, guest, waitlisted] = [await account(tx), await account(tx), await account(tx)];
+      const [host, guest, other] =[await account(tx), await account(tx), await account(tx)];
       const [ended, upcoming, draft] = [
         await session(tx, editionId),
         await session(tx, editionId, { ended: false }),
@@ -77,17 +77,16 @@ describe("session feedback", () => {
       for (const id of [ended, upcoming, draft]) {
         await tx`insert into public.session_hosts (session_id, profile_id, role) values (${id}, ${host}, 'host')`;
         await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${guest}, 'registered')`;
-        await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${id}, ${waitlisted}, 'waitlisted')`;
       }
 
       const none = { sessions: 0, pending: 0 };
       expect(await countFeedback(tx, host, editionId)).toEqual({ host: { sessions: 1, pending: 1 }, harvest: none, content: { sessions: 1, pending: 1 } });
       expect(await countFeedback(tx, guest, editionId)).toEqual({ host: none, harvest: { sessions: 1, pending: 1 }, content: none });
       // Members who didn't RSVP may still harvest the session, without a badge.
-      expect(await countFeedback(tx, waitlisted, editionId)).toEqual({ host: none, harvest: { sessions: 1, pending: 0 }, content: none });
+      expect(await countFeedback(tx, other, editionId)).toEqual({ host: none, harvest: { sessions: 1, pending: 0 }, content: none });
       expect((await listFeedback(tx, "host", host, editionId)).map((s) => s.sessionId)).toEqual([ended]);
       expect((await listFeedback(tx, "harvest", guest, editionId)).map((s) => s.sessionId)).toEqual([ended]);
-      expect(await listFeedback(tx, "harvest", waitlisted, editionId)).toEqual([]);
+      expect(await listFeedback(tx, "harvest", other, editionId)).toEqual([]);
     });
   });
 

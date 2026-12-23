@@ -23,14 +23,13 @@ const hostAnswers = { intent: "submit", experience: "fun", hadTensions: "no" };
 
 describe("the forms after a session", () => {
   test("go to its hosts and to the people who RSVPed, each their own kind", () => inApp(async (app) => {
-    const [host, going, waiting] = [await app.member(), await app.member(), await app.member()];
+    const [host, going, other] = [await app.member(), await app.member(), await app.member()];
     const id = await endedSession(app, host);
     await app.rsvp(going, id);
-    await app.rsvp(waiting, id, "waitlisted");
     const owed = async (who: Person, kind: string) => (await app.as(who).get(`/members/feedback/${kind}`)).data(LIST).sessions.length;
     expect([await owed(host, "host"), await owed(host, "content"), await owed(host, "harvest")]).toEqual([1, 1, 0]);
     expect([await owed(going, "host"), await owed(going, "content"), await owed(going, "harvest")]).toEqual([0, 0, 1]);
-    expect(await owed(waiting, "harvest")).toBe(0);
+    expect(await owed(other, "harvest")).toBe(0);
   }));
 
   test("can't be opened or sent by someone they aren't for, or before the session ends", () => inApp(async (app) => {

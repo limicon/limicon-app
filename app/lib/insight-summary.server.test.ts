@@ -60,7 +60,7 @@ test("counts tickets, sessions, RSVPs and harvests by the week they happened, th
   await app.db`update public.sessions set created_by = ${boss.id} where id = ${ahead}`;
   await app.db`update public.change_log set at = ${ago(8)} where table_name = 'sessions' and row_id in (${past}, ${ahead}, ${draft})`;
   for (const who of [ada, grace, boss]) await app.rsvp(who, past);
-  await app.rsvp(ada, ahead, "waitlisted");
+  await app.rsvp(ada, ahead);
   await app.db`update public.session_rsvps set created_at = ${ago(6)}`;
   await app.db`insert into public.session_harvests (session_id, profile_id, one_word, submitted_at) values (${past}, ${ada.id}, 'Alive', ${ago(2)})`;
 

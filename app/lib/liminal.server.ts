@@ -54,7 +54,7 @@ export type LiminalEvent = {
   editionId: number | null;
   /** Whether it's one date of a repeating event, with others on the calendar. */
   recurring: boolean;
-  myRsvp: "registered" | "waitlisted" | "hosting" | null;
+  myRsvp: "registered" | "hosting" | null;
 };
 
 const EVENT_COLUMNS = `s.id, s.title, s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone", s.city,

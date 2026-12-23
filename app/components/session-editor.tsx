@@ -111,7 +111,7 @@ export function SessionEditor({
   hostId,
   sessionId = null,
   lastDay = null,
-  takeOff = { registered: 0, waitlisted: 0, ended: false },
+  takeOff = { registered: 0, ended: false },
   deleteBy,
   wording: w = ORIGINAL_WORDING,
   additions = NO_ADDITIONS,

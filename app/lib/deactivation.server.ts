@@ -7,7 +7,6 @@
 import { ADMIN_ROLE } from "~/lib/admin-roles";
 import { setUserRoles } from "~/lib/admin-roles.server";
 import type { Db } from "~/lib/db.server";
-import { cancelRsvp } from "~/lib/rsvps.server";
 import { uninviteOnTakeOff } from "~/lib/sessions.server";
 
 /** The reason recorded for each role a deactivated account loses. */
@@ -19,8 +18,7 @@ export const DEACTIVATED_REASON = "Account was deactivated";
  *   another admin, and the only admin can't deactivate their own account.
  * - Sessions it hosts that haven't ended come off the calendar as drafts, without their RSVPs.
  * - It's removed as a co-host of sessions that haven't ended, which stay with their host.
- * - Its RSVPs and waitlist spots for sessions that haven't ended are cancelled, and each place it
- *   frees goes to the first person waiting.
+ * - Its RSVPs for sessions that haven't ended are cancelled.
  *
  * Ended sessions stay as they were, as the record of what happened.
  */
@@ -57,12 +55,10 @@ export async function deactivateAccount(
       where h.session_id = s.id and h.profile_id = ${profileId} and h.role = 'co-host'
         and (s.ends_at is null or s.ends_at > now())
     `;
-    const attending = await tx<{ id: string }[]>`
-      select s.id from public.session_rsvps r join public.sessions s on s.id = r.session_id
-      where r.profile_id = ${profileId} and (s.ends_at is null or s.ends_at > now())
-      order by s.id
+    await tx`
+      delete from public.session_rsvps r using public.sessions s
+      where s.id = r.session_id and r.profile_id = ${profileId} and (s.ends_at is null or s.ends_at > now())
     `;
-    for (const { id } of attending) await cancelRsvp(tx, { sessionId: id, userId: profileId });
 
     await tx`
       update public.profiles set deactivated_at = now(), deactivated_by = ${by}, updated_at = now()

@@ -136,7 +136,7 @@ async function loadSession(sql: Db, sessionId: string) {
     from public.sessions s
     where s.id = ${sessionId}
   `;
-  // Registered members and hosts, at their sign-in email; waitlisted members wait for a place.
+  // Registered members and hosts, at their sign-in email.
   const guests = await sql<CalendarGuest[]>`
     select g.profile_id as "profileId", u.email, bool_or(g.hosting) as hosting
     from (

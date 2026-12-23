@@ -64,7 +64,7 @@ export async function getDashboard(sql: Db, userId: string, editionId: number | 
     ? Promise.resolve([])
     : sql<(DashboardItem & { hosts: string[] })[]>`
         select s.id, s.title as text, s.starts_at as at, '/members/schedule/' || s.id as href,
-          (mine.status = 'registered' or hosting.profile_id is not null) as going,
+          (mine.profile_id is not null or hosting.profile_id is not null) as going,
           coalesce((select array_agg(${sql.unsafe(name("p"))} order by h.role = 'co-host', p.first_name)
             from public.session_hosts h join public.profiles p on p.id = h.profile_id where h.session_id = s.id), '{}') as hosts
         from public.sessions s

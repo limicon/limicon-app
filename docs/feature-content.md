@@ -56,7 +56,7 @@ Code: `app/routes/members/content.tsx`, `gatherContent` in `app/lib/session-cont
 
 - Every member sees every session's files.
 - A recording from a session set to **Session participants only** opens only for the session's hosts and co-hosts and the people who came. Admins aren't an exception: the privacy setting holds for them too. Online, coming means joining through the app's Join link or being ticked off by a host; in person, where there's no link, a registered RSVP counts too ([`feature-sessions.md`](feature-sessions.md#attendance)). Sessions that started before the Join link existed count their registered RSVPs. Everyone else still sees its buttons, and its place in the playlist, each with a lock; choosing one opens a pop-up saying the session's privacy setting is "Session participants only". The page is never sent the recording's file key or link, and the file route checks the same rule, so neither the page's code nor a guessed address opens it.
-- A place can't be gained after the fact: RSVPs close when a session ends (`rsvp` in `app/lib/rsvps.server.ts`), and a cancellation after it ends moves nobody up from the waitlist (`cancelRsvp`). Someone who RSVPs while the session is still on counts as a participant.
+- A place can't be gained after the fact: RSVPs close when a session ends (`rsvp` in `app/lib/rsvps.server.ts`). Someone who RSVPs while the session is still on counts as a participant.
 - Files in a draft, or taken off a form, open only for their uploader and admins, except a participants-only recording an admin didn't come to (`recordingWithheld`). The Archive shows that a content form's recording link or files changed, never what they were.
 
 ## Not built yet

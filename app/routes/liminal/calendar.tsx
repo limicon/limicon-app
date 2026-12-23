@@ -136,7 +136,6 @@ export function EventLabels({ event }: { event: Pick<LiminalEvent, "recurring" |
       {event.inPerson && <span className={`${pill} bg-[#FCEBD9] text-[#5A3410] dark:bg-[#3D2A17] dark:text-[#F4D9BC]`}>In person{event.city ? ` · ${event.city}` : ""}</span>}
       {event.editionId !== null && <span className={`${pill} bg-brand-e8f1f2 text-brand-15383f dark:bg-brand-12201f dark:text-brand-e3eef0`}>During Limicon · ticket holders</span>}
       {event.myRsvp === "registered" && <span className={`${pill} bg-[#CDEBE3] text-[#0F4A3C]`}>Going</span>}
-      {event.myRsvp === "waitlisted" && <span className={`${pill} bg-[#FFF1C2] text-[#4A3A00]`}>Waitlisted</span>}
       {event.myRsvp === "hosting" && <span className={`${pill} bg-[#CDEBE3] text-[#0F4A3C]`}>You're hosting</span>}
     </p>
   );

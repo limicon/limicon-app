@@ -310,7 +310,7 @@ describe("changing a saved session", () => {
     const { year } = await app.edition();
     const id = await app.session({ host: ada, startsAt: `${year}-03-21T12:00:00Z` });
     await app.rsvp(grace, id);
-    expect((await app.as(ada).get(`/members/host/${id}`)).data("routes/members/host-edit").takeOff).toEqual({ registered: 1, waitlisted: 0, ended: false });
+    expect((await app.as(ada).get(`/members/host/${id}`)).data("routes/members/host-edit").takeOff).toEqual({ registered: 1, ended: false });
     expect((await app.as(ada).post(`/members/host/${id}`, await complete(app, { intent: "draft" }))).location).toBe(`/members/host/${id}?saved=draft`);
     expect(await saved(app, id)).toMatchObject({ published: false });
     expect((await app.db`select 1 from public.session_rsvps where session_id = ${id}`).length).toBe(0);

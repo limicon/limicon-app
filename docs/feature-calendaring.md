@@ -16,7 +16,7 @@ What's built. Sessions reach members' calendars through calendars owned by team@
 
 - **Subscribing.** The schedule's "New To Limicon This Year" note says that each RSVP brings a personal calendar invitation, once invites are set up. Its "click here to subscribe" link, shown once the calendar is, opens a panel explaining both ways onto a calendar: RSVP for an invite per session, or subscribe for every session as an overlay that members show or hide with its checkbox in their calendar app. It says "subscribe", never "add": in past years some members added the calendar instead of subscribing, which caused serious problems. Its links: Google Calendar's `?cid=<calendar id>` page, a `webcal://` link to the calendar's public iCal address for Apple Calendar and Outlook, and a copy button for that address. Google Calendar shows changes at once; other apps when they next refresh.
 - **The public calendar leaves out the meeting link and description.** The app shows descriptions only to members, and the link only to members with a place and the hosts. Its events link to the session page.
-- **Invites.** A member who RSVPs and gets a place, or hosts or co-hosts, gets a Google invite at their sign-in email, marked accepted. Moving the session, or changing its title, link or venue, updates the invite and Google emails the member. Cancelling the RSVP, losing a co-host spot, deactivation, unpublishing or deleting the session cancels it. Waitlisted members get theirs when promoted. Sessions that have ended keep their invites as they are. One event per member, rather than one event with every member as a guest, means no member sees another's address, and adding a member emails nobody else.
+- **Invites.** A member who RSVPs and gets a place, or hosts or co-hosts, gets a Google invite at their sign-in email, marked accepted. Moving the session, or changing its title, link or venue, updates the invite and Google emails the member. Cancelling the RSVP, losing a co-host spot, deactivation, unpublishing or deleting the session cancels it. Sessions that have ended keep their invites as they are. One event per member, rather than one event with every member as a guest, means no member sees another's address, and adding a member emails nobody else.
 - **Overlaps.** A member who subscribes and RSVPs sees a session twice; the panel says so.
 
 ### The Organizing Team's events
@@ -134,7 +134,7 @@ Every way onto a calendar describes a session the same way, so the copies match 
 
 ### Contents
 
-- **My Schedule:** sessions the member RSVPed to or hosts, in every edition they held a ticket for, so past years stay on their calendar. Waitlisted sessions appear with `STATUS:TENTATIVE` and "Waitlist: " before the title.
+- **My Schedule:** sessions the member RSVPed to or hosts, in every edition they held a ticket for, so past years stay on their calendar.
 - **Everything:** every published session in this year's edition, for members with a ticket for it.
 - Neither includes unpublished sessions. A session that leaves a feed disappears from subscribed calendars at their next refresh.
 - Calendar names: `X-WR-CALNAME` such as "Limicon 2027: My Schedule".
@@ -149,13 +149,12 @@ When a member has invites turned on, RSVPing emails them a calendar invitation f
 
 | Change | Sent to | Message |
 |---|---|---|
-| RSVP, or promotion from the waitlist | That member | Invite (`METHOD:REQUEST`) |
+| RSVP | That member | Invite (`METHOD:REQUEST`) |
 | Added as host or co-host, if hosts get invites ([open questions](#open-questions)) | That member | Invite |
 | RSVP cancelled, or removed as co-host | That member | Cancellation (`METHOD:CANCEL`) for them only |
 | Time, title, meeting link or location changes | Everyone holding an invite | Updated invite, with the higher `SEQUENCE` |
 | Session unpublished, which includes cancelling and deleting it | Everyone holding an invite | Cancellation |
 
-- Waitlisted members get no invite until they're promoted.
 - Sessions that have ended get no updates.
 - Description edits send nothing. The invite links to the session page, which always has the latest description.
 - Invites go to the member's sign-in email.
@@ -200,7 +199,7 @@ Sync from state. Don't send one message per change.
 
 ### Replies to invites
 
-The app doesn't read them. RSVPs live in the app, and each invite says to RSVP or cancel there. A member who declines in their calendar stays registered in the app and keeps their place against capacity. Reading declines later is possible: option 2 reads `responseStatus`, and with option 1, Cloudflare Email Routing can pass the organizer address's mail to a Worker that parses `METHOD:REPLY`.
+The app doesn't read them. RSVPs live in the app, and each invite says to RSVP or cancel there. A member who declines in their calendar stays registered in the app. Reading declines later is possible: option 2 reads `responseStatus`, and with option 1, Cloudflare Email Routing can pass the organizer address's mail to a Worker that parses `METHOD:REPLY`.
 
 ## Add to calendar
 
@@ -224,7 +223,7 @@ These are copies, so changes never reach them. The page says so and points to th
 
 ## Testing
 
-- **Unit:** the serializer and the invite difference. Fixtures cover dates on both sides of each daylight-saving change, non-ASCII titles, long descriptions, commas and semicolons, unpublished and waitlisted sessions.
+- **Unit:** the serializer and the invite difference. Fixtures cover dates on both sides of each daylight-saving change, non-ASCII titles, long descriptions, commas and semicolons, and unpublished sessions.
 - **Integration:** feed routes against the local Supabase: token checks, a member without a ticket, unpublished sessions left out.
 - **End to end:** Mailpit already catches local email, so a test can RSVP and check that the invite email has a `text/calendar` part with `method=REQUEST`.
 - **By hand, before launch:** subscribe to a feed, and receive an invite, an update and a cancellation, in Google Calendar (web and phone), Apple Calendar (Mac and iPhone), Outlook.com and Outlook for Windows.
@@ -240,7 +239,7 @@ These are copies, so changes never reach them. The page says so and points to th
 ## Open questions
 
 - Are invites on or off by default for a new member?
-- Do waitlisted sessions belong in the My Schedule feed? Do hosts and co-hosts get invites for their own sessions?
+- Do hosts and co-hosts get invites for their own sessions?
 - When a member turns invites on, do they get invites for the upcoming sessions they already RSVPed to? When they turn invites off, do those invites get cancelled?
 - One everything feed that marks the member's own sessions ("Going: …"), in place of choosing between two feeds?
 - A public everything feed without a token? The Public role sees session titles only.

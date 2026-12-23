@@ -96,8 +96,8 @@ export function factories(tx: Db) {
     return row!.id;
   }
 
-  async function rsvp(who: Person, sessionId: string, status: "registered" | "waitlisted" = "registered") {
-    await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${sessionId}, ${who.id}, ${status})`;
+  async function rsvp(who: Person, sessionId: string) {
+    await tx`insert into public.session_rsvps (session_id, profile_id, status) values (${sessionId}, ${who.id}, 'registered')`;
   }
 
   return { edition, newEdition, person, ticket, member, admin, helper, session, rsvp };

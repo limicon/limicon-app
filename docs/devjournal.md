@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-23 | Lauren (with Opus 5.6) | Sessions have no participant limit or waitlist
+
+Everyone who RSVPs to a session gets a place, on Limicon's schedule and Liminal Calendar alike. The columns for limits and waitlists are gone; `session_rsvps.status` stays, and is always `registered`. Anyone on a waitlist for a session still to come gets a place.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | The home page's lake moves and has sound
 
 Wide screens play a nine-second loop over the lake photo, and a speaker button turns the lake's sound on. The page downloads the video whole before playing it, because Safari only plays linked videos from servers that send files in parts, which Cloudflare's static assets don't; the CSP's `media-src` allows `blob:` for it.

@@ -44,7 +44,7 @@ export function DeactivateAccount({ onlyAdmin, problem }: { onlyAdmin: boolean; 
                   longer co-host anyone else's.
                 </li>
                 <li>You'll be removed from any roles you hold, such as Admin.</li>
-                <li>Your RSVPs and waitlist spots for sessions that haven't ended are cancelled.</li>
+                <li>Your RSVPs for sessions that haven't ended are cancelled.</li>
                 <li>The Organizing Team keeps your account and its information. This doesn't delete your data.</li>
                 <li>
                   Only the Organizing Team can reactivate your account. To ask, email team@limicon.org. Your roles,

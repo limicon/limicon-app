@@ -30,7 +30,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 const ASKED: Record<FeedbackKind, string> = {
   host: "Each host and co-host is asked for one for each session they hosted, once it ends.",
-  harvest: "Each member with a place in a session is asked for one, once it ends. The waitlist isn't asked.",
+  harvest: "Each member with a place in a session is asked for one, once it ends.",
   content: "Each host and co-host is asked for one for each session they hosted, once it ends, though they may have nothing to share.",
 };
 

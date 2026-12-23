@@ -53,18 +53,13 @@ describe("an event's page", () => {
     expect(await app.db`select profile_id as id from public.session_rsvps where session_id = ${id}`).toEqual([{ id: member.id }]);
   }));
 
-  test("takes no RSVP from a deactivated account, for a full event or for one that's over", () => inApp(async (app) => {
-    const [former, ada, grace] = [await liminal(app, null), await liminal(app, null), await liminal(app, null)];
+  test("takes no RSVP from a deactivated account, or for an event that's over", () => inApp(async (app) => {
+    const [former, ada] = [await liminal(app, null), await liminal(app, null)];
     await deactivate(app, former);
     const id = await liminalEvent(app);
-    await app.db`update public.sessions set max_participants = 1 where id = ${id}`;
     const path = `/liminal/events/${id}`;
     expect((await app.as(former).post(path)).status).toBe(403);
     expect((await app.as(former).get(path)).text).toContain("Your account can't RSVP right now");
-    await app.as(ada).post(path);
-    const full = await app.as(grace).post(path);
-    expect(full.actionData).toEqual({ outcome: "full" });
-    expect(full.text).toContain("This event is full");
 
     const over = await liminalEvent(app, { startsAt: new Date(Date.now() - DAY) });
     expect((await app.as(ada).get(`/liminal/events/${over}`)).text).toContain("This event has finished");
