@@ -117,7 +117,8 @@ const activePeople = (sql: Db, team: boolean) => sql`
   select p.* from public.profiles p
   where p.deactivated_at is null and (${team} or not exists (select 1 from public.admin_permissions a where a.profile_id = p.id))
 `;
-const ticketHolders = (sql: Db, editionId: number, team: boolean) => sql`
+/** People with a ticket to the edition, without the team's unless asked. */
+export const ticketHolders = (sql: Db, editionId: number, team: boolean) => sql`
   select p.* from (${activePeople(sql, team)}) p
   where exists (select 1 from public.tickets t where t.profile_id = p.id and t.edition_id = ${editionId} and t.status in ('paid', 'comp'))
 `;

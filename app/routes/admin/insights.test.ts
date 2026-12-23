@@ -90,9 +90,24 @@ describe("which features people use", () => {
 describe("the pages", () => {
   test("open from the menu for roles that see insights, and the menu leaves them out for others", () => inApp(async (app) => {
     const [reader, other] = [await app.helper(["insights"]), await app.helper(["website"])];
-    expect((await app.as(reader).get("/admin/insights")).location).toBe("/admin/insights/features");
+    expect((await app.as(reader).get("/admin/insights")).location).toBe("/admin/insights/summary");
     expect((await app.as(reader).get("/admin")).html).toContain('href="/admin/insights"');
     expect((await app.as(other).get("/admin")).html).not.toContain('href="/admin/insights"');
+  }));
+
+  test("sum up the edition, with where people stop and each week, keeping the dates chosen elsewhere", () => inApp(async (app) => {
+    const { id } = await app.edition();
+    const reader = await app.helper(["insights"]);
+    for (const who of await members(app, 12)) await view(app, id, who, { width: "small", view: "dreamy" });
+    const page = await app.as(reader).get("/admin/insights/summary?range=7");
+    expect(page.text).toMatch(/Active members\s+12\s+in the last 7 days, of 12 ticket holders \(100%\)/);
+    expect(page.text).toContain("Nothing to compare with until two weeks have been recorded.");
+    expect(page.text).toMatch(/Registering\s+There isn't enough data yet/);
+    expect(page.text).toMatch(/Week by week.*New ticket holders.*This week/s);
+    expect(page.html).toContain('<input type="hidden" name="range" value="7"/>');
+    const csv = await app.as(reader).get("/admin/insights.csv?page=summary");
+    expect(csv.html).toContain("Week of,Active members,New ticket holders,Sessions published,RSVPs,Session Harvests");
+    expect(csv.html.trim().split("\n").at(-1)).toMatch(/^\d{4}-\d\d-\d\d,12,12,0,0,0\s*$/);
   }));
 
   test("show the funnels, with steps that aren't recorded grayed out, and link to unfinished checkouts only for roles that see orders", () => inApp(async (app) => {

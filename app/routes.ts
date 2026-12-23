@@ -103,6 +103,7 @@ export default [
       // What people use and where they stop (docs/feature-analytics.md).
       route("insights", "routes/admin/insights-layout.tsx", [
         index("routes/admin/insights.ts"),
+        route("summary", "routes/admin/insights-summary.tsx"),
         route("features", "routes/admin/insights-features.tsx"),
         route("registration", "routes/admin/insights-registration.tsx"),
         route("sessions", "routes/admin/insights-sessions.tsx"),

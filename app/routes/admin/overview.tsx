@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { card, formatWhen, PageHeading } from "~/components/admin-ui";
+import { WeeklyChart } from "~/components/weekly-chart";
 import { servicesContext } from "~/context";
 import { formatDollars } from "~/lib/admin-forms";
 import { getOverview, type IncompleteOrder, type Overview, type OverviewTotals, type RecentBuyer } from "~/lib/admin.server";
@@ -72,7 +73,13 @@ export default function AdminOverview({ loaderData }: Route.ComponentProps) {
       </section>
 
       <div className="mt-6 grid gap-4">
-        <WeeklyChart weekly={overview.weekly} />
+        <WeeklyChart
+          title="Registrations by week"
+          note={`last 12 weeks · ${overview.weekly.reduce((sum, week) => sum + week.tickets, 0)} in all`}
+          unit="Registrations"
+          weeks={overview.weekly.map(({ weekOf, tickets }) => ({ weekOf, count: tickets }))}
+          last="This week"
+        />
       </div>
 
       <section aria-labelledby="sessions-heading" className="mt-10">
@@ -224,55 +231,5 @@ function Stat({ label, value, detail, to }: { label: string; value: number | str
         body
       )}
     </div>
-  );
-}
-
-/** Registrations per week as columns, with a hover label on each and a table for screen readers. */
-function WeeklyChart({ weekly }: { weekly: Overview["weekly"] }) {
-  const max = Math.max(1, ...weekly.map((week) => week.tickets));
-  const total = weekly.reduce((sum, week) => sum + week.tickets, 0);
-  const label = (weekOf: string) => formatWhen(`${weekOf}T00:00:00Z`, { month: "short", day: "numeric" });
-  return (
-    <figure className={card}>
-      <figcaption className="font-semibold">
-        Registrations by week <span className="font-normal opacity-80">· last 12 weeks · {total} in all</span>
-      </figcaption>
-      <div aria-hidden="true" className="mt-4 flex h-40 items-end gap-0.5 border-b border-brand-c9dadc dark:border-brand-3a5359">
-        {weekly.map((week) => (
-          <div key={week.weekOf} className="group relative flex h-full flex-1 items-end justify-center">
-            <div
-              className="w-full max-w-8 rounded-t bg-brand-2e6b78 group-hover:bg-brand-15383f dark:bg-brand-8cc7d3 dark:group-hover:bg-brand-c4e4ea"
-              style={{ height: week.tickets ? `${(week.tickets / max) * 100}%` : "2px", opacity: week.tickets ? 1 : 0.35 }}
-            />
-            <div className="pointer-events-none absolute bottom-full mb-1 hidden rounded-lg bg-brand-15383f px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block dark:bg-brand-e3eef0 dark:text-brand-15383f">
-              Week of {label(week.weekOf)}: {week.tickets}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div aria-hidden="true" className="mt-1 flex justify-between text-xs opacity-80">
-        <span>{label(weekly[0]!.weekOf)}</span>
-        <span>This week</span>
-      </div>
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer">Show as a table</summary>
-        <table className="mt-2 w-full text-left">
-          <thead>
-            <tr>
-              <th className="py-1 font-semibold">Week of</th>
-              <th className="py-1 text-right font-semibold">Registrations</th>
-            </tr>
-          </thead>
-          <tbody>
-            {weekly.map((week) => (
-              <tr key={week.weekOf} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
-                <td className="py-1">{label(week.weekOf)}</td>
-                <td className="py-1 text-right tabular-nums">{week.tickets}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-    </figure>
   );
 }

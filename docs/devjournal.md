@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-22 | Lauren (with Opus 5.6) | Insights opens with a Summary
+
+Admin → Insights → Summary shows active members, ticket holders, sessions, RSVPs and harvests, each against the 7 days before and week by week, and where most people stop. The daily job keeps weekly active members, which can't be worked out once events are deleted. The Overview and Insights share one `WeeklyChart`.
+
 ## 2026-12-22 | Lauren (with Opus 5.6) | The console has Insights pages
 
 Admin → Insights shows which features and Members area views people use, phones and computers always apart, and where they stop registering, hosting and attending. It needs the new See insights privilege, which Admins have. `app/lib/insights.ts` holds the counting rules; the daily job keeps each funnel once its events are deleted.

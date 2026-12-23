@@ -7,6 +7,7 @@ import type { Recording } from "~/lib/insight-funnels.server";
 import { countOf, dropOffSentence, filterQuery, largestDropOff, percent, RANGES, startToFinish, TEAM_ZONE, type Funnel, type InsightFilters } from "~/lib/insights";
 
 const TABS = [
+  { to: "/admin/insights/summary", label: "Summary" },
   { to: "/admin/insights/features", label: "Features" },
   { to: "/admin/insights/registration", label: "Registration" },
   { to: "/admin/insights/sessions", label: "Sessions" },
@@ -18,7 +19,7 @@ export function InsightTabs() {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <h1 className="text-3xl font-semibold">Insights</h1>
-      <nav aria-label="Insights" className="grid w-full grid-cols-3 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto dark:border-brand-24363b dark:bg-brand-12201f">
+      <nav aria-label="Insights" className="grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto sm:grid-cols-4 dark:border-brand-24363b dark:bg-brand-12201f">
         {TABS.map(({ to, label }) => (
           <NavLink
             key={to}
@@ -35,24 +36,31 @@ export function InsightTabs() {
   );
 }
 
-/** The bar on every page: dates, whether the team counts, and the download. All of it lives in the address. */
-export function InsightFilterBar({ filters, download }: { filters: InsightFilters; download: string }) {
+/** The bar on every page: dates, whether the team counts, and the download. All of it lives in the address. `dates` is off where they don't apply. */
+export function InsightFilterBar({ filters, download, dates = true }: { filters: InsightFilters; download: string; dates?: boolean }) {
   const [range, setRange] = useState<string>(filters.range);
   const csv = filterQuery(filters);
   csv.set("page", download);
   return (
     <Form method="get" className={`${card} mb-4 flex flex-wrap items-end gap-x-4 gap-y-3 !p-4`}>
-      <label className="text-sm font-medium">
-        Dates
-        <select name="range" value={range} onChange={(e) => setRange(e.target.value)} className={`${inputClass} mt-1`}>
-          {RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
-      </label>
-      {range === "custom" && (
+      {dates ? (
         <>
-          <label className="text-sm font-medium">From<input type="date" name="from" defaultValue={filters.first ?? ""} className={`${inputClass} mt-1`} /></label>
-          <label className="text-sm font-medium">To<input type="date" name="to" defaultValue={filters.last ?? ""} className={`${inputClass} mt-1`} /></label>
+          <label className="text-sm font-medium">
+            Dates
+            <select name="range" value={range} onChange={(e) => setRange(e.target.value)} className={`${inputClass} mt-1`}>
+              {RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          </label>
+          {range === "custom" && (
+            <>
+              <label className="text-sm font-medium">From<input type="date" name="from" defaultValue={filters.first ?? ""} className={`${inputClass} mt-1`} /></label>
+              <label className="text-sm font-medium">To<input type="date" name="to" defaultValue={filters.last ?? ""} className={`${inputClass} mt-1`} /></label>
+            </>
+          )}
         </>
+      ) : (
+        // Kept for the tabs whose dates can be chosen.
+        [...filterQuery({ ...filters, team: false })].map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)
       )}
       <label className="flex items-center gap-2 py-2 text-sm font-medium">
         <input type="checkbox" name="team" value="1" defaultChecked={filters.team} className="size-4" /> Include the team

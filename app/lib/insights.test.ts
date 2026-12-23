@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  buildFunnel, countOf, dropOffSentence, filterQuery, funnelFromTotals, funnelRows, funnelTotals, largestDropOff, percent, readFilters, shownGroup, startToFinish,
+  buildFunnel, changeFrom, countOf, dropOffSentence, filterQuery, funnelFromTotals, funnelRows, funnelTotals, largestDropOff, percent, readFilters, shownGroup, startToFinish, weeksUpTo,
   type FunnelPerson, type FunnelStep,
 } from "./insights";
 
@@ -118,5 +118,20 @@ describe("a funnel", () => {
   test("downloads a row a step, without a rate for few people", () => {
     const funnel = run(many(10, { at: [ago(30), null, null] }));
     expect(funnelRows(funnel).rows).toEqual([["A", 10, 0, 10, 100, 0, 0], ["B", 0, 0, 0, "", 0, 0], ["C", 0, "", "", "", "", ""]]);
+  });
+});
+
+describe("weeks", () => {
+  test("start on Monday and end with the day's own week", () => {
+    expect(weeksUpTo("2027-03-10", 3)).toEqual(["2027-02-22", "2027-03-01", "2027-03-08"]);
+    expect(weeksUpTo("2027-03-08", 1)).toEqual(["2027-03-08"]);
+    expect(weeksUpTo("2027-03-14", 1)).toEqual(["2027-03-08"]);
+    expect(weeksUpTo("2027-01-01", 1)).toEqual(["2026-12-28"]);
+  });
+
+  test("say how they differ from the ones before", () => {
+    expect(changeFrom(5, 2)).toBe("3 more than the 7 days before");
+    expect(changeFrom(2, 5)).toBe("3 fewer than the 7 days before");
+    expect(changeFrom(0, 0)).toBe("the same as the 7 days before");
   });
 });

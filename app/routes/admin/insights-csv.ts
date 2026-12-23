@@ -5,6 +5,7 @@ import { DEVICES, getFeatures, getViews } from "~/lib/insight-features.server";
 import { getFunnel, type FunnelKey } from "~/lib/insight-funnels.server";
 import { readInsightRequest } from "~/lib/insight-request.server";
 import { funnelRows, GROUP_MIN, percent } from "~/lib/insights";
+import { getSummary, MEASURES } from "~/lib/insight-summary.server";
 import { requireAdmin, requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/insights-csv";
 
@@ -16,10 +17,14 @@ const DEVICE_NAMES = { phone: "On phones", desktop: "On computers" };
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, edition, filters, recording } = await readInsightRequest(context.get(servicesContext), request);
   const asked = new URL(request.url).searchParams.get("page");
-  const page = asked === "registration" || asked === "sessions" ? asked : "features";
+  const page = asked === "summary" || asked === "registration" || asked === "sessions" ? asked : "features";
   let header: string[];
   let rows: unknown[][];
-  if (page === "features") {
+  if (page === "summary") {
+    const { measures } = await getSummary(db, edition.id, filters, recording);
+    header = ["Week of", "Active members", "New ticket holders", "Sessions published", "RSVPs", "Session Harvests"];
+    rows = measures.active.weekly.map(({ weekOf }, i) => [weekOf, ...MEASURES.map((key) => measures[key].weekly[i]!.count ?? "Not recorded")]);
+  } else if (page === "features") {
     const [views, features] = await Promise.all([getViews(db, edition.id, filters, recording), getFeatures(db, edition.id, filters, recording)]);
     const recorded = recording.since !== null || recording.over;
     const shown = (people: number | null) => (!recorded ? "Not recorded yet" : people ?? `Fewer than ${GROUP_MIN}`);

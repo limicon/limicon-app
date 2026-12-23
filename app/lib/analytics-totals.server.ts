@@ -4,6 +4,7 @@
  */
 import type { Db } from "~/lib/db.server";
 import { hasFunnelTotals, storeFunnelTotals } from "~/lib/insight-funnels.server";
+import { storeActiveWeeks } from "~/lib/insight-summary.server";
 import { KEEP_DAYS } from "~/lib/insights";
 
 /** The days counted again each run, so a missed one repairs itself. */
@@ -65,6 +66,7 @@ export async function rollUpAnalytics(sql: Db, now = new Date()) {
         where p.counted and c.day < ${today}::date
         group by 1, 2, 3, 4, 5, 6, 7
       `;
+      if (!past) await storeActiveWeeks(tx as unknown as Db, id, { week, today });
       // The funnels, once a day until the edition is past its date, and in any case before its events go.
       const db = tx as unknown as Db;
       if (!past || !(await hasFunnelTotals(db, id))) await storeFunnelTotals(db, { id, year }, now);

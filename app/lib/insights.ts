@@ -69,6 +69,23 @@ export function filterQuery(filters: InsightFilters): URLSearchParams {
   return query;
 }
 
+// --- Weeks -------------------------------------------------------------------------------------
+
+/** A week, by its Monday, and how many. Null when nothing was recorded then. */
+export type WeekCount = { weekOf: string; count: number | null };
+
+/** The Mondays of the `count` weeks ending with the one `day` is in, oldest first. */
+export function weeksUpTo(day: string, count: number): string[] {
+  const sinceMonday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return Array.from({ length: count }, (_, i) => addDays(day, -sinceMonday - 7 * (count - 1 - i)));
+}
+
+/** "3 more than the 7 days before". */
+export function changeFrom(now: number, before: number): string {
+  if (now === before) return "the same as the 7 days before";
+  return `${Math.abs(now - before)} ${now > before ? "more" : "fewer"} than the 7 days before`;
+}
+
 // --- Small groups ------------------------------------------------------------------------------
 
 /** A share as a whole percent, or null when too few people are behind it. */
