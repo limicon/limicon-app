@@ -61,17 +61,22 @@ async function expectReadable(page: Page, path: string) {
       .map((e) => e.outerHTML.slice(0, 120)));
   expect.soft(nameless, `${path} names its fields`).toEqual([]);
 
+  await expectNoFaint(page, path, "words");
+}
+
+/** Every word, or only the hints in empty boxes, stands out enough in light and dark. */
+async function expectNoFaint(page: Page, path: string, what: "words" | "hints") {
   await page.setViewportSize({ width: 1280, height: 850 });
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     // Buttons fade between colors, so this waits for the new ones to settle.
-    await expect.soft.poll(() => page.evaluate(faintWords), { message: `${path} has no faint words in ${colorScheme}` }).toEqual([]);
+    await expect.soft.poll(() => page.evaluate(faintWords, what), { message: `${path} has no faint ${what} in ${colorScheme}` }).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: "light" });
 }
 
 /** The page's words, and its fields' hints, that don't stand out enough from the plain color behind them. Runs in the page. */
-function faintWords() {
+function faintWords(what: "words" | "hints") {
   const pen = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
   const read = new Map<string, number[]>();
   /** A CSS color as red, green, blue and opacity, whatever way it's written. */
@@ -117,7 +122,7 @@ function faintWords() {
     // Controls that can't be used yet, and marks hidden until they're reached, may be faint.
     if (e.closest("svg, [aria-hidden=true], :disabled, .skip-link") || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const words = [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("");
-    if (words.trim()) check(e, getComputedStyle(e).color, words);
+    if (what === "words" && words.trim()) check(e, getComputedStyle(e).color, words);
     if ((e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) && e.placeholder && !e.value) check(e, getComputedStyle(e, "::placeholder").color, e.placeholder);
   }
   return faint;
@@ -142,6 +147,7 @@ for (const look of ["simple", "immersive"]) {
     await withDb((sql) => sql`update public.profiles set experience = ${look}, first_name = 'Ada' where id = (select id from auth.users where email = ${email})`);
     for (const path of ["", "/updates", "/schedule", "/host", "/host/guidelines", "/community", "/people", "/content", "/settings", "/profile", "/incident", "/accessibility"]) {
       await expectAccessible(page, `/members${path}`);
+      await expectNoFaint(page, `/members${path}`, "hints");
     }
   });
 }

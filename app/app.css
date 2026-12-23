@@ -763,8 +763,8 @@ main > .lc-night-pad:last-of-type, .lc-night-top { padding-bottom: 90px; }
 /* It moves focus to the whole page area, where a ring would only frame the screen. */
 main:focus { outline: none; }
 
-/* An empty box's hint on the console and Liminal Calendar: lighter than what's typed, and still 4.5:1 on both light and dark boxes. */
-:is(.adm-sky, .lm-root) ::placeholder { color: color-mix(in oklab, currentColor 75%, transparent); }
+/* An empty box's hint in the Members area, the console and Liminal Calendar: lighter than what's typed, and still 4.5:1 on both light and dark boxes. */
+:is(.mem-sky, .mem-imm, .adm-sky, .lm-root) ::placeholder { color: color-mix(in oklab, currentColor 75%, transparent); }
 
 /* The add-a-picture icon (components/message-field.tsx): burnt orange, and blue in the admin console. Both show on light and dark. */
 :root { --photo-icon: #c2611a; }
