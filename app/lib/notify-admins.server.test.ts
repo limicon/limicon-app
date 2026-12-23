@@ -1,11 +1,13 @@
-/** What telling the admins does when one of their accounts is deleted at the same moment, from another connection. */
+/** What telling people does when one of their accounts is deleted at the same moment, from another connection. */
 import { expect, test } from "vitest";
 
 import { queueAlert } from "./admin-alerts.server";
-import { addCommunityComment, createCommunityPost } from "./community.server";
+import { createCommunityPost, notify } from "./community.server";
 import type { Db } from "./db.server";
+import { queueUpdatePostEmails } from "./email-outbox.server";
 import type { IncidentAnswers } from "./incidents";
 import { submitIncident } from "./incidents.server";
+import { EVERYONE } from "./mentions";
 import { sendReport } from "./reports.server";
 import { connectTestDb } from "./test-db";
 
@@ -21,10 +23,10 @@ async function account(db: Db) {
   return user!.id;
 }
 
-/** Makes them an admin who wants an email about every report. */
+/** Makes them an admin who wants an email about every report and ticket sale. */
 async function makeAdmin(tx: Db, id: string) {
   await tx`insert into public.admin_permissions (profile_id, permission) values (${id}, 'full')`;
-  await tx`insert into public.admin_email_settings (profile_id, alerts, time_zone) values (${id}, '{report_new,incident_new}', 'UTC')`;
+  await tx`insert into public.admin_email_settings (profile_id, alerts, time_zone) values (${id}, '{report_new,incident_new,ticket_sold}', 'UTC')`;
 }
 
 const incident: IncidentAnswers = {
@@ -36,7 +38,7 @@ const incident: IncidentAnswers = {
   affectedMentions: [], othersMentions: [], witnessMentions: [], private: false, hiddenFrom: [],
 };
 
-test.each<[string, { notifies: boolean; prepare: (tx: Db, reporterId: string) => Promise<() => Promise<unknown>> }]>([
+test.each<[string, { notifies: boolean; prepare: (tx: Db, reporterId: string, tagged: string[]) => Promise<() => Promise<unknown>> }]>([
   ["a Community report", {
     notifies: true,
     prepare: async (tx, reporterId) => {
@@ -47,14 +49,42 @@ test.each<[string, { notifies: boolean; prepare: (tx: Db, reporterId: string) =>
   ["an incident report", { notifies: true, prepare: async (tx, reporterId) => () => submitIncident(tx, reporterId, incident) }],
   // On its own, since a report's notifications have already waited for the deletion.
   ["an alert email", { notifies: false, prepare: async (tx, actor) => () => queueAlert(tx, "report_new", { event: crypto.randomUUID(), actor }) }],
-])("%s goes through while an admin's account is being deleted, leaving them out", async (_, { notifies, prepare }) => {
+  ["a mention", {
+    notifies: true,
+    prepare: async (tx, actorId, tagged) => {
+      const postId = await createCommunityPost(tx, { authorId: actorId, body: "Hello", imageKey: null });
+      return () => notify(tx, { actorId, postId, commentId: null, mentions: tagged.map((id) => ({ id, name: "Someone" })) });
+    },
+  }],
+  ["@everyone", {
+    notifies: true,
+    prepare: async (tx, actorId) => {
+      const postId = await createCommunityPost(tx, { authorId: actorId, body: "Hello", imageKey: null });
+      return () => notify(tx, { actorId, postId, commentId: null, mentions: [{ id: EVERYONE, name: EVERYONE }] });
+    },
+  }],
+  ["an Updates post's email", {
+    notifies: false,
+    prepare: async (tx, authorId) => {
+      const [post] = await tx<{ id: string }[]>`insert into public.update_posts (author_id, title, body) values (${authorId}, 'News', '[]') returning id`;
+      return () => queueUpdatePostEmails(tx, { postId: post!.id, editionId: null, authorId, everyone: true });
+    },
+  }],
+  ["a ticket sale", {
+    notifies: false,
+    prepare: async (tx, buyer) => () => tx`
+      insert into public.tickets (profile_id, edition_id, status, amount_paid_cents)
+      select ${buyer}, id, 'paid', 5000 from public.editions order by year desc limit 1
+    `,
+  }],
+])("%s goes through while the account of someone it tells is being deleted, leaving them out", async (_, { notifies, prepare }) => {
   const leaving = await account(sql as unknown as Db);
   try {
     await inRolledBackTransaction(async (tx) => {
       const reporter = await account(tx);
       const staying = await account(tx);
       await makeAdmin(tx, staying);
-      const send = await prepare(tx, reporter);
+      const send = await prepare(tx, reporter, [leaving, staying]);
       const [connection] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
 
       let sent: Promise<unknown> | undefined;
@@ -67,7 +97,7 @@ test.each<[string, { notifies: boolean; prepare: (tx: Db, reporterId: string) =>
         await tx`set local session_replication_role = origin`;
         sent = send();
         sent.catch(() => {}); // Awaited below, once the deletion is committed.
-        await expect.poll(async () => (await deleting`select cardinality(pg_blocking_pids(${connection!.pid})) as blockers`)[0]!.blockers, { timeout: 10_000, interval: 10 }).toBe(1);
+        await expect.poll(async () => (await deleting`select pg_backend_pid() = any (pg_blocking_pids(${connection!.pid})) as waiting`)[0]!.waiting, { timeout: 10_000, interval: 10 }).toBe(true);
       });
       await sent;
 

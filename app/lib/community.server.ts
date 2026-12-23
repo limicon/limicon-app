@@ -260,8 +260,9 @@ const RANK: Record<Kind, number> = { mention: 4, reply: 3, comment: 2, everyone:
 
 /**
  * Tells each person once about a post or comment, with the most specific reason: named them,
- * replied to them, commented on their post, then @everyone. Never tells the actor. `place` says
- * whether the post is in Community or on Updates.
+ * replied to them, commented on their post, then @everyone. Never tells the actor, and skips anyone
+ * whose account is being deleted, as `notifyAdmins` does. `place` says whether the post is in
+ * Community or on Updates.
  */
 export async function notify(
   sql: Db,
@@ -292,9 +293,11 @@ export async function notify(
 
   if (kinds.size) {
     await sql`
-      insert into public.notifications ${sql(
-        [...kinds].map(([recipient_id, kind]) => ({ recipient_id, actor_id: event.actorId, kind, ...target })),
-      )}
+      insert into public.notifications (recipient_id, actor_id, kind, post_id, comment_id, update_post_id, update_comment_id)
+      select p.id, ${event.actorId}, told.kind, ${target.post_id}, ${target.comment_id}, ${target.update_post_id}, ${target.update_comment_id}
+      from unnest(${[...kinds.keys()]}::uuid[], ${[...kinds.values()]}::text[]) as told (id, kind)
+      join public.profiles p on p.id = told.id
+      for key share of p
     `;
   }
   if (event.mentions.some((m) => m.id === EVERYONE)) {
@@ -304,6 +307,7 @@ export async function notify(
       select p.id, ${event.actorId}, 'everyone', ${target.post_id}, ${target.comment_id}, ${target.update_post_id}, ${target.update_comment_id}
       from public.profiles p
       where ${sql.unsafe(isCurrentMember("p"))} and p.id not in ${sql(told)}
+      for key share of p
     `;
   }
 }

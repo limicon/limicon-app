@@ -35,6 +35,7 @@ const personName = (alias: string) =>
  * Emails a new Updates post to the members who can open Updates, that is this Limicon's ticket
  * holders and role holders, but its author: those who chose "A new post on Updates" in Settings, or
  * with `everyone`, all of them, for notices everyone needs (docs/feature-updates.md#emailing-a-post).
+ * The lock skips anyone whose account is being deleted, as in `notifyAdmins` (community.server.ts).
  */
 export async function queueUpdatePostEmails(db: Db, args: { postId: string; editionId: number | null; authorId: string; everyone: boolean }): Promise<void> {
   await db`
@@ -45,6 +46,7 @@ export async function queueUpdatePostEmails(db: Db, args: { postId: string; edit
       and (${args.everyone} or (p.email_notifications and 'update_post' = any(p.email_notify)))
       and (exists (select 1 from public.tickets t where t.profile_id = p.id and t.edition_id = ${args.editionId ?? -1} and t.status in ('paid', 'comp'))
         or exists (select 1 from public.admin_permissions a where a.profile_id = p.id))
+    for key share of p
     on conflict (dedupe) do nothing
   `;
 }
