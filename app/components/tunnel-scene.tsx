@@ -28,8 +28,9 @@ const ARRIVAL_MS = 2000;
 
 /**
  * The underwater cave registration swims through, filling the screen behind the step's form. Each
- * step glides closer to the light at its end, which glows brighter, and never pulls back. The
- * profile, after payment, fades to the cave's exit and rises to look up at the light on the water.
+ * step glides closer to the light at its end, which glows brighter, and never pulls back. Bubbles
+ * belong to the plunge from the dock, so only arriving has them. The profile, after payment, fades
+ * to the cave's exit and rises to look up at the light on the water.
  *
  * - `arrive`: just dived in from the dock, eyes closed. The black clears over the whole tunnel, which
  *   glides in to the step through two seconds of bubbles; then `onSettled` runs, so the form can come in.
@@ -62,7 +63,6 @@ export function TunnelScene({
     mix: atExit(step) && !fadeToExit ? 1 : 0, ep: atExit(step) && !fadeToExit ? 1 : 0, ek: 0, surf: 0,
   });
   const tweens = useRef<{ from: Record<string, number>; to: Record<string, number>; t0: number; dur: number; ez: Ease; done?: () => void }[]>([]);
-  const bubbles = useRef<ReturnType<typeof risingBubbles> | null>(null);
   const size = useRef({ w: 0, h: 0 });
   const callbacks = useRef({ onSettled, onSurfaced });
   callbacks.current = { onSettled, onSurfaced };
@@ -74,13 +74,10 @@ export function TunnelScene({
     for (const k in to) from[k] = v[k]!;
     tweens.current.push({ from, to, t0: performance.now(), dur: reduce.current ? Math.min(dur, 250) : dur, ez, done });
   };
-  const bubble = (seconds: number, strength: number) => {
-    if (!reduce.current) bubbles.current?.rise(seconds, strength);
-  };
 
   useEffect(() => {
     reduce.current = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const rising = (bubbles.current = risingBubbles());
+    const rising = arrive ? risingBubbles() : null;
     const cv = canvas.current!;
     const c = cv.getContext("2d")!;
     // The cave and its exit, each loading when first needed.
@@ -110,7 +107,7 @@ export function TunnelScene({
       if (arrived) return;
       arrived = true;
       if (arrive) {
-        bubble(ARRIVAL_MS / 1000, 1);
+        if (!reduce.current) rising?.rise(ARRIVAL_MS / 1000, 1);
         tween({ flash: 0 }, 500, easeOut);
         tween({ z: stepZoom(step) }, ARRIVAL_MS, ease, () => callbacks.current.onSettled?.());
       }
@@ -165,7 +162,7 @@ export function TunnelScene({
         glow(c, lx, ly, 300 * fr.scale * (1 + ek * 1.5), "190,235,255", (0.1 + 0.5 * ek) * mix);
         c.restore();
       }
-      rising.draw(c, w, h, dt);
+      rising?.draw(c, w, h, dt);
       if (flashEl.current) {
         flashEl.current.style.opacity = String(view.current.flash);
         flashEl.current.style.background = `rgb(${view.current.flashCol})`;
@@ -181,8 +178,8 @@ export function TunnelScene({
     // The scene is set up once; steps and surfacing move it below.
   }, []);
 
-  // A new step: swim on toward the light, with a few bubbles. The profile, after payment, fades
-  // to the cave's exit, even when its page is the first one opened (coming back from payment).
+  // A new step: swim on toward the light. The profile, after payment, fades to the cave's exit,
+  // even when its page is the first one opened (coming back from payment).
   const first = useRef(true);
   useEffect(() => {
     const firstRun = first.current;
@@ -190,13 +187,11 @@ export function TunnelScene({
     if (surface) return;
     if (atExit(step)) {
       if (view.current.mix >= 1) return;
-      bubble(5, 0.9);
       tween({ mix: 1 }, 1800);
       tween({ ep: 1 }, 4200);
       return;
     }
     if (firstRun) return;
-    bubble(3, 0.55);
     if (view.current.mix > 0) tween({ mix: 0, ep: 0 }, 1200);
     tween({ z: stepZoom(step), k: lightAt(step) }, 2400);
   }, [step, surface]);
@@ -233,6 +228,10 @@ export function TunnelPage({ step, progress, wide = false, fadeToExit = false, c
 }) {
   const dived = !!(useLocation().state as { dived?: boolean } | null)?.dived;
   const [shown, setShown] = useState(!dived);
+  // The dive is wiped from this history entry as it plays, so refreshing or coming Back doesn't plunge in again.
+  useEffect(() => {
+    if (dived) history.replaceState({ ...history.state, usr: null }, "");
+  }, [dived]);
   const pane = useRef<HTMLElement>(null);
   useKeptAnswers(pane, step);
   return (
