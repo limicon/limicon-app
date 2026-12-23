@@ -1,4 +1,4 @@
-import { data, Form, Link, redirect, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { data, Form, Link, redirect, useNavigation, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { DownloadPanel, SortHeading } from "~/components/download-panel";
@@ -98,13 +98,30 @@ const statusLook: Record<TicketStatus, { label: string; className: string }> = {
 };
 
 /**
- * Everyone with an account, with this edition's ticket and order, searchable, filterable and
- * sortable, and downloadable with a checkbox per column. It covers ticket holders and orders too.
+ * Everyone with an account, searchable, filterable and sortable, and downloadable with a checkbox
+ * per column. "Include ticket info" adds this edition's ticket and order; it lives in the address
+ * (`tickets=1`), so sorting, filtering and paging keep it.
  */
 export default function AdminUsers({ loaderData, actionData }: Route.ComponentProps) {
   const { users, total, filters, year, roles, isAdmin, canResubscribe, viewerId, done, tiers, summary } = loaderData;
   const roleFilters = [...ROLE_FILTERS, ...roles.map((r) => ({ value: `r:${r.key}`, label: `Role: ${r.name}` }))];
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // Follows the address being loaded, so the checkbox and columns change at once.
+  const { location: loading } = useNavigation();
+  const shown = loading?.pathname === "/admin/users" ? new URLSearchParams(loading.search) : params;
+  const showTickets = shown.get("tickets") === "1";
+  const filterParams = new URLSearchParams(params);
+  filterParams.delete("tickets");
+  const toggleTickets = (on: boolean) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (on) next.set("tickets", "1");
+        else next.delete("tickets");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   const pages = Math.max(1, Math.ceil(total / USERS_PER_PAGE));
   const pageLink = (page: number) => {
     const next = new URLSearchParams(params);
@@ -123,15 +140,15 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
       />
     );
   };
-  const quick = (ticket: string) => `/admin/users?ticket=${ticket}`;
+  const quick = (ticket: string) => `/admin/users?ticket=${ticket}${showTickets ? "&tickets=1" : ""}`;
 
   return (
     <>
       <PageHeading title="Users">
         <p>
-          Everyone with an account, with their Limicon {year ?? ""} ticket and order. Filter to active members, alumni or
-          incomplete checkouts; click a heading to sort by it, and again to reverse.
-          {isAdmin && " Open someone to change their name or account, or to keep notes. Change roles with Change in the Roles column."}
+          Everyone with an account. Check Include ticket info to add their Limicon {year ?? ""} ticket and order. Filter to
+          active members, alumni or incomplete checkouts; click a heading to sort by it, and again to reverse.
+          {isAdmin && " Open someone to change their name or account, or to keep notes. Change roles with Change in the Role column."}
         </p>
       </PageHeading>
 
@@ -153,7 +170,8 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
       {done === "role" && !actionData && <Notice>Roles saved. They apply the next time the person opens a page.</Notice>}
       {actionData?.problem && <Notice tone="problem">{actionData.problem}</Notice>}
 
-      <Form method="get" role="search" className="mb-5 flex flex-wrap items-end gap-3" key={params.toString()}>
+      <Form method="get" role="search" className="mb-5 flex flex-wrap items-end gap-3" key={filterParams.toString()}>
+        {showTickets && <input type="hidden" name="tickets" value="1" />}
         <div className="w-full sm:w-auto sm:min-w-64 sm:flex-1">
           <label htmlFor="q" className="block text-sm font-medium">Name or email</label>
           <input id="q" name="q" type="search" defaultValue={filters.q} className={`${inputClass} mt-1`} />
@@ -165,7 +183,7 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
         <Select name="sort" label="Sort" options={USER_SORTS} value={filters.sort} />
         <div className="flex items-end gap-2">
           <button type="submit" className={secondaryButton}>Filter</button>
-          <Link to="/admin/users" className="px-1 py-1.5 text-sm underline">Clear</Link>
+          <Link to={showTickets ? "/admin/users?tickets=1" : "/admin/users"} className="px-1 py-1.5 text-sm underline">Clear</Link>
         </div>
       </Form>
 
@@ -175,7 +193,13 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
           {pages > 1 ? ` · page ${filters.page} of ${pages}` : ""}
           {filters.ticket === "pending" && total > 0 ? " who didn't finish paying. Email them to follow up." : ""}
         </p>
-        <DownloadPanel action="/admin/users.csv" columns={USER_COLUMNS} params={params} what="users" />
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={showTickets} onChange={(event) => toggleTickets(event.target.checked)} className="size-4" />
+            Include ticket info
+          </label>
+          <DownloadPanel action="/admin/users.csv" columns={USER_COLUMNS} params={filterParams} what="users" />
+        </div>
       </div>
 
       {users.length === 0 ? (
@@ -185,14 +209,18 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>
-                {heading(filters.sort === "last" ? "last" : "first", filters.sort === "last" ? "Person (last name)" : "Person")}
-                {heading("ticket", "Ticket")}
-                {heading("price", "Price")}
-                {heading("ordered", "Order date")}
-                <th scope="col" className="px-3 py-2 font-semibold">Roles</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Emails</th>
-                {heading("newest", "Joined")}
-                {heading("signin", "Last sign-in")}
+                {heading(filters.sort === "last" ? "last" : "first", filters.sort === "last" ? "Name (last name)" : "Name")}
+                <th scope="col" className="px-3 py-2 font-semibold">Role</th>
+                {heading("email", "Email")}
+                {heading("newest", "Date joined")}
+                {heading("signin", "Last signed in")}
+                {showTickets && (
+                  <>
+                    {heading("ticket", "Ticket")}
+                    {heading("price", "Price")}
+                    {heading("ordered", "Order date")}
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -206,30 +234,11 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                     ) : (
                       <span className="font-semibold">{user.name ?? user.email ?? "Unknown"}</span>
                     )}
-                    {user.name && user.email && (
-                      <a href={`mailto:${user.email}`} className="block break-all opacity-80 hover:underline">{user.email}</a>
-                    )}
                     <span className="flex flex-wrap gap-1">
                       {user.alumni && <Badge tone="gray">Alumni</Badge>}
                       {user.deactivatedAt && <Badge tone="gray">Deactivated</Badge>}
                     </span>
                   </td>
-                  <td className="px-3 py-2">
-                    {user.ticketStatus ? (
-                      <>
-                        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${statusLook[user.ticketStatus].className}`}>
-                          {statusLook[user.ticketStatus].label}
-                        </span>
-                        {user.tier && <span className="ml-1 opacity-80">{user.tier}</span>}
-                      </>
-                    ) : (
-                      <span className="opacity-75">None</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
-                    {user.ticketStatus === "comp" ? "Comped" : user.amountCents !== null && user.ticketStatus ? formatDollars(user.amountCents) : "—"}
-                  </td>
-                  <td className="px-3 py-2 whitespace-nowrap">{user.orderedAt && user.ticketStatus ? formatWhen(user.orderedAt) : "—"}</td>
                   <td className="px-3 py-2">
                     {isAdmin ? (
                       <RolePicker profileId={user.id} person={user.name ?? user.email ?? "this person"} current={user.permissions} teams={user.teams} roles={roles} isSelf={user.id === viewerId} compact />
@@ -239,14 +248,35 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
                     {user.hostedSessions > 0 && <span className="mt-1 block"><Badge tone="gray">Host ({user.hostedSessions})</Badge></span>}
                   </td>
                   <td className="px-3 py-2">
-                    {user.email && user.emailStopped.length > 0 ? (
-                      <EmailStoppedFlag email={user.email} person={user.name ?? user.email} stopped={user.emailStopped} canChange={canResubscribe} />
-                    ) : (
-                      <span className="opacity-75">—</span>
+                    {user.email ? <a href={`mailto:${user.email}`} className="block min-w-52 break-all hover:underline">{user.email}</a> : "—"}
+                    {user.email && user.emailStopped.length > 0 && (
+                      <span className="mt-1 block">
+                        <EmailStoppedFlag email={user.email} person={user.name ?? user.email} stopped={user.emailStopped} canChange={canResubscribe} />
+                      </span>
                     )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">{formatWhen(user.joinedAt)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{user.lastSignInAt ? formatWhen(user.lastSignInAt) : "—"}</td>
+                  {showTickets && (
+                    <>
+                      <td className="px-3 py-2">
+                        {user.ticketStatus ? (
+                          <>
+                            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${statusLook[user.ticketStatus].className}`}>
+                              {statusLook[user.ticketStatus].label}
+                            </span>
+                            {user.tier && <span className="ml-1 opacity-80">{user.tier}</span>}
+                          </>
+                        ) : (
+                          <span className="opacity-75">None</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {user.ticketStatus === "comp" ? "Comped" : user.amountCents !== null && user.ticketStatus ? formatDollars(user.amountCents) : "—"}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">{user.orderedAt && user.ticketStatus ? formatWhen(user.orderedAt) : "—"}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>

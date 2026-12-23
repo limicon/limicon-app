@@ -39,6 +39,22 @@ describe("the Users page", () => {
     expect(await listed("page=9")).toEqual(["", 4]);
   }));
 
+  test("ticket columns show only with Include ticket info, which sorting keeps", () => inApp(async (app) => {
+    const admin = await app.admin();
+    const table = async (query: string) => {
+      const { html } = await app.as(admin).get(`/admin/users${query}`);
+      const headings = [...html.matchAll(/<th [^>]*>(.*?)<\/th>/gs)].map((m) => m[1]!.replace(/<[^>]+>|[▲▼↕]/g, "").trim());
+      return { headings, sortByEmail: /href="(\?[^"]*sort=email[^"]*)"/.exec(html)?.[1] ?? "" };
+    };
+    const people = ["Name", "Role", "Email", "Date joined", "Last signed in"];
+    const plain = await table("");
+    expect(plain.headings).toEqual(people);
+    expect(plain.sortByEmail).not.toContain("tickets");
+    const full = await table("?tickets=1");
+    expect(full.headings).toEqual([...people, "Ticket", "Price", "Order date"]);
+    expect(full.sortByEmail).toContain("tickets=1");
+  }));
+
   test("a percent sign or underscore in a search is only that character", () => inApp(async (app) => {
     const word = newWord();
     const admin = await app.admin();
