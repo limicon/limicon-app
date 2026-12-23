@@ -11,12 +11,8 @@ import { HONEYPOT_FIELD } from "~/lib/contact";
  * dock fills the foot of the screen, it folds into a button under the menu that opens the box.
  */
 export function MailingListSignup() {
-  const fetcher = useFetcher<{ joined: true } | { errors: { email?: string } }>();
   const inputId = useId();
   const [open, setOpen] = useState(false);
-  const result = fetcher.data;
-  const joined = fetcher.state === "idle" && result && "joined" in result;
-  const error = result && "errors" in result ? result.errors.email : undefined;
 
   return (
     <>
@@ -49,41 +45,53 @@ export function MailingListSignup() {
           ×
         </button>
       </div>
-      {joined ? (
-        <p role="status" className="mt-1">Thanks! You're on the list.</p>
-      ) : (
-        <>
-          <p className="mt-1 opacity-85">Hear about the next Limicon.</p>
-          <fetcher.Form method="post" action="/mailing-list" noValidate className="mt-3 grid gap-1">
-            <div className="flex gap-2">
-              <label htmlFor={inputId} className="sr-only">Email address</label>
-              <input
-                id={inputId}
-                name="email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="Enter your email"
-                aria-invalid={!!error}
-                aria-describedby={error ? `${inputId}-error` : undefined}
-                className="min-w-0 flex-1 rounded-[var(--site-radius)] bg-white px-3 py-2 text-gray-900"
-              />
-              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-                <input name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" />
-              </div>
-              <button
-                type="submit"
-                disabled={fetcher.state !== "idle"}
-                className="rounded-[var(--site-radius)] bg-white px-4 py-2 font-semibold text-gray-900 hover:bg-[#fbf5ec]/85 disabled:opacity-60"
-              >
-                Join
-              </button>
-            </div>
-            {error && <p id={`${inputId}-error`} className="font-medium text-[#F2B8B5]">{error}</p>}
-          </fetcher.Form>
-        </>
-      )}
+      <MailingListForm intro="Hear about the next Limicon." />
     </section>
     </>
+  );
+}
+
+/** The box for an email address, white on dark, and its thanks. `intro` says what joining is for. */
+export function MailingListForm({ intro }: { intro: string }) {
+  const fetcher = useFetcher<{ joined: true } | { errors: { email?: string } }>();
+  const inputId = useId();
+  const result = fetcher.data;
+  const joined = fetcher.state === "idle" && result && "joined" in result;
+  const error = result && "errors" in result ? result.errors.email : undefined;
+
+  return joined ? (
+      <p role="status" className="mt-1">Thanks! You're on the list.</p>
+    ) : (
+      <>
+        <p className="mt-1 opacity-85">{intro}</p>
+        <fetcher.Form method="post" action="/mailing-list" noValidate className="mt-3 grid gap-1">
+          <div className="flex gap-2">
+            <label htmlFor={inputId} className="sr-only">Email address</label>
+            {/* 16px on phones: iPhones zoom the page in on anything smaller. */}
+            <input
+              id={inputId}
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="Enter your email"
+              aria-invalid={!!error}
+              aria-describedby={error ? `${inputId}-error` : undefined}
+              className="min-w-0 flex-1 rounded-[var(--site-radius)] bg-white px-3 py-2 text-gray-900 max-lg:text-base"
+            />
+            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+              <input name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" />
+            </div>
+            <button
+              type="submit"
+              disabled={fetcher.state !== "idle"}
+              className="rounded-[var(--site-radius)] bg-white px-4 py-2 font-semibold text-gray-900 hover:bg-[#fbf5ec]/85 disabled:opacity-60"
+            >
+              Join
+            </button>
+          </div>
+          {error && <p id={`${inputId}-error`} className="font-medium text-[#F2B8B5]">{error}</p>}
+        </fetcher.Form>
+      </>
   );
 }

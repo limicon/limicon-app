@@ -16,11 +16,20 @@ const LAYERS = [
 
 type Rush = { age: number; seconds: number; strength: number };
 
+let sheetImage: HTMLImageElement | null = null;
+
+/** Downloads the bubbles ahead of a dive. They're needed only once someone dives, so the page's own pictures go first. */
+export function readyBubbles(): HTMLImageElement {
+  if (!sheetImage) {
+    sheetImage = new Image();
+    sheetImage.fetchPriority = "low";
+    sheetImage.src = SHEET.src;
+  }
+  return sheetImage;
+}
+
 export function risingBubbles() {
-  const sheet = new Image();
-  // Needed only once someone dives, so the page's own pictures go first.
-  sheet.fetchPriority = "low";
-  sheet.src = SHEET.src;
+  const sheet = readyBubbles();
   let rushes: Rush[] = [];
   return {
     /** Sends up a rush of bubbles that thins out over `seconds`. `strength` is 0 to 1. */

@@ -42,6 +42,14 @@ export function landingPath(status: MembershipStatus): string {
   return status === "member" ? "/members" : "/tickets";
 }
 
+/**
+ * Whether Register leads anywhere. While registration is closed, admins can still try it out, and
+ * ticket holders finish registering or see that they're done.
+ */
+export function canRegister(status: MembershipStatus, open: boolean): boolean {
+  return open || status === "member";
+}
+
 export function membershipStatus(facts: {
   signedIn: boolean;
   hasTicket: boolean;

@@ -2,6 +2,7 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { DockScene } from "~/components/dock-scene";
+import { PaperScroll } from "~/components/paper-scroll";
 import { EventWhen } from "~/components/event-when";
 import { PlainText } from "~/components/plain-text";
 import { RichText } from "~/components/rich-text";
@@ -478,15 +479,4 @@ export function RevealEffects() {
     return () => observer.disconnect();
   }, []);
   return null;
-}
-
-/** Words on paper that unrolls top to bottom, over the dock at night: the About page's and the FAQ's look. */
-export function PaperScroll({ className = "", children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={`lc-scroll ${className}`}>
-      <i className="lc-roll lc-roll-up" aria-hidden="true" />
-      {children}
-      <i className="lc-roll lc-roll-down" aria-hidden="true" />
-    </div>
-  );
 }

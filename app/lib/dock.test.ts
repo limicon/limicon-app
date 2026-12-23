@@ -99,15 +99,18 @@ describe("homeFrame", () => {
 });
 
 describe("diving", () => {
-  it("goes from the resting lake to the cave without jumping at either end", () => {
+  it("goes from the resting lake toward the water without jumping at either end", () => {
     for (const [w, h] of [[1440, 860], [375, 812]] as const) {
       const scene = lakeScene(signMode(w, h));
-      const [a, b] = [frameAt(w, h), diveFrame(scene, w, h, "near")];
+      const [a, b] = [frameAt(w, h), diveFrame(scene, w, h, "lean")];
       for (const [p, end] of [[0, a], [1, b]] as const) {
-        const f = frameBetween(a, b, scene.cave, p);
+        const f = frameBetween(a, b, scene.dive, p);
         for (const key of ["scale", "x", "y"] as const) expect(f[key]).toBeCloseTo(end[key]);
       }
-      expect(diveFrame(scene, w, h, "in").scale).toBeGreaterThan(b.scale);
+      const fall = diveFrame(scene, w, h, "fall");
+      expect(fall.scale).toBeGreaterThan(b.scale);
+      // Looking down: the far shore has gone off the top of the screen.
+      expect(onScreen(fall, 0, scene.water)[1]).toBeLessThan(0);
     }
   });
 });

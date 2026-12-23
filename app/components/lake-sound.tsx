@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { chooseSound, holdSound, maySound, recordingOf, soundChoice } from "~/components/site-sound";
+import { chooseSound, holdSound, maySound, recordingOf, soundChoice, volumeHere } from "~/components/site-sound";
 import { LAKE_SOUND } from "~/lib/dock";
 import { nextSoundChoice, type SoundChoice } from "~/lib/site-sound";
 
@@ -30,7 +30,7 @@ function playLake(): { loaded: Promise<void>; stop: () => void } {
       source.loopEnd = LAKE_SOUND.end;
       source.connect(volume);
       source.start(0, LAKE_SOUND.start);
-      fadeTo(LAKE_SOUND.volume, 1.5);
+      fadeTo(volumeHere(LAKE_SOUND.volume), 1.5);
     }),
     stop() {
       stopped = true;

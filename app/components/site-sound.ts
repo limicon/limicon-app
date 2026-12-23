@@ -2,7 +2,7 @@
  * The home page's one place for sound: the visitor's choice (lib/site-sound.ts), and playing within
  * it. It outlives the page's components, so the dive's plunge carries on as registration opens.
  */
-import { BOTTLE_SOUND, DIVE_SOUND } from "~/lib/dock";
+import { BOTTLE_SOUND, DIVE_SOUND, HANDHELD, HANDHELD_VOLUME } from "~/lib/dock";
 import { readSoundChoice, SOUND_KEY, type SoundChoice } from "~/lib/site-sound";
 
 /** The choice for this visit, for browsers that keep nothing. */
@@ -66,6 +66,9 @@ export function holdSound(): { context: AudioContext; release: () => void } | nu
 /** Whether the browser lets this page make sound: only once the visitor has clicked or typed on it. */
 export const maySound = () => navigator.userActivation?.hasBeenActive ?? true;
 
+/** A sound's volume on this screen: phones play everything quieter. */
+export const volumeHere = (volume: number) => (matchMedia(HANDHELD).matches ? volume * HANDHELD_VOLUME : volume);
+
 /** Readies sound during a click whose own sound comes a moment later, which is the only time some browsers allow it. */
 export function wakeSound() {
   if (soundChoice() === "off") return;
@@ -126,7 +129,7 @@ async function playEffect({ src, volume }: { src: string; volume: number }, wait
     const source = context.createBufferSource();
     source.buffer = buffer;
     const gain = context.createGain();
-    gain.gain.value = volume;
+    gain.gain.value = volumeHere(volume);
     source.connect(gain).connect(player!.effects);
     source.onended = release;
     source.start(context.currentTime + Math.max(0, left));

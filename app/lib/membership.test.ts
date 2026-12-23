@@ -1,11 +1,19 @@
 import { describe, expect, test } from "vitest";
 
-import { landingPath, membershipStatus } from "./membership";
+import { canRegister, landingPath, membershipStatus } from "./membership";
 
 test("sign-in lands members in the Members area, deactivated accounts on why, and everyone else on registration", () => {
   expect(landingPath("member")).toBe("/members");
   expect(landingPath("needs-ticket")).toBe("/tickets");
   expect(landingPath("deactivated")).toBe("/members-only");
+});
+
+test("while registration is closed, Register works only for admins and ticket holders", () => {
+  for (const status of ["signed-out", "needs-ticket", "deactivated"] as const) {
+    expect(canRegister(status, false)).toBe(false);
+    expect(canRegister(status, true)).toBe(true);
+  }
+  expect(canRegister("member", false)).toBe(true);
 });
 
 describe("membershipStatus", () => {

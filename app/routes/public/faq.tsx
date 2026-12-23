@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { FaqAnswer } from "~/components/faq-answer";
-import { PaperScroll } from "~/components/site-sections";
+import { PaperScroll } from "~/components/paper-scroll";
 import { CONTACT_EVENT } from "~/components/site-footer";
 import { servicesContext } from "~/context";
 import { groupFaq } from "~/lib/faq";

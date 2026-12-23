@@ -79,6 +79,9 @@ describe("registering", () => {
   test("while closed takes nobody's answers or money but an admin's", () => inApp(async (app) => {
     await app.edition();
     const ada = await app.person();
+    // The site's Register buttons say so rather than lead here.
+    const registers = async (who: Person | null) => (await app.as(who).get("/faq")).data("routes/public/layout").canRegister;
+    expect([await registers(null), await registers(ada), await registers(await app.member()), await registers(await app.admin())]).toEqual([false, false, true, true]);
     expect((await app.as(ada).get("/tickets")).text).toContain("Registration isn't open yet");
     await app.as(ada).post("/tickets", CONTACT);
     expect(await app.db`select 1 from public.registrations where profile_id = ${ada.id}`).toHaveLength(0);

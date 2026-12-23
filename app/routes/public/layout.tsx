@@ -2,23 +2,29 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "react-router";
 
 import { DIVE_EVENT, DIVE_STATE } from "~/components/dock-scene";
+import { CanRegister, RegistrationClosed } from "~/components/registration-closed";
+import { canRegister } from "~/lib/membership";
 import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
 import { CONTACT_EVENT, SiteFooter } from "~/components/site-footer";
 import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
+import { isRegistrationOpen } from "~/lib/registration.server";
 import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
 import type { Route } from "./+types/layout";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const [membership, menuPages, policies] = await Promise.all([
+  const mayRegister = services.membership().then(async ({ status, edition }) =>
+    canRegister(status, status !== "member" && !!edition && (await isRegistrationOpen(services.db(), edition.id))));
+  const [membership, registering, menuPages, policies] = await Promise.all([
     services.membership(),
+    mayRegister,
     listMenuPages(services.db()),
     listPolicyLinks(services.db()),
   ]);
-  return { signedIn: services.viewer !== null, membership, menuPages, policies };
+  return { signedIn: services.viewer !== null, membership, canRegister: registering, menuPages, policies };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
@@ -67,9 +73,10 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
     return () => clearTimeout(t);
   }, [state, navigate]);
   return (
+    <CanRegister value={loaderData.canRegister}>
     <div
       onClickCapture={onClickCapture}
-      className={`flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}
+      className={`${loaderData.canRegister ? "" : "lc-reg-closed"} flex min-h-screen flex-col ${night ? "lc-night-page" : ""} ${look?.dockOnly || look?.look === "tunnel" ? "lc-dock-only" : ""}`}
     >
       <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
@@ -141,7 +148,9 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
         <Outlet />
       </div>
       <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
+      {!loaderData.canRegister && <RegistrationClosed />}
     </div>
+    </CanRegister>
   );
 }
 

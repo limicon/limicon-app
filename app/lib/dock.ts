@@ -19,7 +19,12 @@ export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 
 export const BOTTLE_SOUND = { src: "/images/dock/bottle.m4a", volume: 0.45 } as const;
 /** Jumping in: a run-up, then the splash, `splash` seconds into the recording. */
 export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.35 } as const;
+/** Phones and upright tablets, as a media query: the lake rests lighter there, its sounds are quieter and messages come on a paper scroll. */
+export const HANDHELD = "(max-aspect-ratio: 115/100), (max-height: 500px)";
+/** How loud the sounds are on those screens, next to a computer. */
+export const HANDHELD_VOLUME = 0.7;
 export const PAPER = "/images/dock/paper.png";
+export const SCROLL_PAPER = "/images/dock/scroll-paper.png";
 /** A real bottle with its own ripples; its waterline sits at (330, 322) and its cork at (715, 40). */
 export const BOTTLE = { src: "/images/dock/bottle.webp", w: 820, h: 460, waterline: [330, 322], cork: [715, 40] } as const;
 /** The small knot just inside the cave. */
@@ -86,6 +91,8 @@ export type LakeScene = {
   cave: readonly [number, number];
   caveOpen: readonly [number, number, number, number];
   caveSpot: { w: number; h: number };
+  /** The water off the end of the dock, where visitors jump in to register. */
+  dive: readonly [number, number];
   /** How wide the cave's knot is. */
   knot: number;
 };
@@ -101,6 +108,7 @@ const WIDE_SCENE: LakeScene = {
   cave: CAVE,
   caveOpen: CAVE_OPEN,
   caveSpot: CAVE_SPOT,
+  dive: [960, 750],
   knot: 86,
 };
 
@@ -116,6 +124,7 @@ const TALL_SCENE: LakeScene = {
   cave: [834, 758],
   caveOpen: [832, 746, 150, 82],
   caveSpot: { w: 290, h: 170 },
+  dive: [512, 775],
   knot: 84,
 };
 /** The photo's width an upright screen always shows, the sign and a little beside it. */
@@ -144,12 +153,14 @@ export function frameOf(w: number, h: number, cam: Camera, photo: { w: number; h
   };
 }
 
-/** Where the dive ends up: rushing up to the cave (`near`), then down through its opening (`in`). */
-export function diveFrame(scene: LakeScene, w: number, h: number, to: "near" | "in"): Frame {
-  const [x, y] = scene.cave;
-  // The upright photo shows less of itself, so its cave is already nearer.
-  const far = scene === TALL_SCENE ? 1.5 : 1;
-  return frameOf(w, h, to === "near" ? { ix: x, iy: y - 10, z: 2.6 * far, sx: 0.5, sy: 0.5 } : { ix: x, iy: y, z: 5.5 * far, sx: 0.5, sy: 0.5 }, scene.photo);
+/**
+ * Jumping in, from the dock: a slow step forward as the view tips toward the water (`lean`), then
+ * down at it, past the far shore (`fall`).
+ */
+export function diveFrame(scene: LakeScene, w: number, h: number, to: "lean" | "fall"): Frame {
+  const [ix, iy] = scene.dive;
+  const tall = scene === TALL_SCENE;
+  return frameOf(w, h, to === "lean" ? { ix, iy, z: tall ? 1.15 : 1.25, sx: 0.5, sy: tall ? 0.5 : 0.6 } : { ix, iy, z: tall ? 3.8 : 3, sx: 0.5, sy: 0.5 }, scene.photo);
 }
 
 /** A frame part of the way (0 to 1) from one to another, keeping a photo point moving straight between its two places. */

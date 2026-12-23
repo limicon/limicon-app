@@ -23,13 +23,16 @@ const ease: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3)
 const easeIn: Ease = (t) => t * t * t;
 const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
 
+/** How long the bubbles rush past, in milliseconds, before the first step's form comes in. */
+const ARRIVAL_MS = 2000;
+
 /**
  * The underwater cave registration swims through, filling the screen behind the step's form. Each
  * step glides closer to the light at its end, which glows brighter, and never pulls back. The
  * profile, after payment, fades to the cave's exit and rises to look up at the light on the water.
  *
- * - `arrive`: just dived in from the dock. The sea-green flash of the water clears over the whole
- *   tunnel, which glides in to the step; then `onSettled` runs, so the form can come in.
+ * - `arrive`: just dived in from the dock, eyes closed. The black clears over the whole tunnel, which
+ *   glides in to the step through two seconds of bubbles; then `onSettled` runs, so the form can come in.
  * - `fadeToExit`: just back from payment. The profile step opens in the cave and fades to its exit;
  *   otherwise it opens at the exit, already looking up at the light.
  * - `surface`: the last step is done. The camera rises through the light at the exit until the
@@ -55,7 +58,7 @@ export function TunnelScene({
   // z, k: the cave's zoom and light. mix: how much the exit shows over it; ep: how far its camera has
   // risen; ek: its light; surf: how far through that light toward the surface.
   const view = useRef({
-    z: arrive ? ARRIVAL_ZOOM : stepZoom(step), k: lightAt(step), flash: arrive ? 1 : 0, flashCol: "200,245,245",
+    z: arrive ? ARRIVAL_ZOOM : stepZoom(step), k: lightAt(step), flash: arrive ? 1 : 0, flashCol: "0,0,0",
     mix: atExit(step) && !fadeToExit ? 1 : 0, ep: atExit(step) && !fadeToExit ? 1 : 0, ek: 0, surf: 0,
   });
   const tweens = useRef<{ from: Record<string, number>; to: Record<string, number>; t0: number; dur: number; ez: Ease; done?: () => void }[]>([]);
@@ -101,15 +104,15 @@ export function TunnelScene({
     };
     resize();
     addEventListener("resize", resize);
-    // After the dive, the water clears as soon as the tunnel is there, or after a moment regardless.
+    // After the dive, the eyes open as soon as the tunnel is there, or after a moment regardless.
     let arrived = false;
     const settle = () => {
       if (arrived) return;
       arrived = true;
       if (arrive) {
-        bubble(5.5, 1);
-        tween({ flash: 0 }, 1100, easeOut);
-        tween({ z: stepZoom(step) }, 3000, ease, () => callbacks.current.onSettled?.());
+        bubble(ARRIVAL_MS / 1000, 1);
+        tween({ flash: 0 }, 500, easeOut);
+        tween({ z: stepZoom(step) }, ARRIVAL_MS, ease, () => callbacks.current.onSettled?.());
       }
     };
     const slow = setTimeout(settle, 1500);

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { EditableLine, EditablePlain } from "~/components/edit-in-place";
 import { LakeSoundButton } from "~/components/lake-sound";
 import { lakeVideo } from "~/components/lake-video";
+import { PaperScroll } from "~/components/paper-scroll";
 import { PlainText } from "~/components/plain-text";
-import { risingBubbles } from "~/components/rising-bubbles";
+import { CanRegister } from "~/components/registration-closed";
+import { readyBubbles } from "~/components/rising-bubbles";
 import { playBottle, playDive, readyEffects } from "~/components/site-sound";
 import { glow, light, sparkle } from "~/components/star-light";
 import {
@@ -13,11 +15,13 @@ import {
   CAVE_KNOT,
   diveFrame,
   frameBetween,
+  HANDHELD,
   homeFrame,
   knotPulse,
   lakeScene,
   onScreen,
   PAPER,
+  SCROLL_PAPER,
   signFontRange,
   signHeight,
   signMode,
@@ -29,6 +33,7 @@ import {
   type SignPlace,
 } from "~/lib/dock";
 import { REGISTER_PATH as REGISTER } from "~/lib/register-link";
+import { CAVE_VIEW } from "~/lib/tunnel";
 import { BOTTLE_MESSAGE_MAX, BOTTLE_TITLE_MAX, SIGN_MAX, type DockBottle, type Section } from "~/lib/site-pages";
 
 type DockSection = Extract<Section, { type: "dock" }>;
@@ -47,11 +52,16 @@ export const DIVE_STATE = "diveIn";
 
 /** How the photo is dimmed for the night: its brightness and saturation. */
 const NIGHT = [0.74, 0.85] as const;
+/** How dark the night is away from the light. Lighter on phones, where few people move the light around to see. */
+const DARK = { computer: 0.8, handheld: 0.4 } as const;
 
-/** The dive's two parts: rushing toward the cave, then plunging through its opening. */
-const DIVE_MS = [2000, 500] as const;
-/** When the dive meets the water, just before its plunge. */
-const SPLASH_MS = DIVE_MS[0] - 350;
+/** The dive's parts: leaning out from the dock, falling toward the water, then a moment with eyes closed. */
+const DIVE_MS = { lean: 900, fall: 850, dark: 300 };
+/** When the eyes begin to close, partway through the fall, and when the dive meets the water, just before they have. */
+const CLOSE_MS = DIVE_MS.lean + 480;
+const SPLASH_MS = DIVE_MS.lean + DIVE_MS.fall - 150;
+/** How far the view has tipped down toward the water by the end of the fall, in degrees. */
+const TIP = 16;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const TAU = Math.PI * 2;
 
@@ -102,8 +112,9 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
  * their own. The photo moves, as a looping video over it, unless the visitor asked for less motion
  * or less data; the lake's sound waits for its button, while bottles and the dive have soft sounds of their own. The sign's words shrink to fit it, down to a size that's still easy to read, and then
  * scroll, so whatever admins write never breaks the layout. A bottle opens its message on a sheet
- * of paper held out over a dark veil. The cave is the way in to register: the dive rushes toward it
- * and plunges through its opening, then registration opens in the cave.
+ * of paper held out over a dark veil. The cave is the way in to register: from the dock, the view
+ * leans out, tips down and falls toward the water, everything goes black as if eyes had closed, and
+ * registration opens in the cave.
  */
 export function DockScene({ section, editing }: { section: DockSection; editing?: DockEditing }) {
   const wrap = useRef<HTMLElement>(null);
@@ -127,10 +138,11 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   const placeRef = useRef<SignPlace | null>(null);
   const spotsRef = useRef(lakeScene("photo").bottles);
   const fitKey = useRef("");
-  const flash = useRef<HTMLDivElement>(null);
+  const closing = useRef<HTMLDivElement>(null);
   const diveStart = useRef<number | null>(null);
   const [diving, setDiving] = useState(false);
   const navigate = useNavigate();
+  const canRegister = useContext(CanRegister);
 
   // The sign is the photo's own, at its own width, taller if the words need it. Its words take the
   // largest size that fits, never smaller than is comfortable to read; past that the sign scrolls.
@@ -187,6 +199,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     const o = over.getContext("2d")!;
     const mask = document.createElement("canvas");
     const m = mask.getContext("2d")!;
+    const handheld = matchMedia(HANDHELD);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // The photo as it is, which the light and the glows show, and dimmed, which the night rests on.
     // Each screen shape's photo loads when it's first needed.
@@ -199,8 +212,6 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     // The lake moving, over the photo, from when it's first needed.
     const still = reduce || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     let moving: { scene: LakeScene; video: ReturnType<typeof lakeVideo>; ready: boolean } | null = null;
-    const bubbles = risingBubbles();
-    let plunged = false;
     const bottle = picture(BOTTLE.src, [0.7, 1]);
     const knot = picture(CAVE_KNOT, [1.15, 0.4]);
     let w = 0;
@@ -390,27 +401,25 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       const [moonX, moonY, moonR] = scene.moon;
       const spots = scene.bottles;
       spotsRef.current = spots;
-      // Diving: toward the cave while the night lifts, then through its opening.
+      // Jumping in: lean out over the water as the night lifts a little, then fall, tipping down, as the eyes close.
       const rest = homeFrame(mode, w, h);
       let fr = rest;
-      let dark = 0.8;
+      const night = handheld.matches ? DARK.handheld : DARK.computer;
+      let dark: number = night;
       let reach = 0.5;
-      let diveGlow = 0;
       if (diveStart.current !== null) {
         const ms = now - diveStart.current;
-        const p1 = smooth(Math.min(1, ms / DIVE_MS[0]));
-        const p2 = Math.max(0, Math.min(1, (ms - DIVE_MS[0]) / DIVE_MS[1]));
-        const near = diveFrame(scene, w, h, "near");
-        fr = p2 > 0 ? frameBetween(near, diveFrame(scene, w, h, "in"), scene.cave, p2 * p2 * p2) : frameBetween(rest, near, scene.cave, p1);
-        // Into the water: the first bubbles, which registration's tunnel carries on.
-        if (!plunged && ms > SPLASH_MS) {
-          plunged = true;
-          bubbles.rise(4, 1);
-        }
-        dark = p2 > 0 ? 0.3 * (1 - p2) : 0.8 - 0.5 * p1;
+        const p1 = smooth(Math.min(1, ms / DIVE_MS.lean));
+        const p2 = Math.max(0, Math.min(1, (ms - DIVE_MS.lean) / DIVE_MS.fall)) ** 2;
+        const lean = diveFrame(scene, w, h, "lean");
+        fr = p2 > 0 ? frameBetween(lean, diveFrame(scene, w, h, "fall"), scene.dive, p2) : frameBetween(rest, lean, scene.dive, p1);
+        // Tipped by the browser, a little larger so no edge shows.
+        const tip = 0.25 * p1 + 0.75 * p2;
+        const tipped = `perspective(${Math.round(h * 1.2)}px) rotateX(${-TIP * tip}deg) scale(${1 + 0.24 * tip})`;
+        cv.style.transform = over.style.transform = tipped;
+        dark = night + (0.3 - night) * p1;
         reach = 0.5 + 0.2 * p1;
-        diveGlow = p1;
-        if (flash.current) flash.current.style.opacity = String(p2);
+        if (closing.current) closing.current.style.opacity = String(smooth(Math.max(0, Math.min(1, (ms - CLOSE_MS) / (DIVE_MS.lean + DIVE_MS.fall - CLOSE_MS)))));
       }
       frameRef.current = fr;
       const box = el.getBoundingClientRect();
@@ -422,7 +431,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         if (Math.random() < 0.4) sparkle(light.x, light.y, 1);
       }
       limiHover.current += ((limi.current?.matches(":hover, :focus-visible") ? 1 : 0) - limiHover.current) * Math.min(1, dt * 6);
-      const hv = Math.max(limiHover.current, diveGlow);
+      const hv = limiHover.current;
 
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       o.setTransform(sharp, 0, 0, sharp, 0, 0);
@@ -533,7 +542,6 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         }
         c.restore();
       }
-      bubbles.draw(c, w, h, dt);
 
       // What visitors can click, where the photo puts it.
       {
@@ -569,23 +577,26 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   }, []);
 
   useEffect(() => {
-    if (!editing) readyEffects();
-  }, [editing]);
+    if (editing) return;
+    readyEffects();
+    if (canRegister) readyBubbles();
+  }, [editing, canRegister]);
 
-  // Dives in, then opens registration in the cave, which carries on from the water's flash.
+  // Dives in, then opens registration in the cave, which opens its eyes from the same black.
   const dive = useCallback(() => {
-    if (diveStart.current !== null) return;
+    if (diveStart.current !== null || !canRegister) return;
     setOpen(null);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       void navigate(REGISTER, { state: { dived: true } });
       return;
     }
+    new Image().src = CAVE_VIEW.src;
     diveStart.current = performance.now();
     void playDive(SPLASH_MS / 1000);
     setDiving(true);
     document.documentElement.classList.add("lc-diving");
-    setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS[0] + DIVE_MS[1]);
-  }, [navigate]);
+    setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS.lean + DIVE_MS.fall + DIVE_MS.dark);
+  }, [navigate, canRegister]);
 
   useEffect(() => {
     if (editing) return;
@@ -644,7 +655,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
           dive();
         }}
       >
-        <span className="lc-q" aria-hidden>{editing ? "Visitors dive in here to register" : "Dive in to register"}</span>
+        <span className="lc-q" aria-hidden>{editing ? "Visitors dive in here to register" : canRegister ? "Dive in to register" : "Registration has not yet opened"}</span>
       </Link>
       {section.bottles.map((bottle, i) => (
         <button
@@ -710,7 +721,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
           editing={editing ? { onBottle: (patch) => editing.onBottle(open, patch) } : undefined}
         />
       )}
-      <div ref={flash} aria-hidden className="lc-tunnel-flash lc-dive-flash" />
+      <div ref={closing} aria-hidden className="lc-tunnel-flash lc-dive-dark" />
     </section>
   );
 }
@@ -732,19 +743,27 @@ const fitSignEnd = (sign: React.RefObject<HTMLDivElement | null>) => (event: Rea
   sign.current?.classList.toggle("lc-at-end", body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
 };
 
-let paperImage: HTMLImageElement | null = null;
+const paperImages = new Map<string, HTMLImageElement>();
 /** The paper is a large picture: the first bottle waits for it, up to eight seconds. */
 function paperReady(): Promise<void> {
-  if (!paperImage) {
-    paperImage = new Image();
-    paperImage.src = PAPER;
+  const src = matchMedia(HANDHELD).matches ? SCROLL_PAPER : PAPER;
+  let img = paperImages.get(src);
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    paperImages.set(src, img);
   }
-  const img = paperImage;
   if (img.complete && img.naturalWidth) return Promise.resolve();
   return Promise.race([img.decode().catch(() => {}), new Promise<void>((r) => setTimeout(r, 8000))]);
 }
 
-/** A bottle's message on a sheet of paper, held out over a dark veil. */
+/** A phone's message text, in pixels: the largest that shows the whole message and its buttons. */
+const NOTE_FONT = { min: 12, max: 17 };
+
+/**
+ * A bottle's message over a dark veil: on a sheet of paper held out by two hands, or on a phone, on
+ * the About page's paper scroll, whose words shrink until everything fits without scrolling.
+ */
 function BottleMessage({ index, bottles, read, onClose, onNext, onDive, editing }: {
   index: number;
   bottles: { title: string; message: string }[];
@@ -764,50 +783,81 @@ function BottleMessage({ index, bottles, read, onClose, onNext, onDive, editing 
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [onClose]);
+  const [handheld] = useState(() => matchMedia(HANDHELD).matches);
+  const note = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!handheld) return;
+    const fit = () => {
+      const el = note.current;
+      const veil = el?.parentElement;
+      if (!el || !veil) return;
+      for (let size = NOTE_FONT.max; size >= NOTE_FONT.min; size -= 0.5) {
+        el.style.fontSize = `${size}px`;
+        if (veil.scrollHeight <= veil.clientHeight) break;
+      }
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, [handheld, bottle.title, bottle.message, next]);
+  const putAway = <button ref={close} type="button" className="lc-x lc-x-paper" aria-label="Put the message away" onClick={onClose}>×</button>;
+  const words = (
+    <>
+      <p className="lc-eyebrow">A message in a bottle</p>
+      {editing ? (
+        <>
+          <EditableLine as="h2" value={bottle.title} onChange={(title) => editing.onBottle({ title })} label="The bottle's question" maxLength={BOTTLE_TITLE_MAX} />
+          <EditablePlain value={bottle.message} onChange={(message) => editing.onBottle({ message })} label="The bottle's message" maxLength={BOTTLE_MESSAGE_MAX}>
+            <PlainText text={bottle.message} />
+          </EditablePlain>
+        </>
+      ) : (
+        <>
+          <h2 id="lc-bottle-title">{bottle.title}</h2>
+          <PlainText text={bottle.message} />
+        </>
+      )}
+      <div className="lc-row">
+        {next >= 0 && (
+          <button type="button" className="lc-btn lc-btn-ghost" onClick={() => onNext(next)}>Next bottle</button>
+        )}
+        <Link
+          to={REGISTER}
+          className="lc-btn lc-btn-gold"
+          onClick={(e) => {
+            if (!plainClick(e)) return;
+            e.preventDefault();
+            onDive();
+          }}
+        >
+          Dive in
+        </Link>
+      </div>
+    </>
+  );
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="lc-bottle-title"
-      className="lc-paper"
+      className={`lc-paper ${handheld ? "lc-paper-note" : ""}`}
       data-no-light
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="lc-sheet">
-        <button ref={close} type="button" className="lc-x lc-x-paper" aria-label="Put the message away" onClick={onClose}>×</button>
-        <div className="lc-words">
-          <p className="lc-eyebrow">A message in a bottle</p>
-          {editing ? (
-            <>
-              <EditableLine as="h2" value={bottle.title} onChange={(title) => editing.onBottle({ title })} label="The bottle's question" maxLength={BOTTLE_TITLE_MAX} />
-              <EditablePlain value={bottle.message} onChange={(message) => editing.onBottle({ message })} label="The bottle's message" maxLength={BOTTLE_MESSAGE_MAX}>
-                <PlainText text={bottle.message} />
-              </EditablePlain>
-            </>
-          ) : (
-            <>
-              <h2 id="lc-bottle-title">{bottle.title}</h2>
-              <PlainText text={bottle.message} />
-            </>
-          )}
-          <div className="lc-row">
-            {next >= 0 && (
-              <button type="button" className="lc-btn lc-btn-ghost" onClick={() => onNext(next)}>Next bottle</button>
-            )}
-            <Link
-              to={REGISTER}
-              className="lc-btn lc-btn-gold"
-              onClick={(e) => {
-                if (!plainClick(e)) return;
-                e.preventDefault();
-                onDive();
-              }}
-            >
-              Dive in
-            </Link>
-          </div>
+      {handheld ? (
+        <div ref={note} className="lc-note">
+          <PaperScroll>
+            {putAway}
+            {words}
+          </PaperScroll>
         </div>
-      </div>
+      ) : (
+        <div className="lc-sheet">
+          {putAway}
+          <div className="lc-words">{words}</div>
+        </div>
+      )}
     </div>
   );
 }
