@@ -97,6 +97,8 @@ describe("the pages", () => {
 
   test("sum up the edition, with where people stop and each week, keeping the dates chosen elsewhere", () => inApp(async (app) => {
     const { id } = await app.edition();
+    // With a Limicon before it, accounts made earlier, such as other runs', aren't counted as registering for this one.
+    await app.newEdition();
     const reader = await app.helper(["insights"]);
     for (const who of await members(app, 12)) await view(app, id, who, { width: "small", view: "dreamy" });
     const page = await app.as(reader).get("/admin/insights/summary?range=7");

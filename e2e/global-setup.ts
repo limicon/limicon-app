@@ -63,7 +63,7 @@ export default async function globalSetup(config: FullConfig) {
 async function removeOldAccounts(sql: postgres.Sql) {
   await sql`set lock_timeout = '500ms'`;
   try {
-    await removeAccounts(sql, sql`created_at < now() - interval '1 day'`);
+    await removeAccounts(sql, sql`(created_at is null or created_at < now() - interval '1 day')`);
   } catch (error) {
     const lockNotAvailable = "55P03";
     if ((error as { code?: string }).code !== lockNotAvailable) throw error;
