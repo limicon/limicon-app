@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, openHostForm, signIn, withDb } from "./support";
+import { giveTicket, newEmail, openHostForm, setName, signIn, withDb } from "./support";
 
 const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -103,4 +103,69 @@ test("an admin in Immersive opens the console from the top bar", async ({ page, 
   await page.goto("/members");
   await page.getByRole("banner").getByRole("link", { name: "Admin", exact: true }).click();
   await expect(page).toHaveURL(/\/admin/);
+});
+
+test("on phones, the way back to the public website stays beside the bell", async ({ page, request }) => {
+  const ada = newEmail();
+  await signIn(page, request, ada);
+  await giveTicket(ada);
+  await setName(ada, "Ada", "Lovelace");
+  // Phones show Dreamy in place of Immersive.
+  for (const experience of ["simple", "dreamy"]) {
+    await page.request.post("/members/experience", { form: { experience } });
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto("/members/community");
+      await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+      const header = page.getByRole("banner");
+      const site = (await header.getByRole("link", { name: "Limicon public website" }).boundingBox())!;
+      const bell = (await header.locator("[data-tour=bell]").boundingBox())!;
+      const picture = (await header.locator("[data-tour=profile]").boundingBox())!;
+      if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/bar-${experience}-${width}.png`, clip: { x: 0, y: 0, width, height: 260 } });
+      expect.soft(Math.abs(site.y + site.height / 2 - bell.y - bell.height / 2), `${experience} at ${width}: one row`).toBeLessThan(4);
+      expect.soft(bell.x - site.x - site.width, `${experience} at ${width}: beside the bell`).toBeGreaterThanOrEqual(0);
+      expect.soft(site.x, `${experience} at ${width}: on screen`).toBeGreaterThanOrEqual(0);
+      expect.soft(picture.x + picture.width, `${experience} at ${width}: room for the rest`).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.getByRole("link", { name: "Limicon public website" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("on phones, the console's menu is behind ☰, in the same order as on a computer", async ({ page, request }) => {
+  const lin = newEmail();
+  await signIn(page, request, lin);
+  await withDb((sql) => sql`insert into public.admin_permissions (profile_id, permission, teams) select id, 'full', '{organizing}' from auth.users where email = ${lin}`);
+  const menu = page.getByRole("navigation", { name: "Admin" });
+  const labels = async () => (await menu.getByRole("link").allInnerTexts()).map((text) => text.replace(/\s*\d.*$/s, "").trim());
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto("/admin/tasks");
+  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+  if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/admin-wide.png` });
+  const wide = await labels();
+  expect(wide[0]).toBe("Calendar");
+
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(menu).toBeHidden();
+    const bar = page.getByRole("banner");
+    if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/admin-${width}.png` });
+    const button = bar.locator("summary");
+    const boxes = await Promise.all([bar.getByRole("link", { name: "Limicon public website" }), bar.getByRole("link", { name: "Members area" }), button].map((item) => item.boundingBox()));
+    expect(boxes.map((box) => box!.x), "website, Members, then ☰").toEqual(boxes.map((box) => box!.x).sort((a, b) => a - b));
+    expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(width);
+    expect(await bar.locator(".mem-wordmark").evaluate((e) => e.scrollWidth <= e.clientWidth), `the name fits at ${width}`).toBe(true);
+    await button.click();
+    await expect(menu).toBeVisible();
+    if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/admin-${width}-open.png` });
+    expect(await labels()).toEqual(wide);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+  await page.getByRole("banner").locator("summary").click();
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL("/admin/settings");
+  await expect(menu).toBeHidden();
+  await page.getByRole("banner").getByRole("link", { name: "Members area" }).click();
+  await expect(page).toHaveURL("/members");
 });

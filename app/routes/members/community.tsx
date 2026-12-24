@@ -382,6 +382,7 @@ function PostFields({ viewer, label, placeholder, post, canAddPhoto = false, aut
 }) {
   const [text, setText] = useState(post?.body ?? "");
   const [chosen, setChosen] = useState(findBackground(post?.background)?.key ?? "");
+  const background = findBackground(chosen);
   const fits = fitsBackground(text);
   const swatch = "block size-9 rounded-full border border-brand-9db5b9 ring-offset-2 peer-checked:ring-3 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-4 ring-brand-1f6f86 outline-brand-1f6f86 dark:ring-brand-8cc7d3 dark:outline-brand-8cc7d3 dark:ring-offset-brand-12201f";
   return (
@@ -395,30 +396,37 @@ function PostFields({ viewer, label, placeholder, post, canAddPhoto = false, aut
         initialMentions={post?.mentions}
         mentions={viewer.isAdmin ? "everyone" : "members"}
         autoFocus={autoFocus}
-        background={fits ? findBackground(chosen) : null}
+        background={fits ? background : null}
         onText={setText}
       />
       {!post?.imageKey && (
-        <fieldset>
-          <legend className="text-sm font-semibold">Background</legend>
-          <div className="mt-2 flex flex-wrap gap-2.5">
-            {[null, ...POST_BACKGROUNDS].map((option) => (
-              <label key={option?.key ?? ""} title={option?.label ?? "No background"} className="cursor-pointer">
-                <input type="radio" name="background" value={option?.key ?? ""} checked={chosen === (option?.key ?? "")}
-                  onChange={() => setChosen(option?.key ?? "")} className="peer sr-only" />
-                <span style={option?.style} className={`${swatch} ${option ? "" : "grid place-items-center text-sm"}`}>
-                  {!option && <span aria-hidden="true">✕</span>}
-                  <span className="sr-only">{option?.label ?? "No background"}</span>
-                </span>
-              </label>
-            ))}
-          </div>
+        <div>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">
+              Background color{background && `: ${background.label}`}
+            </summary>
+            <fieldset>
+              <legend className="sr-only">Background color</legend>
+              <div className="mt-2 flex flex-wrap gap-2.5">
+                {[null, ...POST_BACKGROUNDS].map((option) => (
+                  <label key={option?.key ?? ""} title={option?.label ?? "No background"} className="cursor-pointer">
+                    <input type="radio" name="background" value={option?.key ?? ""} checked={chosen === (option?.key ?? "")}
+                      onChange={() => setChosen(option?.key ?? "")} className="peer sr-only" />
+                    <span style={option?.style} className={`${swatch} ${option ? "" : "grid place-items-center text-sm"}`}>
+                      {!option && <span aria-hidden="true">✕</span>}
+                      <span className="sr-only">{option?.label ?? "No background"}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </details>
           {chosen && !fits && (
             <p role="status" className="mt-2 text-sm">
               Backgrounds are for short posts, up to {BACKGROUND_TEXT_MAX} characters and 8 lines. This one will post without it.
             </p>
           )}
-        </fieldset>
+        </div>
       )}
       {canAddPhoto && !chosen && (
         <details>

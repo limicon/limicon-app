@@ -15,7 +15,7 @@ The page checks each of these in its action; `app/lib/community.server.ts` touch
 
 Posts are up to 5,000 characters, written in the same kind of editor as Updates, with headings, bold, italic, underline, strikethrough, lists, quotes, alignment, links and emoji, but no images inside the text.
 
-Under the editor, members pick a **background**: one of twelve colors, gradients and patterns, with the text large and centered on it, as on Facebook. The editor previews it. Backgrounds are for posts of up to 250 characters and 8 lines; a longer post goes up without one, and the composer says so. A post has a background or a photo (uploaded through `/upload/photo`), not both. `app/lib/post-backgrounds.ts` draws the backgrounds in CSS, and its test checks that the text is readable on each.
+Under the editor, **Background color** opens to a choice of backgrounds, and names the one chosen: one of twelve colors, gradients and patterns, with the text large and centered on it, as on Facebook. The editor previews it. Backgrounds are for posts of up to 250 characters and 8 lines; a longer post goes up without one, and the composer says so. A post has a background or a photo (uploaded through `/upload/photo`), not both. `app/lib/post-backgrounds.ts` draws the backgrounds in CSS, and its test checks that the text is readable on each.
 
 Comments and replies are up to 2,000 characters, with an emoji button, and bold, italic and underline from the keyboard: Ctrl or ⌘ with B, I or U. Enter sends and Shift+Enter starts a new line. Chat messages work the same way.
 

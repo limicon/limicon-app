@@ -212,7 +212,10 @@ test("posts take formatting and a background, comments take shortcuts and emojis
     await page.keyboard.type(title);
   };
   await write(`First ${run}`);
+  await expect(composer.getByTitle("Ocean")).toBeHidden();
+  await composer.getByText("Background color", { exact: true }).first().click();
   await composer.getByTitle("Ocean").click();
+  await expect(composer.getByText("Background color: Ocean")).toBeVisible();
   await expect(composer.getByText("Add a photo")).toHaveCount(0);
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const first = page.getByRole("article").filter({ hasText: `First ${run}` });

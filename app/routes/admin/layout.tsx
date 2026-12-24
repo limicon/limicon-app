@@ -3,6 +3,7 @@ import { Form, Link, NavLink, Outlet, useLocation, useMatches } from "react-rout
 
 import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
+import { DropMenu } from "~/components/drop-menu";
 import { firstEmailTab } from "~/components/email-tabs";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
@@ -82,6 +83,44 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   // site edge to edge opts out with `handle = { fullWidth: true }`.
   const { pathname } = useLocation();
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
+  // The items spread out as the screen gets taller (.adm-menu-item), so the menu shows whole, sign-out included, without scrolling.
+  const menu = (
+    <nav aria-label="Admin" className="w-full">
+      <ul className="flex flex-col">
+        {groups
+          .map((group) => group.filter((item) => !item.needs || item.needs.some((p) => loaderData.privileges.includes(p))))
+          .filter((group) => group.length > 0)
+          .flatMap((group, g) => group.map((section, i) => (
+          <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
+            <NavLink
+              to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
+              className={({ isActive }) =>
+                `block rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${
+                  isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
+                }`
+              }
+            >
+              {section.label}
+              {(loaderData.toAddress[section.to] ?? 0) > 0 && (
+                <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
+                  {loaderData.toAddress[section.to]}
+                  <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : "to address"}</span>
+                </span>
+              )}
+            </NavLink>
+          </li>
+        )))}
+      </ul>
+    </nav>
+  );
+  const signOut = (
+    <Form method="post" action="/sign-out">
+      <button type="submit" className="underline">
+        Sign out
+      </button>
+    </Form>
+  );
+  const waiting = Object.values(loaderData.toAddress).some((count) => count > 0);
   return (
     <div
       style={adminColorVars() as CSSProperties}
@@ -94,53 +133,48 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         <i className="d" />
         <b />
       </div>
-      <aside className="adm-side text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:flex-col md:items-stretch md:gap-y-2 md:px-5 md:pt-2 md:pb-3">
-          <Link to="/admin" title="Admin overview" className="mr-auto md:mr-0 md:px-3">
+      {/* Phones: the ways to the public website and the Members area, then ☰ with the side menu's pages. */}
+      <header className="mem-phone-bar adm-phone-bar md:hidden">
+        <Link to="/admin" title="Admin overview" className="mr-auto min-w-0">
+          <span className="block text-xs font-semibold tracking-widest uppercase">Admin</span>
+          <span className="mem-wordmark block text-[clamp(0.85rem,4.6vw,1.125rem)] font-semibold whitespace-nowrap">{name}</span>
+        </Link>
+        <Link to="/" className="mem-knot" aria-label="Limicon public website" title="Limicon public website" />
+        <Link to="/members" className="adm-to-members" aria-label="Members area" title="Members area">M</Link>
+        <DropMenu
+          label={waiting ? "Menu, with items to address" : "Menu"}
+          summary={
+            <>
+              <span className="mem-burger" aria-hidden="true"><i /><i /><i /></span>
+              {waiting && <span className="adm-waiting" aria-hidden="true" />}
+            </>
+          }
+          className="mem-phone-menu adm-phone-menu"
+          panelClassName="adm-side mem-phone-menu-panel adm-phone-menu-panel"
+        >
+          {menu}
+          <div className="mt-3 border-t border-white/15 px-2 pt-3 text-sm">
+            {loaderData.email && <span className="block break-all">{loaderData.email}</span>}
+            {signOut}
+          </div>
+        </DropMenu>
+      </header>
+      <aside className="adm-side hidden text-white md:sticky md:top-0 md:block md:h-screen md:overflow-y-auto">
+        <div className="flex flex-col items-stretch gap-y-2 px-5 pt-2 pb-3">
+          <Link to="/admin" title="Admin overview" className="px-3">
             <span className="block text-xs font-semibold tracking-widest uppercase">Admin</span>
-            <span className="mem-wordmark mt-1 block text-xl whitespace-nowrap md:mt-0 md:text-lg font-semibold">{name}</span>
+            <span className="mem-wordmark block text-lg font-semibold whitespace-nowrap">{name}</span>
           </Link>
-          {/* The items spread out as the screen gets taller (.adm-menu-item), so the menu shows whole, sign-out included, without scrolling. */}
-          <nav aria-label="Admin" className="w-full">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-0">
-              {groups
-                .map((group) => group.filter((item) => !item.needs || item.needs.some((p) => loaderData.privileges.includes(p))))
-                .filter((group) => group.length > 0)
-                .flatMap((group, g) => group.map((section, i) => (
-                <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
-                  <NavLink
-                    to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
-                    className={({ isActive }) =>
-                      `block rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${
-                        isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
-                      }`
-                    }
-                  >
-                    {section.label}
-                    {(loaderData.toAddress[section.to] ?? 0) > 0 && (
-                      <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
-                        {loaderData.toAddress[section.to]}
-                        <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : "to address"}</span>
-                      </span>
-                    )}
-                  </NavLink>
-                </li>
-              )))}
-            </ul>
-          </nav>
-          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:gap-x-3 md:gap-y-1 md:px-3 md:pt-2 md:text-[0.8rem]">
-            {loaderData.email && <span className="min-w-0 break-all md:w-full md:truncate" title={loaderData.email}>{loaderData.email}</span>}
+          {menu}
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/15 px-3 pt-2 text-[0.8rem]">
+            {loaderData.email && <span className="w-full min-w-0 truncate" title={loaderData.email}>{loaderData.email}</span>}
             <Link to="/members" className="underline">
               Members area
             </Link>
             <Link to="/" className="underline">
               Public website
             </Link>
-            <Form method="post" action="/sign-out">
-              <button type="submit" className="underline">
-                Sign out
-              </button>
-            </Form>
+            {signOut}
           </div>
         </div>
       </aside>

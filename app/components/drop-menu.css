@@ -1,0 +1,32 @@
+/* What the Members area and the admin console share: the phone's top bar with its ☰ (drop-menu.tsx), and the way back to the public website. */
+
+/* The knot: the way back to the public website, beside the bell. */
+.mem-knot { display: block; width: 64px; height: 40px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.85); background: rgba(253, 243, 232, 0.6) url(/images/dock/knot.png) center / 44px auto no-repeat; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: box-shadow 0.3s, background-color 0.3s; }
+.mem-knot:hover, .mem-knot:focus-visible { background-color: rgba(230, 241, 248, 0.92); box-shadow: 0 0 18px rgba(255, 220, 150, 0.7); }
+@media (max-width: 480px) { .mem-knot { width: 48px; background-size: 34px auto; } }
+
+/* Phones: a top bar with ☰, which drops every page down from its side of the screen: the left in the Members area, the right in the console. */
+.mem-phone-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.22); }
+/* The glass is a layer of its own: a blur on the bar itself would trap the fixed drawer inside the bar. */
+@media (min-width: 768px) { .mem-phone-bar { display: none; } }
+.mem-phone-bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(6, 24, 42, 0.62), rgba(12, 38, 58, 0.42)); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+.mem-phone-menu > summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; }
+.mem-phone-menu > summary::-webkit-details-marker { display: none; }
+.mem-phone-menu > summary:hover, .mem-phone-menu[open] > summary { background: rgba(255, 255, 255, 0.15); }
+.mem-burger { display: grid; gap: 5px; width: 22px; }
+.mem-burger i { display: block; height: 2px; border-radius: 2px; background: currentColor; }
+/* Two classes, to win over the side menus' own glass whichever stylesheet loads last. */
+.mem-phone-menu > .mem-phone-menu-panel { position: fixed; left: 8px; top: 64px; bottom: 8px; width: min(18rem, calc(85vw - 8px)); overflow-y: auto; padding: 18px 16px; border-radius: 22px; border-top: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 24px 0 60px rgba(0, 10, 30, 0.45); background: linear-gradient(180deg, rgba(6, 24, 42, 0.94), rgba(12, 38, 58, 0.9)); }
+.mem-phone-menu-panel ul { flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+.mem-phone-menu-panel ul > li:has(> a[href="/admin"]) { margin-top: 12px; }
+
+/* The console's bar is bronze glass, as its side menu is, with ☰ last. */
+.mem-phone-bar.adm-phone-bar::before { background: linear-gradient(180deg, rgba(96, 34, 8, 0.86), rgba(104, 38, 10, 0.8)); }
+.mem-phone-menu.adm-phone-menu > .adm-phone-menu-panel { left: auto; right: 8px; box-shadow: -24px 0 60px rgba(50, 16, 0, 0.45); background: linear-gradient(180deg, rgba(92, 32, 8, 0.96), rgba(100, 38, 12, 0.94)); }
+.adm-phone-menu-panel ul { gap: 0; }
+/* The way to the Members area, in its own blue. */
+.adm-to-members { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.85); background: #173f63; color: #fff; font-weight: 700; font-size: 1.1rem; line-height: 1; }
+.adm-to-members:hover, .adm-to-members:focus-visible { background: #1c5d74; box-shadow: 0 0 18px rgba(255, 220, 150, 0.7); }
+/* Something in the menu waits to be addressed. */
+.adm-phone-menu > summary { position: relative; }
+.adm-waiting { position: absolute; top: 5px; right: 5px; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; background: #B3261E; }

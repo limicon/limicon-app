@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, NavLink, Outlet, redirect, useLocation, useMatches, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import "~/components/members-sky.css";
+import { DropMenu } from "~/components/drop-menu";
 import { ExperienceContext, ExperiencePicker, saveExperience, usePhone, type ExperienceControls } from "~/components/experience-picker";
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
@@ -104,52 +105,6 @@ function useDreamyPhoto() {
   }, []);
   const photo = `/images/members/dreamy-${day ? "day" : "night"}`;
   return { wide: `${photo}.jpg`, upright: `${photo}-phone.jpg` };
-}
-
-/**
- * A menu that drops open from its button: Immersive's Doorways and the phone's ☰, both listing
- * every page, as on Simple's side menu. It closes once a page in it is chosen, on Escape, and on a
- * click outside it.
- */
-function DropMenu({ summary, label, className, panelClassName, children }: {
-  summary: ReactNode;
-  label?: string;
-  className: string;
-  panelClassName: string;
-  children: ReactNode;
-}) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (event: Event) => {
-      const details = menu.current;
-      if (!details?.open) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        details.open = false;
-        details.querySelector("summary")?.focus();
-      } else if (!details.contains(event.target as Node)) {
-        details.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, []);
-  return (
-    <details
-      ref={menu}
-      className={className}
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest("a")) event.currentTarget.open = false;
-      }}
-    >
-      <summary aria-label={label} data-tour={label ? "menu" : undefined}>{summary}</summary>
-      <div className={`mem-side text-white ${panelClassName}`}>{children}</div>
-    </details>
-  );
 }
 
 /**
@@ -265,9 +220,9 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
       )}
     </div>
   );
-  const knot = <Link to="/" className="mem-knot" aria-label="Limicon public website" title="Limicon public website" />;
-  const people = (
+  const icons = (
     <>
+      <Link to="/" className="mem-knot" aria-label="Limicon public website" title="Limicon public website" />
       <div data-tour="bell"><NotificationBell count={counts.notifications} onSeen={clearNotifications} tone="dark" /></div>
       <div data-tour="chats"><ChatMenu count={counts.messages} tone="dark" /></div>
       <div data-tour="profile">
@@ -280,12 +235,6 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           members={experience.immersive}
         />
       </div>
-    </>
-  );
-  const icons = (
-    <>
-      {knot}
-      {people}
     </>
   );
   if (loaderData.settingUp) {
@@ -313,7 +262,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
             <div className="mem-imm-icons">
               {/* Members home is the doorways themselves, so only the other pages have the menu. */}
               {place && (
-                <DropMenu summary={<span className="mem-pill">Doorways</span>} className="mem-imm-places" panelClassName="mem-imm-places-panel">
+                <DropMenu summary={<span className="mem-pill">Doorways</span>} className="mem-imm-places" panelClassName="mem-side mem-imm-places-panel">
                   {menu}
                   <div className="mt-4">{account}</div>
                 </DropMenu>
@@ -349,26 +298,23 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           <img src={dreamyPhoto.wide} alt="" />
         </picture>
       )}
-      {/* Phones: ☰ with every page on the left; the bell, chats and profile on the right. */}
+      {/* Phones: ☰ with every page on the left; the same icons as wider screens on the right. */}
       <header className="mem-phone-bar md:hidden">
         <DropMenu
           label="Menu"
           summary={<span className="mem-burger" aria-hidden="true"><i /><i /><i /></span>}
           className="mem-phone-menu"
-          panelClassName="mem-phone-menu-panel"
+          panelClassName="mem-side mem-phone-menu-panel"
         >
           <Link to="/members" className="mb-3 block">
             <span className="block text-xs font-semibold tracking-widest uppercase opacity-80">Members</span>
             <span className="mem-wordmark mt-1 block text-xl font-semibold">{name}</span>
           </Link>
           {menu}
-          <Link to="/" className="mt-3 block rounded-lg border-t border-white/15 px-2 pt-3 pb-1.5 font-medium hover:bg-white/15">
-            Limicon home page
-          </Link>
           <div className="mt-3">{account}</div>
           {photoOpacity > 0 && <PageImageLink className="mem-peek-menu mt-3" onClick={peek.show} />}
         </DropMenu>
-        <div className="ml-auto flex items-center gap-2">{people}</div>
+        <div className="ml-auto flex items-center gap-2">{icons}</div>
       </header>
       <aside className="mem-side hidden text-white md:sticky md:top-0 md:block md:h-screen md:overflow-y-auto">
         <div className="relative flex min-h-full flex-col items-stretch gap-y-3 px-5 py-6">
