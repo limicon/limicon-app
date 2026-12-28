@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-28 | Lauren (with Opus 5.6) | The event image, teaser and About have uses
+
+A link to the home page shows a card in messaging apps: the teaser, the start of About and the event image (`app/lib/share-preview.ts`). Anyone can share it from **Share Limicon** in the public footer or the Members area. Sessions whose host gave no picture and has no profile picture show the event image, and Limicon's logo only without one.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Register waits for registration to open
 
 While registration is closed, every link to `/tickets` on the public site is gray and opens a pop-up with the mailing list instead. `components/registration-closed.tsx` catches the clicks for the whole page, so a new Register button needs nothing of its own. Admins and ticket holders still get in.

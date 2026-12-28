@@ -4,11 +4,12 @@ import type { RichDoc } from "~/lib/rich-text";
 import { isUuid } from "~/lib/uuid";
 
 /**
- * The session's photo, and the creator's picture and name for when it has none. A session whose
- * creator's account is gone falls back to its current host.
+ * The session's photo, and what stands in when it has none: the creator's picture and name, then
+ * its event's image. A session whose creator's account is gone falls back to its current host.
  */
 export const PHOTO_COLUMNS = `s.image_key as "imageKey", creator.avatar_key as "hostAvatarKey",
-  nullif(trim(concat_ws(' ', creator.first_name, creator.last_name)), '') as "hostName"`;
+  nullif(trim(concat_ws(' ', creator.first_name, creator.last_name)), '') as "hostName",
+  (select event.image_key from public.editions event where event.id = s.edition_id) as "eventImageKey"`;
 export const CREATOR_JOIN = `left join lateral (
   select p.avatar_key, p.first_name, p.last_name from public.profiles p
   where p.id = coalesce(s.created_by, (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1))
@@ -39,6 +40,8 @@ export type ScheduledSession = {
   imageKey: string | null;
   hostAvatarKey: string | null;
   hostName: string | null;
+  /** Its Limicon's event image, for when the host has no picture either. */
+  eventImageKey: string | null;
   /** Whether it's one date of a repeating session, with others on the calendar. */
   recurring: boolean;
   /** Whether it continues beyond Limicon on Liminal Calendar ("Offered Year Round"). */
@@ -60,7 +63,7 @@ export function meetingEntry(event: AdminEvent, zone: string, opens: boolean): S
   const at = inZone(event, zone);
   return {
     id: eventKey(event), title: event.title, sessionTypes: [], startsAt: at.startsAt, endsAt: at.endsAt, timeZone: zone, city: null, hosts: [],
-    imageKey: null, hostAvatarKey: null, hostName: null, recurring: false, yearRound: false, description: event.description, descriptionDoc: null, myRsvp: null,
+    imageKey: null, hostAvatarKey: null, hostName: null, eventImageKey: null, recurring: false, yearRound: false, description: event.description, descriptionDoc: null, myRsvp: null,
     meeting: { href: opens ? adminEventPath(event, zone) : null, link: event.meetingLink, allDay: Boolean(event.allDay) },
   };
 }

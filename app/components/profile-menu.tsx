@@ -2,12 +2,13 @@ import { useId } from "react";
 import { Form, Link } from "react-router";
 
 import { Avatar } from "~/components/profile-ui";
+import { openShare } from "~/components/share-limicon";
 import { usePopover } from "~/components/use-popover";
 
 /**
  * The signed-in member's picture, top right of every Members page. Choosing it opens View Profile,
  * Edit Profile, Members (with `members`, for a look with no other steady way there), Settings,
- * Accessibility, Take the tour and Change my experience, then the Incident Report when it's shown,
+ * Accessibility, Take the tour, Change my experience and Share Limicon, then the Incident Report when it's shown,
  * then Sign out; Escape, a click elsewhere or following a link closes it.
  */
 export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, members }: { me: { id: string; name: string; avatarKey: string | null }; tone?: "light" | "dark"; onChangeExperience?: () => void; incident?: boolean; members?: boolean }) {
@@ -55,6 +56,19 @@ export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, 
                 </button>
               </li>
             )}
+            <li>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className={`${item} w-full text-left`}
+                onClick={() => {
+                  setOpen(false);
+                  openShare();
+                }}
+              >
+                Share Limicon
+              </button>
+            </li>
             {incident && (
               <li className="mt-1 border-t border-brand-c9dadc pt-1 dark:border-brand-24363b">
                 <Link to="/members/incident" className={item}>Incident Report</Link>

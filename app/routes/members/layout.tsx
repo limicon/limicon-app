@@ -7,6 +7,7 @@ import { ExperienceContext, ExperiencePicker, saveExperience, usePhone, type Exp
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { ProfileMenu } from "~/components/profile-menu";
+import { openShare, ShareLimicon } from "~/components/share-limicon";
 import { ToShareCount, UnseenCount } from "~/components/unseen-count";
 import { screenWidth, track } from "~/components/use-analytics";
 import { servicesContext } from "~/context";
@@ -191,6 +192,11 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
             </NavLink>
           </li>
         ))}
+        <li className="md:mt-3 md:border-t md:border-white/15 md:pt-3">
+          <button type="button" aria-haspopup="dialog" onClick={openShare} className="block rounded-lg px-2 py-1.5 text-left font-medium hover:bg-white/15 md:w-full md:px-3">
+            Share Limicon
+          </button>
+        </li>
         {loaderData.isAdmin && (
           <li className="md:mt-3">
             <Link
@@ -278,6 +284,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           </main>
           {place && (peek.exit ?? <PageImageLink className="mem-peek-open" onClick={peek.show} />)}
           {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
+          <ShareLimicon />
         </div>
       </ExperienceContext.Provider>
     );
@@ -341,6 +348,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
       </main>
       {peek.exit}
       {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
+      <ShareLimicon />
     </div>
     </ExperienceContext.Provider>
   );

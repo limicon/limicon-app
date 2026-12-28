@@ -61,6 +61,22 @@ describe("a page of the website", () => {
   }));
 });
 
+test("a link to the front page carries the event's teaser, About and image for its preview card", () => inApp(async (app) => {
+  const { id } = await app.edition();
+  const image = "3f2a1b4c-0000-4000-8000-000000000001.jpg";
+  await app.db`update public.editions set name = 'Limicon Next', teaser = 'A month of open space', about = ${app.db.json(doc("Come as you are"))}, image_key = ${image} where id = ${id}`;
+  const { html } = await app.visitor.get("/");
+  const tag = (property: string) => new RegExp(`<meta property="${property}" content="([^"]*)"`).exec(html)?.[1];
+  expect([tag("og:title"), tag("og:description")]).toEqual(["A month of open space", "Come as you are"]);
+  expect(tag("og:image")).toMatch(new RegExp(`^https?://[^/]+/media/${image}$`));
+  // Anyone's Share pop-up draws the same card.
+  const shown = async () => JSON.parse((await app.visitor.get("/api/share")).html);
+  expect(await shown()).toMatchObject({ title: "A month of open space", description: "Come as you are", image: `/media/${image}` });
+  await app.db`update public.editions set teaser = null, about = null, image_key = null where id = ${id}`;
+  expect(await shown()).toMatchObject({ title: "Limicon Next", description: null, image: "/logo-square.png" });
+  expect((await app.visitor.get("/")).html).not.toContain('name="description"');
+}));
+
 test("the Accessibility page is open to everyone, and members have it in their area too", () => inApp(async (app) => {
   const member = await app.member();
   for (const page of [await app.visitor.get("/accessibility"), await app.as(member).get("/members/accessibility")]) {

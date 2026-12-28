@@ -129,7 +129,7 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("description.label", "Question", "About this session"),
           item("description.help", "Hint", "What should participants expect? Use the toolbar for bold, italics, underline, lists and links to materials and references.", true),
           optional(item("photo.label", "Question", "Photo")),
-          item("photo.help", "Hint", "Shown beside your session on the schedule. Without one, members see your profile picture, or Limicon's logo.", true),
+          item("photo.help", "Hint", "Shown beside your session on the schedule. Without one, members see your profile picture, or the event's image if you don't have one.", true),
           optional(item("intention.label", "Question", "Intention")),
           item("intention.help", "Hint", "The purpose of the session, or what you hope people take away.", true),
           item("sessionTypes.label", "Question", "Session type"),

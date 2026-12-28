@@ -72,7 +72,7 @@ export default function LimiconEvent({ loaderData, actionData }: Route.Component
         <Notice>
           {loaderData.saved === "created"
             ? "Event created. Set up its tickets, discounts, settings and member links in the tabs above, then make it live under Settings."
-            : loaderData.current ? "Event saved. The home page shows the changes now." : "Event saved."}
+            : loaderData.current ? "Event saved. The link you share shows the changes now." : "Event saved."}
         </Notice>
       )}
       <EventForm

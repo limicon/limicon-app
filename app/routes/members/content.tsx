@@ -61,7 +61,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     year: edition?.year ?? null,
     filters,
     zone,
-    sessions: sessions.map(({ id, title, sessionTypes, startsAt, endsAt, hosts, imageKey, hostAvatarKey, hostName }) => ({
+    sessions: sessions.map(({ id, title, sessionTypes, startsAt, endsAt, hosts, imageKey, hostAvatarKey, hostName, eventImageKey }) => ({
       id,
       title,
       sessionTypes,
@@ -71,6 +71,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       imageKey,
       hostAvatarKey,
       hostName,
+      eventImageKey,
     })),
     media,
     playlist,
@@ -293,7 +294,7 @@ function useProgress(loaded: Record<string, Progress>): Progressed {
 
 /**
  * The player, and every recording, the most recently added first, each with its session's picture
- * (its own photo, else its host's profile picture) and whether the viewer has watched it: grayed out with Start over once
+ * (its own photo, else its host's profile picture, else the event's image) and whether the viewer has watched it: grayed out with Start over once
  * watched, Resume when partly watched, and Play otherwise. A recording picks up where the viewer
  * left it, and plays the next one down when it ends.
  */

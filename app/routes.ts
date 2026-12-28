@@ -197,6 +197,8 @@ export default [
   route("version", "routes/version.ts"),
   // What pages report was opened and used, for Limicon's statistics.
   route("api/events", "routes/api/events.ts"),
+  // The preview card in the Share Limicon pop-up.
+  route("api/share", "routes/api/share.ts"),
   route("media/:key", "routes/media.ts"),
   route("upload/photo", "routes/upload-photo.ts"),
   route("auth/callback", "routes/auth-callback.tsx"),

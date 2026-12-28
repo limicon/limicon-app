@@ -5,10 +5,11 @@ import { LOGO_SRC, sessionPhoto } from "./photos";
 
 const photoKey = "3f2a1b4c-0000-4000-8000-000000000001.jpg";
 const avatarKey = "3f2a1b4c-0000-4000-8000-000000000002.png";
+const eventKey = "3f2a1b4c-0000-4000-8000-000000000003.webp";
 
 describe("sessionPhoto", () => {
   test("shows the session's own photo first", () => {
-    expect(sessionPhoto({ title: "Deep listening", imageKey: photoKey, hostAvatarKey: avatarKey, hostName: "Ada Lovelace" })).toEqual({
+    expect(sessionPhoto({ title: "Deep listening", imageKey: photoKey, hostAvatarKey: avatarKey, hostName: "Ada Lovelace", eventImageKey: null })).toEqual({
       src: `/media/${photoKey}`,
       alt: "Photo for Deep listening",
       kind: "session",
@@ -16,16 +17,26 @@ describe("sessionPhoto", () => {
   });
 
   test("falls back to the host's profile picture", () => {
-    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: avatarKey, hostName: "Ada Lovelace" })).toEqual({
+    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: avatarKey, hostName: "Ada Lovelace", eventImageKey: null })).toEqual({
       src: `/media/${avatarKey}`,
       alt: "Ada Lovelace, the host",
       kind: "host",
     });
-    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: avatarKey, hostName: null }).alt).toBe("The host");
+    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: avatarKey, hostName: null, eventImageKey: null }).alt).toBe("The host");
   });
 
-  test("falls back to the logo when the host has no picture", () => {
-    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: null, hostName: "Ada Lovelace" })).toEqual({
+  test("falls back to the event's image when the host has no picture", () => {
+    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: null, hostName: "Ada Lovelace", eventImageKey: eventKey })).toEqual({
+      src: `/media/${eventKey}`,
+      alt: "Limicon",
+      kind: "event",
+    });
+    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: avatarKey, hostName: null, eventImageKey: eventKey }).kind).toBe("host");
+    expect(sessionPhoto({ title: "Deep listening", imageKey: photoKey, hostAvatarKey: null, hostName: null, eventImageKey: eventKey }).kind).toBe("session");
+  });
+
+  test("falls back to the logo when there's no event image either", () => {
+    expect(sessionPhoto({ title: "Deep listening", imageKey: null, hostAvatarKey: null, hostName: "Ada Lovelace", eventImageKey: null })).toEqual({
       src: LOGO_SRC,
       alt: "Limicon logo",
       kind: "logo",
@@ -33,7 +44,7 @@ describe("sessionPhoto", () => {
   });
 
   test("ignores keys that aren't stored images", () => {
-    const photo = sessionPhoto({ title: "x", imageKey: "../secret.pdf", hostAvatarKey: "https://example.org/a.png", hostName: null });
+    const photo = sessionPhoto({ title: "x", imageKey: "../secret.pdf", hostAvatarKey: "https://example.org/a.png", hostName: null, eventImageKey: null });
     expect(photo.kind).toBe("logo");
   });
 });

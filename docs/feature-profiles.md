@@ -16,7 +16,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 | `/members/music/…` | The songs on members' profiles, and where the editor uploads them |
 | `/members/settings` | Their time zone (docs/feature-sessions.md), whether their profile shows their email, RSVPs and recent activity, whether others can message them, whether they're listed under All members, and how much AI they want ([AI integration](#ai-integration)). **Deactivate my account** is at the foot (docs/feature-admin-console.md → Access) |
 
-The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile, Settings, Accessibility (docs/feature-admin-console.md), Take the tour, Change my experience ([Experience](#experience)), the Incident Report and, last, Sign out. The knot beside the bell goes to the public website. Names on Community and Updates posts and comments link to their profiles.
+The picture menu at the top right of every Members page (docs/feature-community.md) opens View Profile, Edit Profile, Settings, Accessibility (docs/feature-admin-console.md), Take the tour, Change my experience ([Experience](#experience)), Share Limicon ([`feature-admin-console.md`](feature-admin-console.md#sharing-limicon)), the Incident Report and, last, Sign out. The knot beside the bell goes to the public website. Names on Community and Updates posts and comments link to their profiles.
 
 ## The profile page
 
@@ -104,7 +104,7 @@ Members home is the member's own dashboard of widgets, straight on the sky rathe
 
 "Since your last visit" comes from `profiles.home_seen_at` and `previous_visit_at`: opening Members home more than an hour after the last time starts a new visit, so moving around the Members area doesn't empty the widgets. New sessions count from when they were created, since sessions keep no publish time. Every widget shows only what every member may see; Replies & mentions lists the member's own mention, @everyone, comment and reply notifications.
 
-Members home has no boxes for each area: the menu holds them, with Members (All members) after Discussions (Community Discussions, shortened to fit on one line), and under a line each form the member can fill in (the feedback forms once one is open to them, under short names that fit on one line such as Host Feedback and Submit Content (`FEEDBACK_KINDS[kind].menu`), with their counts, and the forms admins added). The Incident Report is in the picture menu instead.
+Members home has no boxes for each area: the menu holds them, with Members (All members) after Discussions (Community Discussions, shortened to fit on one line), and under a line each form the member can fill in (the feedback forms once one is open to them, under short names that fit on one line such as Host Feedback and Submit Content (`FEEDBACK_KINDS[kind].menu`), with their counts, and the forms admins added). **Share Limicon** comes after them. The Incident Report is in the picture menu instead.
 
 ## Email notifications
 

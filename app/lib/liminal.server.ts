@@ -48,6 +48,7 @@ export type LiminalEvent = {
   imageKey: string | null;
   hostAvatarKey: string | null;
   hostName: string | null;
+  eventImageKey: string | null;
   description: string | null;
   descriptionDoc: RichDoc | null;
   /** Set for a date during Limicon, which is for its ticket holders (LIM-8a). */

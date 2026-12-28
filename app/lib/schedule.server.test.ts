@@ -210,6 +210,16 @@ describe("session photos", () => {
     });
   });
 
+  test("carry the image of the session's own event, for hosts without a picture", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { editionId, host, ids } = await setUp(tx);
+      await tx`update public.editions set image_key = ${photo} where id = ${editionId}`;
+      const later = (await listScheduledSessions(tx, editionId, upcoming)).find((s) => s.title === "Later");
+      expect(later).toMatchObject({ imageKey: null, hostAvatarKey: null, eventImageKey: photo });
+      expect(await getSessionDetails(tx, ids.later, editionId, host)).toMatchObject({ eventImageKey: photo });
+    });
+  });
+
   test("use the creator's picture over a co-host's", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, host, coHost, ids } = await setUp(tx);

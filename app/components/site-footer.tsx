@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
+import { openShare } from "~/components/share-limicon";
 import { CHECK_MEMBER, CONCERN_SUBJECT, CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
 import { INCIDENT_SIGN_IN } from "~/lib/sign-in-return";
 import { policyPath } from "~/lib/site-documents";
@@ -55,6 +56,9 @@ export function SiteFooter({
           <p>Hesitant due to <FooterLink to="/accessibility">accessibility</FooterLink> concerns?</p>
           <p>Not sure who left that weird manuscript under your pillow?</p>
           <ContactButton />
+          <div>
+            <button type="button" aria-haspopup="dialog" onClick={openShare} className="lc-btn lc-btn-ghost">Share Limicon</button>
+          </div>
         </section>
 
         <div aria-label="Site map" role="group" className="grid content-start gap-8 sm:grid-cols-3">

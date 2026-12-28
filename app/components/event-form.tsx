@@ -45,7 +45,7 @@ export function EventForm({
       </div>
       <div>
         <label htmlFor="teaser" className="block font-medium">Teaser</label>
-        <p className="text-sm opacity-80">One line under the name, such as what it is and when.</p>
+        <p className="text-sm opacity-80">One line on what it is and when. It's the headline people see when someone shares Limicon's link.</p>
         <input id="teaser" name="teaser" maxLength={TEASER_MAX} defaultValue={initial.teaser} className={`${inputClass} mt-1`} {...err("teaser")} />
         <FieldError id="teaser-error" message={errors.teaser} />
       </div>
@@ -56,6 +56,7 @@ export function EventForm({
       </p>
       <div>
         <p className="font-medium">Event image</p>
+        <p className="text-sm opacity-80">The picture with Limicon's link when it's shared. Also shown on sessions without a picture of their own whose host has no profile picture.</p>
         <div className="mt-2">
           <ImageUploadField name="imageKey" initialKey={initial.imageKey || null} label="The event image" />
         </div>
@@ -63,6 +64,7 @@ export function EventForm({
       </div>
       <div>
         <p id="about-label" className="font-medium">About</p>
+        <p className="text-sm opacity-80">The text under that headline. Most apps show only its first line or two.</p>
         <div className="mt-2">
           <RichTextEditor name="about" initial={about} label="About the event" />
         </div>

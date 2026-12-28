@@ -8,6 +8,7 @@ import { canRegister } from "~/lib/membership";
 import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
 import { CONTACT_EVENT, SiteFooter } from "~/components/site-footer";
+import { ShareLimicon } from "~/components/share-limicon";
 import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
 import { isRegistrationOpen } from "~/lib/registration.server";
@@ -152,6 +153,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
       </div>
       <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
       {!loaderData.canRegister && <RegistrationClosed />}
+      <ShareLimicon />
     </div>
     </CanRegister>
   );

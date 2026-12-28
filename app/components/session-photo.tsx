@@ -1,21 +1,21 @@
 import { sessionPhoto } from "~/lib/photos";
 
 /**
- * A session's square picture on the schedule: its photo, its host's profile picture, or
- * Limicon's logo (app/lib/photos.ts). `className` sets its size.
+ * A session's square picture on the schedule: its photo, its host's profile picture, its
+ * event's image, or Limicon's logo (app/lib/photos.ts). `className` sets its size.
  */
 export function SessionPhoto({
   session,
   className,
-  noLogo = false,
+  noLimicon = false,
 }: {
-  session: { title: string; imageKey: string | null; hostAvatarKey: string | null; hostName: string | null };
+  session: { title: string; imageKey: string | null; hostAvatarKey: string | null; hostName: string | null; eventImageKey: string | null };
   className: string;
-  /** Shows nothing instead of Limicon's logo, as on Liminal Calendar. */
-  noLogo?: boolean;
+  /** Shows nothing instead of Limicon's own pictures, its event's image and its logo, as on Liminal Calendar. */
+  noLimicon?: boolean;
 }) {
   const photo = sessionPhoto(session);
-  if (noLogo && photo.kind === "logo") return null;
+  if (noLimicon && (photo.kind === "event" || photo.kind === "logo")) return null;
   return (
     <img
       src={photo.src}

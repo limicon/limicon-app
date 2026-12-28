@@ -41,7 +41,7 @@ Each session is a card in the schedule's style: its session type color, picture,
 
 The **Playlist** box sits at the top right, tall and narrow, and stays in view while the list scrolls (on a phone it comes first, above the list). It has a player and every recording, **most recently added first**, whenever its session was. Each recording is stamped with when it was first submitted (`stampAdded`): editing the form keeps a recording's stamp, so fixing a typo doesn't move it up, and a changed link counts as new. Choosing one plays it, and when it ends the next one down plays.
 
-Each row looks like YouTube's: a picture on the left and the session's title, hosts and date on the right. The picture is the session's, by the schedule's rule (`sessionPhoto` in `app/lib/photos.ts`): the photo given with the session, else the host's profile picture, else Limicon's logo. On it:
+Each row looks like YouTube's: a picture on the left and the session's title, hosts and date on the right. The picture is the session's, by the schedule's rule (`sessionPhoto` in `app/lib/photos.ts`): the photo given with the session, else the host's profile picture, else the event's image, else Limicon's logo. On it:
 
 - **Play** when the member hasn't watched it.
 - **Resume** when they've watched part of it, with a red bar showing how far. It picks up where they left off.

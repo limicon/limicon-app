@@ -85,7 +85,7 @@ export default function LiminalEventPage({ loaderData }: Route.ComponentProps) {
           ← Calendar
         </Link>
       </p>
-      <SessionPhoto session={event} noLogo className="mt-4 aspect-[16/9] w-full rounded-lg object-cover" />
+      <SessionPhoto session={event} noLimicon className="mt-4 aspect-[16/9] w-full rounded-lg object-cover" />
       <h1 className="mt-6 text-3xl font-semibold">{event.title}</h1>
       <p className="mt-2 text-lg">{fullTimeRange(event.startsAt, event.endsAt, viewerZone.zone)}</p>
       <p className="text-sm opacity-80">In {zoneName(viewerZone.zone)}</p>

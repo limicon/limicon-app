@@ -112,7 +112,7 @@ export default function LiminalCalendar({ loaderData }: Route.ComponentProps) {
 function EventCard({ event, zone }: { event: LiminalEvent; zone: string }) {
   return (
     <article className="flex gap-4 rounded-lg border border-[#E1D5EC] bg-white p-4 dark:border-[#3A2D47] dark:bg-[#211829]">
-      <SessionPhoto session={event} noLogo className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+      <SessionPhoto session={event} noLimicon className="h-20 w-20 shrink-0 rounded-lg object-cover" />
       <div className="min-w-0">
         <p className="text-sm font-semibold">{timeRange(event.startsAt, event.endsAt, zone)}</p>
         <h3 className="text-lg font-semibold">

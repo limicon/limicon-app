@@ -7,7 +7,7 @@ import { MonthView, ThreeDayView } from "./schedule-calendar";
 
 const session = (title: string, startsAt: string): ScheduledSession => ({
   id: crypto.randomUUID(), title, sessionTypes: ["dialog"], startsAt: new Date(startsAt), endsAt: new Date(Date.parse(startsAt) + 3600_000), timeZone: "UTC",
-  city: null, hosts: ["Ada"], imageKey: null, hostAvatarKey: null, hostName: "Ada", recurring: false, yearRound: false, description: null, descriptionDoc: null, myRsvp: null,
+  city: null, hosts: ["Ada"], imageKey: null, hostAvatarKey: null, hostName: "Ada", eventImageKey: null, recurring: false, yearRound: false, description: null, descriptionDoc: null, myRsvp: null,
 });
 const month = () => show(
   <MonthView zone="UTC" date="2027-03-01" today="2027-03-01" sessions={[session("Opening", "2027-03-19T16:00:00Z"), session("Closing", "2027-03-20T16:00:00Z")]} />,
