@@ -12,7 +12,7 @@ import { getTaskDiscussion } from "~/lib/discussions.server";
 import { topicLabel } from "~/lib/inbox";
 import { runTaskAction } from "~/lib/task-actions.server";
 import { taskAccess, TASK_COMMENT_MAX, TASK_TITLE_MAX, todayIn } from "~/lib/tasks";
-import { getTask, listComments, listTaskPeople, markCommentsSeen } from "~/lib/tasks.server";
+import { getTask, listComments, listTaskPeople, markTaskSeen } from "~/lib/tasks.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/tasks-task";
 
@@ -37,7 +37,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     listTaskPeople(db),
     canDiscuss ? getTaskDiscussion(db, task.id) : null,
   ]);
-  if (task.unread) await markCommentsSeen(db, task.id, viewer.id);
+  if (task.unread || !task.seen) await markTaskSeen(db, task.id, viewer.id);
   return { viewerId: viewer.id, canInbox: viewer.canInbox, zone, today: todayIn(zone), task, comments, people, discussedIn };
 }
 
@@ -93,7 +93,7 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
           </>
         )}
         <dt className="font-medium">Responsible</dt>
-        <dd><Responsible people={task.people} teams={task.teams} viewer={viewerId} /></dd>
+        <dd><Responsible people={task.people} teams={task.teams} viewer={viewerId} everyone={people} /></dd>
         <dt className="font-medium">Opened</dt>
         <dd>{day(task.openedAt)}</dd>
         <dt className="font-medium">Due</dt>

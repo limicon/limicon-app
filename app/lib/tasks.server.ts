@@ -44,6 +44,8 @@ export type TaskRow = {
   comments: number;
   /** Other people's comments since the viewer last opened the task. */
   unread: number;
+  /** The viewer has opened the task, or added it. Until then the list marks it as new. */
+  seen: boolean;
 };
 
 export type TaskComment = {
@@ -114,7 +116,10 @@ const taskColumns = (db: Db, viewer: TaskViewer) => db`
     where c.task_id = t.id and c.author_id is distinct from ${viewer.id}::uuid and c.created_at > coalesce(
       (select r.seen_at from public.admin_task_reads r where r.task_id = t.id and r.profile_id = ${viewer.id}), '-infinity'
     )
-  )::int as unread
+  )::int as unread,
+  (t.created_by is not distinct from ${viewer.id}::uuid or exists (
+    select 1 from public.admin_task_reads r where r.task_id = t.id and r.profile_id = ${viewer.id}
+  )) as seen
 `;
 
 /**
@@ -179,11 +184,15 @@ export async function listComments(db: Db, taskId: string): Promise<TaskComment[
   `;
 }
 
-/** The task's comments so far are seen by the viewer. The caller has checked they can open the task. */
-export async function markCommentsSeen(db: Db, taskId: string, viewerId: string): Promise<void> {
+/**
+ * The viewer has opened the task, and seen its comments so far. The caller has checked they can
+ * open it. A task with no comments yet is kept with `seen_at` at -infinity.
+ */
+export async function markTaskSeen(db: Db, taskId: string, viewerId: string): Promise<void> {
   await db`
     insert into public.admin_task_reads as r (profile_id, task_id, seen_at)
-    select ${viewerId}::uuid, c.task_id, max(c.created_at) from public.admin_task_comments c where c.task_id = ${taskId} group by c.task_id
+    select ${viewerId}::uuid, ${taskId}::uuid,
+           coalesce((select max(c.created_at) from public.admin_task_comments c where c.task_id = ${taskId}), '-infinity')
     on conflict (profile_id, task_id) do update set seen_at = excluded.seen_at where r.seen_at < excluded.seen_at
   `;
 }

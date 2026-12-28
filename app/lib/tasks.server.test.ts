@@ -15,7 +15,7 @@ import {
   listTaggedComments,
   listTaskPeople,
   listTasks,
-  markCommentsSeen,
+  markTaskSeen,
   resolveTaskMentions,
   setTaskStatus,
   unflagEmail,
@@ -173,15 +173,30 @@ describe("tasks", () => {
       await addComment(tx, id, t.cy, "Which one?", []);
       expect([await unread(t.bo), await unread(t.cy)]).toEqual([[1], [0]]);
 
-      await markCommentsSeen(tx, id, t.id.bo);
+      await markTaskSeen(tx, id, t.id.bo);
       expect(await unread(t.bo)).toEqual([0]);
 
       // Dated by hand: everything in this one transaction has the same time.
       await addComment(tx, id, t.cy, "The loud one", []);
       await tx`update public.admin_task_comments set created_at = created_at + interval '1 minute' where body = 'The loud one'`;
       expect(await unread(t.bo)).toEqual([1]);
-      await markCommentsSeen(tx, id, t.id.bo);
+      await markTaskSeen(tx, id, t.id.bo);
       expect(await unread(t.bo)).toEqual([0]);
+    });
+  });
+
+  test("marks a task new for each person until they open it, but never for whoever added it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const t = await team(tx);
+      const id = await createTask(tx, t.id.ada, { title: "Print the signs", dueOn: null, people: [t.id.ada, t.id.bo] });
+      const seen = async (who: TaskViewer) => (await listTasks(tx, who, false)).open.map((r) => r.seen);
+      expect([await seen(t.ada), await seen(t.bo)]).toEqual([[true], [false]]);
+
+      // Opening a task with no comments yet counts, and leaves later comments unread.
+      await markTaskSeen(tx, id, t.id.bo);
+      expect(await seen(t.bo)).toEqual([true]);
+      await addComment(tx, id, t.ada, "Two of each", []);
+      expect((await listTasks(tx, t.bo, false)).open[0]).toMatchObject({ seen: true, unread: 1 });
     });
   });
 

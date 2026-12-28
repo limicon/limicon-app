@@ -7,8 +7,8 @@ import { servicesContext } from "~/context";
 import { runTaskAction } from "~/lib/task-actions.server";
 import { topicLabel } from "~/lib/inbox";
 import { subjectColor } from "~/lib/task-colors";
-import { taskAccess, todayIn } from "~/lib/tasks";
-import { listTaggedComments, listTaskPeople, listTasks } from "~/lib/tasks.server";
+import { splitByOwner, taskAccess, todayIn } from "~/lib/tasks";
+import { listTaggedComments, listTaskPeople, listTasks, type TaskPerson, type TaskRow } from "~/lib/tasks.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/tasks";
 
@@ -42,17 +42,20 @@ export async function action({ context, request }: Route.ActionArgs) {
 
 /**
  * Each person's to-do list (docs/feature-admin-console.md → Tasks): the open tasks they're
- * responsible for, newest first, completed ones folded away underneath, and the comments that tag
- * them. Admins can switch to every task.
+ * responsible for, newest first, in two parts, those given to them by name and those a team of
+ * theirs has, then completed ones folded away underneath, and the comments that tag them. Admins
+ * can switch to every task.
  */
 export default function TasksPage({ loaderData }: Route.ComponentProps) {
   const { viewerId, isAdmin, all, zone, today, people, open, completed, tagged } = loaderData;
   const day = (d: Date | string) => formatWhen(d, { dateStyle: "medium", timeZone: zone });
+  const everyone = people.map((p) => ({ id: p.id, teams: p.teams }));
+  const { individual, team } = splitByOwner(open, everyone);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-3xl font-semibold">{all ? "All tasks" : "My tasks"}</h1>
+        <h1 className="mr-auto text-3xl font-semibold">{all ? "All tasks" : "Tasks"}</h1>
         <Link to="/admin/tasks/new" className="inline-flex items-center gap-2 rounded-lg bg-[#C2E7FF] px-5 py-3 font-semibold text-[#001D35] shadow-sm hover:shadow-md">
           <span aria-hidden="true">+</span> New task
         </Link>
@@ -63,45 +66,24 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
           <>Showing every task. <Link to="/admin/tasks" className="font-semibold underline">Show only mine</Link></>
         ) : (
           <>
-            Showing the tasks you're responsible for.
+            Showing the tasks you're responsible for. Ones you haven't opened yet are tinted blue.
             {isAdmin && <> <Link to="/admin/tasks?all=1" className="font-semibold underline">View all tasks</Link></>}
           </>
         )}
       </p>
 
-      <h2 className="mb-2 text-xl font-semibold">Open <span className="text-base font-normal opacity-75">({open.length})</span></h2>
-      {open.length === 0 ? (
-        <p className="mb-6 rounded-lg border border-black/10 bg-white px-4 py-6 text-center opacity-80 dark:border-white/10 dark:bg-transparent">
-          {all ? "No open tasks." : "Nothing on your list. Tasks you're made responsible for, and emails you flag in the inbox, show up here."}
-        </p>
-      ) : (
-        <TaskTable>
-          <thead className="border-b border-black/10 text-xs tracking-wide uppercase opacity-80 dark:border-white/10">
-            <tr>
-              <th scope="col" className="w-32 py-2 pl-3">Status</th>
-              <th scope="col" className="py-2 pr-4">Task</th>
-              <th scope="col" className="w-44 py-2 pr-4">Responsible</th>
-              <th scope="col" className="w-28 py-2 pr-4">Opened</th>
-              <th scope="col" className="w-28 py-2 pr-4">Due</th>
-              <th scope="col" className="w-44 py-2 pr-3"><span className="sr-only">View and edit</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {open.map((t) => (
-              <tr key={t.id} className={`relative border-b border-black/5 last:border-0 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${subjectColor(t.topic)}`}>
-                <td className="py-2 pl-3 align-top">
-                  <TaskStatusMenu taskId={t.id} title={t.title} people={people} status={taskStatus(t)} />
-                </td>
-                <TaskCell task={t} />
-                <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} teams={t.teams} viewer={viewerId} /></td>
-                <td className="py-2.5 pr-4 align-top whitespace-nowrap">{day(t.openedAt)}</td>
-                <td className="py-2.5 pr-4 align-top whitespace-nowrap"><DueDate dueOn={t.dueOn} today={today} /></td>
-                <OpenCell task={t} />
-              </tr>
-            ))}
-          </tbody>
-        </TaskTable>
-      )}
+      <OpenTasks
+        heading={all ? "Individual tasks" : "My tasks"}
+        empty={all ? "No open tasks for individuals." : "Nothing given to you by name. Tasks you're made responsible for, and emails you flag in the inbox, show up here."}
+        tasks={individual}
+        {...{ viewerId, people, today, day }}
+      />
+      <OpenTasks
+        heading="Team tasks"
+        empty={all ? "No open tasks for a team." : "Nothing given to a team of yours."}
+        tasks={team}
+        {...{ viewerId, people, today, day }}
+      />
 
       <details className="mt-6 rounded-lg border border-black/10 dark:border-white/10">
         <summary className="cursor-pointer rounded-lg px-4 py-3 text-lg font-semibold hover:bg-black/5 dark:hover:bg-white/5">
@@ -129,7 +111,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
                       <TaskStatusMenu taskId={t.id} title={t.title} people={people} status="completed" />
                     </td>
                     <TaskCell task={t} done />
-                    <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} teams={t.teams} viewer={viewerId} /></td>
+                    <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} teams={t.teams} viewer={viewerId} everyone={people} /></td>
                     <td className="py-2.5 pr-4 align-top whitespace-nowrap">{day(t.openedAt)}</td>
                     <td className="py-2.5 pr-4 align-top">
                       {day(t.completedAt!)}
@@ -171,6 +153,56 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/** A tint over a row's own color for a task the viewer hasn't opened yet, like an unread notification. */
+const NOT_SEEN = "bg-[linear-gradient(rgb(8_102_255/0.10),rgb(8_102_255/0.10))] dark:bg-[linear-gradient(rgb(77_148_255/0.18),rgb(77_148_255/0.18))]";
+
+/** One part of the open tasks, with its count, as a table. */
+function OpenTasks({ heading, empty, tasks, viewerId, people, today, day }: {
+  heading: string;
+  empty: string;
+  tasks: TaskRow[];
+  viewerId: string;
+  people: (TaskPerson & { teams: string[] })[];
+  today: string;
+  day: (d: Date | string) => string;
+}) {
+  return (
+    <section className="mb-6">
+      <h2 className="mb-2 text-xl font-semibold">{heading} <span className="text-base font-normal opacity-75">({tasks.length})</span></h2>
+      {tasks.length === 0 ? (
+        <p className="rounded-lg border border-black/10 bg-white px-4 py-6 text-center opacity-80 dark:border-white/10 dark:bg-transparent">{empty}</p>
+      ) : (
+        <TaskTable>
+          <thead className="border-b border-black/10 text-xs tracking-wide uppercase opacity-80 dark:border-white/10">
+            <tr>
+              <th scope="col" className="w-32 py-2 pl-3">Status</th>
+              <th scope="col" className="py-2 pr-4">Task</th>
+              <th scope="col" className="w-44 py-2 pr-4">Responsible</th>
+              <th scope="col" className="w-28 py-2 pr-4">Opened</th>
+              <th scope="col" className="w-28 py-2 pr-4">Due</th>
+              <th scope="col" className="w-44 py-2 pr-3"><span className="sr-only">View and edit</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {tasks.map((t) => (
+              <tr key={t.id} className={`relative border-b border-black/5 last:border-0 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${subjectColor(t.topic)} ${t.seen ? "" : NOT_SEEN}`}>
+                <td className="py-2 pl-3 align-top">
+                  <TaskStatusMenu taskId={t.id} title={t.title} people={people} status={taskStatus(t)} />
+                </td>
+                <TaskCell task={t} isNew={!t.seen} />
+                <td className="py-2.5 pr-4 align-top"><Responsible people={t.people} teams={t.teams} viewer={viewerId} everyone={people} /></td>
+                <td className="py-2.5 pr-4 align-top whitespace-nowrap">{day(t.openedAt)}</td>
+                <td className="py-2.5 pr-4 align-top whitespace-nowrap"><DueDate dueOn={t.dueOn} today={today} /></td>
+                <OpenCell task={t} />
+              </tr>
+            ))}
+          </tbody>
+        </TaskTable>
+      )}
+    </section>
+  );
+}
+
 function TaskTable({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-black/10 bg-white dark:border-white/10 dark:bg-transparent">
@@ -197,7 +229,7 @@ function OpenCell({ task }: { task: { id: string; title: string; unread: number 
 }
 
 /** The task's name, linking to its page over the whole row, with its subject and the comment count under it. */
-function TaskCell({ task, done = false }: { task: { id: string; title: string; emailSubject: string | null; topic: string | null; comments: number }; done?: boolean }) {
+function TaskCell({ task, done = false, isNew = false }: { task: { id: string; title: string; emailSubject: string | null; topic: string | null; comments: number }; done?: boolean; isNew?: boolean }) {
   const subject = task.topic && topicLabel(task.topic);
   // A contact form email's subject line only repeats the subject's name.
   const line = task.emailSubject && task.emailSubject !== `Contact Form: ${subject}` ? `“${task.emailSubject}”` : null;
@@ -205,6 +237,7 @@ function TaskCell({ task, done = false }: { task: { id: string; title: string; e
   return (
     <td className="py-2.5 pr-4 align-top">
       <Link to={`/admin/tasks/${task.id}`} className={`font-semibold after:absolute after:inset-0 ${done ? "opacity-80" : ""}`}>
+        {isNew && <><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-[#0866FF] align-middle dark:bg-[#4D94FF]" /><span className="sr-only">New: </span></>}
         {task.title}
       </Link>
       {details.length > 0 && <span className="mt-0.5 block truncate text-xs opacity-75">{details.join(" · ")}</span>}

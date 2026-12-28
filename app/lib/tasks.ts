@@ -4,7 +4,7 @@
  */
 
 import { addDays } from "./calendar";
-import { type AdminTeam, readTeams } from "./admin-roles";
+import { ADMIN_TEAMS, type AdminTeam, readTeams } from "./admin-roles";
 import { CONTACT_SUBJECTS } from "./contact";
 
 export const TASK_TITLE_MAX = 200;
@@ -94,6 +94,41 @@ export function todayIn(zone: string, now = new Date()): string {
 /** A YYYY-MM-DD date as "Dec 16, 2026", the same everywhere. */
 export function formatDay(day: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+type Named = { id: string; name: string };
+
+/**
+ * Who a task belongs to, as the Tasks pages show it: the teams given it, then the people named.
+ * Naming every one of a team's people, two or more, counts as giving it to that team, since
+ * whoever did so may not have known a team can be chosen. `everyone` is each person with a role
+ * and the teams they're on now.
+ */
+export function taskOwners<P extends Named>(
+  task: { people: readonly P[]; teams: readonly string[] },
+  everyone: readonly { id: string; teams: readonly string[] }[],
+): { teams: AdminTeam[]; people: P[] } {
+  const named = new Set(task.people.map((p) => p.id));
+  const covered = new Set<string>();
+  const teams = ADMIN_TEAMS.map((t) => t.key).filter((team) => {
+    if (task.teams.includes(team)) return true;
+    const members = everyone.filter((p) => p.teams.includes(team)).map((p) => p.id);
+    if (members.length < 2 || !members.every((id) => named.has(id))) return false;
+    for (const id of members) covered.add(id);
+    return true;
+  });
+  return { teams, people: task.people.filter((p) => !covered.has(p.id)) };
+}
+
+/** Open tasks split for the Tasks page: those given to people by name, and those a team has. */
+export function splitByOwner<T extends { people: readonly Named[]; teams: readonly string[] }>(
+  tasks: readonly T[],
+  everyone: readonly { id: string; teams: readonly string[] }[],
+): { individual: T[]; team: T[] } {
+  const individual: T[] = [];
+  const team: T[] = [];
+  for (const task of tasks) (taskOwners(task, everyone).teams.length ? team : individual).push(task);
+  return { individual, team };
 }
 
 /** What someone's roles let them do with tasks, from their privileges. */

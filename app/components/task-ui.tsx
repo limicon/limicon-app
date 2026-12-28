@@ -5,7 +5,8 @@ import { inputClass, primaryButton, secondaryButton } from "~/components/admin-u
 import { MentionTextarea } from "~/components/mention-textarea";
 import { CONTACT_SUBJECTS } from "~/lib/contact";
 import { TEAM_TAGS, type Mention, type TagPerson } from "~/lib/mentions";
-import { dueState, formatDay, TASK_COMMENT_MAX } from "~/lib/tasks";
+import type { AdminTeam } from "~/lib/admin-roles";
+import { dueState, formatDay, TASK_COMMENT_MAX, taskOwners } from "~/lib/tasks";
 
 export type TaskStatus = "open" | "in_progress" | "completed";
 
@@ -145,8 +146,15 @@ export function DueDate({ dueOn, today, done = false }: { dueOn: string | null; 
 }
 
 /** Who is responsible, teams first, or that nobody is yet. */
-export function Responsible({ people, teams, viewer }: { people: readonly Mention[]; teams: readonly string[]; viewer: string }) {
-  const names = [...TEAM_TAGS.filter((t) => teams.includes(t.id)).map((t) => t.name), ...people.map((p) => (p.id === viewer ? "You" : p.name))];
+export function Responsible({ people, teams, viewer, everyone }: {
+  people: readonly Mention[];
+  teams: readonly string[];
+  viewer: string;
+  /** Everyone with a role and their teams, so naming all of a team's people reads as the team. */
+  everyone: readonly TagPerson[];
+}) {
+  const owners = taskOwners({ people, teams }, everyone.map((p) => ({ id: p.id, teams: p.teams ?? [] })));
+  const names = [...TEAM_TAGS.filter((t) => owners.teams.includes(t.id as AdminTeam)).map((t) => t.name), ...owners.people.map((p) => (p.id === viewer ? "You" : p.name))];
   if (!names.length) return <span className="italic opacity-75">Not assigned</span>;
   return <>{names.join(", ")}</>;
 }

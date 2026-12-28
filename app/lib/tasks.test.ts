@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkComment, checkTaskForm, dueState, dueUrgency, formatDay, parseDueDate, taskAccess, todayIn } from "./tasks";
+import { checkComment, checkTaskForm, dueState, dueUrgency, formatDay, parseDueDate, splitByOwner, taskAccess, taskOwners, todayIn } from "./tasks";
 
 const form = (entries: [string, string][]) => {
   const data = new FormData();
@@ -75,5 +75,34 @@ describe("task access", () => {
     expect(taskAccess(new Set(["admin"]))).toEqual({ isAdmin: true, canInbox: true });
     expect(taskAccess(new Set(["inbox"]))).toEqual({ isAdmin: false, canInbox: true });
     expect(taskAccess(new Set(["website"]))).toEqual({ isAdmin: false, canInbox: false });
+  });
+
+  describe("who a task belongs to", () => {
+    const everyone = [
+      { id: "ada", teams: ["organizing"] },
+      { id: "bo", teams: ["organizing", "tech"] },
+      { id: "cy", teams: [] },
+      { id: "di", teams: ["tech"] },
+    ];
+    const person = (id: string) => ({ id, name: id.toUpperCase() });
+    const task = (people: string[], teams: string[] = []) => ({ people: people.map(person), teams });
+
+    test("names a team when it was chosen, or when every one of its people is named", () => {
+      expect(taskOwners(task([], ["tech"]), everyone)).toEqual({ teams: ["tech"], people: [] });
+      expect(taskOwners(task(["ada", "bo", "cy"]), everyone)).toEqual({ teams: ["organizing"], people: [person("cy")] });
+      expect(taskOwners(task(["ada", "bo", "di"]), everyone)).toEqual({ teams: ["organizing", "tech"], people: [] });
+    });
+
+    test("keeps names when part of a team is named, or the team has only one person", () => {
+      expect(taskOwners(task(["ada", "cy"]), everyone)).toEqual({ teams: [], people: [person("ada"), person("cy")] });
+      expect(taskOwners(task(["di"]), [{ id: "di", teams: ["tech"] }])).toEqual({ teams: [], people: [person("di")] });
+    });
+
+    test("splits tasks into those for people by name and those a team has", () => {
+      const named = task(["ada", "cy"]);
+      const chosen = task([], ["organizing"]);
+      const whole = task(["ada", "bo"]);
+      expect(splitByOwner([named, chosen, whole], everyone)).toEqual({ individual: [named], team: [chosen, whole] });
+    });
   });
 });

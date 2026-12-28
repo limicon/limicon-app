@@ -48,3 +48,8 @@ PUSH_KEY=
 # The password Postmark's tracking webhooks (deliveries, opens, clicks, bounces, unsubscribes) send
 # to /postmark/events. Without it, the Emails page's campaign and automation tracking stays empty.
 POSTMARK_WEBHOOK_SECRET=
+
+# Admins' own Google calendars on the console's Calendar (docs/config-googlecloud.md → Personal
+# calendar client). Empty leaves out the Connect button; made-up values show it, up to Google's page.
+GOOGLE_PERSONAL_CALENDAR_CLIENT_ID=
+GOOGLE_PERSONAL_CALENDAR_CLIENT_SECRET=
