@@ -186,6 +186,8 @@ export default [
         route(":threadId", "routes/admin/inbox-thread.tsx"),
       ]),
     ]),
+    // Registration, step by step, with nothing to fill in. It fills the screen, so it's outside the console's layout.
+    route("limicon/:year?/registration", "routes/admin/registration-preview.tsx"),
     route("insights.csv", "routes/admin/insights-csv.ts"),
     route("users.csv", "routes/admin/users-csv.ts"),
     route("users/resubscribe", "routes/admin/users-resubscribe.ts"),

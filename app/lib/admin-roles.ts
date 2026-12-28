@@ -11,7 +11,7 @@ export const PRIVILEGES = [
   { key: "settings", label: "Edit Limicon's settings", help: "The event's details, the registration form and the members' forms, comp tickets, ticket tiers, switches and member links." },
   { key: "inbox", label: "View and reply to team@limicon.org emails", help: "Emails → Inbox: reading, replying to, forwarding and assigning the team's email, and its settings." },
   { key: "email", label: "Send emails from team@limicon.org", help: "The Mailing list page, and Emails → Campaigns and Automations: sending emails to groups of people and editing the automated emails' wording." },
-  { key: "website", label: "Edit website", help: "Website pages on the site and in the console, the FAQ and the policies, and uploading images and files." },
+  { key: "website", label: "Edit website", help: "Website pages on the site and in the console, the registration pages' wording, the FAQ and the policies, and uploading images and files." },
   { key: "updates", label: "Post updates to the website", help: "Posts on the Members area's Updates page, such as the newsletter: adding and editing their own posts and templates but not deleting any, and seeing when members edit comments." },
 ] as const;
 

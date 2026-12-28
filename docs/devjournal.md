@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-28 | Lauren (with Opus 5.6) | Registration can be previewed, and its wording edited, in the console
+
+**Registration**, under Website in the console, shows admins every step, drawn by the real pages' components. They edit its wording there and tick which profile questions are required. New registration text goes in `app/lib/registration-wording.ts`, not in a component.
+
 ## 2026-12-28 | Lauren (with Opus 5.6) | The event image, teaser and About have uses
 
 A link to the home page shows a card in messaging apps: the teaser, the start of About and the event image (`app/lib/share-preview.ts`). Anyone can share it from **Share Limicon** in the public footer or the Members area. Sessions whose host gave no picture and has no profile picture show the event image, and Limicon's logo only without one.

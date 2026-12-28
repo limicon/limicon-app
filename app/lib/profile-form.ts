@@ -76,6 +76,37 @@ export function splitKeywords(values: string[]): string[] {
   return out;
 }
 
+/**
+ * The profile's questions that admins may require while someone registers, in the form's order, with
+ * how the form asks for a missing answer. The first name is always needed, so it isn't here.
+ */
+export const PROFILE_QUESTIONS = [
+  { key: "avatarKey", label: "Profile picture", missing: "Upload a picture to continue." },
+  { key: "background", label: "Background", missing: "Choose a background to continue." },
+  { key: "musicKey", label: "Music", missing: "Upload a song to continue." },
+  { key: "lastName", label: "Last name", missing: "Enter your last name." },
+  { key: "headline", label: "Headline", missing: "Write a headline to continue." },
+  { key: "bio", label: "Bio", missing: "Write a bio to continue." },
+  { key: "location", label: "Location", missing: "Enter a location to continue." },
+  { key: "titles", label: "Professional titles", missing: "Add a title to continue." },
+  { key: "businessName", label: "Business name", missing: "Enter a business name to continue." },
+  { key: "links", label: "Links", missing: "Add a link to continue." },
+  { key: "skills", label: "Skills", missing: "Add a skill to continue." },
+  { key: "interests", label: "Interests", missing: "Add an interest to continue." },
+  { key: "projects", label: "Projects", missing: "Add a project to continue." },
+] as const;
+export type ProfileQuestion = (typeof PROFILE_QUESTIONS)[number]["key"];
+
+/** An error for each required question the profile doesn't answer. */
+export function missingAnswers(profile: ProfileEdit, required: readonly ProfileQuestion[]): ProfileErrors {
+  return Object.fromEntries(
+    PROFILE_QUESTIONS.filter(({ key }) => {
+      const answer = profile[key];
+      return required.includes(key) && (Array.isArray(answer) ? answer.length === 0 : !answer);
+    }).map(({ key, missing }) => [key, missing]),
+  );
+}
+
 export function parseProfileForm(form: FormData): { edit: ProfileEdit; errors: ProfileErrors } {
   const errors: ProfileErrors = {};
   const optional = (name: string, max: number, label: string) => {

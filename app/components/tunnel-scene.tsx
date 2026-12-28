@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
+import { EditPageLink } from "~/components/edit-page-link";
 import { risingBubbles } from "~/components/rising-bubbles";
 import { StarField } from "~/components/star-field";
 import { glow } from "~/components/star-light";
@@ -224,12 +225,16 @@ export function TunnelScene({
  * so moving between steps keeps the scene and swims on rather than starting again. After the
  * dive from the dock, the glass comes in once the tunnel has glided into place.
  */
-export function TunnelPage({ step, progress, wide = false, fadeToExit = false, children }: {
+export function TunnelPage({ step, progress, wide = false, fadeToExit = false, preview = false, edit = null, children }: {
   step: TunnelStep;
   progress?: React.ReactNode;
   wide?: boolean;
   /** Back from payment: fade from the cave to its exit. */
   fadeToExit?: boolean;
+  /** The console's preview: no X, and nothing typed is kept or put back. */
+  preview?: boolean;
+  /** Where admins edit this step's wording: shows the site's Edit this page button. */
+  edit?: string | null;
   children: React.ReactNode;
 }) {
   const dived = !!(useLocation().state as { dived?: boolean } | null)?.dived;
@@ -239,15 +244,16 @@ export function TunnelPage({ step, progress, wide = false, fadeToExit = false, c
     if (dived) history.replaceState({ ...history.state, usr: null }, "");
   }, [dived]);
   const pane = useRef<HTMLElement>(null);
-  useKeptAnswers(pane, step);
+  useKeptAnswers(pane, step, !preview);
   return (
     <div className="lc-tunnel">
       <TunnelScene step={step} arrive={dived} fadeToExit={fadeToExit} onSettled={() => setShown(true)} />
       <main ref={pane} className={`lc-reg ${wide ? "lc-reg-wide" : ""} ${shown ? "" : "lc-reg-out"}`}>
         {/* Steps already saved stay saved; what's typed on this page is kept in the browser. */}
-        <Link to="/" className="lc-x" aria-label="Leave registration and go to the home page" onClick={() => keepAnswers(pane.current, step)}>×</Link>
+        {!preview && <Link to="/" className="lc-x" aria-label="Leave registration and go to the home page" onClick={() => keepAnswers(pane.current, step)}>×</Link>}
         {children}
       </main>
+      {edit && <EditPageLink raised to={edit} onClick={() => keepAnswers(pane.current, step)} />}
       {progress && <div className={`lc-reg-path ${shown ? "" : "lc-reg-out"}`}>{progress}</div>}
     </div>
   );
@@ -284,8 +290,9 @@ function keepAnswers(pane: HTMLElement | null, step: TunnelStep) {
 }
 
 /** Puts back the answers kept for this step, once, and forgets them when the page is saved. */
-function useKeptAnswers(pane: React.RefObject<HTMLElement | null>, step: TunnelStep) {
+function useKeptAnswers(pane: React.RefObject<HTMLElement | null>, step: TunnelStep, on: boolean) {
   useEffect(() => {
+    if (!on) return;
     const form = pane.current?.querySelector("form");
     if (!form) return;
     let kept: Record<string, string | string[]> | null = null;
@@ -306,7 +313,7 @@ function useKeptAnswers(pane: React.RefObject<HTMLElement | null>, step: TunnelS
         el.checked = Array.isArray(value) ? value.includes(el.value) : value === el.value;
       } else el.value = String(value);
     }
-  }, [pane, step]);
+  }, [pane, step, on]);
 }
 
 const HELLO_MS = 3000;
@@ -317,7 +324,7 @@ const HELLO_FADE_MS = 700;
  * white fades into "Welcome to Limicon" over the knot in its twinkling stars, which gives way to the Members area after a
  * few seconds. Then `onDone` runs, and the welcome tour can open.
  */
-export function Arrival({ onDone }: { onDone: () => void }) {
+export function Arrival({ title, onDone }: { title: string; onDone: () => void }) {
   const [phase, setPhase] = useState<"rise" | "hello" | "out">("rise");
   const done = useRef(onDone);
   done.current = onDone;
@@ -342,7 +349,7 @@ export function Arrival({ onDone }: { onDone: () => void }) {
   return (
     <div role="status" className={`lc-hello ${phase === "out" ? "lc-out" : ""}`}>
       <StarField className="lc-stars" />
-      <h2>Welcome to Limicon</h2>
+      <h2>{title}</h2>
       <div className="lc-knot" aria-hidden />
     </div>
   );

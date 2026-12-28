@@ -691,13 +691,31 @@ html:has(.lc-dock-only .lc-dock) { overscroll-behavior: none; background: #05081
 .lc-tunnel-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0; }
 .lc-dive-dark { background: #000; }
 .lc-tunnel-canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; }
-.lc-tunnel { position: relative; min-height: 100vh; min-height: 100dvh; color: #eceaf6; font-family: var(--lc-body); padding: calc(72px + 2vh) max(16px, 3vw) 110px; }
+/* The dark color shows until the cave's photo is drawn over it. */
+.lc-tunnel { position: relative; background-color: #06101e; min-height: 100vh; min-height: 100dvh; color: #eceaf6; font-family: var(--lc-body); padding: calc(72px + 2vh) max(16px, 3vw) 110px; }
 @media (max-width: 620px) { .lc-tunnel { padding-top: 66px; } }
 
 /* The step's form, on dark glass at the left; the light at the tunnel's end shows to its right. */
 .lc-reg { position: relative; z-index: 1; width: min(46vw, 600px); padding: 28px 30px; border-radius: 26px 30px 24px 32px; background: linear-gradient(160deg, rgba(10, 26, 44, 0.78), rgba(6, 16, 30, 0.7)); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); border: 1px solid rgba(190, 230, 255, 0.22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 60px rgba(0, 6, 16, 0.45); transition: opacity 0.8s, transform 0.8s; line-height: 1.55; }
 .lc-reg-wide { width: min(60vw, 860px); }
 @media (max-width: 900px) { .lc-reg, .lc-reg-wide { width: 100%; padding: 22px 18px; } }
+/* The console's registration preview: its bar across the top, and the wording beside the page, or under it on small screens. */
+.lc-preview-bar { position: fixed; inset: 0 0 auto; z-index: 3; }
+.lc-preview .lc-tunnel { padding-top: 96px; }
+.lc-preview-edit { position: fixed; z-index: 3; top: 64px; right: 0; bottom: 0; width: 430px; overflow-y: auto; }
+@media (min-width: 901px) {
+  .lc-preview-open .lc-tunnel { padding-right: 460px; }
+  .lc-preview-open .lc-reg { width: 100%; max-width: 860px; }
+  .lc-preview-open .lc-reg-path { left: calc((100% - 430px) / 2); max-width: calc(100% - 462px); }
+}
+@media (max-width: 900px) {
+  .lc-preview .lc-tunnel { padding-top: 148px; }
+  .lc-preview-edit { top: auto; left: 0; width: 100%; height: 48vh; }
+  .lc-preview-open .lc-tunnel { padding-bottom: 52vh; }
+  .lc-preview-open .lc-reg-path { display: none; }
+}
+.lc-pearls button { display: flex; flex-direction: column; align-items: center; gap: 6px; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; }
+.lc-pearls button:hover span { text-decoration: underline; }
 .lc-reg-out { opacity: 0; transform: translateY(10px); pointer-events: none; }
 .lc-reg h1 { font-family: var(--lc-display); font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.2; color: #ffe2a6; font-weight: 400; }
 .lc-reg h2 { color: #ffe2a6; }

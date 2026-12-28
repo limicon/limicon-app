@@ -2,6 +2,8 @@
 import { fireEvent } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
+import { ORIGINAL_WORDING } from "~/lib/registration-wording";
+
 import { show } from "../test/dom";
 import { RegistrationClosed } from "./registration-closed";
 
@@ -12,7 +14,7 @@ const page = (
     <a href="/tickets" className="lc-limi">The cave</a>
     <a href="/tickets?step=contact" onClick={(event) => event.preventDefault()}>A later step</a>
     <p>Elsewhere</p>
-    <RegistrationClosed />
+    <RegistrationClosed wording={ORIGINAL_WORDING} />
   </>
 );
 const NAME = "Registration hasn't opened yet";

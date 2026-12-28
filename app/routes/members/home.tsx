@@ -16,6 +16,8 @@ import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS } from "~/lib/fee
 import { countFeedback, listFeedback } from "~/lib/feedback.server";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { hiddenForms } from "~/lib/form-wording.server";
+import { wordingOf } from "~/lib/registration-wording";
+import { getRegistrationWording } from "~/lib/registration-wording.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import { getWelcome } from "~/lib/welcome.server";
 import type { DoorKey } from "~/lib/immersive";
@@ -55,6 +57,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const ago = (item: DashboardItem) => agoText(new Date(item.at), now, zone.zone);
 
   // Help Shape Limicon: the forms only this member can finish, each opening its own form.
+  const wording = await getRegistrationWording(db);
   const owed = await Promise.all(
     FEEDBACK_KIND_LIST.filter((kind) => (feedback?.[kind].pending ?? 0) > 0 && !hidden.includes(FEEDBACK_FORM_IDS[kind]))
       .map(async (kind) => (await listFeedback(db, kind, userId, edition!.id))
@@ -82,6 +85,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     since: sinceText(dashboard.since, now, zone.zone),
     order,
     waiting,
+    // Always here, since the tour can be taken again from any page.
+    wording: wordingOf(wording, "tour"),
     widgets: {
       updates: dashboard.updates.map((item) => ({ ...item, when: ago(item) })),
       upcoming: dashboard.upcoming.map((item) => ({ ...item, when: startsText(new Date(item.at), now, zone.zone) })),
@@ -160,7 +165,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
     setOrder(next);
     void saveWidgets(next);
   };
-  const { widgets } = loaderData;
+  const { widgets, wording } = loaderData;
   const items = (key: WidgetKey): WidgetItem[] => widgets[key].map((item) => ({ id: item.id, text: LINES[key](item), when: item.when, href: item.href }));
 
   const home = (
@@ -189,18 +194,20 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
       )}
       {arriving && (
         <Arrival
+          title={wording["welcome.title"]!}
           onDone={() => {
             setArriving(false);
             void navigate("/members", { replace: true, preventScrollReset: true });
           }}
         />
       )}
-      {choosing && !arriving && <ExperiencePicker first onClose={() => setChoosing(false)} />}
+      {choosing && !arriving && <ExperiencePicker first wording={wording} onClose={() => setChoosing(false)} />}
       {tour === "ask" && !arriving && !choosing && (
-        <TourAsk name={EXPERIENCE_LABELS[chosen ?? DEFAULT_EXPERIENCE].name} onYes={() => setTour("welcome")} onNo={() => endWelcome(true)} />
+        <TourAsk wording={wording} name={EXPERIENCE_LABELS[chosen ?? DEFAULT_EXPERIENCE].name} onYes={() => setTour("welcome")} onNo={() => endWelcome(true)} />
       )}
       {(tour === "welcome" || tour === "again") && !arriving && !choosing && (
         <WelcomeTour
+          wording={wording}
           start={tour === "welcome" ? (loaderData.tourStop ?? 0) : 0}
           onStop={tour === "welcome" ? (stop) => void saveTour("tour-stop", stop) : undefined}
           onEnd={() => endWelcome(false)}

@@ -17,12 +17,15 @@ export function KeywordInput({
   help,
   initial,
   error,
+  mark,
 }: {
   name: string;
   label: string;
   help: string;
   initial: string[];
   error?: string;
+  /** After the label, such as (required). */
+  mark?: React.ReactNode;
 }) {
   const [keywords, setKeywords] = useState(initial);
   const [draft, setDraft] = useState("");
@@ -36,7 +39,7 @@ export function KeywordInput({
 
   return (
     <div>
-      <label htmlFor={id} className="font-medium">{label}</label>
+      <label htmlFor={id} className="font-medium">{label}{mark}</label>
       <p id={`${id}-help`} className="text-sm opacity-80">{help}</p>
       {keywords.length > 0 && (
         <ul ref={reorder.list} className="mt-2 flex flex-wrap gap-2" aria-label={`Your ${label.toLowerCase()}`}>

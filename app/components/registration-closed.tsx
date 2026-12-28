@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 
 import { MailingListForm } from "~/components/mailing-list-signup";
 import { isRegisterLink } from "~/lib/register-link";
+import type { RegistrationWording } from "~/lib/registration-wording";
 
 /** Whether this visitor can register now. The public layout sets it; the dock reads it. */
 export const CanRegister = createContext(true);
@@ -23,7 +24,7 @@ const registerLink = (target: EventTarget | null) => {
  * answers only a click, since visitors sweep their light over it. app.css → .lc-reg-closed grays
  * the buttons.
  */
-export function RegistrationClosed() {
+export function RegistrationClosed({ wording }: { wording: RegistrationWording }) {
   const box = useRef<HTMLDialogElement>(null);
   /** The Register link that was clicked, which gets the focus back. */
   const from = useRef<HTMLElement | null>(null);
@@ -95,8 +96,8 @@ export function RegistrationClosed() {
     >
       <div className="px-6 pt-14 pb-10 sm:px-14">
         <button type="button" aria-label="Close" onClick={() => box.current?.close()} className="lc-x">×</button>
-        <h2 id={titleId}>Registration hasn't opened yet</h2>
-        <MailingListForm intro="Sign up for our mailing list to be notified when it does." />
+        <h2 id={titleId}>{wording["closed.title"]}</h2>
+        <MailingListForm intro={wording["closed.list"]!} />
       </div>
     </dialog>
   );

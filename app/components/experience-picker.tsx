@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import { ORIGINAL_WORDING, type RegistrationWording } from "~/lib/registration-wording";
 import { EXPERIENCE_LABELS, EXPERIENCES, PHONE_QUERY, shownExperience, topExperience, type Experience } from "~/lib/experience";
 
 /**
@@ -50,7 +51,7 @@ export function saveExperience(experience: Experience) {
  * after "Welcome to Limicon", there's no way around choosing. Later, from the profile menu,
  * Escape or Cancel goes back to the chosen one.
  */
-export function ExperiencePicker({ first, onClose }: { first: boolean; onClose: () => void }) {
+export function ExperiencePicker({ first, wording = ORIGINAL_WORDING, onClose }: { first: boolean; wording?: RegistrationWording; onClose: () => void }) {
   const { chosen, preview, previewing, choose } = useExperience();
   const phone = usePhone();
   const top = topExperience(phone);
@@ -103,8 +104,8 @@ export function ExperiencePicker({ first, onClose }: { first: boolean; onClose: 
       }}
     >
       <div className="mem-band mem-band-top">
-        <h1 id="experience-title">{first ? "Welcome to Limicon" : "Change my experience"}</h1>
-        <p>How would you like to experience the site?</p>
+        <h1 id="experience-title">{first ? wording["welcome.title"] : "Change my experience"}</h1>
+        <p>{first ? wording["welcome.question"] : ORIGINAL_WORDING["welcome.question"]}</p>
       </div>
       <div className="mem-band mem-band-bottom">
         <div className="mem-row">

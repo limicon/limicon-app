@@ -17,7 +17,7 @@ const access: Record<string, Access> = {
   // Checks for itself, so signing in can come back to it.
   "routes/members/schedule-join": "anyone",
   // Any admin opens these; what they show goes by privilege.
-  ...every("admin", "admin", ["layout", "overview", "tasks", "tasks-new", "tasks-task", "settings", "users-csv", "upload"]),
+  ...every("admin", "admin", ["layout", "overview", "tasks", "tasks-new", "tasks-task", "settings", "registration-preview", "users-csv", "upload"]),
   "routes/admin/users-csv": ["admin", "orders"],
   "routes/admin/users-resubscribe": ["admin", "email"],
   ...every("admin", ["admin", "email"], ["automation-edit", "automation-tracking", "automations", "campaign-templates", "campaign", "campaigns", "mailing-list", "mailing-list-csv"]),

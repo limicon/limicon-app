@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vitest";
 
+import { ORIGINAL_WORDING } from "~/lib/registration-wording";
+
 import { show } from "../test/dom";
 import { Payment, RegistrationProgressBar } from "./registration-steps";
 
 const tier = { id: 1, name: "Supporter", priceCents: 10_000 };
 const half = { code: "HALF", kind: "percent" as const, value: 50 };
 const payment = (props: Partial<Parameters<typeof Payment>[0]> = {}, answer?: () => unknown) =>
-  show(<Payment tier={tier} selling error={null} coupon={null} couponError={null} cancelled={false} processing={false} {...props} />, { answer });
+  show(<Payment wording={ORIGINAL_WORDING} tier={tier} selling error={null} coupon={null} couponError={null} cancelled={false} processing={false} {...props} />, { answer });
 
 test("the steps done link back until everything's paid, and the one they're on doesn't", async () => {
   const links = (page: Awaited<ReturnType<typeof show>>) => page.queryAllByRole("link").map((link) => link.getAttribute("href"));

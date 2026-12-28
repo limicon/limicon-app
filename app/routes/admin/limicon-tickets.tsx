@@ -12,6 +12,8 @@ import { getAutomationText, resetAutomationText, saveAutomationText } from "~/li
 import { editionFor } from "~/lib/current-edition.server";
 import { blankRegistration } from "~/lib/registration-form";
 import { getRegistrationFields } from "~/lib/registration.server";
+import { wordingOf } from "~/lib/registration-wording";
+import { getRegistrationWording } from "~/lib/registration-wording.server";
 import type { Route } from "./+types/limicon-tickets";
 
 export function meta({}: Route.MetaArgs) {
@@ -27,16 +29,18 @@ const canEditEmails = (privileges: ReadonlySet<string>) => privileges.has("admin
 export async function loader({ context, params, request }: Route.LoaderArgs) {
   const { services, edition } = await editionFor(context, params.year);
   const db = services.db();
-  const [tiers, fields, texts, privileges] = await Promise.all([
+  const [tiers, fields, texts, privileges, wording] = await Promise.all([
     listTiers(db, edition.id),
     getRegistrationFields(db, edition.id),
     Promise.all(ticketEmails.map((a) => getAutomationText(db, a))),
     services.privileges(),
+    getRegistrationWording(db),
   ]);
   return {
     year: edition.year,
     tiers,
     fields,
+    wording: wordingOf(wording, "contact"),
     emails: ticketEmails.map((automation, i) => ({ automation, text: texts[i]! })),
     canEditEmails: canEditEmails(privileges),
     origin: services.settings.appUrl,
@@ -200,13 +204,19 @@ export default function LimiconTickets({ loaderData, actionData }: Route.Compone
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="registration-heading" className="text-xl font-semibold">What registrants see</h2>
-            <p className="text-sm opacity-80">The registration form. Contact details share a page with the ticket tiers, and the other questions come next, before paying. This preview shows it all together and can't be filled in.</p>
+            <p className="max-w-[68ch] text-sm opacity-80">
+              The registration form's questions, all together. Preview registration opens every step as people see it, from the
+              email to the welcome tour, with nothing to fill in, and lets you edit the wording around the questions.
+            </p>
           </div>
-          <Link to="../form" relative="path" className={primaryButton}>Edit</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="../form" relative="path" className={`${secondaryButton} py-2`}>Edit questions</Link>
+            <Link to="../registration" relative="path" className={primaryButton}>Preview registration</Link>
+          </div>
         </div>
         <div className="mt-4 grid gap-6 rounded-lg border-2 border-dashed border-brand-c9dadc bg-brand-f4f7f7 p-4 dark:border-brand-24363b dark:bg-brand-0b1417" aria-label="Preview of the registration form">
           <p className="text-2xl font-semibold">Register for Limicon {year}</p>
-          <RegistrationFields fields={fields} input={blankRegistration(fields)} email={null} preview />
+          <RegistrationFields wording={loaderData.wording} fields={fields} input={blankRegistration(fields)} email={null} preview />
         </div>
       </section>
     </>

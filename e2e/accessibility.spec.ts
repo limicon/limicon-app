@@ -157,7 +157,7 @@ const consolePages = {
   "team's work": ["", "/schedule", "/tasks", "/tasks/new", "/discussions", "/settings", "/inbox", "/inbox/compose", "/inbox/settings", "/inbox/settings/groups"],
   "emails and people": ["/campaigns", "/automations", "/automations/host_reminder", "/automations/host_reminder/tracking", "/users", "/users/:me", "/mailing-list", "/team", "/sessions", "/sessions/:session"],
   "website and forms": ["/website", "/faq", "/policies", "/policies/privacy", "/forms", "/forms/incident", "/forms/incident/preview", "/forms/submissions", "/forms/submissions/host", "/reports", "/incidents"],
-  "Limicon Events": ["/limicon", "/limicon/new", "/limicon/:year/overview", "/limicon/:year/guests", "/limicon/:year/sessions", "/limicon/:year/revenue", "/limicon/event", "/limicon/tickets", "/limicon/discounts", "/limicon/settings", "/limicon/links", "/limicon/form"],
+  "Limicon Events": ["/limicon", "/limicon/new", "/limicon/:year/overview", "/limicon/:year/guests", "/limicon/:year/sessions", "/limicon/:year/revenue", "/limicon/event", "/limicon/tickets", "/limicon/discounts", "/limicon/settings", "/limicon/links", "/limicon/form", "/limicon/registration"],
   "archive and insights": ["/archive", "/insights/summary", "/insights/features", "/insights/registration", "/insights/sessions", "/insights/community", "/insights/forms"],
 };
 

@@ -12,6 +12,8 @@ import { ShareLimicon } from "~/components/share-limicon";
 import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
 import { isRegistrationOpen } from "~/lib/registration.server";
+import { wordingOf } from "~/lib/registration-wording";
+import { getRegistrationWording } from "~/lib/registration-wording.server";
 import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
 import type { Route } from "./+types/layout";
@@ -26,7 +28,9 @@ export async function loader({ context }: Route.LoaderArgs) {
     listMenuPages(services.db()),
     listPolicyLinks(services.db()),
   ]);
-  return { signedIn: services.viewer !== null, membership, canRegister: registering, menuPages, policies, nonce: services.nonce };
+  // Only the box that says registration hasn't opened needs it.
+  const closedWording = registering ? null : wordingOf(await getRegistrationWording(services.db()), "email");
+  return { signedIn: services.viewer !== null, membership, canRegister: registering, closedWording, menuPages, policies, nonce: services.nonce };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
@@ -152,7 +156,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
         <Outlet />
       </div>
       <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
-      {!loaderData.canRegister && <RegistrationClosed />}
+      {loaderData.closedWording && <RegistrationClosed wording={loaderData.closedWording} />}
       <ShareLimicon />
     </div>
     </CanRegister>

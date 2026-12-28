@@ -7,6 +7,7 @@ import {
   type RegistrationField,
   type RegistrationInput,
 } from "~/lib/registration-form";
+import { ORIGINAL_WORDING, type RegistrationWording } from "~/lib/registration-wording";
 
 const control =
   "w-full rounded-lg border border-brand-9db5b9 bg-white px-3 py-2 dark:border-brand-3a5359 dark:bg-brand-0f1c1e aria-[invalid=true]:border-[#B3261E] disabled:opacity-80";
@@ -43,6 +44,7 @@ const autoComplete: Record<string, string> = {
  * fill in.
  */
 export function RegistrationFields({
+  wording = ORIGINAL_WORDING,
   fields,
   input,
   errors = {},
@@ -50,6 +52,7 @@ export function RegistrationFields({
   withName = true,
   preview = false,
 }: {
+  wording?: RegistrationWording;
   fields: RegistrationField[];
   input: RegistrationInput;
   errors?: RegistrationErrors;
@@ -60,7 +63,7 @@ export function RegistrationFields({
   const err = (name: string) => (errors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
   const id = (name: string) => (preview ? `preview-${name}` : name);
 
-  const sections: { legend: string; fields: RegistrationField[] }[] = [{ legend: "About you", fields: [] }];
+  const sections: { legend: string; fields: RegistrationField[] }[] = [{ legend: wording["about.heading"]!, fields: [] }];
   for (const f of fields) {
     if (f.kind === "headline") sections.push({ legend: f.label, fields: [] });
     else sections.at(-1)!.fields.push(f);
@@ -131,12 +134,12 @@ export function RegistrationFields({
           <Section key="about-you" legend={section.legend}>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor={id("firstName")} className="block font-medium">First name</label>
+                <label htmlFor={id("firstName")} className="block font-medium">{wording["about.firstName"]}</label>
                 <input id={id("firstName")} name="firstName" type="text" autoComplete="given-name" maxLength={NAME_MAX} required disabled={preview} defaultValue={input.firstName} className={control} {...err("firstName")} />
                 <FieldError id="firstName-error" message={errors.firstName} />
               </div>
               <div>
-                <label htmlFor={id("lastName")} className="block font-medium">Last name</label>
+                <label htmlFor={id("lastName")} className="block font-medium">{wording["about.lastName"]}</label>
                 <input id={id("lastName")} name="lastName" type="text" autoComplete="family-name" maxLength={NAME_MAX} required disabled={preview} defaultValue={input.lastName} className={control} {...err("lastName")} />
                 <FieldError id="lastName-error" message={errors.lastName} />
               </div>
@@ -144,7 +147,7 @@ export function RegistrationFields({
             <div>
               <p className="font-medium">Email</p>
               <p className="wrap-anywhere">{email ?? "name@example.org"}</p>
-              <p className="text-sm">The email on your account. Limicon writes to you here.</p>
+              {wording["about.email"] && <p className="text-sm whitespace-pre-line">{wording["about.email"]}</p>}
             </div>
             {section.fields.map(renderField)}
           </Section>

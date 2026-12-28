@@ -1,5 +1,5 @@
-import { TOUR_STOPS } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
+import { TOUR_STOPS } from "~/lib/tour-stops";
 import { finishTour, saveTourStop } from "~/lib/welcome.server";
 import type { Route } from "./+types/tour";
 

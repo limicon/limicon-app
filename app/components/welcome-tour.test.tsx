@@ -2,7 +2,9 @@
 import { expect, test, vi } from "vitest";
 
 import { show } from "../test/dom";
-import { TOUR_STOPS, TourAsk, WelcomeTour } from "./welcome-tour";
+import { TOUR_STOPS } from "~/lib/tour-stops";
+
+import { TourAsk, WelcomeTour } from "./welcome-tour";
 
 async function tour(start = 0) {
   const heard = { onStop: vi.fn(), onEnd: vi.fn(), onFinish: vi.fn() };

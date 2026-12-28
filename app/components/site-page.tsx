@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { EditPageLink } from "~/components/edit-page-link";
 import { PageEditor } from "~/components/page-editor";
 import { SiteSections, titleOnPaper } from "~/components/site-sections";
 import type { EventDetails } from "~/lib/event.server";
@@ -72,16 +73,7 @@ export function SitePage({
           <p className="mx-auto max-w-5xl px-4 py-16 opacity-80">{isAdmin ? "This page has no sections yet." : ""}</p>
         )}
       </main>
-      {isAdmin && (
-        <Link
-          to={`${path}?edit=1`}
-          aria-label="Edit this page"
-          title="Edit this page"
-          className="lc-edit-page fixed right-4 bottom-4 z-30 rounded-lg bg-warm-2a1e14 px-5 py-3 font-semibold max-md:right-2 max-md:grid max-md:size-11 max-md:place-items-center max-md:p-0 max-md:text-xl text-warm-f3e6d7 shadow-lg hover:bg-warm-3d2c1e"
-        >
-          <span aria-hidden="true">✎<span className="max-md:hidden"> Edit this page</span></span>
-        </Link>
-      )}
+      {isAdmin && <EditPageLink to={`${path}?edit=1`} />}
     </>
   );
 }

@@ -4,6 +4,8 @@ import { Badge, card, dangerButton, formatWhen, Notice, PageHeading, primaryButt
 import { ConfirmButton } from "~/components/confirm-button";
 import { servicesContext } from "~/context";
 import { listAllFaq } from "~/lib/faq.server";
+import { isRegistrationOpen } from "~/lib/registration.server";
+import { registrationEditor } from "~/lib/registration-wording";
 import { pagePath } from "~/lib/site-pages";
 import { deletePage, listPages, movePage, setPageFlags } from "~/lib/site-pages.server";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -17,7 +19,9 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const db = context.get(servicesContext).db();
+  const services = context.get(servicesContext);
+  const db = services.db();
+  const { edition } = await services.membership();
   const pages = await listPages(db);
   const faq = await listAllFaq(db);
   const query = new URL(request.url).searchParams;
@@ -33,6 +37,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       updatedBy,
     })),
     faq: { published: faq.filter((entry) => entry.published).length, total: faq.length },
+    registrationOpen: edition ? await isRegistrationOpen(db, edition.id) : null,
     saved: query.get("saved"),
     done: query.get("done"),
   };
@@ -73,7 +78,7 @@ const doneMessages: Record<string, string> = {
  * the menu, publish or hide them.
  */
 export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
-  const { pages, faq, saved, done } = loaderData;
+  const { pages, faq, registrationOpen, saved, done } = loaderData;
   const busy = useNavigation().state !== "idle";
   const others = pages.filter((p) => p.slug !== "home");
   const savedPage = pages.find((p) => p.slug === saved);
@@ -137,6 +142,23 @@ export default function AdminWebsite({ loaderData }: Route.ComponentProps) {
             </li>
           );
         })}
+        {registrationOpen !== null && (
+          <li className={`${card} grid gap-3`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="mr-auto text-lg font-semibold">
+                Registration <span className="text-sm font-normal opacity-70">/tickets</span>
+              </h2>
+              <Badge tone={registrationOpen ? "green" : "gray"}>{registrationOpen ? "Open" : "Closed"}</Badge>
+            </div>
+            <p className="text-sm opacity-80">
+              Every step from the email to the welcome tour, with nothing to fill in. Edit the wording beside each one.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to={registrationEditor("website")} className={primaryButton} aria-label="Edit Registration">Edit</Link>
+              <Link to="/admin/limicon/registration?from=website" className="px-2 text-sm underline" aria-label="View Registration">View</Link>
+            </div>
+          </li>
+        )}
         <li className={`${card} grid gap-3`}>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="mr-auto text-lg font-semibold">

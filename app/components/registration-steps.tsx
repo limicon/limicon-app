@@ -3,7 +3,9 @@ import { Form, Link, useNavigation } from "react-router";
 
 import { formatDollars } from "~/lib/admin-forms";
 import { describeDiscount, discountedPrice, normalizeCode, type Discount } from "~/lib/discount-codes";
-import { PAYMENT_ACCOUNT_NAME, ticketLabel } from "~/lib/tickets";
+import { Words } from "~/components/words";
+import type { RegistrationWording } from "~/lib/registration-wording";
+import { ticketLabel } from "~/lib/tickets";
 
 export type Tier = { id: number; name: string; priceCents: number };
 
@@ -26,12 +28,18 @@ const note = "rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A32
  * link back, so they can change what they entered. `comp` leaves out the ticket and payment.
  * In the tunnel the steps are lit bubbles along the bottom, and each pops as it's done.
  */
-export function RegistrationProgressBar({ current, reached, comp = false }: { current: StepId; reached: StepId; comp?: boolean }) {
+export function RegistrationProgressBar({ current, reached, comp = false, onStep }: {
+  current: StepId;
+  reached: StepId;
+  comp?: boolean;
+  /** In the console's preview, every step is a button that opens it. */
+  onStep?: (step: StepId) => void;
+}) {
   const steps = comp
     ? STEPS.filter((step) => step.id !== "payment").map((step) => (step.id === "contact" ? { ...step, label: "Details" } : step))
     : STEPS;
   const index = (id: StepId) => steps.findIndex((step) => step.id === id);
-  const popping = usePopping(index(reached));
+  const popping = usePopping(index(reached), !onStep);
   return (
     <nav aria-label="Registration steps" className="lc-pearls">
       <ol>
@@ -48,7 +56,7 @@ export function RegistrationProgressBar({ current, reached, comp = false }: { cu
           );
           return (
             <li key={step.id} aria-current={here ? "step" : undefined} className={here ? "lc-now" : done ? `lc-done${i >= popping ? " lc-pop" : ""}` : undefined}>
-              {opens ? <Link to={`/tickets?step=${step.id}`} preventScrollReset>{text}</Link> : text}
+              {onStep ? <button type="button" onClick={() => onStep(step.id)}>{text}</button> : opens ? <Link to={`/tickets?step=${step.id}`} preventScrollReset>{text}</Link> : text}
             </li>
           );
         })}
@@ -64,9 +72,10 @@ const POPPED = "lc-registration-popped";
  * tab remembers how many it has popped, since some steps end on another site or page (the sign-in
  * email, Stripe), and so that a reload or going back to change something doesn't pop them again.
  */
-function usePopping(done: number): number {
+function usePopping(done: number, live: boolean): number {
   const [from, setFrom] = useState(Infinity);
   useEffect(() => {
+    if (!live) return;
     let popped = 0;
     try {
       popped = Number(sessionStorage.getItem(POPPED)) || 0;
@@ -75,7 +84,7 @@ function usePopping(done: number): number {
       // Private browsing can refuse storage: every finished step pops.
     }
     if (done > popped) setFrom(popped);
-  }, [done]);
+  }, [done, live]);
   return from;
 }
 
@@ -83,24 +92,20 @@ function usePopping(done: number): number {
  * The tiers, all giving the same access (REG-3), under the REG-4 text. It's part of the contact
  * details' form, so one button saves both.
  */
-export function TicketChoices({ tiers, chosen, error }: { tiers: Tier[]; chosen: number | null; error?: string }) {
+export function TicketChoices({ wording, tiers, chosen, missing }: { wording: RegistrationWording; tiers: Tier[]; chosen: number | null; missing: boolean }) {
+  const points = wording["tickets.points"]!.split("\n").map((line) => line.trim()).filter(Boolean);
   return (
     <section id="ticket" aria-labelledby="ticket-heading" className="scroll-mt-4">
-      <h2 id="ticket-heading" className="text-2xl font-semibold">Choose your ticket</h2>
-      <ul className="mt-3 grid max-w-[68ch] list-disc gap-1 pl-5">
-        <li>Every ticket gives the same access. Pick what you can afford.</li>
-        <li>
-          Limicon aims to be financially accessible. If you can't pay, email{" "}
-          <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a> for a discount code. You can enter
-          it before you pay.
-        </li>
-        <li>If you'd like to give more than the highest tier, get in touch.</li>
-        <li>Your card statement will show "Transdisciplinary Lead East York".</li>
-      </ul>
+      <h2 id="ticket-heading" className="text-2xl font-semibold">{wording["tickets.heading"]}</h2>
+      {points.length > 0 && (
+        <ul className="mt-3 grid max-w-[68ch] list-disc gap-1 pl-5">
+          {points.map((point, i) => <li key={i}><Words text={point} /></li>)}
+        </ul>
+      )}
       {tiers.length === 0 ? (
-        <p className="mt-4">Tickets aren't priced yet. You can carry on, and choose one once they are.</p>
+        <p className="mt-4"><Words text={wording["tickets.none"]!} /></p>
       ) : (
-        <fieldset className="mt-5 grid gap-3 sm:grid-cols-2" aria-describedby={error ? "tierId-error" : undefined}>
+        <fieldset className="mt-5 grid gap-3 sm:grid-cols-2" aria-describedby={missing ? "tierId-error" : undefined}>
           <legend className="sr-only">Ticket</legend>
           {tiers.map((tier) => (
             <label
@@ -114,7 +119,7 @@ export function TicketChoices({ tiers, chosen, error }: { tiers: Tier[]; chosen:
           ))}
         </fieldset>
       )}
-      {error && <p id="tierId-error" className="mt-2 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{error}</p>}
+      {missing && <p id="tierId-error" className="mt-2 text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">{wording["tickets.missing"]}</p>}
     </section>
   );
 }
@@ -125,6 +130,7 @@ export function TicketChoices({ tiers, chosen, error }: { tiers: Tier[]; chosen:
  * checkout.
  */
 export function Payment({
+  wording,
   tier,
   selling,
   error,
@@ -133,6 +139,7 @@ export function Payment({
   cancelled,
   processing,
 }: {
+  wording: RegistrationWording;
   tier: Tier | null;
   selling: boolean;
   error: string | null;
@@ -152,27 +159,26 @@ export function Payment({
 
   return (
     <section aria-labelledby="payment-heading" className="mt-6">
-      <h2 id="payment-heading" className="text-2xl font-semibold">Payment</h2>
+      <h2 id="payment-heading" className="text-2xl font-semibold">{wording["payment.heading"]}</h2>
       {processing && !error && (
         <p role="status" className={`mt-4 ${note}`}>
-          Your payment is still processing, so there's no need to pay again. You'll be registered as soon as it clears.
-          If you don't hear from us, email <a href="mailto:team@limicon.org" className="underline">team@limicon.org</a>.
+          <Words text={wording["payment.processing"]!} />
         </p>
       )}
       {cancelled && !error && (
         <p role="status" className={`mt-4 ${note}`}>
-          You left checkout before paying, so nothing was charged. You can try again when you're ready.
+          <Words text={wording["payment.cancelled"]!} />
         </p>
       )}
       {error && <p role="alert" className={`mt-4 ${problem}`}>{error}</p>}
       {!tier ? (
-        <p className="mt-4">Your answers are saved. Tickets aren't priced yet. Once they are, come back here to choose one and pay.</p>
+        <p className="mt-4"><Words text={wording["payment.unpriced"]!} /></p>
       ) : (
         <>
           <div className="mt-4 flex max-w-md items-center justify-between gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b">
             <span>
               <span className="block font-medium">{ticketLabel(tier.name)}</span>
-              <Link to="/tickets?step=contact#ticket" className="text-sm underline">Change your ticket</Link>
+              <Link to="/tickets?step=contact#ticket" className="text-sm underline">{wording["payment.change"]}</Link>
             </span>
             <span className="text-right text-lg font-semibold tabular-nums">
               {total !== tier.priceCents && (
@@ -187,12 +193,12 @@ export function Payment({
           </div>
           {!selling ? (
             <p role="status" className="mt-4">
-              Your answers are saved. Ticket sales aren't open yet. Once they are, come back here to pay.
+              <Words text={wording["payment.notSelling"]!} />
             </p>
           ) : !processing && (
             <Form method="post" preventScrollReset className="mt-5 grid gap-4">
               <div className="max-w-md">
-                <label htmlFor="coupon" className="block font-medium">Coupon code <span className="font-normal">(optional)</span></label>
+                <label htmlFor="coupon" className="block font-medium">{wording["payment.coupon"]} <span className="font-normal">(optional)</span></label>
                 <div className="mt-1 flex gap-2">
                   <input
                     id="coupon"
@@ -209,7 +215,7 @@ export function Payment({
                   />
                   {/* First in the form, so pressing Enter in the box applies the code rather than checking out. */}
                   <button type="submit" name="intent" value="coupon" disabled={busy} className="rounded-lg border border-brand-1f5f68 px-4 py-2 font-medium disabled:opacity-60 dark:border-brand-8cc7d3">
-                    Apply
+                    {wording["payment.apply"]}
                   </button>
                 </div>
                 {couponError && (
@@ -221,12 +227,11 @@ export function Payment({
               </div>
               <div>
                 <button type="submit" name="intent" value="checkout" disabled={busy} className={primary}>
-                  {total === 0 ? (going ? "Finishing…" : "Complete registration") : going ? "Opening checkout…" : "Continue to payment"}
+                  {total === 0 ? (going ? "Finishing…" : wording["payment.free"]) : going ? "Opening checkout…" : wording["payment.button"]}
                 </button>
-                {total > 0 && (
+                {total > 0 && wording["payment.stripe"] && (
                   <p className="mt-2 max-w-md text-sm opacity-80">
-                    You'll pay on Stripe's secure page, then come back here. Limicon takes payments through{" "}
-                    {PAYMENT_ACCOUNT_NAME}'s Stripe account, so you'll see that name on Stripe's page and your receipt.
+                    <Words text={wording["payment.stripe"]} />
                   </p>
                 )}
               </div>
