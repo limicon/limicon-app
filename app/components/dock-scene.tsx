@@ -125,6 +125,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   const lettering = useRef<HTMLCanvasElement>(null);
   const limi = useRef<HTMLAnchorElement>(null);
   const bottleEls = useRef<(HTMLButtonElement | null)[]>([]);
+  const tip = useRef<HTMLSpanElement>(null);
   const sign = useRef<HTMLDivElement>(null);
   const signBody = useRef<HTMLDivElement>(null);
   const ctas = useRef<HTMLDivElement>(null);
@@ -555,6 +556,14 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         const [x, y] = onScreen(fr, b.hit.x, b.hit.y);
         place(bottleEls.current[i] ?? null, x, y, Math.max(44, b.hit.w * fr.scale), Math.max(44, b.hit.h * fr.scale));
       });
+      // Upright, the tip about the bottles sits centered just above LIMICON's capitals.
+      if (tip.current && mode === "tall" && titleAt.key) {
+        const [x, y] = onScreen(fr, scene.title.x, scene.title.y);
+        const letters = titleAt.pad / 0.6;
+        tip.current.style.left = `${x}px`;
+        tip.current.style.top = `${y - letters * 0.75 - 14}px`;
+        tip.current.style.visibility = "visible";
+      }
       const sp = signPlace(fr, mode, h);
       const key = JSON.stringify(sp, (_, v) => (typeof v === "number" ? Math.round(v) : v));
       if (key !== fitKey.current) {
@@ -678,9 +687,9 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         >
           <span className="lc-q" aria-hidden>{bottle.title}</span>
           {read.length === 0 && i === 0 && <BottleTip className="lc-tip-over" />}
-          {read.length === 0 && i === Math.min(1, section.bottles.length - 1) && <BottleTip className="lc-tip-under" />}
         </button>
       ))}
+      {read.length === 0 && section.bottles.length > 0 && <BottleTip ref={tip} className="lc-tip-title" />}
       {!editing && <LakeSoundButton className={`absolute top-16 right-3 z-[4] dockwide:top-24 transition-opacity duration-500 ${diving ? "pointer-events-none opacity-0" : ""}`} />}
       <p className={`lc-hint ${hintGone ? "lc-gone" : ""}`} aria-hidden>Move your light to look around</p>
       <div ref={ctas} className="lc-dock-ctas" data-no-light>
@@ -735,10 +744,10 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
 }
 
 
-/** Says the bottles can be opened. Each screen shape shows the one that's clear of LIMICON (app.css → .lc-tip). */
-function BottleTip({ className }: { className: string }) {
+/** Says the bottles can be opened. A wide screen shows the one over the first bottle, an upright one the one above LIMICON (app.css → .lc-tip). */
+function BottleTip({ className, ref }: { className: string; ref?: React.Ref<HTMLSpanElement> }) {
   return (
-    <span className={`lc-tip ${className}`} aria-hidden>
+    <span ref={ref} className={`lc-tip ${className}`} aria-hidden>
       <span className="lc-fine-only">Click</span>
       <span className="lc-touch-only">Tap</span> a bottle to read its message
     </span>

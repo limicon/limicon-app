@@ -370,7 +370,8 @@ body {
 .lc-on:focus-visible { outline: 2px solid rgba(255, 243, 207, 0.9); outline-offset: 2px; }
 /*
  * Until a message is read, a quiet tip says the bottles can be opened: over the first one on a wide
- * screen, and under the middle one, the lowest, on an upright screen, where LIMICON is just above them.
+ * screen, and above LIMICON on an upright screen, clear of the bottles and LIMICON's reflection
+ * (dock-scene.tsx places it there, and it stays hidden until then).
  */
 .lc-tip {
   position: absolute; white-space: nowrap; font-family: var(--lc-display);
@@ -380,10 +381,9 @@ body {
 .lc-tip::after { content: ""; position: absolute; border: 7px solid transparent; }
 .lc-tip-over { left: -6px; bottom: calc(100% + 14px); }
 .lc-tip-over::after { top: 100%; left: 22px; border-top-color: rgba(14, 10, 34, 0.5); }
-.lc-tip-under { left: 50%; top: calc(100% + 6px); transform: translateX(-50%); }
-.lc-tip-under::after { bottom: 100%; left: calc(50% - 7px); border-bottom-color: rgba(14, 10, 34, 0.5); }
+.lc-tip-title { visibility: hidden; transform: translate(-50%, -100%); }
 @media (max-aspect-ratio: 115/100) { .lc-tip-over { display: none; } }
-@media (min-aspect-ratio: 115/100) { .lc-tip-under { display: none; } }
+@media (min-aspect-ratio: 115/100) { .lc-tip-title { display: none; } }
 .lc-bottle:is(:hover, :focus-visible) .lc-tip { opacity: 0; }
 .lc-hint {
   position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 0.88rem; opacity: 0.85;
@@ -686,7 +686,7 @@ html:has(.lc-dock-only .lc-dock) { overscroll-behavior: none; background: #05081
  * The dive and the tunnel (components/dock-scene.tsx, components/tunnel-scene.tsx). Diving hides
  * the dock's sign, bottles and menu; the black of closed eyes carries over into the tunnel.
  */
-:is(.lc-dock-diving, .lc-diving) :is(.lc-on, .lc-sign, .lc-hint) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+:is(.lc-dock-diving, .lc-diving) :is(.lc-on, .lc-sign, .lc-hint, .lc-tip-title) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .lc-diving .lc-head { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .lc-tunnel-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0; }
 .lc-dive-dark { background: #000; }
