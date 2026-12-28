@@ -2,6 +2,8 @@
  * The Organizing Team's discussions in the database (docs/feature-admin-console.md → Discussions).
  * Callers check the viewer is on the team (the `organizing` privilege).
  */
+import type { Fragment } from "postgres";
+
 import { queueAlert } from "./admin-alerts.server";
 import { ADMIN_ROLE } from "./admin-roles";
 import { docJson, LIKES, reactionsTo } from "./community.server";
@@ -67,27 +69,30 @@ export async function discussionMentions(db: Db, body: string, ids: string[]): P
   return mentionsEveryone(body) ? [{ id: EVERYONE, name: EVERYONE }, ...found] : found;
 }
 
+/** How many of post `p` and its comments, by others, came after `since`. An `ignored` post counts only what tags the viewer. */
+const freshCount = (db: Db, viewer: string, since: Fragment, ignored: Fragment) => {
+  const tagsMe = db.json([{ id: viewer }] as never);
+  return db`(
+    (p.author_id is distinct from ${viewer}::uuid and p.created_at > ${since} and (not ${ignored} or p.mentions @> ${tagsMe}))::int
+    + (select count(*)::int from public.discussion_comments c where c.post_id = p.id and c.author_id is distinct from ${viewer}::uuid
+         and c.created_at > ${since} and (not ${ignored} or c.mentions @> ${tagsMe}))
+  )`;
+};
+
 /**
  * For each post, as `r`: until when `viewer` has seen it (since they became an admin, at first),
  * whether they ignore it, and how many posts and comments by others are new to them.
  */
-const readState = (db: Db, viewer: string) => {
-  const tagsMe = db.json([{ id: viewer }] as never);
-  return db`
-    cross join lateral (
-      select coalesce(dr.ignored, false) as ignored,
-             coalesce(dr.seen_at, (select granted_at from public.admin_permissions where profile_id = ${viewer} and permission = ${ADMIN_ROLE}), '-infinity') as since
-      from (select 1) one left join public.discussion_reads dr on dr.profile_id = ${viewer} and dr.post_id = p.id
-    ) seen
-    cross join lateral (
-      select seen.ignored, seen.since, (
-        (p.author_id is distinct from ${viewer}::uuid and p.created_at > seen.since and (not seen.ignored or p.mentions @> ${tagsMe}))::int
-        + (select count(*)::int from public.discussion_comments c where c.post_id = p.id and c.author_id is distinct from ${viewer}::uuid
-             and c.created_at > seen.since and (not seen.ignored or c.mentions @> ${tagsMe}))
-      ) as fresh
-    ) r
-  `;
-};
+const readState = (db: Db, viewer: string) => db`
+  cross join lateral (
+    select coalesce(dr.ignored, false) as ignored,
+           coalesce(dr.seen_at, (select granted_at from public.admin_permissions where profile_id = ${viewer} and permission = ${ADMIN_ROLE}), '-infinity') as since
+    from (select 1) one left join public.discussion_reads dr on dr.profile_id = ${viewer} and dr.post_id = p.id
+  ) seen
+  cross join lateral (
+    select seen.ignored, seen.since, ${freshCount(db, viewer, db`seen.since`, db`seen.ignored`)} as fresh
+  ) r
+`;
 
 /** The tasks made from a post or comment, as JSON. A post's leave out its comments'. */
 const tasksOf = (db: Db, from: "post" | "comment") => db`
@@ -150,11 +155,12 @@ export async function countNewDiscussions(db: Db, viewer: string): Promise<numbe
   return row!.count;
 }
 
-/** What's new to someone, one line a post, for their scheduled update. */
-export async function listNewDiscussions(db: Db, viewer: string): Promise<{ author: string; body: string; fresh: number }[]> {
+/** What someone hasn't seen, one line a post, for their scheduled update: how much there is (`fresh`), and how much of it came after `since` (`recent`). */
+export async function listNewDiscussions(db: Db, viewer: string, since: Date): Promise<{ author: string; body: string; fresh: number; recent: number }[]> {
   return db`
-    select ${db.unsafe(name("a"))} as author, p.body, r.fresh
+    select ${db.unsafe(name("a"))} as author, p.body, r.fresh, late.fresh as recent
     from public.discussion_posts p left join public.profiles a on a.id = p.author_id ${readState(db, viewer)}
+    cross join lateral (select ${freshCount(db, viewer, db`greatest(r.since, ${since}::timestamptz)`, db`r.ignored`)} as fresh) late
     where r.fresh > 0 order by p.created_at desc
   `;
 }

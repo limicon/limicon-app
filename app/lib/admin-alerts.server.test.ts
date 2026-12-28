@@ -205,8 +205,10 @@ describe("emails by the clock", () => {
       await queueTimedAlerts(tx);
       const sent = await deliver(tx);
       // Bo has nothing waiting, so he gets nothing.
-      expect(subjects(sent)).toEqual(["ada: Your Limicon update: 2 things need you"]);
-      expect(sent[0]!.TextBody).toContain("Book the hall (overdue)");
+      expect(subjects(sent)).toEqual(["ada: Admin Tasks"]);
+      expect(sent[0]!.TextBody).toMatch(/Overdue \(1\)\s+• Book the hall \(was due Jan 1, 2020\)/);
+      expect(sent[0]!.TextBody).toContain("New (1)");
+      expect(sent[0]!.TextBody).not.toMatch(/Due Soon|Ongoing/);
       expect(sent[0]!.TextBody).toContain("Bo on Book the hall");
       await queueTimedAlerts(tx);
       expect(await deliver(tx)).toEqual([]);
@@ -216,6 +218,75 @@ describe("emails by the clock", () => {
       await tx`update public.admin_email_settings set last_update_at = now() - interval '1 day'`;
       await queueTimedAlerts(tx);
       expect(await deliver(tx)).toEqual([]);
+    });
+  });
+
+  test("a scheduled update keeps what came since the last one apart from what was already waiting", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await clean(tx);
+      const [ada, bo] = [await person(tx, "Ada"), await person(tx, "Bo")];
+      await tx`update public.admin_permissions set teams = '{organizing,tech}', granted_at = now() - interval '9 days' where profile_id = ${ada.id}`;
+      // Clearing skips rows another test holds, so nothing here relies on the tables being empty: Ada
+      // watches the emails' subject whoever else does, and reports already waiting are counted.
+      for (const table of ["inbox_threads", "discussion_posts", "incident_reports"]) await clearTable(tx, table);
+      await tx`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${ada.id})`;
+      const [others] = await tx<{ recent: number; earlier: number }[]>`
+        select (count(*) filter (where created_at > now() - interval '1 day'))::int as recent, (count(*) filter (where created_at <= now() - interval '1 day'))::int as earlier
+        from public.incident_reports where addressed_at is null`;
+      await saveAlertSettings(tx, ada.id, { scheduled: true, alerts: [], times: [await at(tx, -5)] }, "UTC");
+      const add = (title: string, people: string[], teams?: ["tech"]) => createTask(tx, bo.id, { title, people, teams, dueOn: null });
+      const write = (name: string) => createContactThread(tx, { name, email: "x@example.org", subject: "tech", message: "Help" }, null);
+      const post = async (body: string, comment?: string) => {
+        const [row] = await tx<{ id: string }[]>`insert into public.discussion_posts (author_id, body) values (${bo.id}, ${body}) returning id`;
+        if (comment) await tx`insert into public.discussion_comments (post_id, author_id, body) values (${row!.id}, ${bo.id}, ${comment})`;
+        return row!.id;
+      };
+
+      const old = await add("Old task", [ada.id]);
+      const handed = await add("Old, handed over now", [bo.id]);
+      const teamed = await add("Old, given to the team now", [bo.id]);
+      const waiting = await write("Old Olive");
+      const assigned = await write("Old Otto");
+      await submitIncident(tx, bo.id, INCIDENT);
+      const talk = await post("Old talk");
+      // Two days pass, and the last update went out yesterday.
+      await tx`update public.admin_tasks set opened_at = opened_at - interval '2 days' where id = any (${[old, handed, teamed]}::uuid[])`;
+      await tx`update public.admin_task_people set added_at = added_at - interval '2 days' where task_id = any (${[old, handed, teamed]}::uuid[])`;
+      await tx`update public.inbox_threads set last_message_at = last_message_at - interval '2 days', assigned_at = null, assigned_to = null where id = any (${[waiting.id, assigned.id]}::uuid[])`;
+      await tx`update public.incident_reports set created_at = created_at - interval '2 days' where reporter_id = ${bo.id}`;
+      await tx`update public.discussion_posts set created_at = created_at - interval '2 days' where id = ${talk}`;
+      await tx`update public.admin_email_settings set last_update_at = now() - interval '1 day' where profile_id = ${ada.id}`;
+
+      await add("New task", [ada.id]);
+      // Due dates come before new and ongoing, whichever the task is.
+      const [day] = await tx<{ today: string; tomorrow: string; later: string }[]>`
+        select to_char(d, 'YYYY-MM-DD') as today, to_char(d + 1, 'YYYY-MM-DD') as tomorrow, to_char(d + 2, 'YYYY-MM-DD') as later from (select (now() at time zone 'UTC')::date as d) x`;
+      for (const [title, dueOn] of [["Due now", day!.today], ["Due next", day!.tomorrow], ["Due later", day!.later], ["Late", "2020-01-01"]] as const) {
+        await createTask(tx, bo.id, { title, people: [ada.id], dueOn });
+      }
+      await updateTask(tx, handed, bo.viewer, { title: "Old, handed over now", people: [ada.id], dueOn: null });
+      await updateTask(tx, teamed, bo.viewer, { title: "Old, given to the team now", people: [bo.id], teams: ["tech"], dueOn: null });
+      await write("New Nell");
+      await reassign(tx, assigned.id, ada.id, bo.id);
+      await submitIncident(tx, bo.id, INCIDENT);
+      await tx`insert into public.discussion_comments (post_id, author_id, body) values (${talk}, ${bo.id}, 'And now?')`;
+      await post("New talk");
+
+      await queueTimedAlerts(tx);
+      const update = (await deliver(tx)).find((e) => e.To === ada.email)!;
+      const [, overdue, soon, fresh, ongoing] = update.TextBody.split(/(?:Overdue|Due Soon|New|Ongoing) \(\d+\)/) as [string, string, string, string, string];
+      expect(overdue).toContain("Late (was due Jan 1, 2020)");
+      expect(soon).toContain("Due now (due today)");
+      expect(soon).toContain("Due next (due tomorrow)");
+      expect(soon).not.toContain("Due later");
+      for (const words of ["Late", "Due now", "Due next"]) expect(fresh + ongoing).not.toContain(words);
+      for (const words of ["Your open tasks (4)", "New task", "Due later (due ", "Old, handed over now", "Old, given to the team now", "New Nell", "Old Otto", `Incident reports to address (${1 + others!.recent})`, "“New talk” (1 new)", "“Old talk” (1 new)"]) {
+        expect(fresh).toContain(words);
+      }
+      for (const words of ["New task", "Old, ", "New Nell", "Old Otto", "New talk"]) expect(ongoing).not.toContain(words);
+      for (const words of ["Your open tasks (1)", "Old task", "Old Olive", `Incident reports to address (${1 + others!.earlier})`, "“Old talk” (1 unread)"]) expect(ongoing).toContain(words);
+      expect(fresh).not.toContain("Old task");
+      expect(fresh).not.toContain("Old Olive");
     });
   });
 

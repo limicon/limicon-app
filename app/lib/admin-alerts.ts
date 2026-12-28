@@ -91,25 +91,37 @@ export function readAlertSettings(form: FormLike, privileges: ReadonlySet<string
 /** The most of each thing a scheduled update names; the rest are counted. */
 export const UPDATE_ITEMS = 10;
 
-/** One part of a scheduled update: what it's about, how many, the first few, and where to see them all. */
-export type UpdatePart = { title: string; count: number; items: string[]; path: string };
+/** One part of a scheduled update's section: what it's about (null when the section's heading says it), how many, the first few, and where to see them all. */
+export type UpdatePart = { title: string | null; count: number; items: string[]; path: string };
+
+/** A scheduled update's sections, in the order they're read: the most pressing first, so a long Ongoing never buries it. */
+export const UPDATE_SECTIONS = ["Overdue", "Due Soon", "New", "Ongoing"] as const;
+export type Update = Record<(typeof UPDATE_SECTIONS)[number], UpdatePart[]>;
+
+const total = (parts: readonly UpdatePart[]) => parts.reduce((sum, part) => sum + part.count, 0);
 
 /** "1 thing needs you", "4 things need you". */
-export function needsYou(parts: readonly UpdatePart[]): string {
-  const n = parts.reduce((sum, part) => sum + part.count, 0);
+export function needsYou(update: Update): string {
+  const n = UPDATE_SECTIONS.reduce((sum, section) => sum + total(update[section]), 0);
   return n === 1 ? "1 thing needs you" : `${n} things need you`;
 }
 
-/** A scheduled update's parts as rich text, to follow its wording. */
-export function updateDoc(parts: readonly UpdatePart[], origin: string): RichNode[] {
+/** A scheduled update as rich text, to follow its wording. A section with nothing in it is left out. */
+export function updateDoc(update: Update, origin: string): RichNode[] {
   const line = (text: string, href?: string): RichNode =>
     ({ type: "paragraph", content: [{ type: "text", text, ...(href ? { marks: [{ type: "link", attrs: { href } }] } : {}) }] }) as RichNode;
-  return parts.flatMap((part) => [
-    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: `${part.title} (${part.count})` }] } as RichNode,
+  const heading = (level: 2 | 3, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] }) as RichNode;
+  const list = (parts: readonly UpdatePart[]) => parts.flatMap((part) => [
+    ...(part.title ? [heading(3, `${part.title} (${part.count})`)] : []),
     ...(part.items.length
       ? [{ type: "bulletList", content: part.items.map((item) => ({ type: "listItem", content: [line(item)] })) } as RichNode]
       : []),
     ...(part.items.length && part.count > part.items.length ? [line(`and ${part.count - part.items.length} more`)] : []),
     line(`Open: ${origin}${part.path}`, `${origin}${part.path}`),
+  ]);
+  return UPDATE_SECTIONS.filter((section) => update[section].length).flatMap((section, i) => [
+    ...(i ? [{ type: "horizontalRule" } as RichNode] : []),
+    heading(2, `${section} (${total(update[section])})`),
+    ...list(update[section]),
   ]);
 }

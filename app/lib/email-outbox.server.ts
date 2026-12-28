@@ -6,7 +6,7 @@
  * database as it is then, so a member who changed their Settings or read the notification in the
  * meantime isn't emailed.
  */
-import { alertWords, updateParts } from "./admin-alert-email.server";
+import { alertWords, readUpdate } from "./admin-alert-email.server";
 import { needsYou, updateDoc } from "./admin-alerts";
 import { queueAlert } from "./admin-alerts.server";
 import { sendAutomation } from "./automations.server";
@@ -218,10 +218,10 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
       return { ...base, values: { "first name": firstName, what: words.what, details: words.details, link: origin + words.path, "settings link": settingsLink } };
     }
     case "admin_update": {
-      const parts = await updateParts(db, row.profileId);
+      const update = await readUpdate(db, row.profileId);
       // Nothing needs them: no email.
-      if (!parts?.length) return null;
-      return { ...base, values: { "first name": firstName, count: needsYou(parts), "settings link": settingsLink }, below: updateDoc(parts, origin) };
+      if (!update) return null;
+      return { ...base, values: { "first name": firstName, count: needsYou(update), "settings link": settingsLink }, below: updateDoc(update, origin) };
     }
     case "ticket_confirmation":
     case "comp_ticket": {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkComment, checkTaskForm, dueState, formatDay, parseDueDate, taskAccess, todayIn } from "./tasks";
+import { checkComment, checkTaskForm, dueState, dueUrgency, formatDay, parseDueDate, taskAccess, todayIn } from "./tasks";
 
 const form = (entries: [string, string][]) => {
   const data = new FormData();
@@ -59,6 +59,11 @@ describe("tasks", () => {
     expect(dueState("2026-12-15", "2026-12-16")).toBe("overdue");
     expect(dueState("2026-12-16", "2026-12-16")).toBe("today");
     expect(dueState("2026-12-17", "2026-12-16")).toBe("later");
+    expect(dueUrgency(null, "2026-12-31")).toBeNull();
+    expect(dueUrgency("2026-12-30", "2026-12-31")).toBe("overdue");
+    expect(dueUrgency("2026-12-31", "2026-12-31")).toBe("soon");
+    expect(dueUrgency("2027-01-01", "2026-12-31")).toBe("soon");
+    expect(dueUrgency("2027-01-02", "2026-12-31")).toBeNull();
     // 03:00 UTC on the 17th is still the 16th in Los Angeles.
     expect(todayIn("America/Los_Angeles", new Date("2026-12-17T03:00:00Z"))).toBe("2026-12-16");
     expect(formatDay("2026-12-16")).toBe("Dec 16, 2026");

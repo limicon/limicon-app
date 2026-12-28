@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { alertsFor, needsYou, nextTime, parseTime, readAlertSettings, timeValue, updateDoc, UPDATE_TIMES_MAX } from "./admin-alerts";
+import { alertsFor, needsYou, nextTime, parseTime, readAlertSettings, timeValue, updateDoc, UPDATE_TIMES_MAX, type Update } from "./admin-alerts";
 import { richTextToPlain } from "./rich-text";
 
 const form = (values: Record<string, string[]>) => ({ get: (k: string) => values[k]?.[0] ?? null, getAll: (k: string) => values[k] ?? [] });
@@ -45,14 +45,21 @@ describe("scheduled times", () => {
   });
 });
 
-test("an update counts everything and lists the first few of each", () => {
-  const parts = [
-    { title: "Your open tasks", count: 3, items: ["Book the hall", "Call Ada"], path: "/admin/tasks" },
-    { title: "Incident reports to address", count: 1, items: [], path: "/admin/incidents" },
-  ];
-  expect(needsYou(parts)).toBe("4 things need you");
-  expect(needsYou(parts.slice(1))).toBe("1 thing needs you");
-  const text = richTextToPlain({ type: "doc", content: updateDoc(parts, "https://x.test") } as never);
+test("an update lists its sections in order without the empty ones, counts everything and names the first few of each", () => {
+  const ongoing = { title: "Your open tasks", count: 3, items: ["Book the hall", "Call Ada"], path: "/admin/tasks" };
+  const fresh = { title: "Incident reports to address", count: 1, items: [], path: "/admin/incidents" };
+  const task = (name: string) => ({ title: null, count: 1, items: [name], path: "/admin/tasks" });
+  const empty: Update = { Overdue: [], "Due Soon": [], New: [], Ongoing: [] };
+  const plain = (update: Update) => richTextToPlain({ type: "doc", content: updateDoc(update, "https://x.test") } as never);
+  const full: Update = { Ongoing: [ongoing], New: [fresh], "Due Soon": [task("Print signs")], Overdue: [task("Order badges")] };
+  expect(needsYou(full)).toBe("6 things need you");
+  expect(needsYou({ ...empty, New: [fresh] })).toBe("1 thing needs you");
+  const text = plain(full);
+  const order = ["Overdue (1)", "Order badges", "Due Soon (1)", "Print signs", "New (1)", "Incident reports to address (1)", "Ongoing (3)", "Your open tasks (3)"].map((words) => text.indexOf(words));
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(plain({ ...empty, Ongoing: [ongoing] })).toMatch(/^Ongoing \(3\)/);
+  expect(plain({ ...empty, New: [fresh] })).not.toMatch(/Overdue|Due Soon|Ongoing/);
   expect(text).toContain("Your open tasks (3)");
   expect(text).toContain("Call Ada");
   expect(text).toContain("and 1 more");

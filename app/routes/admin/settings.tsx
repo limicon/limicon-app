@@ -108,7 +108,7 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
           <div hidden={!scheduled} className="mt-5">
             <h3 className="font-medium">When to email me</h3>
             <p className="mt-1 text-sm opacity-80">
-              Every day, in {zone}. Each update lists {updateContents(alerts)} If nothing needs you, no email is sent.
+              Every day, in {zone}. Each update lists {updateContents(alerts)} Overdue tasks come first, then what&rsquo;s due today or tomorrow, what&rsquo;s new since the last update, and what&rsquo;s ongoing. If nothing needs you, no email is sent.
             </p>
             <ul className="mt-3 grid gap-2">
               {times.map((time, i) => (

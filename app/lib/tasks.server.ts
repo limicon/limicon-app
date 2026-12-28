@@ -134,6 +134,16 @@ export async function listTasks(db: Db, viewer: TaskViewer, all: boolean): Promi
   return { open: rows.filter((r) => !r.completedAt), completed: rows.filter((r) => r.completedAt) };
 }
 
+/** The open tasks that joined someone's own list after `since`: given to them by name, or else to a team of theirs. */
+export async function listNewTaskIds(db: Db, viewer: TaskViewer, since: Date): Promise<Set<string>> {
+  const rows = await db<{ id: string }[]>`
+    select t.id from public.admin_tasks t
+    left join public.admin_task_people mine on mine.task_id = t.id and mine.profile_id = ${viewer.id}
+    where t.completed_at is null and ${onMyList(db, viewer)} and coalesce(mine.added_at, t.teams_since, t.opened_at) > ${since}
+  `;
+  return new Set(rows.map((r) => r.id));
+}
+
 /** How many open tasks are on someone's own list, for the menu. */
 export async function countMyOpenTasks(db: Db, viewer: TaskViewer): Promise<number> {
   const [row] = await db<{ n: number }[]>`
@@ -259,6 +269,7 @@ export async function updateTask(db: Db, taskId: string, viewer: TaskViewer, tas
   const before = await listResponsible(db, taskId);
   const rows = await db`
     update public.admin_tasks t set title = ${task.title}, due_on = ${task.dueOn}, teams = coalesce(${task.teams ?? null}::text[], t.teams),
+      teams_since = case when ${task.teams ?? []}::text[] <@ t.teams then t.teams_since else clock_timestamp() end,
       topic = ${task.topic === undefined ? db`t.topic` : task.topic}
     where t.id = ${taskId} and ${canWork(db, viewer)}
     returning t.id

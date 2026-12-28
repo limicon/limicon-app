@@ -3,6 +3,7 @@
  * how a due date reads. Shared by the pages, the server and their tests.
  */
 
+import { addDays } from "./calendar";
 import { type AdminTeam, readTeams } from "./admin-roles";
 import { CONTACT_SUBJECTS } from "./contact";
 
@@ -76,6 +77,13 @@ export function dueState(dueOn: string | null, today: string): "overdue" | "toda
   if (!dueOn) return null;
   if (dueOn < today) return "overdue";
   return dueOn === today ? "today" : "later";
+}
+
+/** Whether a task is past its due date, or due within a day: today or tomorrow, since due dates have no time. */
+export function dueUrgency(dueOn: string | null, today: string): "overdue" | "soon" | null {
+  if (!dueOn) return null;
+  if (dueOn < today) return "overdue";
+  return dueOn <= addDays(today, 1) ? "soon" : null;
 }
 
 /** Today's date where the viewer is, as YYYY-MM-DD. */

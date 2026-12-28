@@ -3,18 +3,18 @@
  * that's been dealt with, or that the person may no longer see, isn't sent
  * (docs/feature-admin-console.md → Settings).
  */
-import { UPDATE_ITEMS, type AlertKey, type UpdatePart } from "./admin-alerts";
+import { UPDATE_ITEMS, type AlertKey, type Update, type UpdatePart } from "./admin-alerts";
 import { stillWants } from "./admin-alerts.server";
 import { getPrivileges } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { listNewDiscussions } from "./discussions.server";
 import { excerpt } from "./excerpt";
 import { threadStatus } from "./inbox";
-import { getThread, listThreads } from "./inbox.server";
+import { getThread, listNewThreadIds, listThreads } from "./inbox.server";
 import { countOpenIncidents } from "./incidents.server";
 import { countOpenReports } from "./reports.server";
-import { dueState, taskAccess, todayIn } from "./tasks";
-import { getTask, listTaggedComments, listTasks } from "./tasks.server";
+import { dueUrgency, formatDay, taskAccess, todayIn } from "./tasks";
+import { getTask, listNewTaskIds, listTaggedComments, listTasks } from "./tasks.server";
 
 export type AlertRow = {
   alert: string | null;
@@ -124,11 +124,13 @@ export async function alertWords(db: Db, row: AlertRow): Promise<AlertWords | nu
 
 /**
  * Everything that needs someone now, for their scheduled update: their open tasks, the comments
- * that tag them since the update before, the emails in their inbox that need attention, reports
- * nobody has addressed, and their unread Members area notifications. Parts with nothing are left
- * out; null when they've turned scheduled updates off or lost their roles.
+ * that tag them, what they haven't seen in Discussions, the emails in their inbox that need
+ * attention, reports nobody has addressed, and their unread Members area notifications. A task
+ * that's overdue, or due today or tomorrow, is listed as that and nowhere else. Of the rest, what
+ * reached them since the update before is new and what was there already is ongoing; a tag is only
+ * ever new. Null when nothing needs them, or they've turned scheduled updates off or lost their roles.
  */
-export async function updateParts(db: Db, profileId: string): Promise<UpdatePart[] | null> {
+export async function readUpdate(db: Db, profileId: string): Promise<Update | null> {
   const [settings] = await db<{ since: Date; zone: string }[]>`
     select coalesce(s.previous_update_at, s.last_update_at) as since, coalesce(p.time_zone, s.time_zone) as zone
     from public.admin_email_settings s join public.profiles p on p.id = s.profile_id
@@ -136,44 +138,61 @@ export async function updateParts(db: Db, profileId: string): Promise<UpdatePart
   `;
   const privileges = await getPrivileges(db, profileId);
   if (!settings || privileges.size === 0) return null;
+  const { since } = settings;
   const viewer = { id: profileId, ...taskAccess(privileges) };
   const isAdmin = privileges.has("admin");
   const today = todayIn(settings.zone);
 
-  const [{ open }, tagged, talk, threads, incidents, reports, [unread]] = await Promise.all([
+  const [{ open }, newTasks, tagged, talk, threads, newThreads, incidents, newIncidents, reports, newReports, [unread]] = await Promise.all([
     listTasks(db, viewer, false),
+    listNewTaskIds(db, viewer, since),
     listTaggedComments(db, profileId),
-    privileges.has("organizing") ? listNewDiscussions(db, profileId) : [],
+    privileges.has("organizing") ? listNewDiscussions(db, profileId, since) : [],
     viewer.canInbox ? listThreads(db, { viewer: profileId, folder: "inbox", all: false }) : [],
+    viewer.canInbox ? listNewThreadIds(db, profileId, since) : new Set<string>(),
     isAdmin ? countOpenIncidents(db, profileId) : 0,
+    isAdmin ? countOpenIncidents(db, profileId, since) : 0,
     isAdmin ? countOpenReports(db) : 0,
-    db<{ count: number }[]>`
-      select count(*)::int as count from public.notifications
+    isAdmin ? countOpenReports(db, since) : 0,
+    db<{ count: number; recent: number }[]>`
+      select count(*)::int as count, (count(*) filter (where created_at > ${since}))::int as recent from public.notifications
       where recipient_id = ${profileId} and read_at is null and kind in ('mention', 'everyone', 'comment', 'reply')
     `,
   ]);
 
-  const due = { overdue: "overdue", today: "due today", later: null } as const;
-  // Overdue first, then by date, then those without one.
+  // By date, then those without one.
   const tasks = [...open].sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"));
-  const tags = tagged.filter((c) => !c.taskCompleted && new Date(c.createdAt) > settings.since);
+  const tags = tagged.filter((c) => !c.taskCompleted && new Date(c.createdAt) > since);
   const emails = threads.filter((t) => threadStatus(t) === "unread");
-  const part = <T,>(title: string, path: string, list: T[], item: (value: T) => string): UpdatePart => ({
+
+  const part = <T,>(title: string | null, path: string, list: T[], item: (value: T) => string): UpdatePart => ({
     title, path, count: list.length, items: list.slice(0, UPDATE_ITEMS).map(item),
   });
-  return [
-    part("Your open tasks", "/admin/tasks", tasks, (t) => {
-      const state = dueState(t.dueOn, today);
-      return state && due[state] ? `${t.title} (${due[state]})` : t.title;
-    }),
-    part("New comments that tag you", "/admin/tasks", tags, (c) => `${c.authorName} on ${c.taskTitle}: “${excerpt(c.body)}”`),
-    {
-      title: "New in Discussions", path: "/admin/discussions", count: talk.reduce((sum, d) => sum + d.fresh, 0),
-      items: talk.slice(0, UPDATE_ITEMS).map((d) => `${d.author}: “${excerpt(d.body) || "A picture"}” (${d.fresh} new)`),
-    },
-    part("Emails that need attention", "/admin/inbox", emails, (t) => `${t.correspondentName ?? t.correspondentEmail}: ${t.subject}`),
-    { title: "Incident reports to address", path: "/admin/incidents", count: incidents, items: [] },
-    { title: "Community Discussions reports to address", path: "/admin/reports", count: reports, items: [] },
-    { title: "Unread notifications in the Members area", path: "/members", count: unread!.count, items: [] },
-  ].filter((p) => p.count > 0);
+  const some = (parts: UpdatePart[]) => parts.filter((p) => p.count > 0);
+  const urgency = (t: { dueOn: string | null }) => dueUrgency(t.dueOn, today);
+
+  const section = (isNew: boolean): UpdatePart[] => {
+    const counted = (title: string, path: string, all: number, recent: number): UpdatePart => ({ title, path, count: isNew ? recent : all - recent, items: [] });
+    const posts = talk.map((d) => ({ ...d, count: isNew ? d.recent : d.fresh - d.recent })).filter((d) => d.count > 0);
+    return some([
+      part("Your open tasks", "/admin/tasks", tasks.filter((t) => !urgency(t) && newTasks.has(t.id) === isNew), (t) =>
+        t.dueOn ? `${t.title} (due ${formatDay(t.dueOn)})` : t.title),
+      part("Comments that tag you", "/admin/tasks", isNew ? tags : [], (c) => `${c.authorName} on ${c.taskTitle}: “${excerpt(c.body)}”`),
+      {
+        ...part("Discussions", "/admin/discussions", posts, (d) => `${d.author}: “${excerpt(d.body) || "A picture"}” (${d.count} ${isNew ? "new" : "unread"})`),
+        count: posts.reduce((sum, d) => sum + d.count, 0),
+      },
+      part("Emails that need attention", "/admin/inbox", emails.filter((t) => newThreads.has(t.id) === isNew), (t) => `${t.correspondentName ?? t.correspondentEmail}: ${t.subject}`),
+      counted("Incident reports to address", "/admin/incidents", incidents, newIncidents),
+      counted("Community Discussions reports to address", "/admin/reports", reports, newReports),
+      counted("Unread notifications in the Members area", "/members", unread!.count, unread!.recent),
+    ]);
+  };
+  const update: Update = {
+    Overdue: some([part(null, "/admin/tasks", tasks.filter((t) => urgency(t) === "overdue"), (t) => `${t.title} (was due ${formatDay(t.dueOn!)})`)]),
+    "Due Soon": some([part(null, "/admin/tasks", tasks.filter((t) => urgency(t) === "soon"), (t) => `${t.title} (due ${t.dueOn === today ? "today" : "tomorrow"})`)]),
+    New: section(true),
+    Ongoing: section(false),
+  };
+  return Object.values(update).some((parts) => parts.length) ? update : null;
 }

@@ -280,11 +280,11 @@ export const AUTOMATIONS: Automation[] = [
     key: "admin_update",
     category: "Organizing Team",
     name: "Scheduled update",
-    when: "To each person with a role who schedules updates in their console Settings, at the times they chose, when something needs them. Their tasks, tags, emails and reports are listed below the wording.",
+    when: "To each person with a role who schedules updates in their console Settings, at the times they chose, when something needs them. Their tasks, tags, emails and reports are listed below the wording: overdue, due soon, new since their last update, then ongoing.",
     stream: "notifications",
     sending: true,
     fields: [FIRST_NAME, { name: "count", help: "How much there is", sample: "4 things need you" }, SETTINGS_LINK],
-    subject: "Your Limicon update: {count}",
+    subject: "Admin Tasks",
     body: text(["Hi {first name},", "", "{count} in Limicon.", "", "Change when you get this: {settings link}"]),
   },
   {

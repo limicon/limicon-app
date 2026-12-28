@@ -99,9 +99,10 @@ export async function listReports(sql: Db): Promise<Report[]> {
 }
 
 /** How many reports nobody has addressed yet. */
-export async function countOpenReports(sql: Db): Promise<number> {
+export async function countOpenReports(sql: Db, since: Date | null = null): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
-    select count(*)::int as count from public.community_reports where addressed_at is null
+    select count(*)::int as count from public.community_reports
+    where addressed_at is null and (${since}::timestamptz is null or created_at > ${since})
   `;
   return row!.count;
 }

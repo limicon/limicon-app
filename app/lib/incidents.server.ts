@@ -140,9 +140,10 @@ export async function getIncident(sql: Db, id: string): Promise<Incident | null>
 }
 
 /** How many incident reports `viewer` may read that nobody has addressed yet. */
-export async function countOpenIncidents(sql: Db, viewer: string): Promise<number> {
+export async function countOpenIncidents(sql: Db, viewer: string, since: Date | null = null): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
     select count(*)::int as count from public.incident_reports i where addressed_at is null and not (${viewer}::uuid = any(i.hidden_from))
+      and (${since}::timestamptz is null or i.created_at > ${since})
   `;
   return row!.count;
 }

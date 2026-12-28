@@ -177,6 +177,18 @@ export async function listThreads(
   `;
 }
 
+/** The threads that reached the viewer after `since`: a message came, or it was assigned or forwarded to them. */
+export async function listNewThreadIds(db: Db, viewer: string, since: Date): Promise<Set<string>> {
+  const rows = await db<{ id: string }[]>`
+    select t.id from public.inbox_threads t
+    where ${canSee(db, viewer)} and (
+      t.last_message_at > ${since} or (t.assigned_to = ${viewer} and t.assigned_at > ${since})
+      or exists (select 1 from public.inbox_forwards f where f.thread_id = t.id and f.to_profile = ${viewer} and f.taken_back_at is null and f.created_at > ${since})
+    )
+  `;
+  return new Set(rows.map((r) => r.id));
+}
+
 /** Threads needing attention in the viewer's default view, for the menus. */
 export async function countUnread(db: Db, viewer: string): Promise<number> {
   const [row] = await db<{ count: number }[]>`
