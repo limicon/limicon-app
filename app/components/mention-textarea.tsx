@@ -1,14 +1,15 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { Avatar } from "~/components/profile-ui";
 import { matchAdmins, MAX_SUGGESTIONS } from "~/lib/admin-tags";
-import { EVERYONE, isGroupMention, mentionQuery, mentionsIn, teamsAmong, type Mention, type TagPerson } from "~/lib/mentions";
+import { EVERYONE, isGroupMention, mentionQuery, mentionsIn, splitMentions, teamsAmong, workingTags, type Mention, type TagPerson } from "~/lib/mentions";
 
 export type Suggestion = Mention & { avatarKey: string | null };
 
 /**
  * A text box that suggests members while someone types "@" and a name, as Facebook does. Choosing
- * one writes "@Full Name"; each name still in the text posts its member's id as `mention`.
+ * one writes "@Full Name", which turns blue; each name still in the text posts its member's id as
+ * `mention`.
  * Admins also get "@everyone", and `people` the teams they're on, such as
  * "@Tech Team"; the server reads these from the text.
  */
@@ -92,6 +93,7 @@ export function MentionTextarea({
   }
 
   const kept = mentionsIn(value, mentions).filter((m) => !isGroupMention(m));
+  const tags = workingTags(value, mentions, { everyone: canMentionEveryone, people });
 
   return (
     <div className="relative min-w-0 flex-1">
@@ -147,8 +149,59 @@ export function MentionTextarea({
           }
         }}
       />
+      {tags.length > 0 && <ColoredTags box={box} value={value} tags={tags} />}
       {kept.map((m) => <input key={m.id} type="hidden" name={mentionName} value={m.id} />)}
       <MentionList id={listId} open={open} suggestions={suggestions} active={active} setActive={setActive} choose={choose} />
+    </div>
+  );
+}
+
+/** What decides where each letter of a text box falls. */
+const TEXT_STYLES = [
+  "color", "direction", "fontFamily", "fontFeatureSettings", "fontKerning", "fontSize", "fontStretch", "fontStyle", "fontVariationSettings", "fontWeight",
+  "letterSpacing", "lineHeight", "paddingBottom", "paddingLeft", "paddingRight", "paddingTop", "tabSize", "textAlign", "textIndent", "textTransform", "wordSpacing",
+] as const;
+
+/**
+ * A text box can't color some of its words, so while it holds a tag its own letters are clear, and
+ * these, laid exactly over them, are what's seen. Screen readers get only the box.
+ */
+function ColoredTags({ box, value, tags }: { box: RefObject<HTMLTextAreaElement | null>; value: string; tags: Mention[] }) {
+  const over = useRef<HTMLDivElement>(null);
+  const place = useRef(() => {});
+  place.current = () => {
+    const from = box.current;
+    const to = over.current;
+    if (!from || !to) return;
+    from.classList.add("tags-colored");
+    const styles = getComputedStyle(from);
+    for (const name of TEXT_STYLES) to.style[name] = styles[name];
+    to.style.left = `${from.offsetLeft + from.clientLeft}px`;
+    to.style.top = `${from.offsetTop + from.clientTop}px`;
+    to.style.width = `${from.clientWidth}px`;
+    to.style.height = `${from.clientHeight}px`;
+    to.scrollTop = from.scrollTop;
+  };
+  // Every keystroke can move the words or the scroll.
+  useLayoutEffect(() => place.current());
+  useLayoutEffect(() => {
+    const from = box.current;
+    if (!from) return;
+    const again = () => place.current();
+    from.addEventListener("scroll", again);
+    const resized = new ResizeObserver(again);
+    resized.observe(from);
+    return () => {
+      from.classList.remove("tags-colored");
+      from.removeEventListener("scroll", again);
+      resized.disconnect();
+    };
+  }, [box]);
+  return (
+    <div ref={over} aria-hidden="true" className="tags-over pointer-events-none absolute overflow-hidden break-words whitespace-pre-wrap">
+      {splitMentions(value, tags).map((segment, i) => ("mention" in segment ? <span key={i} className="tag-typed">{segment.text}</span> : segment.text))}
+      {/* A last empty line takes up no room without something on it. */}
+      {"\u200b"}
     </div>
   );
 }

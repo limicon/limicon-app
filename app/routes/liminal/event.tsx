@@ -1,5 +1,6 @@
 import { data, Form, Link, useNavigation } from "react-router";
 
+import { LinkedText } from "~/components/linked-text";
 import { RichText } from "~/components/rich-text";
 import { useBrowserZone } from "~/components/schedule-refresh";
 import { SessionPhoto } from "~/components/session-photo";
@@ -143,7 +144,7 @@ export default function LiminalEventPage({ loaderData }: Route.ComponentProps) {
           <div>
             <h3 className="font-semibold">How to join</h3>
             {event.inPerson ? (
-              <p className="mt-1 whitespace-pre-line">{[event.city, event.venueNote].filter(Boolean).join("\n") || "The host will share where it is."}</p>
+              <p className="mt-1 whitespace-pre-line"><LinkedText text={[event.city, event.venueNote].filter(Boolean).join("\n") || "The host will share where it is."} /></p>
             ) : event.meetingLink ? (
               <p className="mt-1">
                 <a href={event.meetingLink} className="font-semibold break-all underline" rel="noopener noreferrer" target="_blank">
@@ -165,7 +166,7 @@ export default function LiminalEventPage({ loaderData }: Route.ComponentProps) {
           {event.descriptionDoc ? (
             <RichText doc={event.descriptionDoc} className="mt-2" />
           ) : (
-            <p className="mt-2 whitespace-pre-line">{event.description}</p>
+            <p className="mt-2 whitespace-pre-line"><LinkedText text={event.description!} /></p>
           )}
         </section>
       )}

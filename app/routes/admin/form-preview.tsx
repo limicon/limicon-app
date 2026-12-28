@@ -4,6 +4,7 @@ import { data, Link } from "react-router";
 import { primaryButton, secondaryButton } from "~/components/admin-ui";
 import { HarvestQuestions, HostQuestions, required } from "~/components/feedback-questions";
 import { IncidentForm } from "~/components/incident-form";
+import { LinkedText } from "~/components/linked-text";
 import { ContentQuestions } from "~/components/session-content-questions";
 import { SessionEditor } from "~/components/session-editor";
 import { ShareFormButton } from "~/components/share-form-button";
@@ -100,7 +101,7 @@ function FormBody({
     return (
       <>
         <h2 className="mb-2 text-2xl font-semibold">Host a new session</h2>
-        <p className="mb-6 max-w-[68ch] whitespace-pre-line">{wording.intro}</p>
+        <p className="mb-6 max-w-[68ch] whitespace-pre-line"><LinkedText text={wording.intro!} /></p>
         <SessionEditor
           initial={BLANK_SESSION}
           status="new"
@@ -124,7 +125,7 @@ function FeedbackPreview({ kind, wording, additions }: { kind: "host" | "harvest
   const props = { wording, additions, saved: null, errors: {}, onBusy: setRecording, preview: true };
   return (
     <>
-      <p className="max-w-[68ch] whitespace-pre-line">{wording.intro}</p>
+      <p className="max-w-[68ch] whitespace-pre-line"><LinkedText text={wording.intro!} /></p>
       <p className="mt-4">
         <span className="font-semibold">An example session</span>
         <span className="block text-sm opacity-80">Members see the session's title and time here.</span>

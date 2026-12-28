@@ -1,5 +1,6 @@
 import { Link, redirect } from "react-router";
 
+import { LinkedText } from "~/components/linked-text";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getMemberForm } from "~/lib/form-wording.server";
@@ -49,7 +50,7 @@ export default function HostNew({ loaderData, actionData }: Route.ComponentProps
         <Link to="/members/host" className="underline">Back to your sessions</Link>
       </p>
       <h1 className="mt-4 mb-2 text-3xl font-semibold">Host a new session</h1>
-      <p className="mb-6 max-w-[68ch] whitespace-pre-line">{loaderData.wording.intro}</p>
+      <p className="mb-6 max-w-[68ch] whitespace-pre-line"><LinkedText text={loaderData.wording.intro!} /></p>
       <SessionEditor
         initial={actionData?.input ?? BLANK_SESSION}
         errors={actionData?.errors}

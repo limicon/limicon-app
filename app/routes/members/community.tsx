@@ -4,6 +4,7 @@ import { data, Form, Link, useFetcher } from "react-router";
 import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
 import { ImageUploadField } from "~/components/image-upload-field";
+import { LinkedText } from "~/components/linked-text";
 import { MessageField, MessagePicture } from "~/components/message-field";
 import { AdminTag, Avatar } from "~/components/profile-ui";
 import { ReactionBar } from "~/components/reaction-bar";
@@ -722,7 +723,7 @@ function Report({ kind, item }: {
         <h2 id={titleId} className="text-lg font-semibold">Does this {kind} violate the Code of Conduct?</h2>
         <blockquote className="mt-3 max-h-48 overflow-y-auto rounded-lg bg-brand-f4f7f7 px-3 py-2 dark:bg-brand-0f1c1e">
           <p className="text-sm font-semibold">{item.authorName}</p>
-          <p className="break-words whitespace-pre-line">{item.body}</p>
+          <p className="break-words whitespace-pre-line"><LinkedText text={item.body} /></p>
           {item.imageKey && <img src={mediaUrl(item.imageKey)} alt={`The ${kind}'s picture`} loading="lazy" className="mt-2 max-h-28 rounded-lg" />}
         </blockquote>
         <p className="mt-3 text-sm">

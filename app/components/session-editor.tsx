@@ -5,6 +5,7 @@ import { AddedFormProvider, AddedQuestions, AddedSections } from "~/components/a
 import { boxLegend } from "~/components/admin-ui";
 import { CoHostField } from "~/components/co-host-field";
 import { ImageUploadField } from "~/components/image-upload-field";
+import { LinkedText } from "~/components/linked-text";
 import { OverlapAlert } from "~/components/overlap-alert";
 import { RichTextEditor } from "~/components/rich-text-editor";
 import {
@@ -197,7 +198,7 @@ export function SessionEditor({
         </div>
         <div>
           <p className="block font-medium">{w["description.label"]}</p>
-          <p id="description-help" className="text-sm whitespace-pre-line">{w["description.help"]}</p>
+          <p id="description-help" className="text-sm whitespace-pre-line"><LinkedText text={w["description.help"]!} /></p>
           <div className="mt-1">
             <RichTextEditor name="description" initial={editorStart(initial.description)} label={w["description.label"]!} describedBy="description-help" basic />
           </div>
@@ -209,7 +210,7 @@ export function SessionEditor({
         ) : (
         <div>
           <p id="imageKey-label" className="block font-medium">{w["photo.label"]}{optional("photo.label") && <span className="font-normal"> (optional)</span>}</p>
-          <p id="imageKey-help" className="text-sm whitespace-pre-line">{w["photo.help"]}</p>
+          <p id="imageKey-help" className="text-sm whitespace-pre-line"><LinkedText text={w["photo.help"]!} /></p>
           <div className="mt-2">
             {preview ? (
               <button type="button" disabled className="rounded-lg border border-brand-15383f px-3 py-1.5 text-sm font-semibold opacity-60 dark:border-brand-8cc7d3">Upload a photo</button>
@@ -233,7 +234,7 @@ export function SessionEditor({
         {shown("intention.label") ? (
           <div>
             <label htmlFor="intention" className="block font-medium">{w["intention.label"]}{optional("intention.label") && <span className="font-normal"> (optional)</span>}</label>
-            <p id="intention-help" className="text-sm whitespace-pre-line">{w["intention.help"]}</p>
+            <p id="intention-help" className="text-sm whitespace-pre-line"><LinkedText text={w["intention.help"]!} /></p>
             <textarea
               id="intention" name="intention" defaultValue={initial.intention} rows={3} className={`mt-1 ${input}`}
               aria-invalid={errors.intention ? true : undefined}
@@ -271,7 +272,7 @@ export function SessionEditor({
       <Fieldset legend={heading("coHosts") ? w["coHosts.heading"] : undefined}>
         <div>
           <label htmlFor="coHosts" className="block font-medium">{w["coHosts.label"]} <span className="font-normal">(optional)</span></label>
-          <p id="coHosts-help" className="text-sm whitespace-pre-line">{withEdition(w["coHosts.help"]!, edition)}</p>
+          <p id="coHosts-help" className="text-sm whitespace-pre-line"><LinkedText text={withEdition(w["coHosts.help"]!, edition)} /></p>
           <div className="mt-1">
             <CoHostField initial={initial.coHosts} excludeIds={hostId ? [hostId] : []} error={errors.coHosts} describedBy="coHosts-help" />
           </div>
@@ -307,7 +308,7 @@ export function SessionEditor({
         </div>
         <div>
           <label htmlFor="timeZone" className="block font-medium">{w["timeZone.label"]}</label>
-          <p id="timeZone-help" className="text-sm whitespace-pre-line">{w["timeZone.help"]}</p>
+          <p id="timeZone-help" className="text-sm whitespace-pre-line"><LinkedText text={w["timeZone.help"]!} /></p>
           <select
             id="timeZone" name="timeZone" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}
             aria-describedby="timeZone-help" className={`mt-1 ${input}`} {...errorProps("timeZone", errors)}
@@ -326,7 +327,7 @@ export function SessionEditor({
           />
           <span>
             <span className="block font-medium">{w["yearRound.label"]}</span>
-            <span id="yearRound-help" className="block text-sm whitespace-pre-line">{w["yearRound.help"]}</span>
+            <span id="yearRound-help" className="block text-sm whitespace-pre-line"><LinkedText text={w["yearRound.help"]!} /></span>
           </span>
         </label>
         <AddedQuestions slot="when" />
@@ -351,7 +352,7 @@ export function SessionEditor({
         ) : (
           <div>
             <label htmlFor="meetingLink" className="block font-medium">{w["meetingLink.label"]} <span className="font-normal">(you can add it later)</span></label>
-            <p id="meetingLink-help" className="text-sm whitespace-pre-line">{w["meetingLink.help"]}</p>
+            <p id="meetingLink-help" className="text-sm whitespace-pre-line"><LinkedText text={w["meetingLink.help"]!} /></p>
             <input
               id="meetingLink" name="meetingLink" type="url" inputMode="url" placeholder="https://"
               defaultValue={initial.meetingLink} className={`mt-1 ${input}`}
@@ -396,7 +397,7 @@ export function SessionEditor({
       <AddedSections slot="recording" heading="legend" />
 
       <Fieldset legend={heading("ai") ? w["ai.heading"] : undefined}>
-        <p className="text-sm whitespace-pre-line">{w["ai.intro"]}</p>
+        <p className="text-sm whitespace-pre-line"><LinkedText text={w["ai.intro"]!} /></p>
         <fieldset>
           <legend className="font-medium">{w["ai.label"]}</legend>
           <div className="mt-2 flex flex-wrap gap-6">

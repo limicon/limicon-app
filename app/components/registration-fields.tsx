@@ -1,4 +1,5 @@
 import { boxLegend } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import {
   LONG_MAX,
   NAME_MAX,
@@ -71,7 +72,7 @@ export function RegistrationFields({
 
   const renderField = (f: RegistrationField) => {
     if (f.kind === "paragraph") {
-      return <p key={f.key} className="-mt-1 text-sm whitespace-pre-line">{f.label}</p>;
+      return <p key={f.key} className="-mt-1 text-sm whitespace-pre-line"><LinkedText text={f.label} /></p>;
     }
     if (f.kind === "checkbox") {
       return (
@@ -147,7 +148,7 @@ export function RegistrationFields({
             <div>
               <p className="font-medium">Email</p>
               <p className="wrap-anywhere">{email ?? "name@example.org"}</p>
-              {wording["about.email"] && <p className="text-sm whitespace-pre-line">{wording["about.email"]}</p>}
+              {wording["about.email"] && <p className="text-sm whitespace-pre-line"><LinkedText text={wording["about.email"]} /></p>}
             </div>
             {section.fields.map(renderField)}
           </Section>

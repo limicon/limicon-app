@@ -5,6 +5,7 @@ import { dangerButton, FieldError, inputClass, primaryButton, secondaryButton } 
 import { DoubleBooked } from "~/components/double-booked";
 import { ConfirmButton } from "~/components/confirm-button";
 import { GuestField } from "~/components/guest-field";
+import { LinkedText } from "~/components/linked-text";
 import { DURATIONS, durationLabel, EVENT_DESCRIPTION_MAX, EVENT_PLACE_MAX, EVENT_TITLE_MAX, eventKey, repeatLabel, REPEATS, wholeDays, type Repeat, type AdminEvent, type EventErrors, type EventGuest } from "~/lib/admin-events";
 import { parseDate } from "~/lib/calendar";
 import { dayHeading, fullTimeRange, zoneName } from "~/lib/format-time";
@@ -237,17 +238,17 @@ export function EventDetails({ event, clashes, zone, onEdit, onClose }: { event:
         </div>
         <div>
           <p>{event.allDay ? dayRange(wholeDays(event)) : fullTimeRange(event.startsAt, event.endsAt, zone)}</p>
-          {event.place && <p className="[overflow-wrap:anywhere]">{event.place}</p>}
+          {event.place && <p className="[overflow-wrap:anywhere]"><LinkedText text={event.place} /></p>}
           {event.repeat && <p className="text-sm">{repeatLabel(event.repeat, event.on)}{event.repeatUntil && `, until ${dayHeading(event.repeatUntil)}, ${event.repeatUntil.slice(0, 4)}`}</p>}
         </div>
         <DoubleBooked clashes={clashes} />
         {event.meetingLink && (
           <p className="[overflow-wrap:anywhere]">
             <a href={event.meetingLink} target="_blank" rel="noreferrer" className={`${primaryButton} inline-block`}>Join</a>
-            <span className="mt-1 block text-sm opacity-80">{event.meetingLink}</span>
+            <span className="mt-1 block text-sm opacity-80"><LinkedText text={event.meetingLink} /></span>
           </p>
         )}
-        {event.description && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{event.description}</p>}
+        {event.description && <p className="whitespace-pre-line [overflow-wrap:anywhere]"><LinkedText text={event.description} /></p>}
         <div>
           <h3 className="text-sm font-semibold">Guests</h3>
           {event.guests.length ? (

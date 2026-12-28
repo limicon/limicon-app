@@ -1,4 +1,5 @@
 import { card } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import type { Answer } from "~/lib/feedback-answers";
 import type { Wording } from "~/lib/form-wording";
 import { contentFileUrl, fileSize, RECORDING_ROLES, type SessionContent } from "~/lib/session-content";
@@ -13,10 +14,12 @@ export function AnswerList({ answers, className = "mt-6" }: { answers: Answer[];
           <dd className="mt-2 break-words whitespace-pre-wrap">
             {Array.isArray(answer) ? (
               <ul className="list-disc pl-5">
-                {answer.map((line) => <li key={line}>{line}</li>)}
+                {answer.map((line) => <li key={line}><LinkedText text={line} /></li>)}
               </ul>
+            ) : answer ? (
+              <LinkedText text={answer} />
             ) : (
-              answer ?? <span className="opacity-70">No answer</span>
+              <span className="opacity-70">No answer</span>
             )}
           </dd>
         </div>

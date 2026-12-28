@@ -140,3 +140,22 @@ test("Enter doesn't send while a comment is on its way, or while the keyboard is
   fireEvent.keyDown(text, { key: "Enter", isComposing: true });
   expect(submitted).not.toHaveBeenCalled();
 });
+
+test("a tag that works turns blue as it's written, and goes back once its name is broken", async () => {
+  stubSearch();
+  const { user, text, container, findByRole } = await box({ canMentionEveryone: true });
+  const blue = () => [...container.querySelectorAll(".tag-typed")].map((tag) => tag.textContent);
+  await user.type(text, "Hi @ada");
+  expect(blue()).toEqual([]);
+  await user.click(await findByRole("option", { name: /Ada Lovelace/ }));
+  expect(blue()).toEqual(["@Ada Lovelace"]);
+  await user.type(text, "and @everyone");
+  expect(blue()).toEqual(["@Ada Lovelace", "@everyone"]);
+  // The colored copy says exactly what the box does.
+  expect(container.querySelector(".tags-over")!.textContent!.replace("\u200b", "")).toBe(text.value);
+
+  await user.clear(text);
+  await user.type(text, "@Ada Lovelac");
+  expect(blue()).toEqual([]);
+  expect(text.classList.contains("tags-colored")).toBe(false);
+});

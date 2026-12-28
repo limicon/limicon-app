@@ -3,6 +3,7 @@ import { Form, useNavigation } from "react-router";
 
 import { AddedFormProvider, AddedQuestions, AddedSections, useRequired, useShown } from "~/components/added-questions";
 import { card, inputClass, primaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { MentionTextarea } from "~/components/mention-textarea";
 import { RichText } from "~/components/rich-text";
 import { CodeOfConduct } from "~/content/policies";
@@ -77,9 +78,9 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
   return (
     <>
       <div className="mt-4 grid max-w-[68ch] gap-3">
-        <p className="whitespace-pre-line">{w.intro}</p>
-        <p className="rounded-lg border-2 border-[#B3261E] p-4 font-medium whitespace-pre-line dark:border-[#F2B8B5]">{w.emergency}</p>
-        <p className="whitespace-pre-line">{w.factual}</p>
+        <p className="whitespace-pre-line"><LinkedText text={w.intro!} /></p>
+        <p className="rounded-lg border-2 border-[#B3261E] p-4 font-medium whitespace-pre-line dark:border-[#F2B8B5]"><LinkedText text={w.emergency!} /></p>
+        <p className="whitespace-pre-line"><LinkedText text={w.factual!} /></p>
         <p>
           <strong>Who sees this:</strong> your name, email address and answers go to everyone who holds Limicon's Admin
           role.{" "}
@@ -166,8 +167,8 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
         <AddedQuestions slot="kind" />
         <AddedSections slot="kind" />
 
-        {shown("people.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.intro"]}</p>}
-        {shown("people.tags") && <p className="max-w-[68ch] whitespace-pre-line">{w["people.tags"]}</p>}
+        {shown("people.intro") && <p className="max-w-[68ch] whitespace-pre-line"><LinkedText text={w["people.intro"]!} /></p>}
+        {shown("people.tags") && <p className="max-w-[68ch] whitespace-pre-line"><LinkedText text={w["people.tags"]!} /></p>}
         {shown("affected") && <Choices name="affected" legend={w.affected!} options={relabel(AFFECTED_OPTIONS, w, "affected")} errors={errors} required={req("affected")} />}
         {shown("affectedNames") && <NamesText name="affectedNames" label={w.affectedNames!} errors={errors} required={req("affectedNames")} />}
         {shown("affectedRoles") && (
@@ -218,7 +219,7 @@ function IncidentBody({ wording: w, conduct, conductUpdated, email, zone, today,
           <Choices name="resolutionAttempted" legend={w.resolutionAttempted!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required={req("resolutionAttempted")} />
         )}
         {shown("resolved") && <Choices name="resolved" legend={w.resolved!} options={relabel(YES_NO_OPTIONS, w, "yesNo")} errors={errors} required={req("resolved")} />}
-        {shown("next.intro") && <p className="max-w-[68ch] whitespace-pre-line">{w["next.intro"]}</p>}
+        {shown("next.intro") && <p className="max-w-[68ch] whitespace-pre-line"><LinkedText text={w["next.intro"]!} /></p>}
         {shown("preferences") && (
           <Choices name="preferences" legend={w.preferences!} help="Check all that apply." options={relabel(PREFERENCE_OPTIONS, w, "preferences")} multiple errors={errors} required={req("preferences")} />
         )}

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-28 | Lauren (with Opus 5.6) | Pasted addresses are links, and tags turn blue as they're typed
+
+Web and email addresses in anything people type are links wherever it's shown. A page that shows typed text draws it with `LinkedText` (`components/linked-text.tsx`), or with `MentionText` or `RichText`, which use it. A tag turns blue in the box once it works.
+
 ## 2026-12-28 | Lauren (with Opus 5.6) | Registration can be previewed, and its wording edited, in the console
 
 **Registration**, under Website in the console, shows admins every step, drawn by the real pages' components. They edit its wording there and tick which profile questions are required. New registration text goes in `app/lib/registration-wording.ts`, not in a component.

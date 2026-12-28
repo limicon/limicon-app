@@ -221,6 +221,21 @@ body {
   & > * + * { margin-top: 0; }
 }
 
+/*
+ * A tag in a box someone is writing in, once it works (workingTags in lib/mentions.ts), in the
+ * blue it has once posted (components/mention-text.tsx). Color alone, since bolder letters would sit apart from the text box's own under them.
+ */
+.tag-typed { color: #1a5fd0; }
+@media (prefers-color-scheme: dark) { .tag-typed { color: #8ab8ff; } }
+.on-background .tag-typed { color: inherit; text-decoration: underline; }
+/* The box's own letters, clear under the colored ones (ColoredTags in components/mention-textarea.tsx). */
+.tags-colored { -webkit-text-fill-color: transparent; caret-color: currentcolor; }
+/* High contrast modes choose the colors themselves, and show the box's own letters. */
+@media (forced-colors: active) {
+  .tags-colored { -webkit-text-fill-color: currentcolor; }
+  .tags-over { display: none; }
+}
+
 /* Lists keep their markers beside their words in a post's centered text. */
 .on-background :is(ul, ol) { @apply list-inside pl-0; }
 .on-background .rich-text-editor { min-height: 0; }

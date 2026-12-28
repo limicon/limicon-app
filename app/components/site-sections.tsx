@@ -381,7 +381,7 @@ export function ElementContent({ element, children }: { element: CanvasElement; 
             borderRadius: element.radius ? `calc(${element.radius} * var(--u))` : undefined,
           }}
         >
-          {children ?? (element.doc && <RichText doc={element.doc} compact inherit className="cv-rich" />)}
+          {children ?? (element.doc && <RichText doc={element.doc} compact inherit inLink={Boolean(element.link)} className="cv-rich" />)}
         </div>
       );
       break;

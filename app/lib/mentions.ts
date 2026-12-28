@@ -49,6 +49,20 @@ export function mentionsIn(body: string, mentions: Mention[]): Mention[] {
   });
 }
 
+/**
+ * The tags that work in text someone is still writing, for its box to color: `chosen` people whose
+ * names are still whole, "@everyone" for those who may use it, and teams with someone among `people`.
+ */
+export function workingTags(body: string, chosen: Mention[], { everyone, people = [] }: { everyone: boolean; people?: readonly TagPerson[] }): Mention[] {
+  const all = everyone ? new RegExp(pattern(EVERYONE).source, "iu").exec(body) : null;
+  const teams = teamsAmong(people);
+  return [
+    ...mentionsIn(body, chosen),
+    ...(all ? [{ id: EVERYONE, name: all[0].slice(1) }] : []),
+    ...(teams.length ? teamMentions(body).filter((team) => teams.some((t) => t.id === team.id)) : []),
+  ];
+}
+
 export type Segment = { text: string } | { text: string; mention: Mention };
 
 /** Splits `body` into plain text and "@Name" pieces, longest names first so they win over shorter ones. */

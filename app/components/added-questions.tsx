@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 
 import { AdminTagField } from "~/components/admin-tag-field";
 import { boxLegend, card, inputClass } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import {
   addedField,
   ADDED_LIMITS,
@@ -152,7 +153,7 @@ function Section({ section, shown, heading }: { section: AddedSection; shown: bo
   const { cards } = useContext(AddedContext);
   const body = (
     <>
-      {section.intro && <p className="max-w-[68ch] whitespace-pre-line">{section.intro}</p>}
+      {section.intro && <p className="max-w-[68ch] whitespace-pre-line"><LinkedText text={section.intro} /></p>}
       {section.questions.map((question) => (
         <Question key={question.id} question={question} />
       ))}
@@ -183,7 +184,7 @@ const errorText = "block text-sm font-semibold text-[#B3261E] dark:text-[#F2B8B5
 function Question({ question }: { question: AddedQuestion }) {
   const { saved, errors, cards, admins } = useContext(AddedContext);
   const box = cards ? `${card} grid gap-2` : "grid gap-2";
-  if (question.kind === "text") return <p className="max-w-[68ch] whitespace-pre-line">{question.label}</p>;
+  if (question.kind === "text") return <p className="max-w-[68ch] whitespace-pre-line"><LinkedText text={question.label} /></p>;
 
   const name = addedField(question.id);
   const id = `added-${question.id}`;
@@ -191,7 +192,7 @@ function Question({ question }: { question: AddedQuestion }) {
   const error = errors[name];
   const describedBy = [question.help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   const required = question.required && <>{star}<span className="sr-only"> (required)</span></>;
-  const help = question.help && <span id={`${id}-help`} className="block text-sm whitespace-pre-line opacity-80">{question.help}</span>;
+  const help = question.help && <span id={`${id}-help`} className="block text-sm whitespace-pre-line opacity-80"><LinkedText text={question.help} /></span>;
   const problem = error && <span id={`${id}-error`} className={errorText}>{error}</span>;
 
   if (question.kind === "one" || question.kind === "many") {

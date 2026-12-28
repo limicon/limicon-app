@@ -43,7 +43,7 @@ Every comment has **Reply**. Replies sit under the comment they answer, one leve
 
 ## @mentions
 
-Typing "@" and part of a name suggests current members (names and pictures only, from `/members/community/mentions`); arrow keys and Enter or a click choose one, which writes "@Full Name". The text keeps "@Name", and each post and comment stores who its names are in `mentions` (`app/lib/mentions.ts`), so pages link each name to its profile. The server keeps only current members whose "@Name" is still in the text.
+Typing "@" and part of a name suggests current members (names and pictures only, from `/members/community/mentions`); arrow keys and Enter or a click choose one, which writes "@Full Name" in blue. The blue shows the tag works: it goes if the name is changed, and a name typed without choosing stays plain. The text keeps "@Name", and each post and comment stores who its names are in `mentions` (`app/lib/mentions.ts`), so pages link each name to its profile. The server keeps only current members whose "@Name" is still in the text.
 
 Admins also get **@everyone**, which tags every current member. When anyone else writes "@everyone", the post or comment isn't saved and they're told only admins can use it.
 

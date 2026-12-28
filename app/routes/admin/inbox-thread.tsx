@@ -3,6 +3,7 @@ import { data, Form, Link, redirect, useLocation, useNavigation } from "react-ro
 
 import { dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { LinkedText } from "~/components/linked-text";
 import { RecipientInput } from "~/components/recipient-input";
 import { RichText } from "~/components/rich-text";
 import { RichTextEditor } from "~/components/rich-text-editor";
@@ -323,7 +324,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
                 {m.direction === "out" && <> · {m.sentByName ? `sent by ${m.sentByName}` : "sent from Gmail"}</>}
               </span>
             </div>
-            {m.bodyRich ? <RichText doc={m.bodyRich} compact className="break-words" /> : <div className="break-words whitespace-pre-wrap">{m.body}</div>}
+            {m.bodyRich ? <RichText doc={m.bodyRich} compact className="break-words" /> : <div className="break-words whitespace-pre-wrap"><LinkedText text={m.body} /></div>}
           </li>
         ))}
       </ol>
@@ -404,7 +405,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
                 <span className="opacity-80">
                   {f.takenBackAt ? "Taken back" : f.toEmail ? "Emailed" : f.seenAt ? `Opened ${f.seenWhen}` : "Not opened yet"}
                 </span>
-                {f.note && <span className="w-full opacity-80">"{f.note}"</span>}
+                {f.note && <span className="w-full opacity-80">"<LinkedText text={f.note} />"</span>}
                 {f.forwardedBy === viewer && f.toProfile && !f.seenAt && !f.takenBackAt && (
                   <Form method="post" className="ml-auto">
                     <input type="hidden" name="forwardId" value={f.id} />

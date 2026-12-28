@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useLocation, useNavigation } from "react-router";
 
 import { ConfirmButton } from "~/components/confirm-button";
+import { LinkedText } from "~/components/linked-text";
 import { TeamsDropdown } from "~/components/role-picker";
 import { RemoveRoleDialog } from "~/components/remove-role-dialog";
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
@@ -131,7 +132,7 @@ export default function AdminTeam({ loaderData, actionData }: Route.ComponentPro
                 <li key={r.id} className="p-4 text-sm">
                   <Link to={`/admin/users/${r.profileId}`} className="font-semibold underline">{r.person ?? "Unknown"}</Link> removed from {r.roleName}
                   <span className="opacity-80"> · {formatWhen(r.removedAt)}{r.removedBy ? ` by ${r.removedBy}` : ""}</span>
-                  <span className="block">“{r.reason}”</span>
+                  <span className="block">“<LinkedText text={r.reason} />”</span>
                 </li>
               ))}
             </ul>

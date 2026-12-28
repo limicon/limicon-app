@@ -1,6 +1,7 @@
 import { data, Link } from "react-router";
 
 import { card, formatWhen, PageHeading, primaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { servicesContext } from "~/context";
 import { customFormAdminPath } from "~/lib/custom-forms";
 import { getCustomForm, listCustomFormResponses } from "~/lib/custom-forms.server";
@@ -58,7 +59,7 @@ export default function AdminCustomFormResponses({ loaderData }: Route.Component
                 {response.answers.map((answer) => (
                   <div key={answer.id}>
                     <dt className="font-medium whitespace-pre-line">{answer.question}</dt>
-                    <dd className="whitespace-pre-line">{Array.isArray(answer.answer) ? answer.answer.join(", ") : answer.answer}</dd>
+                    <dd className="whitespace-pre-line"><LinkedText text={Array.isArray(answer.answer) ? answer.answer.join(", ") : answer.answer} /></dd>
                   </div>
                 ))}
               </dl>

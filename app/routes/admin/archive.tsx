@@ -2,6 +2,7 @@ import { data, Form, Link, redirect, useNavigation, useSearchParams } from "reac
 
 import { card, formatWhen, inputClass, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { LinkedText } from "~/components/linked-text";
 import { RichText } from "~/components/rich-text";
 import { servicesContext } from "~/context";
 import { ARCHIVE_KINDS, listArchive, listArchiveActors, readArchiveFilters, restoreDeleted, restoreTemplateVersion } from "~/lib/change-log.server";
@@ -50,7 +51,7 @@ function Value({ text }: { text: string }) {
   return /^voice\/[0-9a-f-]+\.[a-z0-9]+$/.test(text) ? (
     <a href={`/members/feedback/${text}`} className="underline" target="_blank" rel="noopener">Play the voice note</a>
   ) : (
-    text
+    <LinkedText text={text} />
   );
 }
 
@@ -190,7 +191,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                           {r.writtenAt && ` wrote this ${stamp(r.writtenAt)}`}
                           {r.on && ` on “${r.on}”`}
                         </p>
-                        <p className="mt-1 break-words whitespace-pre-wrap">{r.text}</p>
+                        <p className="mt-1 break-words whitespace-pre-wrap"><LinkedText text={r.text} /></p>
                         {r.imageKey && <p className="mt-1"><a href={`/media/${r.imageKey}`} className="underline" target="_blank" rel="noopener">See its photo</a></p>}
                         {r.voiceKey && <p className="mt-1"><Value text={r.voiceKey} /></p>}
                         {r.earlier.length > 0 && (
@@ -204,7 +205,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
                                   <span className="block opacity-80">
                                     {e.until ? `Until ${stamp(e.until)}` : e.writtenAt ? `Written ${stamp(e.writtenAt)}` : "Earlier"}
                                   </span>
-                                  <span className="break-words whitespace-pre-wrap">{e.text}</span>
+                                  <span className="break-words whitespace-pre-wrap"><LinkedText text={e.text} /></span>
                                   {e.imageKey && <a href={`/media/${e.imageKey}`} className="block underline" target="_blank" rel="noopener">See its picture</a>}
                                 </li>
                               ))}

@@ -3,6 +3,7 @@ import { data, Form, Link, useActionData, useNavigation } from "react-router";
 
 import { AdminTagField } from "~/components/admin-tag-field";
 import { FieldError, formatWhen, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { MentionText } from "~/components/mention-text";
 import { MentionTextarea } from "~/components/mention-textarea";
 import { DueDate, Responsible, SubjectSelect, taskStatus, TaskStatusMenu } from "~/components/task-ui";
@@ -72,7 +73,7 @@ export default function TaskPage({ loaderData }: Route.ComponentProps) {
     <>
       <p className="mb-2 text-sm"><Link to="/admin/tasks" className="underline">← Tasks</Link></p>
       <div className="mb-4">
-        <h1 className={`text-3xl font-semibold ${done ? "opacity-80" : ""}`}>{task.title}</h1>
+        <h1 className={`text-3xl font-semibold ${done ? "opacity-80" : ""}`}><LinkedText text={task.title} /></h1>
       </div>
 
       {result && !result.ok && result.problem && <Notice tone="problem">{result.problem}</Notice>}

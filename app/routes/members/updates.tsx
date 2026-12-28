@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { data, Link, useFetcher, useLocation } from "react-router";
 
 import { ConfirmButton } from "~/components/confirm-button";
+import { LinkedText } from "~/components/linked-text";
 import { MentionText } from "~/components/mention-text";
 import { MentionTextarea } from "~/components/mention-textarea";
 import { MessagePicture, WithPicture } from "~/components/message-field";
@@ -396,9 +397,9 @@ function EditedComments({ edits, zone }: { edits: CommentEdit[]; zone: string })
             <p>
               <span className="font-semibold">{edit.authorName}</span> on "{edit.postTitle}" · {when(edit.editedAt, zone)}
             </p>
-            <p className="mt-1"><span className="font-semibold">Before:</span> <span className="whitespace-pre-wrap">{edit.previousBody}</span></p>
+            <p className="mt-1"><span className="font-semibold">Before:</span> <span className="whitespace-pre-wrap"><LinkedText text={edit.previousBody} /></span></p>
             {edit.previousImageKey && <MessagePicture src={mediaUrl(edit.previousImageKey)} from={edit.authorName} className="mt-1" />}
-            <p className="mt-1"><span className="font-semibold">After:</span> <span className="whitespace-pre-wrap">{edit.newBody}</span></p>
+            <p className="mt-1"><span className="font-semibold">After:</span> <span className="whitespace-pre-wrap"><LinkedText text={edit.newBody} /></span></p>
             {edit.newImageKey && <MessagePicture src={mediaUrl(edit.newImageKey)} from={edit.authorName} className="mt-1" />}
           </li>
         ))}

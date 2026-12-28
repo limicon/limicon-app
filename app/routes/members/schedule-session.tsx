@@ -1,5 +1,6 @@
 import { data, Link } from "react-router";
 
+import { LinkedText } from "~/components/linked-text";
 import { RichText } from "~/components/rich-text";
 import { useBrowserZone, useScheduleRefresh } from "~/components/schedule-refresh";
 import { TypeLabels } from "~/components/type-label";
@@ -154,7 +155,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
       <section className="mt-6 rounded-lg border border-brand-c9dadc bg-white p-5 dark:border-brand-24363b dark:bg-brand-12201f" aria-labelledby="where">
         <h2 id="where" className="font-semibold">{inPerson ? "Where" : "How to join"}</h2>
         {inPerson ? (
-          <p className="mt-1">{[session.city, session.venueNote].filter(Boolean).join(" · ") || "Location coming soon."}</p>
+          <p className="mt-1"><LinkedText text={[session.city, session.venueNote].filter(Boolean).join(" · ") || "Location coming soon."} /></p>
         ) : (
           <HowToJoin key={session.id} session={session} joinUrl={joinUrl} rsvps={rsvps} now={now} />
         )}
@@ -166,14 +167,14 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
           {session.descriptionDoc ? (
             <RichText doc={session.descriptionDoc} className="mt-2" />
           ) : (
-            <p className="mt-2 whitespace-pre-line">{session.description}</p>
+            <p className="mt-2 whitespace-pre-line"><LinkedText text={session.description!} /></p>
           )}
         </section>
       )}
       {session.intention && (
         <section className="mt-6" aria-labelledby="intention">
           <h2 id="intention" className="text-xl font-semibold">Intention</h2>
-          <p className="mt-2 whitespace-pre-line">{session.intention}</p>
+          <p className="mt-2 whitespace-pre-line"><LinkedText text={session.intention} /></p>
         </section>
       )}
 

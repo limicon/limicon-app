@@ -1,6 +1,7 @@
 import { data, Link } from "react-router";
 
 import { formatWhen, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { ProfileMusicButton } from "~/components/profile-music";
 import { Avatar, Icon, KeywordChip } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
@@ -141,7 +142,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
         <section aria-labelledby="bio-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="bio-heading" className={sectionHeading}>Bio</h2>
           <div className="mt-3 grid max-w-[68ch] gap-4">
-            {profile.bio.split(/\n{2,}/).map((paragraph, i) => <p key={i} className="whitespace-pre-line">{paragraph}</p>)}
+            {profile.bio.split(/\n{2,}/).map((paragraph, i) => <p key={i} className="whitespace-pre-line"><LinkedText text={paragraph} /></p>)}
           </div>
         </section>
       )}
@@ -178,7 +179,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                 <ul aria-label="Project keywords" className="flex flex-wrap gap-2">
                   {projectKeywords(project.keywords).map((k) => <li key={k}><KeywordChip keyword={k} /></li>)}
                 </ul>
-                {project.description && <p className="mt-2 max-w-[68ch] whitespace-pre-line">{project.description}</p>}
+                {project.description && <p className="mt-2 max-w-[68ch] whitespace-pre-line"><LinkedText text={project.description} /></p>}
                 {project.link && webAddress(project.link) && (
                   <a href={webAddress(project.link)!} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex max-w-full items-center gap-1.5 font-medium underline">
                     <Icon name="website" className="size-4 shrink-0" />

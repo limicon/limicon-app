@@ -1,6 +1,7 @@
 import { data, Form, Link, useNavigation } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { MentionPieces } from "~/components/mention-text";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
@@ -118,7 +119,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
                 <p className="mt-2 text-sm">
                   Addressed by <span className="font-semibold">{incident.addressedByName}</span> on {stamp(incident.addressedAt!)}
                 </p>
-                <p className="mt-1 break-words whitespace-pre-line">{incident.howAddressed}</p>
+                <p className="mt-1 break-words whitespace-pre-line"><LinkedText text={incident.howAddressed ?? ""} /></p>
                 <details className="mt-3">
                   <summary className="cursor-pointer font-medium">Read the report</summary>
                   <Answers incident={incident} />
@@ -169,7 +170,7 @@ function Answers({ incident }: { incident: Incident }) {
           <dt className="text-sm font-semibold">{question}</dt>
           {(Array.isArray(answer) ? answer : [answer]).map((line, n) => (
             <dd key={n} className="mt-0.5 max-w-[75ch] break-words whitespace-pre-line">
-              {mentions ? <MentionPieces body={line} mentions={mentions} /> : line}
+              <MentionPieces body={line} mentions={mentions ?? []} />
             </dd>
           ))}
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { mentionQuery, mentionsEveryone, mentionsIn, splitMentions } from "./mentions";
+import { mentionQuery, mentionsEveryone, mentionsIn, splitMentions, workingTags } from "./mentions";
 
 const ada = { id: "a", name: "Ada Lovelace" };
 const adaline = { id: "b", name: "Adaline Ray" };
@@ -29,6 +29,16 @@ describe("mentions", () => {
     expect(mentionsEveryone("Hello @Everyone")).toBe(true);
     expect(mentionsEveryone("@everyones")).toBe(false);
     expect(mentionsEveryone("hello everyone")).toBe(false);
+  });
+
+  test("the tags that work are people chosen, @everyone for those who may, and teams on offer", () => {
+    const people = [{ id: "l", name: "Lin", teams: ["tech"] }];
+    expect(workingTags("@Ada Lovelace @Lin @Everyone @tech team", [ada], { everyone: true, people })).toEqual([
+      ada,
+      { id: "everyone", name: "Everyone" },
+      { id: "tech", name: "tech team" },
+    ]);
+    expect(workingTags("@Ada Lovelac @everyone @Tech Team", [ada], { everyone: false })).toEqual([]);
   });
 
   test("finds the name being typed after @", () => {

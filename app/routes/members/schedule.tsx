@@ -5,6 +5,7 @@ import { NewToLimicon } from "~/components/calendar-subscribe";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { DoubleBooked } from "~/components/double-booked";
 import { HostRsvps } from "~/components/host-rsvps";
+import { LinkedText } from "~/components/linked-text";
 import { RichText } from "~/components/rich-text";
 import { RsvpButton } from "~/components/rsvp-button";
 import { SessionPhoto } from "~/components/session-photo";
@@ -404,11 +405,11 @@ function About({ session }: { session: ScheduledSession }) {
           {session.descriptionDoc ? (
             <RichText doc={session.descriptionDoc} />
           ) : (
-            <p className="whitespace-pre-line leading-relaxed">{session.description}</p>
+            <p className="whitespace-pre-line leading-relaxed"><LinkedText text={session.description!} /></p>
           )}
         </div>
       ) : (
-        <p id={id} ref={preview} className="line-clamp-2">{session.description}</p>
+        <p id={id} ref={preview} className="line-clamp-2 [&_a]:relative [&_a]:z-10"><LinkedText text={session.description!} /></p>
       )}
       {long && (
         <button

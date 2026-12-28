@@ -1,3 +1,6 @@
+import { Extension } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import TextAlign from "@tiptap/extension-text-align";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -8,7 +11,7 @@ import { Toolbar } from "~/components/rich-text-editor-impl";
 import type { SocialEditorProps } from "~/components/social-editor";
 import { usePopover } from "~/components/use-popover";
 import { EMOJI } from "~/lib/emoji";
-import { EVERYONE, mentionQuery, mentionsIn, type Mention } from "~/lib/mentions";
+import { EVERYONE, mentionQuery, mentionsIn, splitMentions, workingTags, type Mention } from "~/lib/mentions";
 import { richTextToPlain, type RichDoc } from "~/lib/rich-text";
 
 /** The name being typed after "@" at the cursor, and where its "@" is in the document. */
@@ -20,6 +23,33 @@ function typedMention(editor: Editor) {
   const typed = mentionQuery(before);
   return typed && { query: typed.query, from: $from.pos - (before.length - typed.start), to: $from.pos };
 }
+
+/** Colors each tag that works as it's written, `tagsIn` saying which those are. */
+const coloredTags = (tagsIn: (text: string) => Mention[]) =>
+  Extension.create({
+    name: "coloredTags",
+    addProseMirrorPlugins: () => [
+      new Plugin({
+        props: {
+          decorations(state) {
+            const found: Decoration[] = [];
+            state.doc.descendants((node, pos) => {
+              if (!node.isTextblock) return;
+              // A line break counts as one character, as in `typedMention`.
+              const text = node.textBetween(0, node.content.size, "\n", "\n");
+              let at = pos + 1;
+              for (const segment of splitMentions(text, tagsIn(text))) {
+                const end = at + segment.text.length;
+                if ("mention" in segment) found.push(Decoration.inline(at, end, { class: "tag-typed" }));
+                at = end;
+              }
+            });
+            return DecorationSet.create(state.doc, found);
+          },
+        },
+      }),
+    ],
+  });
 
 /** The editor itself, loaded only in the browser through `SocialEditor` (social-editor.tsx). */
 export default function SocialEditorImpl({
@@ -43,6 +73,8 @@ export default function SocialEditorImpl({
   const field = useRef<HTMLInputElement>(null);
   const [doc, setDoc] = useState<RichDoc | null>(initial);
   const [mentions, setMentions] = useState<Mention[]>(initialMentions);
+  // The editor keeps the extensions it was made with, which read the people chosen from here.
+  const chosen = useRef<Mention[]>(initialMentions);
   const [typing, setTyping] = useState<ReturnType<typeof typedMention>>(null);
   const { suggestions, active, setActive } = useMentionSuggestions(typing?.query ?? "", mentionable === "everyone", people);
   const open = typing !== null && suggestions.length > 0;
@@ -61,6 +93,7 @@ export default function SocialEditorImpl({
           : { heading: false, blockquote: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, strike: false, link: false }),
       }),
       ...(post ? [TextAlign.configure({ types: ["heading", "paragraph"] })] : []),
+      ...(mentionable === "none" ? [] : [coloredTags((words) => workingTags(words, chosen.current, { everyone: mentionable === "everyone" }))]),
     ],
     content: initial ?? "",
     autofocus: autoFocus ? "end" : false,
@@ -89,9 +122,11 @@ export default function SocialEditorImpl({
 
   function choose(person: Suggestion) {
     if (!editor || !typing) return;
+    // Before the name goes in, so it's colored as it does.
+    if (person.id !== EVERYONE) chosen.current = [...chosen.current.filter((m) => m.id !== person.id), { id: person.id, name: person.name }];
+    setMentions(chosen.current);
     // A text node, not a string: a string would be read as HTML.
     editor.chain().focus().insertContentAt({ from: typing.from, to: typing.to }, { type: "text", text: `@${person.name} ` }).run();
-    if (person.id !== EVERYONE) setMentions((current) => [...current.filter((m) => m.id !== person.id), { id: person.id, name: person.name }]);
     setTyping(null);
   }
 

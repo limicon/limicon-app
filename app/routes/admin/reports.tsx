@@ -1,6 +1,7 @@
 import { data, Form, Link, useNavigation } from "react-router";
 
 import { Badge, card, formatWhen, inputClass, Notice, PageHeading, primaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { checkAddressed, HOW_ADDRESSED_MAX } from "~/lib/community";
@@ -132,7 +133,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
                       <span className="block opacity-80">{stamp(report.createdAt)}</span>
                     </td>
                     <td className="px-3 py-2">{report.addressedByName ?? <Badge tone="amber">Not addressed yet</Badge>}</td>
-                    <td className="max-w-60 px-3 py-2 break-words whitespace-pre-line">{report.howAddressed ?? "–"}</td>
+                    <td className="max-w-60 px-3 py-2 break-words whitespace-pre-line"><LinkedText text={report.howAddressed ?? "–"} /></td>
                     <td className="px-3 py-2">{report.addressedAt ? stamp(report.addressedAt) : "–"}</td>
                     <td className="max-w-80 min-w-60 px-3 py-2">
                       <span className="mb-1 block font-semibold">{report.kind === "post" ? "Post" : "Comment"}</span>
@@ -162,7 +163,7 @@ function Subject({ report }: { report: Report }) {
 function Details({ report }: { report: Report }) {
   return (
     <>
-      <p className="break-words whitespace-pre-line">{report.body}</p>
+      <p className="break-words whitespace-pre-line"><LinkedText text={report.body} /></p>
       {report.imageKey && (
         <a href={mediaUrl(report.imageKey)} target="_blank" rel="noopener" className="mt-2 block w-fit">
           <img src={mediaUrl(report.imageKey)} alt={`The ${report.kind}'s picture (opens in a new tab)`} loading="lazy" className="max-h-40 rounded-lg" />
@@ -175,7 +176,7 @@ function Details({ report }: { report: Report }) {
             {report.earlierVersions.map((version, index) => (
               <li key={index} className="border-l-2 border-brand-15383f/30 pl-3 dark:border-white/30">
                 <span className="block text-xs opacity-75">Written {stamp(version.writtenAt)}</span>
-                <span className="break-words whitespace-pre-line">{version.body}</span>
+                <span className="break-words whitespace-pre-line"><LinkedText text={version.body} /></span>
                 {version.imageKey && (
                   <a href={mediaUrl(version.imageKey)} target="_blank" rel="noopener" className="block underline">See its picture</a>
                 )}

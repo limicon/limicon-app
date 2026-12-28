@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { data, Link, useBeforeUnload, useBlocker, useFetcher, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import { FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
+import { LinkedText } from "~/components/linked-text";
 import { ProfileForm } from "~/components/profile-form";
 import { AlreadyRegisteredPage, AnswersForm, ClosedPage, EmailPage, ThankYouPage } from "~/components/registration-pages";
 import { Payment, RegistrationProgressBar, TicketChoices, type StepId, type Tier } from "~/components/registration-steps";
@@ -353,7 +354,7 @@ function StepPage({ step, version, wording, required, name, fields, tiers, googl
         <section className="mt-8 rounded-lg border border-brand-c9dadc p-5">
           <p className="text-sm opacity-80">The pop-up when someone chooses Register on the website:</p>
           <h2 className="mt-3 text-2xl">{wording["closed.title"]}</h2>
-          <p className="mt-2 whitespace-pre-line">{wording["closed.list"]}</p>
+          <p className="mt-2 whitespace-pre-line"><LinkedText text={wording["closed.list"]!} /></p>
         </section>
       </>
     );

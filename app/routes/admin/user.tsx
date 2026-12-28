@@ -2,6 +2,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Badge, card, dangerButton, FieldError, formatWhen, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { LinkedText } from "~/components/linked-text";
 import { RoleBadges, RolePicker } from "~/components/role-picker";
 import { servicesContext } from "~/context";
 import { formatDollars, NOTE_MAX } from "~/lib/admin-forms";
@@ -260,7 +261,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
                   <li key={r.id}>
                     Removed from {r.roleName} {formatWhen(r.removedAt)}
                     {r.removedBy ? ` by ${r.removedBy}` : ""}
-                    <span className="block opacity-80">“{r.reason}”</span>
+                    <span className="block opacity-80">“<LinkedText text={r.reason} />”</span>
                   </li>
                 ))}
               </ul>
@@ -322,7 +323,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
               <div key={a.question}>
                 <dt className="font-medium">{questionLabel.get(a.question) ?? a.question}</dt>
                 <dd className="whitespace-pre-line opacity-90">
-                  {agreementKeys.has(a.question) ? `Yes, ${formatWhen(a.answeredAt)}` : a.answer}
+                  {agreementKeys.has(a.question) ? `Yes, ${formatWhen(a.answeredAt)}` : <LinkedText text={a.answer} />}
                 </dd>
               </div>
             ))}
@@ -353,7 +354,7 @@ export default function AdminUser({ loaderData, actionData }: Route.ComponentPro
           <ul className="mt-4 grid gap-3">
             {user.notes.map((note) => (
               <li key={note.id} className="rounded-lg border border-brand-e2e8e9 p-3 text-sm dark:border-brand-24363b">
-                <p className="whitespace-pre-line">{note.body}</p>
+                <p className="whitespace-pre-line"><LinkedText text={note.body} /></p>
                 <div className="mt-2 flex flex-wrap items-center gap-3 opacity-80">
                   <span>{note.author ?? "A former admin"} · {formatWhen(note.createdAt, { dateStyle: "medium", timeStyle: "short" })} UTC</span>
                   {note.authorId === viewerId && (
