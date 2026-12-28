@@ -22,6 +22,10 @@ A link to the home page shows a card in messaging apps: the teaser, the start of
 
 While registration is closed, every link to `/tickets` on the public site is gray and opens a pop-up with the mailing list instead. `components/registration-closed.tsx` catches the clicks for the whole page, so a new Register button needs nothing of its own. Admins and ticket holders still get in.
 
+## 2026-12-23 | Lauren (with Opus 5.6) | A team can be responsible for a task
+
+Tasks and comment tags store the team itself, so whoever joins later has its earlier tasks. Ask whose a task is, or whom a comment tags, with `isResponsible` and `isTagged` in `app/lib/task-people.server.ts`: a team's people have no rows in `admin_task_people`. Tasks also have subjects, which color their rows, and unread comment counts.
+
 ## 2026-12-23 | Lauren (with Opus 5.6) | Limicon Events holds every year's event
 
 The console's Limicon page is now a list of events, with viewing (Overview, Guests, Sessions, Revenue), editing and Create new event. The current event is the latest `live` one, not the latest year: a new event waits until an admin makes it live, so creating 2028 doesn't close 2027's Members area. Queries for the current event need `where live`.

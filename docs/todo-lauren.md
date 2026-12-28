@@ -2,6 +2,12 @@
 
 Decisions and follow-ups for Lauren. Tick an item when it's done. This repository is public, so keep private details out.
 
+## Statistics
+
+- [ ] **Have the team's Privacy Policy cover usage statistics before registration opens.** Recording is already on. There's draft wording to start from: [`feature-analytics.md`](feature-analytics.md#privacy).
+- [ ] **Email the mailing list the day registration opens.** The site's "Registration hasn't opened yet" box promises to notify people who sign up, and nothing sends that email automatically.
+- [ ] **Look at each Insights tab on the live site,** and check that "Count my visits in Limicon's statistics" in the member Settings stays off when it's turned off.
+
 ## Google Calendar
 
 - [ ] **At launch, switch from the old Google calendar to Limicon Schedule.** Steps: [`feature-calendaring.md`](feature-calendaring.md#before-and-at-launch).
