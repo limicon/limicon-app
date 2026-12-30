@@ -26,6 +26,8 @@ const easeOut: Ease = (t) => 1 - Math.pow(1 - t, 3);
 
 /** How long the bubbles rush past, in milliseconds, before the first step's form comes in. */
 const ARRIVAL_MS = 2000;
+/** The pale blue the dive breaks into the water in, and how long it takes to clear. */
+const SPLASH = { color: "200,245,245", ms: 1100 };
 /** For people who ask for less motion, how long the black takes to clear over a still tunnel. */
 const FADE_MS = 1000;
 
@@ -35,9 +37,9 @@ const FADE_MS = 1000;
  * belong to the plunge from the dock, so only arriving has them. The profile, after payment, fades
  * to the cave's exit and rises to look up at the light on the water.
  *
- * - `arrive`: just dived in from the dock, eyes closed. The black clears over the whole tunnel, which
+ * - `arrive`: just dived in through the cave's opening. A flash of pale blue clears over the whole tunnel, which
  *   glides in to the step through two seconds of bubbles; then `onSettled` runs, so the form can come in.
- *   For people who ask for less motion, it only clears, slowly.
+ *   For people who ask for less motion, black clears, slowly, over a still tunnel.
  * - `fadeToExit`: just back from payment. The profile step opens in the cave and fades to its exit;
  *   otherwise it opens at the exit, already looking up at the light.
  * - `surface`: the last step is done. The camera rises through the light at the exit until the
@@ -105,7 +107,9 @@ export function TunnelScene({
     };
     resize();
     addEventListener("resize", resize);
-    // After the dive, the eyes open as soon as the tunnel is there, or after a moment regardless.
+    // After the dive, the water stays dark until the splash; with less motion, it's black until it clears.
+    if (arrive && !reduce.current) Object.assign(view.current, { flash: 0, flashCol: SPLASH.color });
+    // The splash comes as soon as the tunnel is there, or after a moment regardless.
     let arrived = false;
     const settle = () => {
       if (arrived) return;
@@ -115,7 +119,8 @@ export function TunnelScene({
         tweens.current.push({ from: { flash: 1 }, to: { flash: 0 }, t0: performance.now(), dur: FADE_MS, ez: ease, done: () => callbacks.current.onSettled?.() });
       } else if (arrive) {
         rising?.rise(ARRIVAL_MS / 1000, 1);
-        tween({ flash: 0 }, 500, easeOut);
+        view.current.flash = 1;
+        tween({ flash: 0 }, SPLASH.ms, easeOut);
         tween({ z: stepZoom(step) }, ARRIVAL_MS, ease, () => callbacks.current.onSettled?.());
       }
     };

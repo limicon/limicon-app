@@ -56,15 +56,10 @@ const NIGHT = [0.74, 0.85] as const;
 /** How dark the night is away from the light. Lighter on phones, where few people move the light around to see. */
 const DARK = { computer: 0.8, handheld: 0.4 } as const;
 
-/** The dive's parts: leaning out from the dock, falling toward the water, then a moment with eyes closed. */
-const DIVE_MS = { lean: 900, fall: 850, dark: 300 };
-/** When the eyes begin to close, partway through the fall, and when the dive meets the water, just before they have. */
-const CLOSE_MS = DIVE_MS.lean + 480;
-const SPLASH_MS = DIVE_MS.lean + DIVE_MS.fall - 150;
+/** The dive's parts, in milliseconds: gliding to the cave as the night lifts, then rushing through its opening. */
+const DIVE_MS = { glide: 2000, rush: 500 };
 /** For people who ask for less motion, the lake fades to black and nothing moves. */
 const FADE_MS = 700;
-/** How far the view has tipped down toward the water by the end of the fall, in degrees. */
-const TIP = 16;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const TAU = Math.PI * 2;
 
@@ -116,8 +111,8 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
  * or less data; the lake's sound waits for its button, while bottles and the dive have soft sounds of their own. The sign's words shrink to fit it, down to a size that's still easy to read, and then
  * scroll, so whatever admins write never breaks the layout. A bottle opens its message on a sheet
  * of paper held out over a dark veil. The cave is the way in to register: from the dock, the view
- * leans out, tips down and falls toward the water, everything goes black as if eyes had closed, and
- * registration opens in the cave.
+ * glides toward the cave as the night lifts, then rushes through its opening, and registration opens
+ * underwater in a flash of pale blue.
  */
 export function DockScene({ section, editing }: { section: DockSection; editing?: DockEditing }) {
   const wrap = useRef<HTMLElement>(null);
@@ -405,25 +400,21 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       const [moonX, moonY, moonR] = scene.moon;
       const spots = scene.bottles;
       spotsRef.current = spots;
-      // Jumping in: lean out over the water as the night lifts a little, then fall, tipping down, as the eyes close.
+      // Diving in: glide toward the glowing knot as the night lifts, then rush through the cave's opening.
       const rest = homeFrame(mode, w, h);
       let fr = rest;
       const night = handheld.matches ? DARK.handheld : DARK.computer;
       let dark: number = night;
       let reach = 0.5;
+      let glide = 0;
       if (diveStart.current !== null) {
         const ms = now - diveStart.current;
-        const p1 = smooth(Math.min(1, ms / DIVE_MS.lean));
-        const p2 = Math.max(0, Math.min(1, (ms - DIVE_MS.lean) / DIVE_MS.fall)) ** 2;
-        const lean = diveFrame(scene, w, h, "lean");
-        fr = p2 > 0 ? frameBetween(lean, diveFrame(scene, w, h, "fall"), scene.dive, p2) : frameBetween(rest, lean, scene.dive, p1);
-        // Tipped by the browser, a little larger so no edge shows.
-        const tip = 0.25 * p1 + 0.75 * p2;
-        const tipped = `perspective(${Math.round(h * 1.2)}px) rotateX(${-TIP * tip}deg) scale(${1 + 0.24 * tip})`;
-        cv.style.transform = over.style.transform = tipped;
-        dark = night + (0.3 - night) * p1;
-        reach = 0.5 + 0.2 * p1;
-        if (closing.current) closing.current.style.opacity = String(smooth(Math.max(0, Math.min(1, (ms - CLOSE_MS) / (DIVE_MS.lean + DIVE_MS.fall - CLOSE_MS)))));
+        glide = smooth(Math.min(1, ms / DIVE_MS.glide));
+        const rush = Math.max(0, Math.min(1, (ms - DIVE_MS.glide) / DIVE_MS.rush));
+        const near = diveFrame(scene, w, h, "near");
+        fr = rush > 0 ? frameBetween(near, diveFrame(scene, w, h, "through"), w, h, rush ** 3) : frameBetween(rest, near, w, h, glide);
+        dark = (night + (0.3 - night) * glide) * (1 - smooth(rush));
+        reach = 0.5 + 0.2 * glide;
       }
       frameRef.current = fr;
       const box = el.getBoundingClientRect();
@@ -435,7 +426,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
         if (Math.random() < 0.4) sparkle(light.x, light.y, 1);
       }
       limiHover.current += ((limi.current?.matches(":hover, :focus-visible") ? 1 : 0) - limiHover.current) * Math.min(1, dt * 6);
-      const hv = limiHover.current;
+      const hv = Math.max(limiHover.current, glide);
 
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       o.setTransform(sharp, 0, 0, sharp, 0, 0);
@@ -594,7 +585,8 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     if (canRegister) readyBubbles();
   }, [editing, canRegister]);
 
-  // Dives in, then opens registration in the cave, which opens its eyes from the same black.
+  // Dives in, then opens registration in the cave. The lake stays on screen, close on the cave, until
+  // registration is ready. With less motion the lake fades to black, which the cave clears from.
   const leaving = useRef(false);
   const dive = useCallback(() => {
     if (leaving.current || !canRegister) return;
@@ -607,10 +599,10 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       return;
     }
     diveStart.current = performance.now();
-    void playDive(SPLASH_MS / 1000);
+    void playDive((DIVE_MS.glide + DIVE_MS.rush) / 1000);
     setDiving(true);
     document.documentElement.classList.add("lc-diving");
-    setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS.lean + DIVE_MS.fall + DIVE_MS.dark);
+    setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS.glide + DIVE_MS.rush);
   }, [navigate, canRegister]);
 
   useEffect(() => {

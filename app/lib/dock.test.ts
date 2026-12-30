@@ -99,18 +99,34 @@ describe("homeFrame", () => {
 });
 
 describe("diving", () => {
-  it("goes from the resting lake toward the water without jumping at either end", () => {
-    for (const [w, h] of [[1440, 860], [375, 812]] as const) {
+  it("goes from the resting lake to the cave, then through its opening, without jumping at either end", () => {
+    for (const [w, h] of [[1440, 860], [1180, 760], [375, 812], [820, 1180]] as const) {
       const scene = lakeScene(signMode(w, h));
-      const [a, b] = [frameAt(w, h), diveFrame(scene, w, h, "lean")];
-      for (const [p, end] of [[0, a], [1, b]] as const) {
-        const f = frameBetween(a, b, scene.dive, p);
+      const [rest, near, through] = [frameAt(w, h), diveFrame(scene, w, h, "near"), diveFrame(scene, w, h, "through")];
+      for (const [p, end] of [[0, rest], [1, near]] as const) {
+        const f = frameBetween(rest, near, w, h, p);
         for (const key of ["scale", "x", "y"] as const) expect(f[key]).toBeCloseTo(end[key]);
       }
-      const fall = diveFrame(scene, w, h, "fall");
-      expect(fall.scale).toBeGreaterThan(b.scale);
-      // Looking down: the far shore has gone off the top of the screen.
-      expect(onScreen(fall, 0, scene.water)[1]).toBeLessThan(0);
+      expect(near.scale).toBeGreaterThan(rest.scale);
+      expect(through.scale).toBeGreaterThan(near.scale);
+      expect(onScreen(through, ...scene.cave)[0]).toBeCloseTo(w / 2);
+      // The dock's sign is gone from view.
+      const [left, top, width] = scene.sign.cut;
+      const [right, signTop] = onScreen(through, left + width, top);
+      expect(right < 0 || signTop > h).toBe(true);
+    }
+  });
+
+  it("never shows past the photo's sides or foot on the way", () => {
+    for (const [w, h] of [[1440, 860], [2560, 1080], [1180, 760], [375, 812], [820, 1180]] as const) {
+      const scene = lakeScene(signMode(w, h));
+      const [rest, near] = [frameAt(w, h), diveFrame(scene, w, h, "near")];
+      for (let p = 0; p <= 1; p += 0.1) {
+        const f = frameBetween(rest, near, w, h, p);
+        expect(f.x).toBeLessThan(0.01);
+        expect(f.x + scene.photo.w * f.scale).toBeGreaterThan(w - 0.01);
+        expect(f.y + scene.photo.h * f.scale).toBeGreaterThan(h - 0.01);
+      }
     }
   });
 });

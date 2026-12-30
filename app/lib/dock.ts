@@ -17,7 +17,7 @@ export const DOCK_PHONE_VIDEO: LakeVideo = { src: "/images/dock/home-phone-loop.
 export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 9.5, volume: 0.45 } as const;
 /** A bottle coming out of the water. Soft, like the dive, since nobody asked for either. */
 export const BOTTLE_SOUND = { src: "/images/dock/bottle.m4a", volume: 0.3375 } as const;
-/** Jumping in: a run-up, then the splash, `splash` seconds into the recording. */
+/** Diving in: a run-up, then the splash, `splash` seconds into the recording. */
 export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.2625 } as const;
 /** Phones and upright tablets, as a media query: the lake rests lighter there, its sounds are quieter and messages come on a paper scroll. */
 export const HANDHELD = "(max-aspect-ratio: 115/100), (max-height: 500px)";
@@ -91,8 +91,6 @@ export type LakeScene = {
   cave: readonly [number, number];
   caveOpen: readonly [number, number, number, number];
   caveSpot: { w: number; h: number };
-  /** The water off the end of the dock, where visitors jump in to register. */
-  dive: readonly [number, number];
   /** How wide the cave's knot is. */
   knot: number;
 };
@@ -108,7 +106,6 @@ const WIDE_SCENE: LakeScene = {
   cave: CAVE,
   caveOpen: CAVE_OPEN,
   caveSpot: CAVE_SPOT,
-  dive: [960, 750],
   knot: 86,
 };
 
@@ -124,7 +121,6 @@ const TALL_SCENE: LakeScene = {
   cave: [834, 758],
   caveOpen: [832, 746, 150, 82],
   caveSpot: { w: 290, h: 170 },
-  dive: [512, 775],
   knot: 84,
 };
 /** The photo's width an upright screen always shows, the sign and a little beside it. */
@@ -154,21 +150,27 @@ export function frameOf(w: number, h: number, cam: Camera, photo: { w: number; h
 }
 
 /**
- * Jumping in, from the dock: a slow step forward as the view tips toward the water (`lean`), then
- * down at it, past the far shore (`fall`).
+ * Diving in to register: the view glides across the lake to the cave (`near`), then rushes
+ * through its opening (`through`). Upright, the cave sits lower on screen, so the dock and its sign
+ * below it slip out of view.
  */
-export function diveFrame(scene: LakeScene, w: number, h: number, to: "lean" | "fall"): Frame {
-  const [ix, iy] = scene.dive;
-  const tall = scene === TALL_SCENE;
-  return frameOf(w, h, to === "lean" ? { ix, iy, z: tall ? 1.15 : 1.25, sx: 0.5, sy: tall ? 0.5 : 0.6 } : { ix, iy, z: tall ? 3.8 : 3, sx: 0.5, sy: 0.5 }, scene.photo);
+export function diveFrame(scene: LakeScene, w: number, h: number, to: "near" | "through"): Frame {
+  const [ix, iy] = scene.cave;
+  const sy = scene === TALL_SCENE ? 0.63 : 0.5;
+  return frameOf(w, h, to === "near" ? { ix, iy: iy - 10, z: 2.6, sx: 0.5, sy } : { ix, iy, z: 5.5, sx: 0.5, sy }, scene.photo);
 }
 
-/** A frame part of the way (0 to 1) from one to another, keeping a photo point moving straight between its two places. */
-export function frameBetween(a: Frame, b: Frame, [x, y]: readonly [number, number], p: number): Frame {
-  const scale = a.scale * Math.pow(b.scale / a.scale, p);
-  const [ax, ay] = onScreen(a, x, y);
-  const [bx, by] = onScreen(b, x, y);
-  return { scale, x: ax + (bx - ax) * p - x * scale, y: ay + (by - ay) * p - y * scale };
+/**
+ * A frame part of the way (0 to 1) from one to another on a screen `w` by `h`: the photo point at
+ * the screen's center moves straight to the next one as the scale grows, so if both ends cover the
+ * screen, every frame between them does.
+ */
+export function frameBetween(a: Frame, b: Frame, w: number, h: number, p: number): Frame {
+  const mix = (from: number, to: number) => from + (to - from) * p;
+  const scale = mix(a.scale, b.scale);
+  const ix = mix((w / 2 - a.x) / a.scale, (w / 2 - b.x) / b.scale);
+  const iy = mix((h / 2 - a.y) / a.scale, (h / 2 - b.y) / b.scale);
+  return { scale, x: w / 2 - ix * scale, y: h / 2 - iy * scale };
 }
 
 /** A camera part of the way (0 to 1) from one to another. */
