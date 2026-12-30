@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 import { newEmail, setName, signIn, withDb } from "./support";
 
-test("an Organizing Team admin turns phone alerts on and off, and posting sends them right away", async ({ browser, page, request }) => {
+test("an Organizing Team admin turns phone notifications on and off, and posting sends them right away", async ({ browser, page, request }) => {
   test.slow();
   const [ada, bo] = [newEmail(), newEmail()];
   const boPage = await (await browser.newContext()).newPage();
@@ -32,16 +32,16 @@ test("an Organizing Team admin turns phone alerts on and off, and posting sends 
   });
 
   await page.goto("/admin/discussions");
-  const link = page.getByRole("link", { name: "Get phone alerts" });
+  const link = page.getByRole("link", { name: "Get phone notifications" });
   // Locally it needs a PUSH_KEY in .dev.vars; CI always has one.
   test.skip(!process.env.CI && !(await link.isVisible()), "PUSH_KEY isn't set in .dev.vars");
   await link.click();
   await page.locator("html[data-hydrated]").waitFor();
-  const alerts = page.getByRole("region", { name: "Phone alerts" });
-  await alerts.getByRole("button", { name: "Turn on alerts on this device" }).click();
-  await expect(alerts.getByText("Alerts are on for this device.")).toBeVisible();
+  const alerts = page.getByRole("group", { name: "Notifications on this device" });
+  await alerts.getByRole("button", { name: "Turn on notifications on this device" }).click();
+  await expect(alerts.getByText("Notifications are on for this device.")).toBeVisible();
   await page.reload();
-  await expect(alerts.getByText("Alerts are on for this device.")).toBeVisible();
+  await expect(alerts.getByText("Notifications are on for this device.")).toBeVisible();
 
   // Nothing listens at this address, so the alert is tried, and waits to be tried again.
   await withDb((sql) => sql`
@@ -60,8 +60,35 @@ test("an Organizing Team admin turns phone alerts on and off, and posting sends 
 
   // That address isn't this browser's any more, so it offers to turn alerts on again; then off.
   await page.reload();
-  await alerts.getByRole("button", { name: "Turn on alerts on this device" }).click();
-  await alerts.getByRole("button", { name: "Turn off" }).click();
-  await expect(alerts.getByRole("button", { name: "Turn on alerts on this device" })).toBeVisible();
+  await alerts.getByRole("button", { name: "Turn on notifications on this device" }).click();
+  await alerts.getByRole("button", { name: "Turn off on this device" }).click();
+  await expect(alerts.getByRole("button", { name: "Turn on notifications on this device" })).toBeVisible();
   await withDb((sql) => sql`delete from public.phone_alert_devices where profile_id = (select id from auth.users where email = ${ada})`);
+});
+
+test("a member ticks email and phone apart, and the page offers LIMICON as an app", async ({ page, request }) => {
+  const ada = newEmail();
+  await signIn(page, request, ada);
+  await withDb((sql) => sql`insert into public.admin_permissions (profile_id, permission) select id, 'full' from auth.users where email = ${ada}`);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto("/members/settings");
+  await page.locator("html[data-hydrated]").waitFor();
+  const manifest = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const app = (await (await request.get(manifest!)).json()) as { name: string; start_url: string; icons: { src: string }[] };
+  expect(app).toMatchObject({ name: "LIMICON", start_url: "/app" });
+  for (const { src } of app.icons) expect((await request.get(src)).headers()["content-type"]).toBe("image/png");
+
+  await expect(page.getByRole("heading", { name: "LIMICON on your phone" })).toBeVisible();
+  const box = (channel: string) => page.getByRole("checkbox", { name: `Someone mentions me: ${channel}` });
+  await expect(box("email")).not.toBeChecked();
+  test.skip(!process.env.CI && !(await box("phone").isVisible()), "PUSH_KEY isn't set in .dev.vars");
+  await expect(box("phone")).toBeChecked();
+  await box("email").check();
+  await box("phone").uncheck();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(box("email")).toBeChecked();
+  await expect(box("phone")).not.toBeChecked();
 });

@@ -136,7 +136,7 @@ test("phone alerts turn on for the browser asking, and only its own person turns
     p256dh: base64url(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey))),
     auth: base64url(crypto.getRandomValues(new Uint8Array(16))),
   };
-  const alerts = async (who: Person, intent: string, fields: object = device) => app.as(who).post("/admin/phone-alerts", { intent, ...fields });
+  const alerts = async (who: Person, intent: string, fields: object = device) => app.as(who).post("/phone-alerts", { intent, ...fields });
   expect((await alerts(ada, "on")).status).toBe(503);
 
   app.env.PUSH_KEY = "test";

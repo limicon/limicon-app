@@ -3,7 +3,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { setUserRoles } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { addDiscussionComment, createDiscussion, editDiscussion, markSeen, setIgnored } from "./discussions.server";
-import { keepDevice, removeDevice, saveDevice, sendDuePhoneAlerts, sendTestAlert } from "./phone-alerts.server";
+import { queueTimedAlerts, saveAlertSettings } from "./admin-alerts.server";
+import { createCommunityPost } from "./community.server";
+import { keepDevice, queueUpdatePostPhones, removeDevice, saveDevice, sendTestAlert } from "./phone-alerts.server";
+import { sendDuePhoneAlerts } from "./phone-alerts-send.server";
+import { createTask } from "./tasks.server";
+import { createPost } from "./updates.server";
 import { clearTable, connectTestDb } from "./test-db";
 
 // Runs against the local Supabase database from `npm run db:start`.
@@ -54,7 +59,7 @@ async function send(tx: Db) {
   return sent.map((s) => `${s.endpoint.split("/").pop()}: ${s.title}`).sort();
 }
 
-test("everyone else's devices hear of each post and comment, for the closest reason, with no email settings", async () => {
+test("the Organizing Team's devices hear of each post and comment in Discussions, for the closest reason, before anyone changes Settings", async () => {
   await inRolledBackTransaction(async (tx) => {
     await clearTable(tx, "phone_alerts");
     const [ada, bo, cy] = [await person(tx, "Ada"), await person(tx, "Bo"), await person(tx, "Cy")];
@@ -65,7 +70,7 @@ test("everyone else's devices hear of each post and comment, for the closest rea
 
     const post = await createDiscussion(tx, ada, say("Which\n hall?"));
     expect(await send(tx)).toEqual(["bo-laptop: Ada Zq posted in Discussions", "bo-phone: Ada Zq posted in Discussions", "cy: Ada Zq posted in Discussions"]);
-    expect(sent[0]).toMatchObject({ body: "Which hall?", path: `/admin/discussions?post=${post}` });
+    expect(sent[0]).toMatchObject({ body: "“Which hall?”", path: `/admin/discussions?post=${post}` });
     // Once each.
     expect(await send(tx)).toEqual([]);
 
@@ -139,5 +144,78 @@ test("a device belongs to one person, is forgotten once gone, and a failed alert
     answer = () => "gone";
     await send(tx);
     expect(await tx`select 1 from public.phone_alert_devices where profile_id = ${cy}`).toHaveLength(0);
+  });
+});
+
+test("members hear of what they ticked for their phone, at once, whatever they chose by email", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    await clearTable(tx, "phone_alerts");
+    const [ada, bo, cy] = [await person(tx, "Ada", null), await person(tx, "Bo", null), await person(tx, "Cy", null)];
+    await device(tx, bo, "bo");
+    await device(tx, cy, "cy");
+    await tx`update public.profiles set email_notifications = false where id = ${bo}`;
+    await tx`update public.profiles set phone_notify = '{reply}' where id = ${cy}`;
+    const both = [{ id: bo, name: "Bo Zq" }, { id: cy, name: "Cy Zq" }];
+
+    const post = await createCommunityPost(tx, { authorId: ada, body: "Hi @Bo Zq @Cy Zq", imageKey: null, mentions: both });
+    expect(await send(tx)).toEqual(["bo: Ada Zq mentioned you in Community Discussions"]);
+    expect(sent[0]).toMatchObject({ body: "Hi @Bo Zq @Cy Zq", path: `/members/community?post=${post}` });
+    expect(await send(tx)).toEqual([]);
+
+    // Read in the app, or turned off, before it could be sent.
+    await createCommunityPost(tx, { authorId: ada, body: "Again @Bo Zq", imageKey: null, mentions: both });
+    await tx`update public.notifications set read_at = now() where recipient_id = ${bo}`;
+    expect(await send(tx)).toEqual([]);
+
+    // Everyone with a role can open Updates; the author isn't told.
+    const news = await createPost(tx, { authorId: ada, title: "Doors open", body: { type: "doc", content: [] } as never, template: null });
+    await device(tx, ada, "ada");
+    await queueUpdatePostPhones(tx, { postId: news, editionId: null, authorId: ada });
+    expect(await send(tx)).toEqual(["bo: New post on Updates"]);
+    expect(sent[0]).toMatchObject({ body: "Doors open", path: `/members/updates#post-${news}` });
+  });
+});
+
+test("the console's phone choices are apart from its emails, scheduled ones included", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    await clearTable(tx, "phone_alerts");
+    await clearTable(tx, "admin_email_settings");
+    const [ada, bo, cy] = [await person(tx, "Ada"), await person(tx, "Bo"), await person(tx, "Cy")];
+    await device(tx, bo, "bo");
+    await device(tx, cy, "cy");
+    await saveAlertSettings(tx, bo, { scheduled: true, alerts: [], phone: ["task_assigned", "ticket_sold", "task_due"], times: [540] }, "UTC");
+    await saveAlertSettings(tx, cy, { scheduled: false, alerts: ["task_assigned"], phone: [], times: [] }, "UTC");
+
+    const task = await createTask(tx, ada, { title: "Book the hall", people: [bo, cy], dueOn: null });
+    expect(await send(tx)).toEqual(["bo: Ada Zq gave you a task"]);
+    expect(sent[0]).toMatchObject({ body: "Book the hall", path: `/admin/tasks/${task}` });
+    // Discussions was unticked, so it's quiet too.
+    await createDiscussion(tx, ada, say("Hello"));
+    expect(await send(tx)).toEqual([]);
+
+    const [edition] = await tx<{ id: number }[]>`insert into public.editions (year) values (2190) returning id`;
+    const buyer = await person(tx, "Dee", null);
+    await tx`insert into public.tickets (edition_id, profile_id, status) values (${edition!.id}, ${buyer}, 'paid')`;
+    expect(await send(tx)).toEqual(["bo: Dee Zq bought a ticket"]);
+  });
+});
+
+test("a task due today reaches a phone once, however often the cron looks", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    await clearTable(tx, "phone_alerts");
+    await clearTable(tx, "admin_email_settings");
+    const ada = await person(tx, "Ada");
+    await device(tx, ada, "ada");
+    // A zone where it's between 9:00 and noon now.
+    const [zone] = await tx<{ name: string; today: string }[]>`
+      select name, (now() at time zone name)::date::text as today from pg_timezone_names
+      where name like 'Etc/GMT%' and (now() at time zone name)::time between '09:01' and '11:30' limit 1`;
+    await tx`update public.profiles set time_zone = ${zone!.name} where id = ${ada}`;
+    await saveAlertSettings(tx, ada, { scheduled: false, alerts: [], phone: ["task_due"], times: [] }, "UTC");
+    await createTask(tx, ada, { title: "Print signs", people: [ada], dueOn: zone!.today });
+    await queueTimedAlerts(tx);
+    expect(await send(tx)).toEqual(["ada: A task of yours is due today"]);
+    await queueTimedAlerts(tx);
+    expect(await send(tx)).toEqual([]);
   });
 });

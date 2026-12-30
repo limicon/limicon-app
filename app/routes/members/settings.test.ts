@@ -32,6 +32,18 @@ describe("saving settings", () => {
     expect(await profile(app, ada)).toMatchObject({ email_notifications: false, email_notify: ["comment"] });
   }));
 
+  test("the phone has choices of its own, which a page that didn't show them leaves alone", () => inApp(async (app) => {
+    const ada = await app.member();
+    expect((await app.as(ada).get(PAGE)).text).not.toContain("Notifications on this device");
+    app.env.PUSH_KEY = "test";
+    await app.as(ada).post(PAGE, { emailNotify: ["reply"], phoneNotifyShown: "1", phoneNotify: ["mention", "spam"] });
+    expect(await profile(app, ada)).toMatchObject({ email_notifications: true, email_notify: ["reply"], phone_notify: ["mention"] });
+    await app.as(ada).post(PAGE, {});
+    expect((await profile(app, ada)).phone_notify).toEqual(["mention"]);
+    await app.as(ada).post(PAGE, { phoneNotifyShown: "1" });
+    expect((await profile(app, ada)).phone_notify).toEqual([]);
+  }));
+
   test("a form without an AI level leaves the one they chose", () => inApp(async (app) => {
     const ada = await app.member();
     await app.as(ada).post(PAGE, { aiIntegration: "none" });

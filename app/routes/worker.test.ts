@@ -17,7 +17,7 @@ vi.mock("react-router", async (original) => ({
 }));
 vi.mock("../lib/db.server", async (original) => ({ ...(await original<object>()), createDb: () => ({ end: step("disconnect") }) }));
 vi.mock("../lib/analytics-totals.server", () => ({ rollUpAnalytics: step("count statistics") }));
-vi.mock("../lib/phone-alerts.server", () => ({ sendDuePhoneAlerts: step("phone alerts") }));
+vi.mock("../lib/phone-alerts-send.server", () => ({ sendDuePhoneAlerts: step("phone alerts") }));
 vi.mock("../lib/sessions.server", () => ({ extendOpenSeries: step("extend series") }));
 vi.mock("../lib/inbox.server", () => ({ purgeDeletedThreads: step("purge threads") }));
 vi.mock("../lib/google-calendar.server", () => ({ googleCalendarConfig: () => null, runCalendarSync: step("calendar sync") }));

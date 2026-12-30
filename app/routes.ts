@@ -118,7 +118,6 @@ export default [
       route("tasks/new", "routes/admin/tasks-new.tsx"),
       route("tasks/:taskId", "routes/admin/tasks-task.tsx"),
       route("discussions", "routes/admin/discussions.tsx"),
-      route("phone-alerts", "routes/admin/phone-alerts.ts"),
       route("discussions/version", "routes/admin/discussions-version.ts"),
       route("discussions/reactions", "routes/admin/discussions-reactions.ts"),
       route("discussions/pictures/:key?", "routes/admin/discussions-pictures.ts"),
@@ -195,6 +194,9 @@ export default [
     route("upload", "routes/admin/upload.ts"),
   ]),
 
+  // Where the LIMICON app on a phone starts, and turning its notifications on (docs/feature-phone-app.md).
+  route("app", "routes/app.ts"),
+  route("phone-alerts", "routes/phone-alerts.ts"),
   // The live build, for open tabs checking whether a deploy replaced theirs.
   route("version", "routes/version.ts"),
   // What pages report was opened and used, for Limicon's statistics.

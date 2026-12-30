@@ -1,6 +1,7 @@
 /**
- * What members can choose to be emailed about, on the Settings page. The keys match the
- * database's check on `profiles.email_notify`. New posts on Updates are on by default.
+ * What members can choose to hear about, by email and on their phone, on the Settings page. The keys
+ * match the database's checks on `profiles.email_notify` and `phone_notify`. By email, new posts on
+ * Updates are on by default; on a phone they turned notifications on for, everything is.
  */
 export const EMAIL_CHOICES = [
   { key: "update_post", label: "A new post on Updates", help: "When the Organizing Team posts news. Not comments on it." },

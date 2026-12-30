@@ -18,7 +18,7 @@ vi.doMock("../lib/supabase.server", () => ({
 }));
 vi.doMock("../lib/google-calendar.server", async (original) => ({ ...(await original<object>()), runCalendarSync: after.calendar }));
 vi.doMock("../lib/admin-event-sync.server", async (original) => ({ ...(await original<object>()), runAdminEventSync: after.adminCalendar }));
-vi.doMock("../lib/phone-alerts.server", async (original) => ({ ...(await original<object>()), sendDuePhoneAlerts: after.phones }));
+vi.doMock("../lib/phone-alerts-send.server", async (original) => ({ ...(await original<object>()), sendDuePhoneAlerts: after.phones }));
 
 const withApp = (work: (app: TestApp) => Promise<void>) => inApp(async (app) => {
   auth = app.auth;
@@ -128,13 +128,13 @@ describe("a signed-in form post", () => {
     expect(logged.map(([first]) => (first as { message: string }).message)).toEqual(["Calendar sync failed", "Admin calendar sync failed"]);
   }));
 
-  test("sends the phone alerts it queued once a push key is set, and a failure there doesn't undo the post", () => withApp(async (app) => {
+  test("sends what a form post queued for phones once a push key is set, and a failure there doesn't undo the post", () => withApp(async (app) => {
     const ada = await app.admin({ teams: ["organizing"] });
     const discuss = (text: string) => app.as(ada).post("/admin/discussions", { intent: "post", doc: words(text) });
     await discuss("Without a key");
     expect(after.phones).not.toHaveBeenCalled();
     app.env.PUSH_KEY = "push";
-    await app.as(ada).post("/admin/discussions", { intent: "post", doc: "" });
+    await app.as(ada).get("/admin/discussions");
     expect(after.phones).not.toHaveBeenCalled();
     after.phones.mockRejectedValue(new Error("Push service down"));
     const { logged } = app;

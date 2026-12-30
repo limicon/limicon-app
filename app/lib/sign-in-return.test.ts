@@ -16,6 +16,7 @@ describe("allowedReturn", () => {
     `/liminal/host/${ID}`,
     `/members/schedule/${ID}/join`,
     "/members/incident",
+    "/app",
   ])("allows %s", (path) => {
     expect(allowedReturn(path)).toBe(path);
   });

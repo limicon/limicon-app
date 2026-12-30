@@ -1,7 +1,9 @@
 import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
-import { emailCallbackUrl, returnPath } from "~/lib/sign-in-return";
+import { landingPath } from "~/lib/membership";
+import { getMembership } from "~/lib/membership.server";
+import { allowedReturn, CLEAR_RETURN_COOKIES, emailCallbackUrl, returnPath } from "~/lib/sign-in-return";
 import type { SupabaseClient } from "~/lib/supabase.server";
 import { normalizeEmail } from "~/lib/validation";
 
@@ -41,6 +43,38 @@ export async function startSignIn(request: Request, form: FormData, supabase: Su
     );
   }
   return data({ error: null, sentTo: email });
+}
+
+/**
+ * Signs in with the code from the sign-in email, for the app on a phone, whose sign-in the email's
+ * link can't reach: iPhones open links in Safari. Answers the form again when the code is wrong.
+ */
+export async function signInWithCode(request: Request, form: FormData, services: RequestServices) {
+  const email = normalizeEmail(form.get("email"));
+  const token = String(form.get("code") ?? "").replace(/\s/g, "");
+  const wrong = () => {
+    services.track("sign_in_failed", { reason: "rejected" });
+    return data({ error: "That code didn't work. Check the newest email from us, or start again for a new one.", sentTo: email }, { status: 400 });
+  };
+  if (!email || !/^\d{6}$/.test(token)) return wrong();
+  const { data: signedIn, error } = await services.supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error || !signedIn.user) return wrong();
+  throw await afterSignIn(request, services, signedIn.user.id, null);
+}
+
+/**
+ * The redirect for someone who just signed in: on to the link's `next` or the page this browser's
+ * cookies remember, else members into the Members area and everyone else to registration. 303, so
+ * that after a form post the browser follows with a GET.
+ */
+export async function afterSignIn(request: Request, services: RequestServices, userId: string, next: unknown) {
+  services.track("signed_in", {}, { profileId: userId });
+  const returnTo = allowedReturn(next) ?? returnPath(request.headers.get("Cookie"));
+  // The request began signed out, so look up the new session's membership directly.
+  const to = returnTo ?? landingPath((await getMembership(services.db(), userId)).status);
+  const headers = new Headers();
+  for (const cookie of CLEAR_RETURN_COOKIES) headers.append("Set-Cookie", cookie);
+  return redirect(to, { status: 303, headers });
 }
 
 /**

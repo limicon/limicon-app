@@ -13,7 +13,7 @@ import { liminalHome } from "~/lib/liminal";
 import { personalCalendarConfig } from "~/lib/personal-calendar.server";
 import type { Membership } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
-import { sendDuePhoneAlerts } from "~/lib/phone-alerts.server";
+import { sendDuePhoneAlerts } from "~/lib/phone-alerts-send.server";
 import { applySecurityHeaders, createNonce } from "~/lib/security-headers";
 import { signedInByPassword } from "~/lib/sign-in.server";
 import { describeError } from "~/lib/log-error";
@@ -26,7 +26,7 @@ import { createSupabaseClient } from "~/lib/supabase.server";
  * membership. On the way out it adds any session cookies Supabase wrote and the security headers
  * (app/lib/security-headers.ts), and after the response is
  * sent it records what the request tracked for Limicon's statistics, syncs Google Calendar with
- * anything a form post changed and sends any phone alerts it queued, then closes the database
+ * anything a form post changed and sends any phone notifications it queued, then closes the database
  * connection.
  */
 export const servicesMiddleware: MiddlewareFunction<Response> = async (
@@ -61,7 +61,6 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
   let tx: Db | undefined;
   const connection = () => (sql ??= createDb(env.HYPERDRIVE.connectionString));
   const db = () => tx ?? connection();
-  let phonesWaiting = false;
   const tracked: TrackedEvent[] = [];
   let membership: Promise<Membership> | undefined;
   const getMembershipOnce = () => (membership ??= getMembership(db(), viewer?.userId ?? null));
@@ -96,9 +95,6 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       supabaseUrl: env.SUPABASE_URL,
       supabaseSecretKey: (env as unknown as Record<string, string | undefined>).SUPABASE_SECRET_KEY?.trim() || null,
     },
-    alertPhones: () => {
-      phonesWaiting = true;
-    },
     track: (name, props, { route = null, sessionId = null, profileId } = {}) => {
       const event = cleanEvent(name, props, { route, sessionId });
       if (event) tracked.push({ ...event, profileId: profileId ?? viewer?.userId ?? null });
@@ -132,9 +128,11 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
     if (env.SEARCH_INDEXING !== "on") response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return response;
   } finally {
-    // Form posts may change sessions, RSVPs or the Organizing Team's events, which queue calendar syncs in the database.
-    const calendar = request.method === "POST" && !isEvents ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
-    const pushKey = phonesWaiting ? (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() : null;
+    // Form posts may change sessions, RSVPs or the Organizing Team's events, which queue calendar syncs
+    // in the database, and most of what people post is news to someone's phone.
+    const posted = request.method === "POST" && !isEvents;
+    const calendar = posted ? googleCalendarConfig(env as unknown as Record<string, unknown>) : null;
+    const pushKey = posted ? (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() : null;
     if (calendar || pushKey || tracked.length) {
       const after = connection();
       waitUntil(

@@ -10,10 +10,10 @@ import { allRoutes, connectTestApp } from "../test/app";
  */
 type Access = "anyone" | "account" | "member" | "admin" | Privilege[];
 const access: Record<string, Access> = {
-  "routes/media": "anyone", "routes/version": "anyone", "routes/api/events": "anyone", "routes/api/share": "anyone", "routes/auth-callback": "anyone", "routes/auth-handoff": "anyone", "routes/sign-out": "anyone",
+  "routes/media": "anyone", "routes/version": "anyone", "routes/app": "anyone", "routes/api/events": "anyone", "routes/api/share": "anyone", "routes/auth-callback": "anyone", "routes/auth-handoff": "anyone", "routes/sign-out": "anyone",
   // Each checks a signature or password of its own.
   "routes/stripe-webhook": "anyone", "routes/postmark-inbound": "anyone", "routes/postmark-events": "anyone",
-  "routes/upload-photo": "account",
+  "routes/upload-photo": "account", "routes/phone-alerts": "account",
   // Checks for itself, so signing in can come back to it.
   "routes/members/schedule-join": "anyone",
   // Any admin opens these; what they show goes by privilege.
@@ -28,7 +28,7 @@ const access: Record<string, Access> = {
   ...every("admin", ["insights"], ["insights-layout", "insights", "insights-summary", "insights-features", "insights-registration", "insights-sessions", "insights-community", "insights-forms", "insights-csv"]),
   // Old addresses, which only lead to the pages that replaced them.
   ...every("admin", "admin", ["guests", "orders", "roles"]),
-  ...every("admin", ["organizing"], ["discussions", "discussions-pictures", "discussions-reactions", "discussions-version", "phone-alerts", "schedule", "schedule-busy", "schedule-google", "schedule-mine"]),
+  ...every("admin", ["organizing"], ["discussions", "discussions-pictures", "discussions-reactions", "discussions-version", "schedule", "schedule-busy", "schedule-google", "schedule-mine"]),
   ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "form-submissions", "forms", "limicon-layout", "limicon-new", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
   // Viewing Limicon Events; Guests, Sessions and Revenue keep to what the console's own pages for them take.
   ...every("admin", ["settings", "orders"], ["limicon", "limicon-view", "limicon-view-index", "limicon-overview"]),

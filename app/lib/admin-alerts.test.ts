@@ -23,6 +23,13 @@ describe("what someone can be emailed about", () => {
     expect(readAlertSettings(form({ delivery: ["each"], alert: ["task_due", "incident_new", "made_up"] }), new Set(["website"])))
       .toEqual({ ok: true, settings: { scheduled: false, alerts: ["task_due"], times: [] } });
   });
+
+  test("the phone's choices are read only from a form that showed them", () => {
+    const read = (values: Record<string, string[]>) => readAlertSettings(form({ delivery: ["each"], ...values }), new Set(["website"]));
+    expect(read({ phoneShown: ["1"], phoneAlert: ["task_due", "incident_new"] })).toMatchObject({ settings: { alerts: [], phone: ["task_due"] } });
+    expect(read({ phoneShown: ["1"] })).toMatchObject({ settings: { phone: [] } });
+    expect(read({ phoneAlert: ["task_due"] })).not.toHaveProperty("settings.phone");
+  });
 });
 
 describe("scheduled times", () => {

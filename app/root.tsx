@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { useEffect } from "react";
 
+import "~/components/install-prompt";
 import { usePageViews } from "~/components/use-analytics";
 import { NewVersionBanner } from "~/components/new-version-banner";
 import { SkipLink } from "~/components/skip-link";
@@ -48,7 +49,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // Error pages may have no loader data; they keep the starting theme.
   const root = useRouteLoaderData<typeof loader>("root");
   const theme = root?.theme ?? DEFAULT_THEME;
-  const icons = tabIcons(useLocation().pathname);
+  const { pathname } = useLocation();
+  const icons = tabIcons(pathname);
   return (
     <html lang="en" data-analytics={root?.analytics ? "" : undefined}>
       <head>
@@ -57,6 +59,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="icon" href={icons.ico} sizes="32x32 48x48" />
         <link rel="icon" href={icons.png} type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href={icons.apple} />
+        {/* LIMICON as an app on a phone's Home Screen (docs/feature-phone-app.md). */}
+        {!isLiminalPath(pathname) && <link rel="manifest" href="/limicon.webmanifest" />}
+        {!isLiminalPath(pathname) && <meta name="apple-mobile-web-app-title" content="LIMICON" />}
         <Meta />
         <Links />
         <style>{themeCss(theme)}</style>

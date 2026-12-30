@@ -14,11 +14,11 @@ test("an admin chooses what they're emailed about, or schedules updates at up to
   await menu.getByRole("link", { name: "Settings", exact: true }).click();
   await page.locator("html[data-hydrated]").waitFor();
 
-  const assigned = page.getByRole("switch", { name: "Someone gives me a task" });
+  const assigned = page.getByRole("checkbox", { name: "Someone gives me a task: email" });
   await expect(assigned).not.toBeChecked();
   await assigned.check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Saved what you're emailed about.");
+  await expect(page.getByRole("status")).toHaveText("Saved your notifications.");
 
   // Scheduling starts with one time, and takes more up to ten.
   await page.getByRole("radio", { name: /Scheduled updates/ }).check();

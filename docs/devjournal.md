@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-30 | Lauren (with Opus 5.6) | LIMICON goes on phones as an app, with notifications for everyone
+
+Members and admins can add LIMICON to their Home Screen; it opens the console for admins and the Members area for members. Settings has an Email and a Phone checkbox for each kind of notification. `queueAlert` now queues both ([`feature-phone-app.md`](feature-phone-app.md)).
+
 ## 2026-12-28 | Lauren (with Opus 5.6) | Pasted addresses are links, and tags turn blue as they're typed
 
 Web and email addresses in anything people type are links wherever it's shown. A page that shows typed text draws it with `LinkedText` (`components/linked-text.tsx`), or with `MentionText` or `RichText`, which use it. A tag turns blue in the box once it works.

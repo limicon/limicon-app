@@ -5,6 +5,7 @@ import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { checkPostForm } from "~/lib/updates";
 import { queueUpdatePostEmails } from "~/lib/email-outbox.server";
+import { queueUpdatePostPhones } from "~/lib/phone-alerts.server";
 import { createPost, listTemplates } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-new";
 
@@ -37,10 +38,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   const authorId = services.viewer!.userId;
   const postId = await createPost(db, { authorId, title: checked.title, body: checked.body, template });
   const email = form.get("email");
-  if (email === "chose" || email === "all") {
-    const { edition } = await services.membership();
-    await queueUpdatePostEmails(db, { postId, editionId: edition?.id ?? null, authorId, everyone: email === "all" });
-  }
+  const about = { postId, editionId: (await services.membership()).edition?.id ?? null, authorId };
+  if (email === "chose" || email === "all") await queueUpdatePostEmails(db, { ...about, everyone: email === "all" });
+  await queueUpdatePostPhones(db, about);
   throw redirect("/members/updates");
 }
 

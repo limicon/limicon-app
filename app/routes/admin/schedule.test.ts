@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { DEFAULT_PHONE_ALERTS } from "../../lib/admin-alerts";
 import { connectTestApp, type TestApp } from "../../test/app";
 import type { Person } from "../../test/factories";
 
@@ -151,7 +152,7 @@ describe("each person's Settings", () => {
     const done = await app.as(helper).post(settings, { intent: "emails", delivery: "each", alert: ["task_assigned", "inbox_new", "incident_new"] });
     expect(done.actionData).toEqual({ saved: "emails" });
     expect((await saved(app, helper)).settings).toMatchObject({ scheduled: false, alerts: ["task_assigned"] });
-    expect((await saved(app, other)).settings).toEqual({ scheduled: false, alerts: [], times: [] });
+    expect((await saved(app, other)).settings).toEqual({ scheduled: false, alerts: [], phone: [...DEFAULT_PHONE_ALERTS], times: [] });
   }));
 
   test("a signature is for those who open the inbox, and has a length", () => inApp(async (app) => {

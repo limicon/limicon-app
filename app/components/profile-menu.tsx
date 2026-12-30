@@ -8,7 +8,7 @@ import { usePopover } from "~/components/use-popover";
 /**
  * The signed-in member's picture, top right of every Members page. Choosing it opens View Profile,
  * Edit Profile, Members (with `members`, for a look with no other steady way there), Settings,
- * Accessibility, Take the tour, Change my experience and Share Limicon, then the Incident Report when it's shown,
+ * Get the phone app, Accessibility, Take the tour, Change my experience and Share Limicon, then the Incident Report when it's shown,
  * then Sign out; Escape, a click elsewhere or following a link closes it.
  */
 export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, members }: { me: { id: string; name: string; avatarKey: string | null }; tone?: "light" | "dark"; onChangeExperience?: () => void; incident?: boolean; members?: boolean }) {
@@ -40,6 +40,7 @@ export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, 
             <li><Link to="/members/profile" className={item}>Edit Profile</Link></li>
             {members && <li><Link to="/members/people" className={item}>Members</Link></li>}
             <li><Link to="/members/settings" className={item}>Settings</Link></li>
+            <li><Link to="/members/settings#phone-app" className={item}>Get the phone app</Link></li>
             <li><Link to="/members/accessibility" className={item}>Accessibility</Link></li>
             <li><Link to="/members?tour" className={item} onClick={() => setOpen(false)}>Take the tour</Link></li>
             {onChangeExperience && (

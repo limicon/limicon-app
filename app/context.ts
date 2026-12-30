@@ -60,8 +60,6 @@ export type RequestServices = {
     /** Supabase's API address, for the client the secret key opens. */
     supabaseUrl: string;
   };
-  /** Sends the phone alerts this request queues once its work is saved, rather than at the next minute's run. */
-  alertPhones: () => void;
   /**
    * Records something the viewer did that leaves no row of its own, once the response has gone
    * (docs/feature-analytics.md). Call it before throwing: a refused or rolled-back form post keeps

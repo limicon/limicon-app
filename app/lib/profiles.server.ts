@@ -198,13 +198,15 @@ export type MemberSettings = {
   emailNotifications: boolean;
   /** Which ones (app/lib/email-choices.ts). */
   emailNotify: EmailChoice[];
+  /** Which ones go to the devices they turned notifications on for. */
+  phoneNotify: EmailChoice[];
 };
 
 /** The member's own settings. Callers pass the signed-in member's id. */
 export async function getOwnSettings(sql: Db, userId: string): Promise<MemberSettings | null> {
   const [row] = await sql<MemberSettings[]>`
     select show_email as "showEmail", show_rsvps as "showRsvps", show_activity as "showActivity", allow_messages as "allowMessages", show_in_directory as "showInDirectory", count_visits as "countVisits",
-           ai_integration as "aiIntegration", email_notifications as "emailNotifications", email_notify as "emailNotify"
+           ai_integration as "aiIntegration", email_notifications as "emailNotifications", email_notify as "emailNotify", phone_notify as "phoneNotify"
     from public.profiles where id = ${userId}
   `;
   return row ?? null;
@@ -214,7 +216,7 @@ export async function saveOwnSettings(sql: Db, userId: string, settings: MemberS
   await sql`
     update public.profiles
     set show_email = ${settings.showEmail}, show_rsvps = ${settings.showRsvps}, show_activity = ${settings.showActivity}, allow_messages = ${settings.allowMessages}, show_in_directory = ${settings.showInDirectory}, count_visits = ${settings.countVisits},
-        ai_integration = ${settings.aiIntegration}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, updated_at = now()
+        ai_integration = ${settings.aiIntegration}, email_notifications = ${settings.emailNotifications}, email_notify = ${settings.emailNotify}, phone_notify = ${settings.phoneNotify}, updated_at = now()
     where id = ${userId}
   `;
   // Below full integration, AI may not read their profile, so its stored vector and saved matches go at once.

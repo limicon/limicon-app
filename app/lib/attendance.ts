@@ -39,7 +39,7 @@ export function readJoinReturnCookie(cookieHeader: string | null): string | null
 
 /**
  * Sets the cookie to come back to a session's Join link, or to the Incident Report form
- * (sign-in-return.ts → INCIDENT_RETURN), or with null clears it. Lasts an hour.
+ * or the phone app (sign-in-return.ts → INCIDENT_RETURN, APP_RETURN), or with null clears it. Lasts an hour.
  */
 export function joinReturnCookie(to: string | null): string {
   return to

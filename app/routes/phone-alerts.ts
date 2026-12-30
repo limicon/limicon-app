@@ -3,12 +3,12 @@ import { data } from "react-router";
 import { servicesContext } from "~/context";
 import { keepDevice, removeDevice, saveDevice, sendTestAlert } from "~/lib/phone-alerts.server";
 import { readPushTarget } from "~/lib/web-push.server";
-import { requirePrivilege } from "~/middleware/services.server";
+import { requireViewer } from "~/middleware/services.server";
 import type { Route } from "./+types/phone-alerts";
 
-export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("organizing")];
+export const middleware: Route.MiddlewareFunction[] = [requireViewer];
 
-/** Turns Discussions' phone alerts on or off for the browser asking, says whether they're on, or sends it a test. */
+/** Turns the viewer's phone notifications on or off for the browser asking, says whether they're on, or sends it a test. */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const { userId, sessionId } = services.viewer!;

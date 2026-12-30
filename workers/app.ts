@@ -9,7 +9,7 @@ import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calenda
 import { purgeFinishedEmails, queueEventReminders, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
 import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
-import { sendDuePhoneAlerts } from "../app/lib/phone-alerts.server";
+import { sendDuePhoneAlerts } from "../app/lib/phone-alerts-send.server";
 import { extendOpenSeries } from "../app/lib/sessions.server";
 import { describeError } from "../app/lib/log-error";
 

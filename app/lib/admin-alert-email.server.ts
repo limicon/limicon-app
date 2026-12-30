@@ -1,10 +1,10 @@
 /**
- * What the console's emails to role holders say, read from the database as they're sent, so one
+ * What the console's emails and phone notifications to role holders say, read from the database as they're sent, so one
  * that's been dealt with, or that the person may no longer see, isn't sent
  * (docs/feature-admin-console.md → Settings).
  */
 import { UPDATE_ITEMS, type AlertKey, type Update, type UpdatePart } from "./admin-alerts";
-import { stillWants } from "./admin-alerts.server";
+import { stillWants, type AlertChannel } from "./admin-alerts.server";
 import { getPrivileges } from "./admin-roles.server";
 import type { Db } from "./db.server";
 import { listNewDiscussions } from "./discussions.server";
@@ -43,9 +43,9 @@ async function nameOf(db: Db, profileId: string | null): Promise<string> {
 }
 
 /** One alert's wording, or null when it shouldn't be sent any more. */
-export async function alertWords(db: Db, row: AlertRow): Promise<AlertWords | null> {
+export async function alertWords(db: Db, row: AlertRow, channel: AlertChannel = "email"): Promise<AlertWords | null> {
   const alert = row.alert as AlertKey;
-  if (!(await stillWants(db, row.profileId, alert))) return null;
+  if (!(await stillWants(db, row.profileId, alert, channel))) return null;
   const viewer = { id: row.profileId, ...taskAccess(await getPrivileges(db, row.profileId)) };
   const actor = await nameOf(db, row.aboutProfileId);
 

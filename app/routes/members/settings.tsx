@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { card, primaryButton } from "~/components/admin-ui";
 import { AiIntegrationField } from "~/components/ai-integration-field";
 import { DeactivateAccount } from "~/components/deactivate-account";
+import { NotificationChoices } from "~/components/notification-choices";
+import { AddToPhone, ThisDevice } from "~/components/phone-notifications";
 import { servicesContext } from "~/context";
 import { DEFAULT_AI_LEVEL, isAiLevel, type AiLevel } from "~/lib/ai-integration";
 import { deactivateAccount, isOnlyAdmin } from "~/lib/deactivation.server";
@@ -13,6 +14,7 @@ import { resubscribe, stoppedEmails } from "~/lib/email-suppressions.server";
 import { zoneName } from "~/lib/format-time";
 import { getOwnSettings, saveOwnSettings } from "~/lib/profiles.server";
 import { getOwnTimeZone, setOwnTimeZone } from "~/lib/viewer-zone.server";
+import { pushPublicKey } from "~/lib/web-push.server";
 import { isValidTimeZone, timeZoneNames } from "~/lib/zoned-time";
 import type { Route } from "./+types/settings";
 
@@ -35,7 +37,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   // A saved zone the list leaves out, such as an older name, stays a choice, so saving keeps it.
   const timeZones = timeZoneNames();
   if (timeZone && !timeZones.includes(timeZone)) timeZones.unshift(timeZone);
-  return { settings, email, timeZone, timeZones, onlyAdmin, stopped };
+  return { settings, email, timeZone, timeZones, onlyAdmin, stopped, pushKey: pushPublicKey(services.settings.pushKey) };
 }
 
 /** Saves the signed-in member's own settings, or deactivates their account, and only theirs. */
@@ -63,10 +65,8 @@ export async function action({ request, context }: Route.ActionArgs) {
       return data({ saved: false, problem: undefined, resubscribeProblem: "Resubscribing didn't work. Please try again in a minute." }, { status: 502 });
     }
   }
-  const emailNotifications = form.get("emailNotifications") === "on";
   const saved = await getOwnSettings(db, userId);
-  // With email turned off the choices are greyed out and don't post, so keep the ones saved before.
-  const emailNotify = emailNotifications ? readEmailChoices(form.getAll("emailNotify")) : (saved?.emailNotify ?? []);
+  const byEmail = readEmailChoices(form.getAll("emailNotify"));
   await saveOwnSettings(db, userId, {
     showEmail: form.get("showEmail") === "on",
     showRsvps: form.get("showRsvps") === "on",
@@ -77,8 +77,11 @@ export async function action({ request, context }: Route.ActionArgs) {
     countVisits: form.has("countVisitsShown") ? form.get("countVisits") === "on" : (saved?.countVisits ?? true),
     // A form without a level, such as one from an old tab, never gives AI more than they chose.
     aiIntegration: isAiLevel(form.get("aiIntegration")) ? (form.get("aiIntegration") as AiLevel) : (saved?.aiIntegration ?? DEFAULT_AI_LEVEL),
-    emailNotifications,
-    emailNotify,
+    // With nothing ticked no email goes out, and the last choices stay saved, for resubscribing to bring back.
+    emailNotifications: byEmail.length > 0,
+    emailNotify: byEmail.length > 0 ? byEmail : (saved?.emailNotify ?? []),
+    // The phone's choices show only once phone notifications are set up.
+    phoneNotify: form.has("phoneNotifyShown") ? readEmailChoices(form.getAll("phoneNotify")) : (saved?.phoneNotify ?? []),
   });
   // Empty is Automatic. A missing or unknown zone leaves the saved one alone.
   const timeZone = form.get("timeZone");
@@ -92,11 +95,10 @@ const label = "font-medium";
 const help = "block text-sm opacity-80 wrap-anywhere";
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { settings, email, timeZone, timeZones, onlyAdmin, stopped } = loaderData;
+  const { settings, email, timeZone, timeZones, onlyAdmin, stopped, pushKey } = loaderData;
   const resubscribed = actionData && "resubscribed" in actionData;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
-  const [wantsEmail, setWantsEmail] = useState(settings.emailNotifications);
 
   return (
     <div>
@@ -210,27 +212,22 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
         <AiIntegrationField initial={settings.aiIntegration} />
       </section>
 
-      <section className={`${card} grid gap-4`} aria-labelledby="email-heading">
-        <h2 id="email-heading" className="text-xl font-semibold">Email notifications</h2>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" name="emailNotifications" checked={wantsEmail} onChange={(event) => setWantsEmail(event.target.checked)} className="mt-1 size-4" />
-          <span>
-            <span className={label}>Email me notifications</span>
-            <span className={help}>Sent to {email ?? "your email address"}. The bell on every Members page shows them all either way.</span>
-          </span>
-        </label>
-        <fieldset disabled={!wantsEmail} className="ml-7 grid gap-3 disabled:opacity-50">
-          <legend className="mb-2 font-medium">Email me when:</legend>
-          {EMAIL_CHOICES.map((choice) => (
-            <label key={choice.key} className="flex items-start gap-3">
-              <input type="checkbox" name="emailNotify" value={choice.key} defaultChecked={settings.emailNotify.includes(choice.key)} className="mt-1 size-4" />
-              <span>
-                <span className={label}>{choice.label}</span>
-                {choice.help && <span className={help}>{choice.help}</span>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+      <section id="notifications" className={`${card} grid scroll-mt-20 gap-4`} aria-labelledby="notifications-heading">
+        <div>
+          <h2 id="notifications-heading" className="text-xl font-semibold">Notifications</h2>
+          <p className={`mt-2 ${help}`}>
+            Emails go to {email ?? "your email address"}, and those about comments and mentions wait ten minutes, in case you read them here first. The bell on every Members page shows everything either way.
+            {pushKey && " Phone notifications come right away and show the start of the message, on your lock screen too."}
+          </p>
+        </div>
+        {pushKey && <ThisDevice pushKey={pushKey} />}
+        {pushKey && <input type="hidden" name="phoneNotifyShown" value="1" />}
+        <NotificationChoices
+          caption="Notify me when"
+          choices={EMAIL_CHOICES}
+          email={{ name: "emailNotify", chosen: settings.emailNotifications ? settings.emailNotify : [] }}
+          phone={pushKey ? { name: "phoneNotify", chosen: settings.phoneNotify } : null}
+        />
       </section>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -238,6 +235,11 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           {actionData?.saved && !busy && <p role="status">Saved.</p>}
         </div>
       </Form>
+
+      <section id="phone-app" aria-labelledby="phone-app-heading" className={`${card} mt-6 scroll-mt-20`}>
+        <h2 id="phone-app-heading" className="text-xl font-semibold">LIMICON on your phone</h2>
+        <AddToPhone />
+      </section>
 
       <Form method="post" action="/sign-out" className="mt-6">
         <button type="submit" className="underline">Sign out</button>

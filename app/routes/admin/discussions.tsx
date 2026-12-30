@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, useFetcher, useNavigate } from "react-router";
+import { data, Form, Link, useFetcher } from "react-router";
 
 import { card, inputClass, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
 import { MessageField, MessagePicture, WithPicture } from "~/components/message-field";
 import { Avatar } from "~/components/profile-ui";
-import { useKeepPhoneAlerts } from "~/components/phone-alerts";
 import { ReactionBar } from "~/components/reaction-bar";
 import { MakeTaskDialog } from "~/components/make-task-dialog";
 import { SocialEditor } from "~/components/social-editor";
@@ -106,7 +105,6 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
     const c = await content("post");
     if (typeof c === "string") return { ok: false, problem: c };
     await createDiscussion(db, viewer, c);
-    services.alertPhones();
     return { ok: true };
   }
   if (intent === "seen") {
@@ -138,14 +136,12 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ou
       if (!(await addDiscussionComment(db, viewer, { ...c, postId: id, parentId: isUuid(parent) ? parent : null }))) {
         return { ok: false, problem: "That isn't here any more, so your comment wasn't posted." };
       }
-      services.alertPhones();
       return { ok: true };
     }
     case "edit": {
       const c = await content(kind === "post" ? "post" : "message");
       if (typeof c === "string") return { ok: false, problem: c };
       if (!(await editDiscussion(db, viewer, kind, id, c))) throw data("Not found", { status: 404 });
-      services.alertPhones();
       return { ok: true };
     }
     case "delete":
@@ -184,14 +180,13 @@ export default function DiscussionsPage({ loaderData }: Route.ComponentProps) {
   const viewer: Viewer = { id, me, people, taskPeople, zone, loadedAt };
   const all = useFetcher<Outcome>();
   useReloadOn("/admin/discussions/version", "version", version);
-  useKeepPhoneAlerts(phoneAlerts, useNavigate());
   const everything = !query && !postId && !paged;
 
   return (
     <>
       <PageHeading title="Discussions">
         <p>Only the Organizing Team can see this. Type @ to tag someone, or @everyone. Ignore a post and you won&apos;t hear about its comments, unless someone tags you.</p>
-        {phoneAlerts && <p className="mt-1"><Link to="/admin/settings#phone-alerts" className="underline">Get phone alerts</Link></p>}
+        {phoneAlerts && <p className="mt-1"><Link to="/admin/settings#notifications" className="underline">Get phone notifications</Link></p>}
       </PageHeading>
 
       <div>

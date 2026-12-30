@@ -1,9 +1,8 @@
 import { redirect } from "react-router";
 
-import { servicesContext, type RequestServices } from "~/context";
-import { landingPath } from "~/lib/membership";
-import { getMembership } from "~/lib/membership.server";
-import { allowedReturn, CLEAR_RETURN_COOKIES, returnPath } from "~/lib/sign-in-return";
+import { servicesContext } from "~/context";
+import { afterSignIn } from "~/lib/sign-in.server";
+import { allowedReturn } from "~/lib/sign-in-return";
 import type { Route } from "./+types/auth-callback";
 
 /**
@@ -61,21 +60,6 @@ export async function action({ request, context }: Route.ActionArgs) {
     throw redirect("/sign-in?error=link", 303);
   }
   throw await afterSignIn(request, services, data.user.id, form.get("next"));
-}
-
-/**
- * The redirect for someone who just signed in: on to the link's `next` or the page this browser's
- * cookies remember, else members into the Members area and everyone else to registration. 303, so
- * that after a form post the browser follows with a GET.
- */
-async function afterSignIn(request: Request, services: RequestServices, userId: string, next: unknown) {
-  services.track("signed_in", {}, { profileId: userId });
-  const returnTo = allowedReturn(next) ?? returnPath(request.headers.get("Cookie"));
-  // The request began signed out, so look up the new session's membership directly.
-  const to = returnTo ?? landingPath((await getMembership(services.db(), userId)).status);
-  const headers = new Headers();
-  for (const cookie of CLEAR_RETURN_COOKIES) headers.append("Set-Cookie", cookie);
-  return redirect(to, { status: 303, headers });
 }
 
 // The page holds a one-time token, so nothing between here and the browser may keep a copy.

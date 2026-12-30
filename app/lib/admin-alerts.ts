@@ -1,5 +1,5 @@
 /**
- * What people with a role can be emailed about from the console, and when: the rules behind their
+ * What people with a role can hear about from the console, by email or on their phone, and when: the rules behind their
  * own Settings page (docs/feature-admin-console.md → Settings), apart from the database.
  */
 import type { Privilege } from "./admin-roles";
@@ -20,7 +20,7 @@ export const ADMIN_ALERTS = [
   { key: "task_comment", group: "Tasks", label: "Someone comments on a task I'm responsible for", help: "", needs: [] },
   { key: "task_completed", group: "Tasks", label: "Someone completes a task I added", help: "", needs: [] },
   { key: "task_due", group: "Tasks", label: "One of my tasks is due today", help: "At 9:00 in the morning.", needs: [] },
-  { key: "discussion_tagged", group: "Discussions", label: "Someone tags me or @everyone", help: "These wait five minutes, and aren't sent if you've read it by then.", needs: ["organizing"] },
+  { key: "discussion_tagged", group: "Discussions", label: "Someone tags me or @everyone", help: "Emails about Discussions wait five minutes, and aren't sent if you've read it by then.", needs: ["organizing"] },
   { key: "discussion_reply", group: "Discussions", label: "Someone comments on my post or replies to me", help: "", needs: ["organizing"] },
   { key: "discussion_any", group: "Discussions", label: "Anything is posted", help: "Every post and comment, except on posts you ignore.", needs: ["organizing"] },
   { key: "inbox_new", group: "Inbox", label: "A new email comes into my inbox", help: "Contact form messages and replies, on the subjects you watch and the emails you own.", needs: ["admin", "inbox"] },
@@ -32,6 +32,9 @@ export const ADMIN_ALERTS = [
 ] as const satisfies readonly AdminAlert[];
 
 export type AlertKey = (typeof ADMIN_ALERTS)[number]["key"];
+
+/** What someone who hasn't chosen hears of on the devices they turned notifications on for. The column's default is the same. */
+export const DEFAULT_PHONE_ALERTS: readonly AlertKey[] = ["discussion_tagged", "discussion_reply", "discussion_any"];
 
 /** Whether someone with these privileges can be told about an alert. */
 export function canHear(alert: AdminAlert, privileges: ReadonlySet<string>): boolean {
@@ -67,17 +70,25 @@ export function nextTime(times: readonly number[]): number {
   return time;
 }
 
-export type AlertSettings = { scheduled: boolean; alerts: AlertKey[]; times: number[] };
+/** `alerts` are the ones by email, and `phone` those on their phone. */
+export type AlertSettings = { scheduled: boolean; alerts: AlertKey[]; phone: AlertKey[]; times: number[] };
+/** The form's settings; without `phone`, the saved ones stay. */
+export type AlertSettingsEdit = Omit<AlertSettings, "phone"> & { phone?: AlertKey[] };
 
 type FormLike = { get(name: string): unknown; getAll(name: string): unknown[] };
 
 /**
  * The Settings form. The alerts are kept while updates are scheduled, so switching back brings them
- * back; those the viewer's roles don't cover are dropped.
+ * back; those the viewer's roles don't cover are dropped. The phone's choices count only when the
+ * form showed them.
  */
-export function readAlertSettings(form: FormLike, privileges: ReadonlySet<string>): { ok: true; settings: AlertSettings } | { ok: false; error: string } {
-  const picked = new Set(form.getAll("alert").map(String));
-  const alerts = alertsFor(privileges).map((a) => a.key as AlertKey).filter((key) => picked.has(key));
+export function readAlertSettings(form: FormLike, privileges: ReadonlySet<string>): { ok: true; settings: AlertSettingsEdit } | { ok: false; error: string } {
+  const covered = alertsFor(privileges).map((a) => a.key as AlertKey);
+  const picked = (name: string) => {
+    const ticked = new Set(form.getAll(name).map(String));
+    return covered.filter((key) => ticked.has(key));
+  };
+  const alerts = picked("alert");
   const scheduled = form.get("delivery") === "scheduled";
   const typed = form.getAll("time").filter((t) => t !== "");
   const parsed = typed.map(parseTime);
@@ -85,7 +96,7 @@ export function readAlertSettings(form: FormLike, privileges: ReadonlySet<string
   const times = [...new Set(parsed.filter((t): t is number => t !== null))].sort((a, b) => a - b);
   if (scheduled && times.length === 0) return { ok: false, error: "Choose at least one time." };
   if (times.length > UPDATE_TIMES_MAX) return { ok: false, error: `Choose up to ${UPDATE_TIMES_MAX} times.` };
-  return { ok: true, settings: { scheduled, alerts, times } };
+  return { ok: true, settings: { scheduled, alerts, times, ...(form.get("phoneShown") ? { phone: picked("phoneAlert") } : {}) } };
 }
 
 /** The most of each thing a scheduled update names; the rest are counted. */

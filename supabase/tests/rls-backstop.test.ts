@@ -211,7 +211,7 @@ describe("row-level security backstop", () => {
         insert into public.phone_alert_devices (profile_id, session_id, endpoint, p256dh, auth)
         values (${user!.id}, gen_random_uuid(), 'https://push.test/rls', 'key', 'auth') returning id
       `;
-      await tx`insert into public.phone_alerts (device_id, post_id, reason) values (${device!.id}, ${talk!.id}, 'any')`;
+      await tx`insert into public.phone_alerts (device_id, post_id, alert, dedupe) values (${device!.id}, ${talk!.id}, 'discussion_any', 'rls')`;
       const [meeting] = await tx<{ id: string }[]>`
         insert into public.admin_events (title, starts_at, ends_at, time_zone) values ('Meeting', now(), now() + interval '1 hour', 'UTC') returning id
       `;

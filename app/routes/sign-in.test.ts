@@ -30,6 +30,33 @@ describe("signing in", () => {
     expect((await app.as(await app.member()).get("/sign-in?incident")).location).toBe("/members/incident");
   }));
 
+  test("the phone app opens the console for a role, the Members area for a ticket, and sign-in comes back to it", () => inApp(async (app) => {
+    expect((await app.visitor.get("/app")).location).toBe("/sign-in?app");
+    const opened = await app.visitor.get("/sign-in?app");
+    await app.visitor.post("/sign-in", { email: "ada@example.org" }, { cookie: cookiesFrom(opened) });
+    expect(app.auth.signInWithOtp).toHaveBeenCalledWith({ email: "ada@example.org", options: { emailRedirectTo: `${ORIGIN}/auth/callback?next=/app` } });
+    const [admin, member, account] = [await app.admin(), await app.member(), await app.person()];
+    expect((await app.as(admin).get("/sign-in?app")).location).toBe("/app");
+    expect((await app.as(admin).get("/app")).location).toBe("/admin");
+    expect((await app.as(member).get("/app")).location).toBe("/members");
+    expect((await app.as(account).get("/app")).location).toBe("/tickets");
+  }));
+
+  test("the emailed code signs in where it's typed, and a wrong one asks again", () => inApp(async (app) => {
+    const ada = await app.member();
+    const cookie = cookiesFrom(await app.visitor.get("/sign-in?app"));
+    const type = (code: string) => app.visitor.post("/sign-in", { intent: "code", email: ada.email, code }, { cookie });
+    expect((await type("12345")).status).toBe(400);
+    expect(app.auth.verifyOtp).not.toHaveBeenCalled();
+    app.auth.verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: new Error("expired") });
+    const wrong = await type("123456");
+    expect(wrong.status).toBe(400);
+    expect(wrong.text).toContain("That code didn't work.");
+    app.auth.verifyOtp.mockResolvedValueOnce({ data: { user: { id: ada.id } }, error: null });
+    expect((await type("123 456")).location).toBe("/app");
+    expect(app.auth.verifyOtp).toHaveBeenLastCalledWith({ email: ada.email, token: "123456", type: "email" });
+  }));
+
   test("asks again for an address that can't be one, and says when the email couldn't be sent", () => inApp(async (app) => {
     for (const email of ["", "ada", "ada@example", "a b@example.org"]) {
       const page = await app.visitor.post("/sign-in", { email });

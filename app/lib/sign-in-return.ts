@@ -1,10 +1,15 @@
 /**
  * Where someone goes after signing in, when they were on their way somewhere: a Liminal Calendar
- * page, a session's Join link or the Incident Report form. The sign-in pages remember it in cookies, and an emailed link
+ * page, a session's Join link, the Incident Report form or the app on their phone. The sign-in pages remember it in cookies, and an emailed link
  * carries it too, since the link may be opened on a device without them.
  */
 import { JOIN_RETURN_COOKIE, joinPath, joinReturnCookie, joinSessionId, readJoinReturnCookie } from "~/lib/attendance";
 import { liminalReturnPath, readReturnCookie, RETURN_COOKIE } from "~/lib/liminal";
+
+/** Where the LIMICON app on a phone starts (app/routes/app.ts), and coming back there after signing in. */
+export const APP_PATH = "/app";
+export const APP_SIGN_IN = "/sign-in?app";
+export const APP_RETURN = "app";
 
 export const INCIDENT_PATH = "/members/incident";
 
@@ -21,7 +26,7 @@ export const INCIDENT_RETURN = "incident";
  */
 export function allowedReturn(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  if (value === INCIDENT_PATH) return value;
+  if (value === INCIDENT_PATH || value === APP_PATH) return value;
   const join = joinSessionId(/^\/members\/schedule\/([^/]+)\/join$/.exec(value)?.[1]);
   return join ? joinPath(join) : liminalReturnPath(value);
 }
@@ -30,7 +35,9 @@ export function allowedReturn(value: unknown): string | null {
 export function returnPath(cookieHeader: string | null): string | null {
   const liminal = readReturnCookie(cookieHeader);
   if (liminal) return liminal;
-  if (cookieHeader?.split(";").some((part) => part.trim() === `${JOIN_RETURN_COOKIE}=${INCIDENT_RETURN}`)) return INCIDENT_PATH;
+  const remembers = (what: string) => cookieHeader?.split(";").some((part) => part.trim() === `${JOIN_RETURN_COOKIE}=${what}`);
+  if (remembers(INCIDENT_RETURN)) return INCIDENT_PATH;
+  if (remembers(APP_RETURN)) return APP_PATH;
   const join = readJoinReturnCookie(cookieHeader);
   return join && joinPath(join);
 }

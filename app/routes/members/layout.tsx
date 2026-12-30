@@ -6,6 +6,7 @@ import { DropMenu } from "~/components/drop-menu";
 import { ExperienceContext, ExperiencePicker, saveExperience, usePhone, type ExperienceControls } from "~/components/experience-picker";
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
+import { useKeepPhoneNotifications } from "~/components/phone-notifications";
 import { ProfileMenu } from "~/components/profile-menu";
 import { openShare, ShareLimicon } from "~/components/share-limicon";
 import { ToShareCount, UnseenCount } from "~/components/unseen-count";
@@ -143,6 +144,7 @@ function useExperienceControls(saved: Experience | null): ExperienceControls & {
  * these sections appear on the public website.
  */
 export default function MembersLayout({ loaderData }: Route.ComponentProps) {
+  useKeepPhoneNotifications();
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   const { counts, clearNotifications } = useAlertCounts(loaderData.alerts);
   const experience = useExperienceControls(loaderData.experience);

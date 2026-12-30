@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import type { AlertKey } from "./admin-alerts";
+import { DEFAULT_PHONE_ALERTS, type AlertKey } from "./admin-alerts";
 import { getAlertSettings, queueTimedAlerts, saveAlertSettings } from "./admin-alerts.server";
 import { setUserRoles } from "./admin-roles.server";
 import type { Db } from "./db.server";
@@ -192,7 +192,7 @@ describe("emails by the clock", () => {
       const times = [await at(tx, -5), await at(tx, 60)].sort((a, b) => a - b);
       await saveAlertSettings(tx, ada.id, { scheduled: true, alerts: ["task_assigned"], times }, "UTC");
       await saveAlertSettings(tx, bo.id, { scheduled: true, alerts: [], times }, "UTC");
-      expect(await getAlertSettings(tx, ada.id)).toEqual({ scheduled: true, alerts: ["task_assigned"], times });
+      expect(await getAlertSettings(tx, ada.id)).toEqual({ scheduled: true, alerts: ["task_assigned"], phone: [...DEFAULT_PHONE_ALERTS], times });
 
       const task = await createTask(tx, bo.id, { title: "Book the hall", people: [ada.id], dueOn: "2020-01-01" });
       await addComment(tx, task, { ...bo.viewer, isAdmin: true }, "@Ada please", [{ id: ada.id, name: "Ada" }]);

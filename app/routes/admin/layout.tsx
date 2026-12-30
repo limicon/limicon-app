@@ -5,6 +5,7 @@ import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
 import { DropMenu } from "~/components/drop-menu";
 import { firstEmailTab } from "~/components/email-tabs";
+import { useKeepPhoneNotifications } from "~/components/phone-notifications";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
 import { countNewDiscussions } from "~/lib/discussions.server";
@@ -17,9 +18,6 @@ import { requireAdmin } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
 export const middleware: Route.MiddlewareFunction[] = [requireAdmin];
-
-/** Added to a phone's Home Screen, the console opens as an app, which iPhones need for its alerts (docs/feature-admin-console.md → Phone alerts). */
-export const links: Route.LinksFunction = () => [{ rel: "manifest", href: "/admin.webmanifest" }];
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
@@ -78,6 +76,7 @@ const groups: MenuItem[][] = [
 
 /** The admin console's shell (ADM-1): its own menu, apart from the public site and Members area. */
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
+  useKeepPhoneNotifications();
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   // Every page shares one content width so right edges line up; a page that previews the public
   // site edge to edge opts out with `handle = { fullWidth: true }`.
@@ -154,6 +153,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         >
           {menu}
           <div className="mt-3 border-t border-white/15 px-2 pt-3 text-sm">
+            <Link to="/members" className="mb-3 block w-fit rounded-lg border border-white/60 px-3 py-1.5 text-base font-semibold hover:bg-white/10">Go to the Members area</Link>
             {loaderData.email && <span className="block break-all">{loaderData.email}</span>}
             {signOut}
           </div>

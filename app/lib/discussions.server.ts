@@ -10,7 +10,6 @@ import { docJson, LIKES, reactionsTo } from "./community.server";
 import type { Db } from "./db.server";
 import { DISCUSSION_PAGE } from "./discussions";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "./mentions";
-import { queuePhoneAlerts } from "./phone-alerts.server";
 import type { Reactions } from "./reactions";
 import type { RichDoc } from "./rich-text";
 import type { TaskInput } from "./tasks";
@@ -210,8 +209,8 @@ const ALERT_WAIT = 5;
 
 /**
  * Queues each team member's phone alerts and email about a post or comment, for the closest reason:
- * it tags them, it answers them, or it's anything at all. Phones hear of everything, and at once;
- * emails are only for what someone asked to hear. Someone ignoring the post hears only of a tag by name.
+ * it tags them, it answers them, or it's anything at all, as far as they asked to hear. Phones hear
+ * at once, and emails wait. Someone ignoring the post hears only of a tag by name.
  */
 async function tell(db: Db, args: { actor: string; postId: string; commentId: string | null; mentions: Mention[]; answered: string | null; edit?: boolean }) {
   const listening = (
@@ -230,7 +229,6 @@ async function tell(db: Db, args: { actor: string; postId: string; commentId: st
   };
   const tagged = everyone ? [...new Set([...named, ...listening])] : named;
   const answered = !args.edit && args.answered && listening.includes(args.answered) ? args.answered : null;
-  await queuePhoneAlerts(db, { actor: args.actor, postId: args.postId, commentId: args.commentId, tagged, answered, others: args.edit ? [] : listening });
   await queueAlert(db, "discussion_tagged", { ...about, to: tagged });
   // An edit tells only those it newly tags.
   if (args.edit) return;

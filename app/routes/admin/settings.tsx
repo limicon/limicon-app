@@ -2,8 +2,8 @@ import { useState } from "react";
 import { data, Form, Link, useNavigation } from "react-router";
 
 import { card, FieldError, inputClass, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
-import { PhoneAlerts } from "~/components/phone-alerts";
-import { Toggle } from "~/components/toggle";
+import { NotificationChoices } from "~/components/notification-choices";
+import { AddToPhone, ThisDevice } from "~/components/phone-notifications";
 import { servicesContext } from "~/context";
 import { alertsFor, nextTime, parseTime, readAlertSettings, timeValue, UPDATE_TIMES_MAX, type AdminAlert } from "~/lib/admin-alerts";
 import { getAlertSettings, saveAlertSettings } from "~/lib/admin-alerts.server";
@@ -30,7 +30,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     getViewerZone(db, viewer, request.headers.get("Cookie")),
     canInbox ? getSignature(db, viewer) : null,
   ]);
-  const pushKey = privileges.has("organizing") ? pushPublicKey(services.settings.pushKey) : null;
+  const pushKey = pushPublicKey(services.settings.pushKey);
   return { pushKey, settings, alerts: alertsFor(privileges), zone: zoneName(zone), email: services.viewer!.email, canInbox, signature: signature ?? "" };
 }
 
@@ -60,7 +60,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   throw data("Unknown action", { status: 400 });
 }
 
-/** The viewer's own settings: what the console emails them about, and their signature. */
+/** The viewer's own settings: what the console tells them about by email and phone, and their signature. */
 export default function SettingsPage({ loaderData, actionData }: Route.ComponentProps) {
   const { pushKey, settings, alerts, zone, email, canInbox, signature } = loaderData;
   const busy = useNavigation().state !== "idle";
@@ -79,19 +79,19 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
       <PageHeading title="Settings">
         <p>Your own settings. Only you can see or change them. Settings for the event itself are under Limicon.</p>
       </PageHeading>
-      {actionData?.saved === "emails" && <Notice>Saved what you&apos;re emailed about.</Notice>}
+      {actionData?.saved === "emails" && <Notice>Saved your notifications.</Notice>}
       {actionData?.saved === "signature" && <Notice>Signature saved.</Notice>}
 
-      {pushKey && <PhoneAlerts pushKey={pushKey} />}
-
-      <section className={`${card} mb-6`} aria-labelledby="emails-heading">
-        <h2 id="emails-heading" className="text-lg font-semibold">Email notifications</h2>
-        <p className="mt-1 text-sm">
-          Sent to {email}. For mentions, comments and replies in Community Discussions, use your <Link to="/members/settings" className="underline">Members area settings</Link>.
+      <section id="notifications" className={`${card} mb-6 scroll-mt-20`} aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading" className="text-lg font-semibold">Notifications</h2>
+        <p className="mt-1 mb-4 text-sm">
+          Emails go to {email}. {pushKey && "Phone notifications come right away and show the start of the message, on your lock screen too. "}For mentions, comments and replies in Community Discussions, use your <Link to="/members/settings" className="underline">Members area settings</Link>.
         </p>
+        {pushKey && <ThisDevice pushKey={pushKey} />}
         <Form method="post" className="mt-4">
+          {pushKey && <input type="hidden" name="phoneShown" value="1" />}
           <fieldset>
-            <legend className="font-medium">How would you like to hear?</legend>
+            <legend className="font-medium">How would you like your emails?</legend>
             <label className="mt-2 flex items-start gap-3">
               <input type="radio" name="delivery" value="each" checked={!scheduled} onChange={() => setScheduled(false)} className="mt-1 size-4" />
               <span>An email each time something happens</span>
@@ -133,31 +133,28 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
             )}
           </div>
 
-          {/* Hidden, not left out, while updates are scheduled, so the choices are kept for switching back. */}
-          <div hidden={scheduled} className="mt-5">
-            <h3 className="font-medium">Email me when</h3>
+          {/* While updates are scheduled the email choices are hidden, not left out, so they're kept for switching back. */}
+          <div hidden={scheduled && !pushKey} className="mt-5 grid gap-5">
+            <h3 className="font-medium">{scheduled ? "Notify my phone when" : "Notify me when"}</h3>
             {groups.map((group) => (
-              <fieldset key={group} className="mt-3">
-                <legend className="text-sm font-semibold opacity-80">{group}</legend>
-                <ul>
-                  {alerts.filter((a) => a.group === group).map((alert) => (
-                    <li key={alert.key} className="border-b border-brand-e2e8e9 last:border-0 dark:border-brand-1c3238">
-                      <label className="flex cursor-pointer items-start justify-between gap-4 py-2.5">
-                        <span>
-                          {alert.label}
-                          {alert.help && <span className="block text-sm opacity-80">{alert.help}</span>}
-                        </span>
-                        <Toggle name="alert" value={alert.key} defaultChecked={(settings.alerts as string[]).includes(alert.key)} />
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+              <NotificationChoices
+                key={group}
+                caption={group}
+                choices={alerts.filter((a) => a.group === group)}
+                email={{ name: "alert", chosen: settings.alerts }}
+                phone={pushKey ? { name: "phoneAlert", chosen: settings.phone } : null}
+                emailHidden={scheduled}
+              />
             ))}
           </div>
 
           <button type="submit" name="intent" value="emails" disabled={busy} className={`${primaryButton} mt-5`}>Save</button>
         </Form>
+      </section>
+
+      <section id="phone-app" className={`${card} mb-6 scroll-mt-20`} aria-labelledby="phone-app-heading">
+        <h2 id="phone-app-heading" className="text-lg font-semibold">LIMICON on your phone</h2>
+        <AddToPhone />
       </section>
 
       {canInbox && (
