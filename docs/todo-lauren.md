@@ -22,7 +22,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 - [x] **Paste the new sign-in email into Supabase.** James messaged you about this. Under **Authentication → Emails → Templates**, put the subject "Sign in to Limicon" and everything in [`sign-in.html`](../supabase/templates/sign-in.html) into both **Magic link or OTP** and **Confirm sign up**. Then you can test it by asking for a sign-in link on a computer and opening it on a phone. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
 
-- [ ] **Paste the sign-in email into Supabase again,** now that it has a code for the LIMICON app on phones. Same places as above: everything in [`sign-in.html`](../supabase/templates/sign-in.html) into both **Magic link or OTP** and **Confirm sign up**. Until then, members who sign in by email can't sign in inside the app on an iPhone.
+- [x] **Paste the sign-in email into Supabase again,** now that it has a code for the LIMICON app on phones. Same places as above: everything in [`sign-in.html`](../supabase/templates/sign-in.html) into both **Magic link or OTP** and **Confirm sign up**. Until then, members who sign in by email can't sign in inside the app on an iPhone.
 
 ## Stripe
 
