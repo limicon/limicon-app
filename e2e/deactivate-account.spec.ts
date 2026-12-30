@@ -1,6 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { giveTicket, newEmail, publishSession, setName, signIn, signInLink, withDb } from "./support";
+
+/**
+ * Opens the Deactivate my account window in Settings. Clicks until the page has loaded enough to
+ * open it, and not again once it's open: the window has its own Deactivate my account button.
+ */
+async function openDialog(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Deactivate your account?" });
+  const section = page.getByRole("region", { name: "Deactivate my account" });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await section.getByRole("button", { name: "Deactivate my account" }).click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return dialog;
+}
 
 test("deactivating takes the member's sessions off the calendar, and a co-host can't put them back", async ({ browser, page, request }) => {
   const hostEmail = newEmail();
@@ -29,11 +43,7 @@ test("deactivating takes the member's sessions off the calendar, and a co-host c
   await expect(coHost.getByRole("main").getByText(title, { exact: true })).toBeVisible();
 
   await page.goto("/members/settings");
-  const dialog = page.getByRole("dialog", { name: "Deactivate your account?" });
-  await expect(async () => {
-    await page.getByRole("button", { name: "Deactivate my account" }).click({ timeout: 1000 });
-    await expect(dialog).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  const dialog = await openDialog(page);
   await expect(dialog).toContainText("come off the calendar");
   await dialog.getByRole("button", { name: "Deactivate my account" }).click();
   await expect(page).toHaveURL("/sign-in?deactivated");
@@ -66,23 +76,14 @@ test("a member deactivates their own account, and it stays closed on every devic
 
   // Cancel changes nothing.
   await page.goto("/members/settings");
-  const section = page.getByRole("region", { name: "Deactivate my account" });
-  const dialog = page.getByRole("dialog", { name: "Deactivate your account?" });
-  // Clicks until the page has loaded enough to open the window, and not again once it's open:
-  // the window has its own Deactivate my account button inside the section.
-  const openDialog = () =>
-    expect(async () => {
-      if (!(await dialog.isVisible())) await section.getByRole("button", { name: "Deactivate my account" }).click({ timeout: 1000 });
-      await expect(dialog).toBeVisible({ timeout: 1000 });
-    }).toPass();
-  await openDialog();
+  const dialog = await openDialog(page);
   await expect(dialog).toContainText("This doesn't delete your data");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
   await expect(page).toHaveURL("/members/settings");
 
-  await openDialog();
+  await openDialog(page);
   await dialog.getByRole("button", { name: "Deactivate my account" }).click();
   await expect(page).toHaveURL("/sign-in?deactivated");
   await expect(page.getByRole("status")).toContainText("Your account is deactivated");
