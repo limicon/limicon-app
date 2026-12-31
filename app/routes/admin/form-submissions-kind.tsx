@@ -60,7 +60,7 @@ export default function FormSubmissionsKind({ loaderData }: Route.ComponentProps
   return (
     <>
       <p>
-        <Link to="/admin/forms/submissions" className="underline">Back to Submissions</Link>
+        <Link to="/admin/forms" className="underline">Back to Forms</Link>
       </p>
       <div className="mt-4">
         <PageHeading title={FEEDBACK_KINDS[kind].title}>

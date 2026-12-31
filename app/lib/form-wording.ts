@@ -52,7 +52,7 @@ export type WordingSection = {
   untitled?: true;
 };
 
-export const FORM_IDS = ["host-session", "host-feedback", "harvest", "session-content", "incident", "stitchfest"] as const;
+export const FORM_IDS = ["host-session", "host-feedback", "harvest", "session-content", "incident", "stitchfest", "contact", "co-creation"] as const;
 export type FormId = (typeof FORM_IDS)[number];
 
 export type FormInfo = {
@@ -63,8 +63,9 @@ export type FormInfo = {
   /** The members' page a shared link opens. */
   memberPath: string;
   /**
-   * When a shown form appears on members' Home, for the editor's Show setting. Host a Session has
-   * none: it can't be hidden, and its switch on the Limicon page opens and closes it.
+   * When a shown form appears on members' Home, for the editor's Show setting. A form without it
+   * can't be hidden: Host a Session, which its switch on the Limicon page opens and closes, the
+   * contact form and Co-Creation Requests.
    */
   whenShown?: string;
   sections: WordingSection[];
@@ -494,6 +495,54 @@ export const FORMS: Record<FormId, FormInfo> = {
           ...choices("lookingFor", LOOKING_FOR_OPTIONS),
           optional(item("link", "Question", "Project link")),
         ],
+      },
+    ],
+  },
+  contact: {
+    id: "contact",
+    title: "Contact the Organizing Team",
+    summary: "Anyone can write to the team with it, from the foot of the public website. Letters go to the team inbox.",
+    memberPath: "/contact",
+    sections: [
+      {
+        heading: "The letter",
+        slot: "letter",
+        items: [
+          item("eyebrow", "Line above the title", "A letter to the Organizing Team"),
+          item("title", "Title, also on the button that opens the letter", "Contact the Organizing Team"),
+          item("name", "Question", "From"),
+          item("name.hint", "Hint", "your name"),
+          item("email", "Question", "Write back to"),
+          item("email.hint", "Hint", "your email address"),
+          item("subject", "Question", "About"),
+          item("subject.hint", "Hint", "choose a subject"),
+          item("message", "Question", "Dear Organizing Team,"),
+        ],
+      },
+      {
+        heading: "Once it's sent",
+        items: [item("sent", "Thank you", "Thanks, your letter is on its way. We'll write back to the email address you gave.", true)],
+      },
+    ],
+  },
+  "co-creation": {
+    id: "co-creation",
+    title: "Co-Creation Requests",
+    summary: "Members who can't make a co-creation meeting send what they'd like brought up, from Help Shape Limicon on their dashboard.",
+    memberPath: "/members/co-creation",
+    sections: [
+      {
+        heading: "The form",
+        slot: "form",
+        items: [
+          item("title", "Title", "Co-Creation Meeting Input"),
+          item("body", "Question", "Your suggestions"),
+          item("body.help", "Hint", "The Organizing Team will see your name with what you write.", true),
+        ],
+      },
+      {
+        heading: "Once it's sent",
+        items: [item("sent", "Thank you", "Thank you. We’ll read your suggestions at the meeting.", true)],
       },
     ],
   },

@@ -1,3 +1,4 @@
+import type { AddedAnswer } from "./form-builder";
 import { normalizeEmail } from "./validation";
 
 /** Where the footer's Contact us form sends, and who it comes from: Postmark has limicon.org verified. */
@@ -40,6 +41,11 @@ export const HONEYPOT_FIELD = "website";
 
 export type ContactMessage = { name: string; email: string; subject: ContactSubject; message: string };
 export type ContactErrors = Partial<Record<keyof ContactMessage, string>>;
+
+/** The letter with the answers to questions admins added at its end, as the team reads it. */
+export function withAnswers(message: string, answers: readonly AddedAnswer[]): string {
+  return [message, ...answers.map(({ question, answer }) => `${question}\n${Array.isArray(answer) ? answer.join(", ") : answer}`)].join("\n\n");
+}
 
 export function subjectLabel(subject: ContactSubject): string {
   return CONTACT_SUBJECTS.find((s) => s.value === subject)!.label;

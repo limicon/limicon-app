@@ -3,6 +3,7 @@ import { data, Link } from "react-router";
 import { formatWhen, secondaryButton } from "~/components/admin-ui";
 import { MentionText } from "~/components/mention-text";
 import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
+import { UrgentTasks } from "~/components/urgent-tasks";
 import { useRowLink } from "~/components/use-row-link";
 import { servicesContext } from "~/context";
 import { runTaskAction } from "~/lib/task-actions.server";
@@ -10,6 +11,7 @@ import { topicLabel } from "~/lib/inbox";
 import { subjectColor } from "~/lib/task-colors";
 import { splitByOwner, taskAccess, todayIn } from "~/lib/tasks";
 import { listTaggedComments, listTaskPeople, listTasks, type TaskPerson, type TaskRow } from "~/lib/tasks.server";
+import { listUrgent } from "~/lib/urgent.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/tasks";
 
@@ -25,13 +27,15 @@ async function viewerOf(context: Route.LoaderArgs["context"]) {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, viewer } = await viewerOf(context);
   const all = viewer.isAdmin && new URL(request.url).searchParams.get("all") === "1";
-  const [{ zone }, tasks, people, tagged] = await Promise.all([
+  const { edition } = await context.get(servicesContext).membership();
+  const [{ zone }, tasks, people, tagged, urgent] = await Promise.all([
     getViewerZone(db, viewer.id, request.headers.get("Cookie")),
     listTasks(db, viewer, all),
     listTaskPeople(db),
     all ? [] : listTaggedComments(db, viewer.id),
+    viewer.isAdmin ? listUrgent(db, viewer.id, edition?.id ?? null) : null,
   ]);
-  return { viewerId: viewer.id, isAdmin: viewer.isAdmin, all, zone, today: todayIn(zone), people, ...tasks, tagged };
+  return { viewerId: viewer.id, isAdmin: viewer.isAdmin, all, zone, today: todayIn(zone), people, ...tasks, tagged, urgent };
 }
 
 /** Status changes from the list; each task's own page posts its status changes here too. */
@@ -43,12 +47,12 @@ export async function action({ context, request }: Route.ActionArgs) {
 
 /**
  * Each person's to-do list (docs/feature-admin-console.md → Tasks): the open tasks they're
- * responsible for, newest first, in two parts, those given to them by name and those a team of
+ * responsible for, newest first, under the admins' Urgent tasks, in two parts, those given to them by name and those a team of
  * theirs has, then completed ones folded away underneath, and the comments that tag them. Admins
  * can switch to every task.
  */
 export default function TasksPage({ loaderData }: Route.ComponentProps) {
-  const { viewerId, isAdmin, all, zone, today, people, open, completed, tagged } = loaderData;
+  const { viewerId, isAdmin, all, zone, today, people, open, completed, tagged, urgent } = loaderData;
   const day = (d: Date | string) => formatWhen(d, { dateStyle: "medium", timeZone: zone });
   const everyone = people.map((p) => ({ id: p.id, teams: p.teams }));
   const { individual, team } = splitByOwner(open, everyone);
@@ -62,6 +66,8 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
           <span aria-hidden="true">+</span> New task
         </Link>
       </div>
+
+      {urgent && <UrgentTasks {...urgent} day={day} />}
 
       <p className="mb-4 rounded-lg bg-black/5 px-4 py-2 text-sm dark:bg-white/10">
         {all ? (

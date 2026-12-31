@@ -44,8 +44,8 @@ test("a member applies with a photo, and an admin approves it onto the Stitchfes
   await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
 
   await page.goto("/admin/forms");
-  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: /Forms \d+ to approve/ })).toBeVisible();
-  await page.getByRole("link", { name: /Applications \(\d+\)/ }).click();
+  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: /Forms \d+ to look at/ })).toBeVisible();
+  await page.getByRole("link", { name: /Submissions \(\d+\) for Stitchfest Application/ }).click();
   await page.getByRole("button", { name: `Approve ${title}` }).click();
   await expect(page.getByRole("button", { name: `Take off the page: ${title}` })).toBeVisible();
 

@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
+import { AddedFormProvider, AddedQuestions, AddedSections } from "~/components/added-questions";
 import { openShare } from "~/components/share-limicon";
 import { CHECK_MEMBER, CONCERN_SUBJECT, CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
+import type { FormAdditions } from "~/lib/form-builder";
+import type { Wording } from "~/lib/form-wording";
 import { INCIDENT_SIGN_IN } from "~/lib/sign-in-return";
 import { policyPath } from "~/lib/site-documents";
 
+type ContactForm = { wording: Wording; additions: FormAdditions };
 type FooterItem = { to: string; label: string };
 
 /**
@@ -18,11 +22,14 @@ export function SiteFooter({
   isMember,
   menuPages,
   policies,
+  contact,
 }: {
   signedIn: boolean;
   isMember: boolean;
   menuPages: { slug: string; label: string }[];
   policies: { slug: string; title: string }[];
+  /** The contact form, as admins worded it and with the questions they added. */
+  contact: ContactForm;
 }) {
   const site: FooterItem[] = [
     { to: "/", label: "Home" },
@@ -55,7 +62,7 @@ export function SiteFooter({
           <p>Want to share a suggestion, concern, or get involved?</p>
           <p>Hesitant due to <FooterLink to="/accessibility">accessibility</FooterLink> concerns?</p>
           <p>Not sure who left that weird manuscript under your pillow?</p>
-          <ContactButton />
+          <ContactButton {...contact} />
           <div>
             <button type="button" aria-haspopup="dialog" onClick={openShare} className="lc-btn lc-btn-ghost">Share Limicon</button>
           </div>
@@ -109,7 +116,7 @@ function FooterColumn({ title, links, children }: { title: string; links: Footer
   );
 }
 
-type ContactResult = { sent: true } | { askIncident: boolean } | { errors: ContactErrors } | { error: string };
+type ContactResult = { sent: true } | { askIncident: boolean } | { errors: ContactErrors & Record<string, string> } | { error: string };
 
 /** Opens the Contact the Organizing Team pop-up from anywhere on a public page, such as the FAQ. */
 export const CONTACT_EVENT = "lc-contact";
@@ -119,7 +126,7 @@ export const CONTACT_EVENT = "lc-contact";
  * .lc-letter), emailed to team@. Without JavaScript the button can't open it, so the email address
  * below still works. /contact (limicon.org's old contact page) lands on the home page with it open.
  */
-function ContactButton() {
+function ContactButton({ wording: w, additions }: ContactForm) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const ask = useRef<HTMLDialogElement>(null);
@@ -137,7 +144,8 @@ function ContactButton() {
   const ids = { title: useId(), name: useId(), email: useId(), subject: useId(), message: useId(), ask: useId() };
 
   const result = fetcher.data;
-  const errors = result && "errors" in result ? result.errors : {};
+  const errors: ContactErrors & Record<string, string> = result && "errors" in result ? result.errors : {};
+  const asksMore = Object.keys(additions.slots).length > 0;
   const failed = result && "error" in result ? result.error : null;
   const sending = fetcher.state !== "idle";
 
@@ -166,7 +174,7 @@ function ContactButton() {
     if (fetcher.state === "idle" && result && "askIncident" in result) askAboutIncident();
     // Send stays in view while the letter scrolls, so the line to fix may be out of sight.
     if (fetcher.state === "idle" && result && "errors" in result) {
-      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"], fieldset[aria-describedby$="-error"] input')?.focus();
     }
   }, [fetcher.state, result]);
 
@@ -191,8 +199,8 @@ function ContactButton() {
   const close = () => dialog.current?.close();
   const heading = (
     <>
-      <p className="lc-eyebrow">A letter to the Organizing Team</p>
-      <h2 id={ids.title}>Contact the Organizing Team</h2>
+      <p className="lc-eyebrow">{w.eyebrow}</p>
+      <h2 id={ids.title}>{w.title}</h2>
     </>
   );
   const errorText = (id: string, text?: string) => (text ? <p id={id} className="lc-letter-error">{text}</p> : null);
@@ -201,7 +209,7 @@ function ContactButton() {
     <>
       <div>
         <button type="button" aria-haspopup="dialog" onClick={open} className="lc-btn lc-btn-gold mt-2">
-          Contact the Organizing Team
+          {w.title}
         </button>
       </div>
       <dialog
@@ -226,7 +234,7 @@ function ContactButton() {
               {sentShown ? (
                 <>
                   {heading}
-                  <p role="status">Thanks, your letter is on its way. We'll write back to the email address you gave.</p>
+                  <p role="status" className="whitespace-pre-line">{w.sent}</p>
                   <div className="lc-row">
                     <button type="button" onClick={close} className="lc-btn lc-btn-gold">Close</button>
                   </div>
@@ -237,35 +245,44 @@ function ContactButton() {
                   <div className="lc-letter-scroll">
                   {heading}
                   <div className="lc-letter-line">
-                    <label htmlFor={ids.name}>From</label>
-                    <input id={ids.name} name="name" required autoComplete="name" maxLength={CONTACT_LIMITS.name} placeholder="your name"
+                    <label htmlFor={ids.name}>{w.name}</label>
+                    <input id={ids.name} name="name" required autoComplete="name" maxLength={CONTACT_LIMITS.name} placeholder={w["name.hint"]}
                       aria-invalid={!!errors.name} aria-describedby={errors.name ? `${ids.name}-error` : undefined} />
                   </div>
                   {errorText(`${ids.name}-error`, errors.name)}
                   <div className="lc-letter-line">
-                    <label htmlFor={ids.email}>Write back to</label>
-                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder="your email address" onBlur={() => checkMember(subject)}
+                    <label htmlFor={ids.email}>{w.email}</label>
+                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder={w["email.hint"]} onBlur={() => checkMember(subject)}
                       aria-invalid={!!errors.email} aria-describedby={errors.email ? `${ids.email}-error` : undefined} />
                   </div>
                   {errorText(`${ids.email}-error`, errors.email)}
                   <div className="lc-letter-line">
-                    <label htmlFor={ids.subject}>About</label>
+                    <label htmlFor={ids.subject}>{w.subject}</label>
                     <select id={ids.subject} name="subject" required value={subject} onChange={(e) => {
                         setSubject(e.target.value);
                         checkMember(e.target.value);
                       }}
                       aria-invalid={!!errors.subject}
                       aria-describedby={errors.subject ? `${ids.subject}-error` : undefined}>
-                      <option value="" disabled>choose a subject</option>
+                      <option value="" disabled>{w["subject.hint"]}</option>
                       {CONTACT_SUBJECTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </div>
                   {errorText(`${ids.subject}-error`, errors.subject)}
 
-                  <label htmlFor={ids.message} className="lc-letter-dear">Dear Organizing Team,</label>
+                  <label htmlFor={ids.message} className="lc-letter-dear">{w.message}</label>
                   <textarea id={ids.message} name="message" required rows={4} maxLength={CONTACT_LIMITS.message}
                     aria-invalid={!!errors.message} aria-describedby={errors.message ? `${ids.message}-error` : undefined} />
                   {errorText(`${ids.message}-error`, errors.message)}
+
+                  {asksMore && (
+                    <div className="lc-letter-added">
+                      <AddedFormProvider formId="contact" additions={additions} errors={errors} cards={false}>
+                        <AddedQuestions slot="letter" />
+                        <AddedSections slot="letter" />
+                      </AddedFormProvider>
+                    </div>
+                  )}
 
                   {/* Only bots fill this in: it's off screen and skipped by keyboard and screen readers. */}
                   <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -275,7 +292,7 @@ function ContactButton() {
                   {asked && <input type="hidden" name={INCIDENT_ASKED_FIELD} value="1" />}
 
                   <p className="lc-letter-small">
-                    Every line is needed. Or email us at <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>.
+                    {asksMore ? "Every line down to your letter is needed, and so is anything marked *." : "Every line is needed."} Or email us at <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>.
                   </p>
                   </div>
 

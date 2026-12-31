@@ -92,15 +92,13 @@ describe("Members home", () => {
 
   test("sends suggestions for a co-creation meeting to the admins, with the member's name", () => inApp(async (app) => {
     const [ada, boss] = [await app.member({ first: "Ada" }), await app.admin({ first: "Boss" })];
-    const send = async (body: string) => (await app.as(ada).post("/members/co-creation", { body })).json();
+    const send = async (body: string) => (await app.as(ada).post("/members/co-creation", { body })).actionData;
     expect(await send("  ")).toMatchObject({ ok: false });
     expect(await send("x".repeat(5001))).toMatchObject({ ok: false });
     expect(await send("More dancing\nand soup")).toEqual({ ok: true });
     const page = await app.as(boss).get("/admin/co-creation");
     expect(page.text).toContain("More dancing");
     expect(page.text).toContain("Ada Example");
-    const labels = ["Forms", "Co-Creation Requests", "Incident reports", "Reported posts"].map((label) => page.html.indexOf(`>${label}<`));
-    expect(labels.every((at, i) => at > 0 && (i === 0 || at > labels[i - 1]!))).toBe(true);
     // Checked off once talked about, and back again.
     const [{ id }] = await app.db<[{ id: string }]>`select id from public.co_creation_submissions where profile_id = ${ada.id}`;
     const check = (as: typeof ada, discussed: string) => app.as(as).post("/admin/co-creation", { id, discussed });

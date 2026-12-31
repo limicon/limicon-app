@@ -1,18 +1,20 @@
-import { data, Link, redirect } from "react-router";
+import { data, Link, redirect, useRouteLoaderData } from "react-router";
 
 import { AddFormDialog } from "~/components/add-form-dialog";
 import { Badge, card, formatWhen, Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
+import { formEntries, REPORTED_POSTS, type FormEntry } from "~/lib/form-entries";
+import { countFormTotals } from "~/lib/form-entries.server";
 import { checkCustomFormDetails, customFormAdminPath, customFormPath } from "~/lib/custom-forms";
 import { addCustomForm, listCustomForms } from "~/lib/custom-forms.server";
 import { countAdditions, CUSTOM } from "~/lib/form-builder";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { listFormEdits } from "~/lib/form-wording.server";
-import { STITCHFEST_APPLICATIONS_PATH, STITCHFEST_EVENT_PATH } from "~/lib/stitchfest";
-import { countStitchApplications } from "~/lib/stitchfest.server";
+import { STITCHFEST_EVENT_PATH } from "~/lib/stitchfest";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/forms";
+import type { loader as layoutLoader } from "./layout";
 
 /** Needs the `settings` privilege (app/lib/admin-roles.ts). */
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("settings")];
@@ -25,14 +27,16 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
   const services = context.get(servicesContext);
   const db = services.db();
-  const [forms, custom, { edition }] = await Promise.all([listFormEdits(db), listCustomForms(db), services.membership()]);
-  const stitches = edition ? await countStitchApplications(db, edition.id) : { total: 0, pending: 0 };
+  const [edits, custom, { edition }, privileges] = await Promise.all([listFormEdits(db), listCustomForms(db), services.membership(), services.privileges()]);
+  const totals: Record<string, number> = await countFormTotals(db, services.viewer!.userId, edition?.id ?? null);
+  const responses = new Map(custom.map((form) => [`custom:${form.slug}`, form.responses]));
   const saved = params.get("saved");
   const savedTitle = isFormId(saved) ? FORMS[saved].title : (custom.find((form) => form.slug === saved)?.title ?? null);
   return {
-    forms,
-    stitches,
-    custom: custom.map(({ slug, title, intro, additions, shown, updatedAt, updatedBy, responses }) => ({
+    // Totals only for what the viewer may open.
+    entries: formEntries(privileges, custom).map((entry) => ({ ...entry, total: entry.opens ? (responses.get(entry.key) ?? totals[entry.key] ?? 0) : null })),
+    edits,
+    custom: custom.map(({ slug, title, intro, additions, shown, updatedAt, updatedBy }) => ({
       slug,
       title,
       intro,
@@ -40,7 +44,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       ...countAdditions(CUSTOM, additions),
       updatedAt,
       updatedBy,
-      responses,
     })),
     savedTitle,
     deleted: params.get("deleted"),
@@ -56,90 +59,122 @@ export async function action({ context, request }: Route.ActionArgs) {
   throw redirect(customFormAdminPath(slug));
 }
 
-/** The members' forms, each with View, Edit and Share, like the Policies page, and a window for adding more. */
+/**
+ * Every form in alphabetical order, each with Submissions, View, Edit and Share, and a window for
+ * adding more. The red number beside Submissions is the form's badge, as in the menu.
+ */
 export default function AdminForms({ loaderData }: Route.ComponentProps) {
-  const { forms, stitches, custom, savedTitle, deleted } = loaderData;
+  const { entries, edits, custom, savedTitle, deleted } = loaderData;
+  const badges = useRouteLoaderData<typeof layoutLoader>("routes/admin/layout")?.forms ?? [];
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-x-6">
         <div className="min-w-0 flex-1 basis-80">
           <PageHeading title="Forms">
             <p>
-              The forms members fill in. View one as members see it, edit it, or share a link to it. In Edit you can
-              reword any question, hide optional ones, and add your own questions and sections, including sections that
-              show only after a particular answer, and choose whether members see the form at all. Changes show on the
-              form straight away, and answers people already gave stay as they were. Add New Form makes a form of your
-              own questions. The registration form is under{" "}
+              Submissions opens what people have sent, with how many there are in all. View shows a form as people see
+              it, and Share gives you a link to it. In Edit you can reword its questions, and on most forms hide
+              optional ones, add your own questions and sections, and choose whether members see the form at all.
+              Changes show on the form straight away, and answers people already gave stay as they were. The
+              registration form is under{" "}
               <Link to="/admin/limicon/tickets#registration" className="underline">Limicon</Link>.
             </p>
           </PageHeading>
         </div>
         {/* A new key after each add gives the next form an empty window. */}
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          <Link to="/admin/forms/submissions" className={`${secondaryButton} py-2`}>Submissions</Link>
+        <div className="mb-6">
           <AddFormDialog key={custom.length} />
         </div>
       </div>
-      {savedTitle && <Notice>{savedTitle} saved. Members see the changes now.</Notice>}
+      {savedTitle && <Notice>{savedTitle} saved. The changes show now.</Notice>}
       {deleted && <Notice>{deleted} deleted.</Notice>}
       <ul className="grid gap-3">
-        {forms.map(({ id, edited, added, sections, hidden, deleted, sectionsDeleted, requiredChanged, shown, updatedAt, updatedBy }) => {
-          const form = FORMS[id];
+        {entries.map((entry) => {
+          const submissions = <Submissions entry={entry} waiting={badges.find((badge) => badge.key === entry.key)} />;
+          const made = custom.find((form) => `custom:${form.slug}` === entry.key);
+          if (made) {
+            const preview = customFormAdminPath(made.slug, "preview");
+            return (
+              <FormRow
+                key={entry.key}
+                title={entry.title}
+                titleTo={preview}
+                hidden={!made.shown}
+                summary={made.intro || null}
+                note={`${count(made.added, "question", "questions")}${made.sections > 0 ? `, ${count(made.sections, "section", "sections")}` : ""}. Last edited ${formatWhen(made.updatedAt)}${made.updatedBy ? ` by ${made.updatedBy}` : ""}.`}
+              >
+                {submissions}
+                <Link to={preview} aria-label={`View ${entry.title}`} className={`${secondaryButton} py-2`}>View</Link>
+                <Link to={customFormAdminPath(made.slug)} aria-label={`Edit ${entry.title}`} className={primaryButton}>Edit</Link>
+                <ShareFormButton title={entry.title} path={customFormPath(made.slug)} />
+              </FormRow>
+            );
+          }
+          if (entry.key === REPORTED_POSTS) {
+            return (
+              <FormRow
+                key={entry.key}
+                title={entry.title}
+                titleTo={entry.to}
+                summary="Community Discussions posts and comments that members reported."
+                note="Members report from the post or comment itself, so there's no form to view, edit or share."
+              >
+                {submissions}
+              </FormRow>
+            );
+          }
+          const edit = edits.find((form) => form.id === entry.key);
+          if (!edit) return null;
+          const form = FORMS[edit.id];
+          const preview = `/admin/forms/${edit.id}/preview`;
           return (
-            <li key={id} className={`${card} flex flex-wrap items-center gap-4`}>
-              <div className="min-w-0 flex-1 basis-64">
-                <h2 className="text-lg font-semibold break-words">
-                  <Link to={`/admin/forms/${id}/preview`} className="hover:underline">{form.title}</Link>
-                  {!shown && <HiddenBadge />}
-                </h2>
-                <p className="text-sm">{form.summary}</p>
-                <p className="mt-1 text-sm opacity-80">
-                  {changeSummary({ edited, added, sections, hidden, deleted, sectionsDeleted, requiredChanged }, updatedAt, updatedBy)}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link to={`/admin/forms/${id}/preview`} className={`${secondaryButton} py-2`}>View</Link>
-                <Link to={`/admin/forms/${id}`} className={primaryButton}>Edit</Link>
-                <ShareFormButton title={form.title} path={form.memberPath} />
-                {id === "stitchfest" && (
-                  <>
-                    <Link to={STITCHFEST_APPLICATIONS_PATH} className={`${secondaryButton} py-2`}>
-                      Applications ({stitches.total})
-                      {stitches.pending > 0 && <span className="ml-2 rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold text-white">{stitches.pending} to approve</span>}
-                    </Link>
-                    <Link to={STITCHFEST_EVENT_PATH} className={`${secondaryButton} py-2`}>Edit event</Link>
-                  </>
-                )}
-              </div>
-            </li>
+            <FormRow key={entry.key} title={entry.title} titleTo={preview} hidden={!edit.shown} summary={form.summary} note={changeSummary(edit, edit.updatedAt, edit.updatedBy)}>
+              {submissions}
+              <Link to={preview} aria-label={`View ${entry.title}`} className={`${secondaryButton} py-2`}>View</Link>
+              <Link to={`/admin/forms/${edit.id}`} aria-label={`Edit ${entry.title}`} className={primaryButton}>Edit</Link>
+              <ShareFormButton title={entry.title} path={form.memberPath} kind={edit.id === "contact" ? "contact" : "form"} />
+              {edit.id === "stitchfest" && <Link to={STITCHFEST_EVENT_PATH} className={`${secondaryButton} py-2`}>Edit event</Link>}
+            </FormRow>
           );
         })}
-        {custom.map((form) => (
-          <li key={form.slug} className={`${card} flex flex-wrap items-center gap-4`}>
-            <div className="min-w-0 flex-1 basis-64">
-              <h2 className="text-lg font-semibold break-words">
-                <Link to={customFormAdminPath(form.slug, "preview")} className="hover:underline">{form.title}</Link>
-                {!form.shown && <HiddenBadge />}
-              </h2>
-              {form.intro && <p className="line-clamp-2 text-sm whitespace-pre-line">{form.intro}</p>}
-              <p className="mt-1 text-sm opacity-80">
-                {count(form.added, "question", "questions")}
-                {form.sections > 0 && `, ${count(form.sections, "section", "sections")}`}. Last edited {formatWhen(form.updatedAt)}
-                {form.updatedBy ? ` by ${form.updatedBy}` : ""}.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link to={customFormAdminPath(form.slug, "preview")} className={`${secondaryButton} py-2`}>View</Link>
-              <Link to={customFormAdminPath(form.slug)} className={primaryButton}>Edit</Link>
-              <ShareFormButton title={form.title} path={customFormPath(form.slug)} />
-              <Link to={customFormAdminPath(form.slug, "responses")} className={`${secondaryButton} py-2`}>
-                Responses ({form.responses})
-              </Link>
-            </div>
-          </li>
-        ))}
       </ul>
     </>
+  );
+}
+
+function FormRow({ title, titleTo, hidden = false, summary, note, children }: {
+  title: string;
+  titleTo: string;
+  hidden?: boolean;
+  summary: string | null;
+  note: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className={`${card} flex flex-wrap items-center gap-4`}>
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 className="text-lg font-semibold break-words">
+          <Link to={titleTo} className="hover:underline">{title}</Link>
+          {hidden && <HiddenBadge />}
+        </h2>
+        {summary && <p className="line-clamp-3 text-sm whitespace-pre-line">{summary}</p>}
+        <p className="mt-1 text-sm opacity-80">{note}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </li>
+  );
+}
+
+/** Opens what people sent on the form, for those who may read it. */
+function Submissions({ entry, waiting }: { entry: Pick<FormEntry, "title" | "to"> & { total: number | null }; waiting?: { count: number; words: string } }) {
+  if (entry.total === null) return null;
+  return (
+    <Link to={entry.to} className={`${secondaryButton} py-2`}>
+      Submissions ({entry.total})<span className="sr-only"> for {entry.title}</span>
+      {waiting && waiting.count > 0 && (
+        <span className="ml-2 rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold text-white">{waiting.count} {waiting.words}</span>
+      )}
+    </Link>
   );
 }
 

@@ -6,9 +6,17 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-31 | Lauren (with Opus 5.6) | Urgent tasks, and every form in one list
+
+Incident reports, reported posts and co-creation requests are Urgent tasks, read from their own tables, so dealing with one completes it. An admin a report is hidden from sees no sign of it. The Urgent badge can't be turned off. Those pages moved from the menu into Forms ([`feature-admin-console.md`](feature-admin-console.md#tasks)).
+
 ## 2026-12-31 | Lauren (with Opus 5.6) | Long words and links can't widen a page
 
 Base rules at the end of `app.css` break any word too long for its line, so pages fit from 320 pixels up. Text beside buttons or photos needs a `basis-` width or a container query, so it wraps under them rather than narrowing to letters. `phone-pages.spec.ts` checks both.
+
+## 2026-12-31 | Lauren (with Opus 5.6) | Each admin chooses their badges
+
+Settings lists the red numbers in the console's menu, each with a checkbox. What waits for someone is on by default; what's only new (feedback forms, content, sessions, users) is off, and clears when its page is opened. A new badge goes in `ADMIN_BADGES` ([`feature-admin-console.md`](feature-admin-console.md#badges)).
 
 ## 2026-12-31 | Lauren (with Opus 5.6) | The Members page opens with who's new
 

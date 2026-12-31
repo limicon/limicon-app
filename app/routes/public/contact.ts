@@ -1,8 +1,9 @@
 import { data, redirect } from "react-router";
 
 import { servicesContext } from "~/context";
-import { CHECK_MEMBER, CONCERN_SUBJECT, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, contactEmail, parseContact } from "~/lib/contact";
+import { CHECK_MEMBER, CONCERN_SUBJECT, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, contactEmail, parseContact, withAnswers } from "~/lib/contact";
 import type { Db } from "~/lib/db.server";
+import { readAddedAnswers } from "~/lib/form-builder";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { replyAddress } from "~/lib/inbox";
 import { createContactThread } from "~/lib/inbox.server";
@@ -54,7 +55,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   const parsed = parseContact(form);
-  if (!parsed.ok) return data({ errors: parsed.errors }, { status: 400 });
+  const { additions } = await getMemberForm(services.db(), "contact");
+  const added = readAddedAnswers("contact", additions, form);
+  if (!parsed.ok || Object.keys(added.errors).length) return data({ errors: { ...(parsed.ok ? {} : parsed.errors), ...added.errors } }, { status: 400 });
+  const letter = { ...parsed.value, message: withAnswers(parsed.value.message, added.answers) };
   if (parsed.value.subject === CONCERN_SUBJECT && !form.has(INCIDENT_ASKED_FIELD) && (await couldReport(services.db(), parsed.value.email))) {
     return { askIncident: true };
   }
@@ -63,7 +67,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   let thread: { id: string; replyToken: string } | null = null;
   try {
     // A savepoint, so a failure here leaves the rest of the request's transaction usable.
-    thread = await services.db().begin((tx) => createContactThread(tx as unknown as Db, parsed.value, signedInAs));
+    thread = await services.db().begin((tx) => createContactThread(tx as unknown as Db, letter, signedInAs));
   } catch (error) {
     console.error({ message: "Contact form message not filed in the inbox", error: describeError(error) });
   }
@@ -76,7 +80,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       replyAddress: services.settings.postmarkInboundAddress ? replyAddress(services.settings.postmarkInboundAddress, thread.replyToken) : null,
     };
     try {
-      await sendEmail(token, "account-and-sessions", contactEmail(parsed.value, signedInAs, inbox ?? undefined), { track: false });
+      await sendEmail(token, "account-and-sessions", contactEmail(letter, signedInAs, inbox ?? undefined), { track: false });
       emailed = true;
     } catch (error) {
       console.error({ message: "Contact form email failed", error: describeError(error) });

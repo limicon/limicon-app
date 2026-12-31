@@ -122,10 +122,9 @@ describe("editing Stitchfest", () => {
     expect((await app.as(bo).post(EVENT, { date: "2027-03-20", startTime: "13:00", timeZone: "UTC" })).status).toBeGreaterThanOrEqual(400);
   }));
 
-  test("the form is listed under Forms and Submissions, and hiding it stops applications but keeps the page", () => inApp(async (app) => {
+  test("the form is listed under Forms, and hiding it stops applications but keeps the page", () => inApp(async (app) => {
     const [clerk, bo] = [await app.helper(["settings"]), await app.member()];
     expect((await app.as(clerk).get("/admin/forms")).text).toContain("Stitchfest Application");
-    expect((await app.as(clerk).get("/admin/forms/submissions")).text).toContain("Stitchfest Application");
     expect((await app.as(clerk).get("/admin/forms/stitchfest/preview")).text).toContain("Stitch Title");
     expect((await app.as(bo).get(PAGE)).text).toContain("Submit my application");
 

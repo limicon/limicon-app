@@ -7,7 +7,7 @@ import { redirect } from "react-router";
 
 import type { Db } from "~/lib/db.server";
 import { countAdditions, readAdditions, type FormAdditions } from "~/lib/form-builder";
-import { FORM_IDS, formClosedPath, wordingFor, type FormId, type Wording } from "~/lib/form-wording";
+import { FORM_IDS, formClosedPath, FORMS, wordingFor, type FormId, type Wording } from "~/lib/form-wording";
 
 /** `shown` is false when admins hid the form from members; Host a Session is always shown. */
 export type MemberForm = { wording: Wording; additions: FormAdditions; shown: boolean };
@@ -70,8 +70,8 @@ export async function listFormEdits(sql: Db): Promise<FormEdit[]> {
 
 /**
  * Replaces the form's changes: `changed` holds only texts that differ from the original,
- * `additions` what admins added and hid, and `shown` whether members see the form at all. Host a
- * Session is always saved shown.
+ * `additions` what admins added and hid, and `shown` whether members see the form at all. A form
+ * that can't be hidden is always saved shown.
  */
 export async function saveMemberForm(
   sql: Db,
@@ -81,7 +81,7 @@ export async function saveMemberForm(
   by: string,
   shown = true,
 ) {
-  const visible = id === "host-session" || shown;
+  const visible = !FORMS[id].whenShown || shown;
   await sql`
     insert into public.member_forms (id, texts, additions, shown, updated_by)
     values (${id}, ${sql.json(changed as never)}, ${sql.json(additions as never)}, ${visible}, ${by})

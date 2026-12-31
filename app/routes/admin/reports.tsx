@@ -47,6 +47,9 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
 
   return (
     <>
+      <p className="mb-4">
+        <Link to="/admin/forms" className="underline">Back to Forms</Link>
+      </p>
       <PageHeading title="Reported posts">
         <p>
           Community Discussions posts and comments members reported as violating the{" "}

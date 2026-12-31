@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { CoCreationInput } from "~/components/co-creation-input";
+import { CoCreationInput, type CoCreationFormSetup } from "~/components/co-creation-input";
 import { Column, Columns, ItemLink, Widget } from "~/components/dashboard";
 import { HostClosed } from "~/components/host-closed";
 import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
@@ -158,12 +158,13 @@ function SessionCard({ session, now, zone }: { session: SoonSession; now: number
   );
 }
 
-export function ShapeBox({ adventure, hostClosed, scheduleClosed, meetings }: {
+export function ShapeBox({ adventure, hostClosed, scheduleClosed, meetings, coCreation }: {
   /** The Choose Your Own Adventure form, while admins show it. */
   adventure: { title: string; to: string } | null;
   hostClosed: string | null;
   scheduleClosed: boolean;
   meetings: Item[];
+  coCreation: CoCreationFormSetup;
 }) {
   return (
     <Widget {...WIDGETS.shape} invite>
@@ -182,7 +183,7 @@ export function ShapeBox({ adventure, hostClosed, scheduleClosed, meetings }: {
             ? <p>No meetings are on the schedule yet.</p>
             : meetings.map((item) => <ItemLink key={item.id} to={item.href} when={item.when}><b>{item.text}</b></ItemLink>)}
           <p className="mt-2">Can’t make it to a meeting? Submit your suggestions and we will read them at the meeting.</p>
-          <CoCreationInput />
+          <CoCreationInput {...coCreation} />
         </Column>
       </Columns>
     </Widget>

@@ -177,6 +177,15 @@ export async function listThreads(
   `;
 }
 
+/** How many contact form letters the viewer can see in the inbox, deleted ones aside. */
+export async function countContactLetters(db: Db, viewer: string): Promise<number> {
+  const [row] = await db<{ count: number }[]>`
+    select count(*)::int as count from public.inbox_threads t
+    where t.subject like 'Contact Form: %' and ${inFolder(db, "inbox", viewer)} and ${canSee(db, viewer)}
+  `;
+  return row!.count;
+}
+
 /** The threads that reached the viewer after `since`: a message came, or it was assigned or forwarded to them. */
 export async function listNewThreadIds(db: Db, viewer: string, since: Date): Promise<Set<string>> {
   const rows = await db<{ id: string }[]>`

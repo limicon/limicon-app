@@ -19,7 +19,7 @@ import { listCustomForms } from "~/lib/custom-forms.server";
 import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
 import { countFeedback, listFeedback } from "~/lib/feedback.server";
 import { FORMS, isFormId } from "~/lib/form-wording";
-import { hiddenForms } from "~/lib/form-wording.server";
+import { getMemberForm, hiddenForms } from "~/lib/form-wording.server";
 import { aiLevelOf, hasBio } from "~/lib/profiles.server";
 import { wordingOf } from "~/lib/registration-wording";
 import { getRegistrationWording } from "~/lib/registration-wording.server";
@@ -50,7 +50,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const db = services.db();
   const userId = services.viewer!.userId;
   const now = new Date();
-  const [previous, order, welcome, zone, hidden, custom, feedback, aiLevel, introduced] = await Promise.all([
+  const [previous, order, welcome, zone, hidden, custom, feedback, aiLevel, introduced, coCreation] = await Promise.all([
     startHomeVisit(db, userId),
     getWidgetOrder(db, userId),
     edition ? getWelcome(db, userId, edition.id) : null,
@@ -60,6 +60,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     edition ? countFeedback(db, userId, edition.id) : null,
     aiLevelOf(db, userId),
     hasBio(db, userId),
+    getMemberForm(db, "co-creation"),
   ]);
   const [dashboard, version] = await Promise.all([
     getDashboard(db, userId, edition?.id ?? null, previous, now),
@@ -101,6 +102,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     harvest,
     adventure: adventure ? { title: adventure.title, to: customFormPath(adventure.slug) } : null,
     introduced,
+    coCreation: { wording: coCreation.wording, additions: coCreation.additions },
     // Always here, since the tour can be taken again from any page.
     wording: wordingOf(wording, "tour"),
     zone: zone.zone,
@@ -177,7 +179,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const boxes: Record<WidgetKey, () => ReactNode> = {
     since: () => <SinceBox sessions={loaderData.newSessions} joined={loaderData.joined} matched={loaderData.matched} closed={scheduleClosed ? LIMICON_ENDED : null} />,
     now: () => <NowBox sessions={loaderData.soon} serverNow={loaderData.now} zone={loaderData.zone} closed={scheduleClosed ? LIMICON_ENDED : null} />,
-    shape: () => <ShapeBox adventure={loaderData.adventure} hostClosed={hostClosed} scheduleClosed={scheduleClosed} meetings={loaderData.meetings} />,
+    shape: () => <ShapeBox adventure={loaderData.adventure} hostClosed={hostClosed} scheduleClosed={scheduleClosed} meetings={loaderData.meetings} coCreation={loaderData.coCreation} />,
     harvest: () => <HarvestBox forms={loaderData.harvest} />,
     stitchfest: () => <StitchfestBox />,
   };

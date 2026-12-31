@@ -44,7 +44,7 @@ export default [
       route("experience", "routes/members/experience.ts"),
       route("dashboard", "routes/members/dashboard.ts"),
       // The dashboard's Co-Creation Meeting Input pop-up posts here.
-      route("co-creation", "routes/members/co-creation.ts"),
+      route("co-creation", "routes/members/co-creation.tsx"),
       route("chats", "routes/members/chats.tsx"),
       route("chats/people", "routes/members/chat-people.ts"),
       route("chats/reactions", "routes/members/chat-reactions.ts"),
@@ -158,7 +158,7 @@ export default [
       route("website/:slug", "routes/admin/website-page.tsx"),
       route("policies/:slug", "routes/admin/policy-edit.tsx"),
       route("forms", "routes/admin/forms.tsx"),
-      route("forms/submissions", "routes/admin/form-submissions.tsx"),
+      route("forms/submissions", "routes/admin/form-submissions.ts"),
       route("forms/submissions/:kind", "routes/admin/form-submissions-kind.tsx"),
       // Stitchfest: when and what it is, and approving members' applications.
       route("forms/stitchfest/event", "routes/admin/stitchfest-event.tsx"),
@@ -197,6 +197,8 @@ export default [
     // Registration, step by step, with nothing to fill in. It fills the screen, so it's outside the console's layout.
     route("limicon/:year?/registration", "routes/admin/registration-preview.tsx"),
     route("insights.csv", "routes/admin/insights-csv.ts"),
+    // The menu's Insights badge, counted after the page shows.
+    route("insights-badge", "routes/admin/insights-badge.ts"),
     route("users.csv", "routes/admin/users-csv.ts"),
     route("users/resubscribe", "routes/admin/users-resubscribe.ts"),
     route("mailing-list.csv", "routes/admin/mailing-list-csv.ts"),

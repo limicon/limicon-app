@@ -18,6 +18,9 @@ async function makeForm(app: TestApp, clerk: Person) {
   return { title, path: location!, slug: location!.split("/").at(-1)! };
 }
 
+type Entry = { key: string; title: string; total: number | null; to: string };
+const entries = async (app: TestApp, who: Person): Promise<Entry[]> => (await app.as(who).get("/admin/forms")).data("routes/admin/forms").entries;
+
 describe("a form made from scratch", () => {
   test("starts from a title, then members answer its questions and admins read who said what", () => inApp(async (app) => {
     const [clerk, bo] = [await app.helper(["settings"]), await app.member({ first: "Bo", last: "Rider" })];
@@ -25,7 +28,7 @@ describe("a form made from scratch", () => {
     expect((await app.as(bo).get(`/members/forms/${slug}`)).text).toContain("Where from?");
     await app.as(bo).post(`/members/forms/${slug}`, { "added.qlift1": "Halifax" });
     expect((await app.as(clerk).get(`${path}/responses`)).text).toMatch(new RegExp(`Responses to ${title}.*Bo Rider.*Where from\\?.*Halifax`));
-    expect((await app.as(clerk).get("/admin/forms/submissions")).data("routes/admin/form-submissions").custom).toContainEqual({ slug, title, responses: 1 });
+    expect(await entries(app, clerk)).toContainEqual(expect.objectContaining({ key: `custom:${slug}`, title, total: 1, to: `${path}/responses` }));
   }));
 
   test("can be deleted until someone has answered it", () => inApp(async (app) => {
@@ -113,10 +116,64 @@ describe("submissions", () => {
   test("a role that edits forms sees its own forms' counts, but not the ones about people", () => inApp(async (app) => {
     const [admin, clerk] = [await app.admin(), await app.helper(["settings"])];
     await recorded(app, null);
-    const list = async (who: Person) => (await app.as(who).get("/admin/forms/submissions")).data("routes/admin/form-submissions");
-    expect(await list(admin)).toMatchObject({ isAdmin: true, feedback: { content: 1 } });
-    expect(await list(clerk)).toMatchObject({ isAdmin: false, feedback: null, openIncidents: 0 });
+    const totals = async (who: Person) => Object.fromEntries((await entries(app, who)).map((entry) => [entry.key, entry.total]));
+    expect(await totals(admin)).toMatchObject({ "session-content": 1, "host-session": 1, "reported-posts": expect.any(Number), contact: expect.any(Number) });
+    const own = await totals(clerk);
+    expect(own).toMatchObject({ "session-content": null, "host-session": null, incident: null, contact: null, "co-creation": null, stitchfest: 0 });
+    expect(own).not.toHaveProperty("reported-posts");
+    const { forms } = (await app.as(clerk).get("/admin/forms")).data("routes/admin/layout");
+    expect(forms.map((form: Entry) => form.key)).not.toContain("incident");
+    expect((await app.as(admin).get("/admin/forms/submissions")).location).toBe("/admin/forms");
     expect((await app.as(clerk).get("/admin/forms/submissions/content")).status).toBe(403);
     expect((await app.as(admin).get("/admin/forms/submissions/made-up")).status).toBe(404);
+  }));
+});
+
+describe("the forms that aren't members' pages", () => {
+  test("every form is listed in alphabetical order, with the contact form and what used to be in the menu", () => inApp(async (app) => {
+    const admin = await app.admin();
+    const titles = (await entries(app, admin)).map((entry) => entry.title);
+    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true })));
+    expect(titles).toEqual(expect.arrayContaining(["Contact the Organizing Team", "Co-Creation Requests", "Incident Report", "Reported posts"]));
+  }));
+
+  test("letters from the contact form are counted, and rewording it changes the public website", () => inApp(async (app) => {
+    const [admin, ada] = [await app.admin(), await app.member()];
+    const total = async () => (await entries(app, admin)).find((entry) => entry.key === "contact")!;
+    const before = await total();
+    await app.db`insert into public.inbox_threads (topic, subject, correspondent_name, correspondent_email) values ('general', 'Contact Form: General Questions', 'Ada', 'ada@example.com')`;
+    await app.db`insert into public.inbox_messages (thread_id, direction, from_name, from_email, to_email, body) select id, 'in', 'Ada', 'ada@example.com', 'team@limicon.org', 'Hello' from public.inbox_threads where correspondent_email = 'ada@example.com' and subject = 'Contact Form: General Questions'`;
+    expect((await total()).total).toBe(before.total! + 1);
+
+    await app.as(admin).post("/admin/forms/contact", { title: "Write to us", additions: JSON.stringify(NO_ADDITIONS) });
+    expect((await app.as(ada).get("/faq")).text).toContain("Write to us");
+    expect((await app.as(admin).get("/admin/forms/contact/preview")).location).toBe("/contact");
+  }));
+
+  test("Co-Creation Requests has an editor, a preview and a page to share", () => inApp(async (app) => {
+    const [admin, ada] = [await app.admin(), await app.member()];
+    await app.as(admin).post("/admin/forms/co-creation", { body: "What should we talk about?", additions: JSON.stringify(NO_ADDITIONS) });
+    for (const [who, path] of [[admin, "/admin/forms/co-creation/preview"], [ada, "/members/co-creation"]] as const) {
+      expect((await app.as(who).get(path)).text).toContain("What should we talk about?");
+    }
+  }));
+
+  test("questions added to the contact form arrive at the end of the letter, and to Co-Creation Requests under the request", () => inApp(async (app) => {
+    const [admin, ada] = [await app.admin(), await app.member()];
+    const additions = (slot: string) => JSON.stringify({ ...NO_ADDITIONS, slots: { [slot]: { questions: [question("qmore1", "How did you hear of us?")], sections: [] } } });
+    await app.as(admin).post("/admin/forms/contact", { additions: additions("letter") });
+    await app.as(admin).post("/admin/forms/co-creation", { additions: additions("form") });
+
+    const email = `${crypto.randomUUID()}@example.com`;
+    const letter = { name: "Rae", email, subject: "general", message: "Hello there" };
+    expect((await app.as(ada).post("/contact", letter)).json().errors).toHaveProperty(["added.qmore1"]);
+    expect((await app.as(ada).post("/contact", { ...letter, "added.qmore1": "A friend" })).json()).toEqual({ sent: true });
+    const [message] = await app.db<[{ body: string }]>`select m.body from public.inbox_messages m join public.inbox_threads t on t.id = m.thread_id where t.correspondent_email = ${email}`;
+    expect(message.body).toMatch(/^Hello there\n\nHow did you hear of us\?\nA friend/);
+
+    const send = async (fields: Record<string, string>) => (await app.as(ada).post("/members/co-creation", { body: "More dancing", ...fields })).actionData;
+    expect(await send({})).toMatchObject({ ok: false, errors: { "added.qmore1": expect.any(String) } });
+    expect(await send({ "added.qmore1": "The newsletter" })).toEqual({ ok: true });
+    expect((await app.as(admin).get("/admin/co-creation")).text).toMatch(/More dancing.*How did you hear of us\?.*The newsletter/);
   }));
 });

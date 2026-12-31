@@ -38,6 +38,9 @@ export default function CoCreationSuggestions({ loaderData }: Route.ComponentPro
   const discussed = submissions.filter((item) => item.discussedAt);
   return (
     <>
+      <p className="mb-4">
+        <Link to="/admin/forms" className="underline">Back to Forms</Link>
+      </p>
       <PageHeading title="Co-Creation Requests">
         <p>
           Suggestions from members who can't make it to a co-creation meeting. Members are told you'll read them at the
@@ -82,7 +85,17 @@ function Suggestion({ item }: { item: CoCreationSuggestion }) {
         )}{" "}
         <span className="text-sm opacity-80">{formatWhen(item.createdAt)}</span>
       </p>
-      <p id={`suggestion-${item.id}`} className="mt-2 wrap-anywhere whitespace-pre-line"><LinkedText text={item.body} /></p>
+      <p id={`suggestion-${item.id}`} className="mt-2 scroll-mt-24 rounded-lg wrap-anywhere target:ring-2 target:ring-[#B3261E] target:ring-offset-8 dark:target:ring-offset-brand-12201f whitespace-pre-line"><LinkedText text={item.body} /></p>
+      {item.added.length > 0 && (
+        <dl className="mt-3 grid gap-2">
+          {item.added.map((answer) => (
+            <div key={answer.id}>
+              <dt className="font-medium whitespace-pre-line">{answer.question}</dt>
+              <dd className="whitespace-pre-line wrap-anywhere"><LinkedText text={Array.isArray(answer.answer) ? answer.answer.join(", ") : answer.answer} /></dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <label className="mt-4 flex w-fit items-center gap-2 font-medium">
         <input
           type="checkbox"

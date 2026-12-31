@@ -70,7 +70,7 @@ describe("the forms' wording", () => {
 
 describe("showing and hiding a form", () => {
   test("every form but Host a Session says when members see it, since only it can't be hidden", () => {
-    expect(FORM_IDS.filter((id) => !FORMS[id].whenShown)).toEqual(["host-session"]);
+    expect(FORM_IDS.filter((id) => !FORMS[id].whenShown)).toEqual(["host-session", "contact", "co-creation"]);
   });
 
   test("the editor's Show choice is read from its checkbox-style field", () => {

@@ -204,6 +204,8 @@ describe("row-level security backstop", () => {
       await tx`insert into public.email_unsubscribes (email, reason) values ('rls-unsub@example.org', 'unsubscribe')`;
       await tx`insert into public.email_automation_texts (id, subject, body) values ('ticket_confirmation', 'Hi', '{}') on conflict (id) do nothing`;
       await tx`insert into public.admin_email_settings (profile_id, time_zone) values (${user!.id}, 'UTC')`;
+      await tx`insert into public.admin_badge_choices (profile_id, badge, shown) values (${user!.id}, 'users', true)`;
+      await tx`insert into public.admin_badge_seen (profile_id, page) values (${user!.id}, 'users')`;
       await tx`insert into public.list_sorts (profile_id, list, sort) values (${user!.id}, 'members', 'joined')`;
       await tx`insert into public.members_page_looks (profile_id) values (${user!.id})`;
       const [talk] = await tx<{ id: string }[]>`insert into public.discussion_posts (author_id, body) values (${user!.id}, 'Hi') returning id`;

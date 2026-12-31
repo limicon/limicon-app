@@ -42,6 +42,8 @@ describe("saving a members' form", () => {
         ["session-content", 0, 0],
         ["incident", 0, 0],
         ["stitchfest", 0, 0],
+        ["contact", 0, 0],
+        ["co-creation", 0, 0],
       ]);
 
       await saveMemberForm(tx, "harvest", { takeaway: "What stays with you?", oneWord: "One word for it?" }, additions, ada);
@@ -80,6 +82,8 @@ describe("saving a members' form", () => {
         ["session-content", true],
         ["incident", false],
         ["stitchfest", true],
+        ["contact", true],
+        ["co-creation", true],
       ]);
       const sent = await getShownForm(tx, "incident").then(() => null, (thrown: unknown) => thrown);
       expect(sent).toBeInstanceOf(Response);

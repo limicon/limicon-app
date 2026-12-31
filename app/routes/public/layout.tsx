@@ -13,6 +13,7 @@ import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
 import { isRegistrationOpen } from "~/lib/registration.server";
 import { wordingOf } from "~/lib/registration-wording";
+import { getMemberForm } from "~/lib/form-wording.server";
 import { getRegistrationWording } from "~/lib/registration-wording.server";
 import { listPolicyLinks } from "~/lib/site-documents.server";
 import { listMenuPages } from "~/lib/site-pages.server";
@@ -22,15 +23,16 @@ export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const mayRegister = services.membership().then(async ({ status, edition }) =>
     canRegister(status, status !== "member" && !!edition && (await isRegistrationOpen(services.db(), edition.id))));
-  const [membership, registering, menuPages, policies] = await Promise.all([
+  const [membership, registering, menuPages, policies, contact] = await Promise.all([
     services.membership(),
     mayRegister,
     listMenuPages(services.db()),
     listPolicyLinks(services.db()),
+    getMemberForm(services.db(), "contact"),
   ]);
   // Only the box that says registration hasn't opened needs it.
   const closedWording = registering ? null : wordingOf(await getRegistrationWording(services.db()), "start");
-  return { signedIn: services.viewer !== null, membership, canRegister: registering, closedWording, menuPages, policies, nonce: services.nonce };
+  return { signedIn: services.viewer !== null, membership, canRegister: registering, closedWording, menuPages, policies, contact: { wording: contact.wording, additions: contact.additions }, nonce: services.nonce };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {
@@ -155,7 +157,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
       <div id="content" className="flex-1">
         <Outlet />
       </div>
-      <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} />
+      <SiteFooter signedIn={signedIn} isMember={membership.status === "member"} menuPages={menuPages} policies={policies} contact={loaderData.contact} />
       {loaderData.closedWording && <RegistrationClosed wording={loaderData.closedWording} />}
       <ShareLimicon />
     </div>

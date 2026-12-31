@@ -50,6 +50,9 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
 
   return (
     <>
+      <p className="mb-4">
+        <Link to="/admin/forms" className="underline">Back to Forms</Link>
+      </p>
       <PageHeading title="Incident reports">
         <p>
           Reports members sent with the Incident Report form, to address under the{" "}
@@ -57,7 +60,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
             Code of Conduct<span className="sr-only"> (opens in a new tab)</span>
           </a>
           . Only admins can see this page. A reporter can hide a report from the people they tagged, so an admin tagged in
-          it won't see it here, on the bell or in the Archive. Before contacting anyone, check what the reporter would like
+          it won't see it here, on the bell in Urgent tasks or in the Archive. Before contacting anyone, check what the reporter would like
           to happen next.
         </p>
       </PageHeading>

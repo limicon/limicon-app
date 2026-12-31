@@ -26,6 +26,7 @@ import {
   YES_NO_OPTIONS,
 } from "~/lib/incidents";
 import { AI_PERMISSIONS, EXPERIENCE, SESSION_TYPES } from "~/lib/session-form";
+import { CONTACT_SUBJECTS } from "~/lib/contact";
 import { LOOKING_FOR_OPTIONS } from "~/lib/stitchfest";
 
 /** A form made from scratch: only added questions, in the one slot `CUSTOM_SLOT`. */
@@ -213,6 +214,8 @@ export const BUILTIN_CHOICES: Record<FormId, BuiltinChoice[]> = {
     { field: "preferences", slot: "next", labelKey: "preferences", options: keyed("preferences", PREFERENCE_OPTIONS) },
   ],
   stitchfest: [{ field: "lookingFor", slot: "stitch", labelKey: "lookingFor", options: keyed("lookingFor", LOOKING_FOR_OPTIONS) }],
+  contact: [{ field: "subject", slot: "letter", labelKey: "subject", options: valued(CONTACT_SUBJECTS) }],
+  "co-creation": [],
 };
 
 /** The form's built-in sections that take additions, in order. */
@@ -233,6 +236,8 @@ const builtinHideKeys: Record<FormId, Record<string, string>> = {
   harvest: {},
   "session-content": { recordingKinds: "recording" },
   stitchfest: {},
+  contact: {},
+  "co-creation": {},
   // Each of its questions with choices may be deleted, and is keyed by its own field.
   incident: Object.fromEntries(BUILTIN_CHOICES.incident.map((choice) => [choice.field, choice.field])),
 };

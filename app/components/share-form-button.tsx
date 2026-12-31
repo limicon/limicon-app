@@ -7,21 +7,23 @@ import type { SharePreview } from "~/lib/share-preview";
 
 /**
  * Share: a pop-up with a page's link, to copy, email or send another way. A form's link opens only
- * for people who can sign in to the Members area; a policy's and the event's are on the public site.
+ * for people who can sign in to the Members area; the contact form's, a policy's and the event's are on the public site.
  * With `preview`, it shows the card apps make of the link.
  */
-export function ShareFormButton({ title, path, kind = "form", preview }: { title: string; path: string; kind?: "form" | "policy" | "event"; preview?: SharePreview }) {
+export function ShareFormButton({ title, path, kind = "form", preview }: { title: string; path: string; kind?: "form" | "contact" | "policy" | "event"; preview?: SharePreview }) {
   const { open, setOpen, box, button } = usePopover<HTMLDivElement>();
   const id = useId();
 
   const subject = kind === "event" ? title : `Limicon: ${title}`;
-  const name = kind === "form" ? `the ${title} form` : title;
+  const name = kind === "form" || kind === "contact" ? `the ${title} form` : title;
   const body = (url: string) =>
     kind === "form"
       ? `Here's ${name} in the Limicon Members area:\n\n${url}\n\nSign in with the email address you registered with.`
       : preview
         ? shareEmail(preview)(url)
-        : `Here's Limicon's ${title}:\n\n${url}`;
+        : kind === "contact"
+          ? `Write to Limicon's Organizing Team here:\n\n${url}`
+          : `Here's Limicon's ${title}:\n\n${url}`;
   return (
     // The event's Share sits left of the middle on a phone, so its pop-up spans the event's box there.
     <div ref={box} className={kind === "event" ? "sm:relative" : "relative"}>

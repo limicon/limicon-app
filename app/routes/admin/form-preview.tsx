@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { data, Link } from "react-router";
+import { data, Link, redirect } from "react-router";
 
 import { primaryButton, secondaryButton } from "~/components/admin-ui";
+import { CoCreationForm } from "~/components/co-creation-input";
 import { HarvestQuestions, HostQuestions, required } from "~/components/feedback-questions";
 import { IncidentForm } from "~/components/incident-form";
 import { LinkedText } from "~/components/linked-text";
@@ -35,6 +36,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export async function loader({ context, params, request }: Route.LoaderArgs) {
   const id = params.form;
   if (!isFormId(id)) throw data("Not found", { status: 404 });
+  // The contact form is on the public website, on its own paper, so viewing it opens it there.
+  if (id === "contact") throw redirect(FORMS.contact.memberPath);
   const services = context.get(servicesContext);
   const db = services.db();
   const [{ wording, additions }, { edition }, conduct, { zone }, profile] = await Promise.all([
@@ -130,6 +133,14 @@ function FormBody({
           <span className="text-sm">This is a preview, so nothing here is saved.</span>
         </div>
       </form>
+    );
+  }
+  if (id === "co-creation") {
+    return (
+      <>
+        <h2 className="text-xl font-semibold">{wording.title}</h2>
+        <CoCreationForm wording={wording} additions={additions} preview />
+      </>
     );
   }
   return <FeedbackPreview kind={id === "host-feedback" ? "host" : id === "session-content" ? "content" : "harvest"} wording={wording} additions={additions} />;

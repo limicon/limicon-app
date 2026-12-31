@@ -518,6 +518,13 @@ dialog.lc-contact::backdrop { background: rgba(0, 0, 0, 0.78); }
 .lc-letter-line label { white-space: nowrap; }
 .lc-letter-dear { display: block; margin-top: 0.5em; font-size: 1.15em; }
 .lc-letter-error { margin: 0.2em 0 0; color: #9b2414; font-size: 0.9em; }
+/* Questions admins added: their choices keep the browser's own boxes, and stay dark on the paper in dark mode. */
+.lc-letter-added { display: grid; gap: 0.9em; margin-top: 0.9em; color: #3b2a14; }
+.lc-letter-added legend { font-family: var(--lc-display); font-weight: 400; color: #4a2c0c; }
+.lc-letter-added :is(input[type="checkbox"], input[type="radio"]) { width: 1rem; min-width: 1rem; border: revert; }
+/* The site's tint for fields would cover the paper. */
+.lc-letter .lc-letter-added :is(input, select, textarea):not(:focus) { background-color: transparent; }
+.lc-letter-added [class*="text-[#B3261E]"] { color: #9b2414; }
 .lc-letter .lc-letter-small { margin: 0.6em 0 0; font-size: 0.8em; color: #6b5030; }
 .lc-letter-small a { text-decoration: underline; }
 .lc-letter .lc-btn:disabled { opacity: 0.6; }

@@ -107,6 +107,12 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
                   where they are, and “{values.description ?? "What happened?"}” can't be deleted, because without it
                   there's no report. Reports already sent keep every answer and the wording they answered.
                 </>
+              ) : id === "contact" || id === "co-creation" ? (
+                <>
+                  Reword any question or hint, and add your own questions and sections. An added section can show
+                  only after a particular answer. The built-in questions stay where they are
+                  {id === "contact" ? ", and so do its subjects, because the team inbox sorts letters by them. Answers to your questions arrive at the end of the letter." : ". Answers people already gave keep the wording they answered."}
+                </>
               ) : (
                 <>
                   Reword any question, hint or choice, hide optional questions, and add your own questions and
@@ -114,13 +120,13 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
                   questions stay where they are, because the app acts on their answers. Answers people already gave
                   keep the wording they answered.
                 </>
-              )} <Link to={`/admin/forms/${id}/preview`} className="underline">View the form</Link> as members
-              see it.
+              )} <Link to={`/admin/forms/${id}/preview`} className="underline">View the form</Link> as{" "}
+              {id === "contact" ? "visitors see it." : "members see it."}
             </p>
           </PageHeading>
         </div>
         <div className="mb-6">
-          <ShareFormButton title={form.title} path={form.memberPath} />
+          <ShareFormButton title={form.title} path={form.memberPath} kind={id === "contact" ? "contact" : "form"} />
         </div>
       </div>
       {Object.keys(errors).length > 0 && (
@@ -136,7 +142,7 @@ export default function AdminFormEdit({ loaderData, actionData }: Route.Componen
         ))}
         {form.whenShown ? (
           <ShowFormField title={form.title} whenShown={form.whenShown} shown={shown} onChange={setShown} />
-        ) : (
+        ) : id === "host-session" && (
           <p className={card}>
             Members always see this form. The <Link to="/admin/limicon/settings" className="underline">Turn Host a Session form on</Link>{" "}
             switch under Limicon Events → Settings decides whether they can use it to host a new session.

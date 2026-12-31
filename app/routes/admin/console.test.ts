@@ -70,13 +70,15 @@ async function incident(app: TestApp, description: string, hiddenFrom: Person[] 
 describe("the console's menu", () => {
   test("only admins are told how many reports are waiting", () => inApp(async (app) => {
     const subject = await app.member();
-    const waiting = async (who: Person) => (await app.as(who).get("/admin")).data("routes/admin/layout").toAddress;
+    const waiting = async (who: Person) => (await app.as(who).get("/admin")).data("routes/admin/layout").forms.reduce((all: Record<string, number>, form: { key: string; count: number }) => ({ ...all, [form.key]: form.count }), {});
     const [admin, helper] = [await app.admin(), await app.helper(["website", "settings", "inbox"])];
     await report(app, subject);
     await incident(app, "Shouting");
     const told = await waiting(admin);
-    expect([told["/admin/reports"] > 0, told["/admin/incidents"] > 0]).toEqual([true, true]);
-    expect(await waiting(helper)).toMatchObject({ "/admin/reports": 0, "/admin/incidents": 0 });
+    expect([told["reported-posts"] > 0, told.incident > 0]).toEqual([true, true]);
+    const others = await waiting(helper);
+    expect([others["reported-posts"], others.incident]).toEqual([undefined, undefined]);
+    expect((await app.as(helper).get("/admin")).data("routes/admin/layout").toAddress).toMatchObject({ "/admin/forms": 0, "/admin/tasks#urgent": 0 });
   }));
 });
 

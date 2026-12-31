@@ -143,7 +143,7 @@ test("on phones, the console's menu is behind ☰, in the same order as on a com
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
   if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/admin-wide.png` });
   const wide = await labels();
-  expect(wide[0]).toBe("Calendar");
+  expect(wide.slice(0, 2)).toEqual(["Urgent", "Calendar"]);
 
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 812 });

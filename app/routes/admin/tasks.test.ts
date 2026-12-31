@@ -219,3 +219,56 @@ describe("changing a comment", () => {
     expect((await page(app, bo, task.path)).comments).toMatchObject([{ body: "Mine", editedAt: null }]);
   }));
 });
+
+describe("urgent tasks", () => {
+  const urgent = async (app: TestApp, who: Person) => (await list(app, who)).urgent as { open: Urgent[]; done: Urgent[] };
+  type Urgent = { key: string; title: string; to: string; addressAt?: string; detail: string | null; doneBy: string | null };
+  const count = async (app: TestApp, who: Person) => (await app.as(who).get("/admin/policies")).data("routes/admin/layout").toAddress["/admin/tasks#urgent"] as number;
+
+  async function incident(app: TestApp, hiddenFrom: Person[]) {
+    const [row] = await app.db<{ id: string }[]>`
+      insert into public.incident_reports
+        (reporter_name, contact_by, occurred_on, occurred_zone, place, types, affected, affected_roles, others_roles, description, asked_to_stop, resolution_attempted, resolved, preferences, hidden_from)
+      values ('Rae Porter', 'none', '2027-03-20', 'UTC', 'other', '{intimidation}', 'me', '{participant}', '{unsure}', 'Shouting', 'no', 'no', 'no', '{}', ${hiddenFrom.map((p) => p.id)}::uuid[])
+      returning id
+    `;
+    return row!.id;
+  }
+
+  test("a co-creation request completes itself when an admin checks it off, with their name", () => inApp(async (app) => {
+    const [boss, ada, helper] = [await app.admin({ first: "Boss" }), await app.member({ first: "Ada" }), await app.helper(["website"])];
+    await app.as(ada).post("/members/co-creation", { body: "More dancing" });
+    const [{ id }] = await app.db<[{ id: string }]>`select id from public.co_creation_submissions where profile_id = ${ada.id}`;
+    const key = `request-${id}`;
+    const before = await count(app, boss);
+    expect((await urgent(app, boss)).open).toContainEqual(expect.objectContaining({ key, title: "Discuss Ada Example's co-creation request at the next co-creation meeting", to: `/admin/co-creation#suggestion-${id}` }));
+    await app.as(boss).post("/admin/co-creation", { id, discussed: "yes" });
+    const after = await urgent(app, boss);
+    expect(after.open.map((task) => task.key)).not.toContain(key);
+    expect(after.done).toContainEqual(expect.objectContaining({ key, doneBy: expect.stringContaining("Boss") }));
+    expect(await count(app, boss)).toBe(before - 1);
+    expect(await urgent(app, helper)).toBeNull();
+  }));
+
+  test("a reported post opens the post, or its report once the post is deleted", () => inApp(async (app) => {
+    const [boss, ada, bo] = [await app.admin(), await app.member({ first: "Ada" }), await app.member({ first: "Bo" })];
+    const [post] = await app.db<[{ id: string }]>`insert into public.community_posts (author_id, body) values (${bo.id}, 'Rude') returning id`;
+    const [report] = await app.db<[{ id: string }]>`
+      insert into public.community_reports (kind, post_id, body, written_at, subject_id, subject_name, reporter_id, reporter_name)
+      values ('post', ${post.id}, 'Rude', now(), ${bo.id}, 'Bo Example', ${ada.id}, 'Ada Example') returning id`;
+    const task = async () => (await urgent(app, boss)).open.find((t) => t.key === `report-${report.id}`);
+    expect(await task()).toMatchObject({ title: "Address Bo Example's reported post", to: `/members/community?post=${post.id}`, addressAt: `/admin/reports#report-${report.id}` });
+    await app.db`delete from public.community_posts where id = ${post.id}`;
+    expect(await task()).toMatchObject({ to: `/admin/reports#report-${report.id}` });
+  }));
+
+  test("an admin an incident report is hidden from is never told there is one, open or addressed", () => inApp(async (app) => {
+    const [ada, tagged] = [await app.admin(), await app.admin()];
+    const [before, counted] = [await urgent(app, tagged), await count(app, tagged)];
+    const id = await incident(app, [tagged]);
+    expect((await urgent(app, ada)).open).toContainEqual(expect.objectContaining({ title: "Address Rae Porter's incident report", to: `/admin/incidents#incident-${id}` }));
+    expect([await urgent(app, tagged), await count(app, tagged)]).toEqual([before, counted]);
+    await app.as(ada).post("/admin/incidents", { incidentId: id, how: "Talked", addressed: true });
+    expect([await urgent(app, tagged), await count(app, tagged)]).toEqual([before, counted]);
+  }));
+});

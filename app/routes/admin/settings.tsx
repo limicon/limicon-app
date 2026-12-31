@@ -6,6 +6,8 @@ import { NotificationChoices } from "~/components/notification-choices";
 import { AddToPhone, ThisDevice } from "~/components/phone-notifications";
 import { servicesContext } from "~/context";
 import { alertsFor, nextTime, parseTime, readAlertSettings, timeValue, UPDATE_TIMES_MAX, type AdminAlert } from "~/lib/admin-alerts";
+import { badgesFor } from "~/lib/admin-badges";
+import { getShownBadges, saveShownBadges } from "~/lib/admin-badges.server";
 import { getAlertSettings, saveAlertSettings } from "~/lib/admin-alerts.server";
 import { zoneName } from "~/lib/format-time";
 import { INBOX_LIMITS } from "~/lib/inbox";
@@ -25,16 +27,18 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const viewer = services.viewer!.userId;
   const privileges = await services.privileges();
   const canInbox = privileges.has("admin") || privileges.has("inbox");
-  const [settings, { zone }, signature] = await Promise.all([
+  const [settings, { zone }, signature, shown] = await Promise.all([
     getAlertSettings(db, viewer),
     getViewerZone(db, viewer, request.headers.get("Cookie")),
     canInbox ? getSignature(db, viewer) : null,
+    getShownBadges(db, { id: viewer, privileges }),
   ]);
   const pushKey = pushPublicKey(services.settings.pushKey);
-  return { pushKey, settings, alerts: alertsFor(privileges), zone: zoneName(zone), email: services.viewer!.email, canInbox, signature: signature ?? "" };
+  const badges = badgesFor(privileges).map(({ key, label, help, pages, always }) => ({ key, label, help, always: Boolean(always), countsNew: Boolean(pages), shown: shown.has(key) }));
+  return { badges, pushKey, settings, alerts: alertsFor(privileges), zone: zoneName(zone), email: services.viewer!.email, canInbox, signature: signature ?? "" };
 }
 
-type ActionData = { saved?: "emails" | "signature"; emailsError?: string; signatureError?: string; signature?: string };
+type ActionData = { saved?: "emails" | "badges" | "signature"; emailsError?: string; signatureError?: string; signature?: string };
 
 export async function action({ context, request }: Route.ActionArgs) {
   const services = context.get(servicesContext);
@@ -49,6 +53,10 @@ export async function action({ context, request }: Route.ActionArgs) {
     await saveAlertSettings(db, viewer, read.settings, zone);
     return data<ActionData>({ saved: "emails" });
   }
+  if (form.get("intent") === "badges") {
+    await saveShownBadges(db, { id: viewer, privileges }, new Set(form.getAll("badge").map(String)));
+    return data<ActionData>({ saved: "badges" });
+  }
   if (form.get("intent") === "signature" && (privileges.has("admin") || privileges.has("inbox"))) {
     const body = String(form.get("signature") ?? "").replace(/\r\n/g, "\n").trim();
     if (body.length > INBOX_LIMITS.signature) {
@@ -60,9 +68,9 @@ export async function action({ context, request }: Route.ActionArgs) {
   throw data("Unknown action", { status: 400 });
 }
 
-/** The viewer's own settings: what the console tells them about by email and phone, and their signature. */
+/** The viewer's own settings: what the console tells them about by email and phone, their badges, and their signature. */
 export default function SettingsPage({ loaderData, actionData }: Route.ComponentProps) {
-  const { pushKey, settings, alerts, zone, email, canInbox, signature } = loaderData;
+  const { badges, pushKey, settings, alerts, zone, email, canInbox, signature } = loaderData;
   const busy = useNavigation().state !== "idle";
   const [scheduled, setScheduled] = useState(settings.scheduled);
   const [times, setTimes] = useState(() => (settings.times.length ? settings.times : [nextTime([])]).map((t, id) => ({ id, value: timeValue(t) })));
@@ -80,6 +88,7 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
         <p>Your own settings. Only you can see or change them. Settings for the event itself are under Limicon.</p>
       </PageHeading>
       {actionData?.saved === "emails" && <Notice>Saved your notifications.</Notice>}
+      {actionData?.saved === "badges" && <Notice>Saved your badges.</Notice>}
       {actionData?.saved === "signature" && <Notice>Signature saved.</Notice>}
 
       <section id="notifications" className={`${card} mb-6 scroll-mt-20`} aria-labelledby="notifications-heading">
@@ -152,6 +161,18 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
         </Form>
       </section>
 
+      <section id="badges" className={`${card} mb-6 scroll-mt-20`} aria-labelledby="badges-heading">
+        <h2 id="badges-heading" className="text-lg font-semibold">Badges</h2>
+        <p className="mt-1 text-sm">
+          The red numbers beside items in the console&rsquo;s menu. Tick the ones you&rsquo;d like to see.
+        </p>
+        <Form method="post" className="mt-4">
+          <BadgeChoices legend="Waiting for someone" help="These go down as things are dealt with." badges={badges.filter((b) => !b.countsNew)} />
+          <BadgeChoices legend="New since you last looked" help="These count from when you turn them on, and clear when you open the page." badges={badges.filter((b) => b.countsNew)} />
+          <button type="submit" name="intent" value="badges" disabled={busy} className={`${primaryButton} mt-5`}>Save badges</button>
+        </Form>
+      </section>
+
       <section id="phone-app" className={`${card} mb-6 scroll-mt-20`} aria-labelledby="phone-app-heading">
         <h2 id="phone-app-heading" className="text-lg font-semibold">LIMICON on your phone</h2>
         <AddToPhone />
@@ -174,6 +195,29 @@ export default function SettingsPage({ loaderData, actionData }: Route.Component
         </section>
       )}
     </>
+  );
+}
+
+function BadgeChoices({ legend, help, badges }: { legend: string; help: string; badges: { key: string; label: string; help: string; always: boolean; shown: boolean }[] }) {
+  if (badges.length === 0) return null;
+  return (
+    <fieldset className="mt-5 first:mt-0">
+      <legend className="font-medium">{legend}</legend>
+      <p className="text-sm opacity-80">{help}</p>
+      <ul className="mt-2 grid gap-2">
+        {badges.map((badge) => (
+          <li key={badge.key}>
+            <label className={`flex items-start gap-3 ${badge.always ? "cursor-not-allowed text-[#5c5c5c] dark:text-[#b8b8b8]" : ""}`}>
+              <input type="checkbox" name="badge" value={badge.key} defaultChecked={badge.shown} disabled={badge.always} aria-describedby={`badge-${badge.key}`} className="mt-1 size-4" />
+              <span>
+                {badge.label}
+                <span id={`badge-${badge.key}`} className={`block text-sm ${badge.always ? "" : "opacity-80"}`}>{badge.help}{badge.always && " Always on, so nobody misses something urgent."}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
   );
 }
 

@@ -325,12 +325,17 @@ export async function listSubmissions(sql: Db, kind: FeedbackKind, editionId: nu
   }));
 }
 
-/** How many of each form have been sent for the edition's sessions. */
-export async function countSubmissions(sql: Db, editionId: number): Promise<Record<FeedbackKind, number>> {
+/**
+ * How many of each form have been sent for the edition's sessions. With `since`, only those sent
+ * after each kind's time, and none of a kind without one.
+ */
+export async function countSubmissions(sql: Db, editionId: number, since?: Partial<Record<FeedbackKind, Date>>): Promise<Record<FeedbackKind, number>> {
   const count = async (kind: FeedbackKind) => {
+    const after = since?.[kind] ?? null;
+    if (since && !after) return 0;
     const [row] = await sql<{ n: number }[]>`
       select count(*)::int as n from ${answersTable(sql, kind)} a join public.sessions s on s.id = a.session_id
-      where s.edition_id = ${editionId}
+      where s.edition_id = ${editionId} and (${after}::timestamptz is null or a.submitted_at > ${after})
     `;
     return row?.n ?? 0;
   };

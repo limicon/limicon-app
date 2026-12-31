@@ -25,11 +25,11 @@ const access: Record<string, Access> = {
   "routes/admin/emails": ["admin", "inbox", "email"],
   ...every("admin", ["admin"], ["archive", "co-creation", "form-submissions-kind", "incidents", "reports", "role", "session-edit", "sessions", "team", "user"]),
   "routes/admin/users": ["admin", "orders"],
-  ...every("admin", ["insights"], ["insights-layout", "insights", "insights-summary", "insights-features", "insights-registration", "insights-sessions", "insights-community", "insights-forms", "insights-csv"]),
+  ...every("admin", ["insights"], ["insights-layout", "insights", "insights-summary", "insights-features", "insights-registration", "insights-sessions", "insights-community", "insights-forms", "insights-csv", "insights-badge"]),
   // Old addresses, which only lead to the pages that replaced them.
-  ...every("admin", "admin", ["guests", "orders", "roles"]),
+  ...every("admin", "admin", ["form-submissions", "guests", "orders", "roles"]),
   ...every("admin", ["organizing"], ["discussions", "discussions-pictures", "discussions-reactions", "discussions-version", "schedule", "schedule-busy", "schedule-google", "schedule-mine"]),
-  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "form-submissions", "forms", "stitchfest-event", "stitchfest-applications", "limicon-layout", "limicon-new", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
+  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "forms", "stitchfest-event", "stitchfest-applications", "limicon-layout", "limicon-new", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
   // Viewing Limicon Events; Guests, Sessions and Revenue keep to what the console's own pages for them take.
   ...every("admin", ["settings", "orders"], ["limicon", "limicon-view", "limicon-view-index", "limicon-overview"]),
   "routes/admin/limicon-guests": ["admin", "orders"],

@@ -1,54 +1,54 @@
-import type { CSSProperties } from "react";
-import { Form, Link, NavLink, Outlet, useLocation, useMatches } from "react-router";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Form, Link, Outlet, useFetcher, useLocation, useMatches } from "react-router";
 
 import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
 import { DropMenu } from "~/components/drop-menu";
 import { firstEmailTab } from "~/components/email-tabs";
 import { useKeepPhoneNotifications } from "~/components/phone-notifications";
+import { badgePageAt, badgeWords, countsByItem, URGENT_PATH } from "~/lib/admin-badges";
+import { countBadges, getShownBadges } from "~/lib/admin-badges.server";
+import { formEntries } from "~/lib/form-entries";
 import { adminColorVars } from "~/lib/admin-theme";
 import type { Privilege } from "~/lib/admin-roles";
-import { countNewDiscussions } from "~/lib/discussions.server";
-import { countOpenIncidents } from "~/lib/incidents.server";
-import { countUnread } from "~/lib/inbox.server";
-import { countOpenReports } from "~/lib/reports.server";
-import { countStitchApplications } from "~/lib/stitchfest.server";
-import { taskAccess } from "~/lib/tasks";
-import { countMyOpenTasks } from "~/lib/tasks.server";
+import { listCustomForms } from "~/lib/custom-forms.server";
 import { requireAdmin } from "~/middleware/services.server";
+import type { loader as insightsBadge } from "./insights-badge";
 import type { Route } from "./+types/layout";
 
 export const middleware: Route.MiddlewareFunction[] = [requireAdmin];
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context, url }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
   const db = services.db();
-  const viewer = services.viewer!.userId;
-  const [openReports, openIncidents, unread, tasks, talk, stitches] = await Promise.all([
-    privileges.has("admin") ? countOpenReports(db) : 0,
-    privileges.has("admin") ? countOpenIncidents(db, viewer) : 0,
-    privileges.has("admin") || privileges.has("inbox") ? countUnread(db, viewer) : 0,
-    countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
-    privileges.has("organizing") ? countNewDiscussions(db, viewer) : 0,
-    // The only form whose submissions wait for an admin, so the only one Forms counts.
-    privileges.has("settings") && edition ? countStitchApplications(db, edition.id).then((count) => count.pending) : 0,
+  const viewer = { id: services.viewer!.userId, privileges };
+  const shown = await getShownBadges(db, viewer);
+  const [counts, custom] = await Promise.all([
+    countBadges(db, viewer, shown, edition?.id ?? null, badgePageAt(url.pathname)),
+    privileges.has("settings") ? listCustomForms(db) : null,
   ]);
-  // How many each menu item has to address, shown as a bare number so the item stays on one line.
-  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks, "/admin/discussions": talk, "/admin/forms": stitches };
-  return { toAddress, emailsTo: firstEmailTab([...privileges]), editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
+  // Forms' items under its arrow, each with its part of Forms' number.
+  const forms = custom && formEntries(privileges, custom).filter((form) => form.opens).map(({ key, title, to, badge }) => ({
+    key, title, to, count: badge ? (counts[badge.count] ?? 0) : 0, words: badge?.words ?? "",
+  }));
+  // Each menu item's badge.
+  const toAddress = countsByItem(counts);
+  return { toAddress, forms: forms ?? [], insightsBadge: shown.has("insights"), emailsTo: firstEmailTab([...privileges]), editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
 /** `under` lists other addresses whose pages show the item as the current one. */
 type MenuItem = { to: string; label: string; needs?: Privilege[]; under?: string[] };
 
 /**
- * The console's pages in groups, a short line between them: Calendar, Tasks, Discussions, Emails and Insights, then people, then what
+ * The console's pages in groups, a short line between them: Urgent, Calendar, Tasks, Discussions, Emails and Insights, then people, then what
  * the event and site are made of, then Limicon's own settings, the past, and the viewer's own Settings. Each page lists the
  * privileges that open it, any one of them (none for Tasks and Settings). The Overview opens from the Limicon name above them.
  */
 const groups: MenuItem[][] = [
   [
+    // The box at the top of Tasks.
+    { to: URGENT_PATH, label: "Urgent", needs: ["admin"] },
     { to: "/admin/schedule", label: "Calendar", needs: ["organizing"] },
     { to: "/admin/tasks", label: "Tasks" },
     { to: "/admin/discussions", label: "Discussions", needs: ["organizing"] },
@@ -66,10 +66,7 @@ const groups: MenuItem[][] = [
     // The FAQ is one of the website's pages, so it opens from the Website page.
     { to: "/admin/website", label: "Website", needs: ["website"], under: ["/admin/faq"] },
     { to: "/admin/policies", label: "Policies", needs: ["website"] },
-    { to: "/admin/forms", label: "Forms", needs: ["settings"] },
-    { to: "/admin/co-creation", label: "Co-Creation Requests", needs: ["admin"] },
-    { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
-    { to: "/admin/reports", label: "Reported posts", needs: ["admin"] },
+    { to: "/admin/forms", label: "Forms", needs: ["settings"], under: ["/admin/co-creation", "/admin/incidents", "/admin/reports"] },
   ],
   [
     { to: "/admin/limicon", label: "Limicon Events", needs: ["settings", "orders"] },
@@ -78,14 +75,40 @@ const groups: MenuItem[][] = [
   ],
 ];
 
+/**
+ * How many things Insights says need attention, or 0 while the badge is off or still being counted.
+ * Counting takes too long to hold up each page, so it's asked for when the console opens, and again
+ * when the viewer goes to or from Insights.
+ */
+function useInsightsBadge(on: boolean, pathname: string): number {
+  const { load, data } = useFetcher<typeof insightsBadge>();
+  const onInsights = pathname.startsWith("/admin/insights");
+  useEffect(() => {
+    if (on) void load("/admin/insights-badge");
+  }, [on, onInsights, load]);
+  return on ? (data?.count ?? 0) : 0;
+}
+
 /** The admin console's shell (ADM-1): its own menu, apart from the public site and Members area. */
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   useKeepPhoneNotifications();
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
   // Every page shares one content width so right edges line up; a page that previews the public
   // site edge to edge opts out with `handle = { fullWidth: true }`.
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  // The server never sees the hash, so the first render leaves it out, to match the server's.
+  const [place, setPlace] = useState("");
+  useEffect(() => setPlace(hash), [hash]);
+  const [formsOpen, setFormsOpen] = useState(false);
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
+  const insights = useInsightsBadge(loaderData.insightsBadge, pathname);
+  const badges: Record<string, number> = { ...loaderData.toAddress, "/admin/insights": insights };
+  const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const isCurrent = (item: MenuItem) => {
+    const urgent = `${pathname}${place}` === URGENT_PATH;
+    if (item.to === URGENT_PATH) return urgent;
+    return [item.to, ...(item.under ?? [])].some(at) && !(urgent && item.to === "/admin/tasks");
+  };
   // The items spread out as the screen gets taller (.adm-menu-item), so the menu shows whole, sign-out included, without scrolling.
   const menu = (
     <nav aria-label="Admin" className="w-full">
@@ -95,22 +118,46 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           .filter((group) => group.length > 0)
           .flatMap((group, g) => group.map((section, i) => (
           <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
-            <NavLink
-              to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
-              className={({ isActive }) =>
-                `block rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${
-                  isActive || section.under?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? "adm-current" : "hover:bg-white/15"
-                }`
-              }
-            >
-              {section.label}
-              {(loaderData.toAddress[section.to] ?? 0) > 0 && (
-                <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
-                  {loaderData.toAddress[section.to]}
-                  <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : section.to === "/admin/forms" ? "to approve" : "to address"}</span>
-                </span>
+            <div className="flex items-stretch gap-1">
+              <Link
+                to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
+                aria-current={isCurrent(section) ? "page" : undefined}
+                className={`block min-w-0 flex-1 rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${isCurrent(section) ? "adm-current" : "hover:bg-white/15"}`}
+              >
+                {section.label}
+                <MenuBadge count={badges[section.to] ?? 0} words={badgeWords(section.to)} />
+              </Link>
+              {section.to === "/admin/forms" && loaderData.forms.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={formsOpen}
+                  aria-label="Show each form"
+                  onClick={() => setFormsOpen(!formsOpen)}
+                  className="w-9 shrink-0 rounded-lg hover:bg-white/15"
+                >
+                  <span aria-hidden="true" className={`inline-block transition-transform motion-reduce:transition-none ${formsOpen ? "rotate-180" : ""}`}>▾</span>
+                </button>
               )}
-            </NavLink>
+            </div>
+            {section.to === "/admin/forms" && formsOpen && (
+              <ul aria-label="Each form" className="my-1 ml-3 border-l border-white/30 pl-1">
+                {loaderData.forms.map((form) => {
+                  const current = at(form.to);
+                  return (
+                    <li key={form.key}>
+                      <Link
+                        to={form.to}
+                        aria-current={current ? "page" : undefined}
+                        className={`block rounded-lg px-2 py-1 text-sm leading-snug ${current ? "adm-current" : "hover:bg-white/15"}`}
+                      >
+                        {form.title}
+                        <MenuBadge count={form.count} words={form.words} />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </li>
         )))}
       </ul>
@@ -123,11 +170,11 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
       </button>
     </Form>
   );
-  const waiting = Object.values(loaderData.toAddress).some((count) => count > 0);
+  const waiting = Object.values(badges).some((count) => count > 0);
   return (
     <div
       style={adminColorVars() as CSSProperties}
-      className="adm-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[15rem_1fr] dark:text-brand-e3eef0"
+      className="adm-sky min-h-screen text-brand-15383f md:grid md:grid-cols-[16rem_1fr] dark:text-brand-e3eef0"
     >
       <div className="adm-sky-lights" aria-hidden="true">
         <i className="a" />
@@ -188,5 +235,16 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         </div>
       </main>
     </div>
+  );
+}
+
+/** A menu item's red number, a bare one so the item stays on one line, with what it counts for screen readers. */
+function MenuBadge({ count, words }: { count: number; words: string }) {
+  if (count === 0) return null;
+  return (
+    <span className="-mr-2 ml-1.5 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
+      {count}
+      <span className="sr-only"> {words}</span>
+    </span>
   );
 }
