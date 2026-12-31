@@ -95,13 +95,16 @@ export async function withDb<T>(work: (sql: postgres.Sql) => Promise<T>): Promis
 }
 
 /**
- * Makes an account for `email` that never signs in, such as another member hosting a session. A plain
- * insert leaves `created_at` empty, and `global-setup.ts` needs it to clear the account away.
+ * Makes an account for `email` that isn't signed in, such as another member hosting a session. A plain
+ * insert leaves `created_at` empty, which `global-setup.ts` needs to clear the account away, and nulls
+ * the local auth server can't read when the account asks to sign in.
  */
 export async function createAccount(email: string) {
   await withDb((sql) => sql`
-    insert into auth.users (id, email, aud, role, email_confirmed_at, created_at, updated_at)
-    values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated', now(), now(), now())
+    insert into auth.users (instance_id, id, email, aud, role, email_confirmed_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), ${email}, 'authenticated', 'authenticated', now(),
+      '', '', '', '', '{"provider":"email","providers":["email"]}', '{}', now(), now())
   `);
 }
 

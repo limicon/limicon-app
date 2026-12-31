@@ -49,17 +49,9 @@ export const DEFAULT_FIELDS: RegistrationField[] = [
   field("city", "short", "City", { required: true }),
   field("region", "short", "State or province"),
   field("country", "short", "Country", { required: true }),
-  field("hopes_heading", "headline", "What you hope for"),
-  field("hopes_note", "paragraph", "Answer any that speak to you. They help hosts and other members find you."),
-  field("session_wish", "long", "What session would you like to participate in?"),
-  field("topic_wish", "long", "What topic would you like to learn more about?"),
-  field("practice_wish", "long", "What practice would you like to get better at?"),
-  field("conversation_wish", "long", "What conversation would you like to be a part of?"),
-  field("meet_wish", "long", "Who would you like to meet?"),
-  field("feeling_wish", "long", "How would you like to feel?"),
-  field("hope", "long", "What do you wish will happen?"),
-  field("contribution", "long", "What can you contribute?"),
-  field("heard_about", "long", "How did you hear about Limicon?"),
+  field("hopes_heading", "headline", "Two quick questions"),
+  field("heard_about", "long", "How did you hear about Limicon?", { required: true }),
+  field("contribution", "long", "What can you contribute?", { required: true }),
   field("agreements_heading", "headline", "Agreements"),
   field("agree_code_of_conduct", "checkbox", "I agree to the Limicon Code of Conduct.", { required: true, linkUrl: "/conduct", linkText: "Read the Code of Conduct" }),
   field("agree_privacy_policy", "checkbox", "I agree to the Limicon Privacy Policy.", { required: true, linkUrl: "/privacy", linkText: "Read the Privacy Policy" }),
@@ -67,31 +59,39 @@ export const DEFAULT_FIELDS: RegistrationField[] = [
   field("confirm_faq", "checkbox", "I'll check the website and FAQ before emailing questions.", { required: true }),
 ];
 
-/** Contact details, by key. The sections holding them share a page with the ticket tiers. */
+/** Contact details, by key. The sections holding them are the first page. */
 const CONTACT_KEYS = new Set(["address", "city", "region", "country"]);
 
+/** The form's fields, by the registration step that asks them. */
+export type FieldPages = { contact: RegistrationField[]; questions: RegistrationField[]; tickets: RegistrationField[] };
+
 /**
- * Splits the form over its two pages. The fields before the first headline, and every section
- * (a headline and what follows it) with a contact detail in it, go beside the ticket tiers. The
- * rest, such as the agreements, come after. Both pages are done before paying.
+ * Splits the form over its pages. The fields before the first headline, and every section (a
+ * headline and what follows it) with a contact detail in it, come first. Sections that only have
+ * boxes to tick, such as the agreements, go under the tickets. The rest are the questions between.
  */
-export function splitFields(fields: RegistrationField[]): { contact: RegistrationField[]; questions: RegistrationField[] } {
+export function splitFields(fields: RegistrationField[]): FieldPages {
   const sections: RegistrationField[][] = [[]];
   for (const f of fields) {
     if (f.kind === "headline") sections.push([f]);
     else sections.at(-1)!.push(f);
   }
-  const isContact = (section: RegistrationField[], i: number) => i === 0 || section.some((f) => CONTACT_KEYS.has(f.key));
-  return {
-    contact: sections.filter(isContact).flat(),
-    questions: sections.filter((section, i) => !isContact(section, i)).flat(),
-  };
+  const pages: FieldPages = { contact: [], questions: [], tickets: [] };
+  sections.forEach((section, i) => {
+    const asked = section.filter((f) => isAnswered(f.kind));
+    const page =
+      i === 0 || section.some((f) => CONTACT_KEYS.has(f.key)) ? "contact"
+      : asked.length > 0 && asked.every((f) => f.kind === "checkbox") ? "tickets"
+      : "questions";
+    pages[page].push(...section);
+  });
+  return pages;
 }
 
 /** What a person has saved towards registering, besides their answers. */
 export type RegistrationProgress = { tierId: number | null; questionsSaved: boolean };
 
-export const REGISTRATION_STEPS = ["contact", "questions", "payment"] as const;
+export const REGISTRATION_STEPS = ["contact", "questions", "tickets", "payment"] as const;
 export type RegistrationStep = (typeof REGISTRATION_STEPS)[number];
 
 /**
@@ -106,12 +106,12 @@ export function nextStep(args: {
   tierIds: number[];
 }): RegistrationStep {
   const { fields, saved, progress, tierIds } = args;
-  const { contact, questions } = splitFields(fields);
+  const { contact, questions, tickets } = splitFields(fields);
   if (!progress || !checkRegistrationForm(saved, contact).ok) return "contact";
-  if (tierIds.length > 0 && (progress.tierId === null || !tierIds.includes(progress.tierId))) return "contact";
   const asks = questions.some((f) => isAnswered(f.kind));
   if (asks && (!progress.questionsSaved || !checkRegistrationForm(saved, questions).ok)) return "questions";
-  return "payment";
+  if (tierIds.length > 0 && (progress.tierId === null || !tierIds.includes(progress.tierId))) return "tickets";
+  return checkRegistrationForm(saved, tickets).ok ? "payment" : "tickets";
 }
 
 /** The step to show: the one asked for if it's been reached, or else the first one left to do. */

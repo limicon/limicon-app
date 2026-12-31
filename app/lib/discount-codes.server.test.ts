@@ -38,7 +38,7 @@ const half: DiscountCodeValues = { code: "HALF", kind: "percent", value: 50, max
 
 /** Finds the code for a buyer, failing the test if they can't use it. */
 async function usable(tx: Db, editionId: number, userId: string, code: string): Promise<UsableCode> {
-  const found = await findUsableCode(tx, { editionId, userId, code });
+  const found = await findUsableCode(tx, { editionId, buyer: { userId }, code });
   if (typeof found === "string") throw new Error(found);
   return found;
 }
@@ -53,10 +53,10 @@ describe("coupon codes", () => {
       expect(code).toMatchObject({ ...half, active: true, uses: 0, inOrders: false });
 
       await setDiscountCodeActive(tx, editionId, code!.id, false);
-      expect(await findUsableCode(tx, { editionId, userId: ada, code: "HALF" })).toBe("invalid");
+      expect(await findUsableCode(tx, { editionId, buyer: { userId: ada }, code: "HALF" })).toBe("invalid");
       await setDiscountCodeActive(tx, editionId, code!.id, true);
 
-      await startOrder(tx, { editionId, userId: ada, tierId, discount: await usable(tx, editionId, ada, "HALF") });
+      await startOrder(tx, { editionId, buyer: { userId: ada }, tierId, discount: await usable(tx, editionId, ada, "HALF") });
       expect(await deleteDiscountCode(tx, editionId, code!.id)).toBe(false);
 
       await addDiscountCode(tx, editionId, { ...half, code: "UNUSED" });
@@ -75,7 +75,7 @@ describe("coupon codes", () => {
       const { editionId, ada } = await setup(tx);
       const [other] = await tx<{ id: string }[]>`insert into public.editions (year) values (2088) returning id`;
       await addDiscountCode(tx, Number(other!.id), half);
-      expect(await findUsableCode(tx, { editionId, userId: ada, code: "HALF" })).toBe("invalid");
+      expect(await findUsableCode(tx, { editionId, buyer: { userId: ada }, code: "HALF" })).toBe("invalid");
     });
   });
 
@@ -84,14 +84,14 @@ describe("coupon codes", () => {
       const { editionId, tierId, ada } = await setup(tx);
       await addDiscountCode(tx, editionId, half);
       const discount = await usable(tx, editionId, ada, "HALF");
-      const order = await startOrder(tx, { editionId, userId: ada, tierId, discount });
+      const order = await startOrder(tx, { editionId, buyer: { userId: ada }, tierId, discount });
       expect(order!.amountCents).toBe(2500);
       const read = () => tx`
         select amount_cents as amount, discount_cents as off, discount_code_id::int as code from public.orders where id = ${order!.orderId}
       `;
       expect([...(await read())]).toEqual([{ amount: 2500, off: 2500, code: discount.id }]);
 
-      expect((await startOrder(tx, { editionId, userId: ada, tierId }))!.amountCents).toBe(5000);
+      expect((await startOrder(tx, { editionId, buyer: { userId: ada }, tierId }))!.amountCents).toBe(5000);
       expect([...(await read())]).toEqual([{ amount: 5000, off: 0, code: null }]);
     });
   });
@@ -100,8 +100,8 @@ describe("coupon codes", () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, tierId, ada, bo } = await setup(tx);
       await addDiscountCode(tx, editionId, { ...half, code: "ONCE", value: 100, maxUses: 1 });
-      const order = await startOrder(tx, { editionId, userId: ada, tierId, discount: await usable(tx, editionId, ada, "ONCE") });
-      const forBo = () => findUsableCode(tx, { editionId, userId: bo, code: "ONCE" });
+      const order = await startOrder(tx, { editionId, buyer: { userId: ada }, tierId, discount: await usable(tx, editionId, ada, "ONCE") });
+      const forBo = () => findUsableCode(tx, { editionId, buyer: { userId: bo }, code: "ONCE" });
 
       // Ada's checkout holds the only use from Bo, but not from Ada trying again.
       expect(await forBo()).toBe("used-up");
@@ -134,9 +134,9 @@ describe("closeEarlierCheckout", () => {
 
   async function withOpenCheckout(tx: Db) {
     const { editionId, tierId, ada } = await setup(tx);
-    const order = await startOrder(tx, { editionId, userId: ada, tierId });
+    const order = await startOrder(tx, { editionId, buyer: { userId: ada }, tierId });
     await attachCheckoutSession(tx, order!.orderId, "cs_test_1");
-    return { orderId: order!.orderId, close: () => closeEarlierCheckout(asDb(tx), "sk_test_x", { editionId, userId: ada }) };
+    return { orderId: order!.orderId, close: () => closeEarlierCheckout(asDb(tx), "sk_test_x", { editionId, buyer: { userId: ada } }) };
   }
 
   /** Stands in for Stripe, answering each request in turn, and records what was asked. */

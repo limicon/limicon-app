@@ -13,8 +13,8 @@ describe("tunnel", () => {
     for (let i = 1; i < zooms.length; i++) expect(zooms[i]!).toBeGreaterThan(zooms[i - 1]!);
   });
 
-  it("puts only the profile at the cave's exit", () => {
-    expect(TUNNEL_STEPS.filter(atExit)).toEqual(["profile"]);
+  it("puts only connecting an email at the cave's exit", () => {
+    expect(TUNNEL_STEPS.filter(atExit)).toEqual(["connect"]);
   });
 
   it("puts the light right of center on wide screens, leaving room for the form", () => {
@@ -35,9 +35,10 @@ describe("tunnel", () => {
     }
   });
 
-  it("counts the steps", () => {
-    expect(lightAt("email")).toBe(0);
-    expect(lightAt("payment")).toBe(3);
-    expect(lightAt("profile")).toBe(3);
+  it("brightens with each step", () => {
+    const lights = caveSteps.map(lightAt);
+    expect(lights[0]).toBe(0);
+    for (let i = 1; i < lights.length; i++) expect(lights[i]!).toBeGreaterThan(lights[i - 1]!);
+    expect(lightAt("connect")).toBe(lightAt("payment"));
   });
 });

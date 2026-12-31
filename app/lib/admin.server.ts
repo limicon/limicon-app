@@ -43,6 +43,19 @@ export type IncompleteOrder = {
   startedAt: Date;
 };
 
+/** A payment with no ticket yet: its payer hasn't connected an email, or already had a ticket. */
+export type UnconnectedOrder = {
+  orderId: number;
+  name: string;
+  /** The address they asked to connect, or else the one they gave Stripe. */
+  email: string | null;
+  tier: string | null;
+  amountCents: number;
+  paidAt: Date;
+  /** The account that already had a ticket, so this payment is one to refund. */
+  paidTwice: string | null;
+};
+
 export type Overview = {
   totals: OverviewTotals;
   thisWeek: OverviewTotals;
@@ -50,6 +63,8 @@ export type Overview = {
   recentBuyers: RecentBuyer[];
   /** Checkouts started and not finished, newest first, for admins to follow up. */
   incomplete: IncompleteOrder[];
+  /** Paid without a ticket to show for it, oldest first, for admins to help or refund. */
+  unconnected: UnconnectedOrder[];
   /** Registrations (paid and comp) per week, oldest first, for the last 12 weeks. */
   weekly: { weekOf: string; tickets: number }[];
   sessions: { published: number; drafts: number; hosts: number };
@@ -74,7 +89,7 @@ export async function getOverview(sql: Db, editionId: number): Promise<Overview>
     `;
     return row!;
   };
-  const [all, week, recentBuyers, incomplete, weekly, [other]] = await Promise.all([
+  const [all, week, recentBuyers, incomplete, unconnected, weekly, [other]] = await Promise.all([
     totals(null),
     totals("7 days"),
     sql<(Omit<RecentBuyer, "orderId"> & { orderId: string })[]>`
@@ -98,6 +113,15 @@ export async function getOverview(sql: Db, editionId: number): Promise<Overview>
       left join public.ticket_tiers tt on tt.id = o.tier_id
       where o.edition_id = ${editionId} and o.status = 'pending'
       order by o.created_at desc
+    `,
+    sql<(Omit<UnconnectedOrder, "orderId"> & { orderId: string })[]>`
+      select o.id as "orderId", concat_ws(' ', g.first_name, g.last_name) as name, coalesce(g.email, g.payer_email) as email,
+             tt.name as tier, o.amount_cents as "amountCents", o.completed_at as "paidAt", g.duplicate_for as "paidTwice"
+      from public.orders o
+      join public.guest_registrations g on g.id = o.guest_id
+      left join public.ticket_tiers tt on tt.id = o.tier_id
+      where o.edition_id = ${editionId} and o.status = 'paid'
+      order by o.completed_at
     `,
     sql<Overview["weekly"]>`
       select to_char(week, 'YYYY-MM-DD') as "weekOf", count(t.id)::int as tickets
@@ -125,6 +149,7 @@ export async function getOverview(sql: Db, editionId: number): Promise<Overview>
     thisWeek: week,
     recentBuyers: recentBuyers.map((b) => ({ ...b, orderId: Number(b.orderId) })),
     incomplete: incomplete.map((o) => ({ ...o, orderId: Number(o.orderId) })),
+    unconnected: unconnected.map((o) => ({ ...o, orderId: Number(o.orderId) })),
     weekly: [...weekly],
     sessions,
     pendingInvitations,
@@ -142,10 +167,19 @@ export async function getOverviewPage(sql: Db, editionId: number, privileges: Re
   if (!canSeeOrders) {
     overview.recentBuyers = [];
     overview.incomplete = [];
+    overview.unconnected = [];
     overview.totals.revenueCents = 0;
     overview.thisWeek.revenueCents = 0;
   }
   return { overview, purchases, canSeeOrders, layouts };
+}
+
+/**
+ * Records that a payment nobody holds a ticket for was refunded in Stripe, which takes it off the
+ * Overview's list. An order with a ticket isn't touched. Callers check the `orders` privilege.
+ */
+export async function markUnconnectedRefunded(sql: Db, orderId: number) {
+  await sql`update public.orders set status = 'refunded' where id = ${orderId} and guest_id is not null and status = 'paid'`;
 }
 
 // --- Edition settings -----------------------------------------------------------------------

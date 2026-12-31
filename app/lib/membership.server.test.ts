@@ -115,7 +115,7 @@ describe("getMembership", () => {
   });
 });
 
-test("only a comp ticket's holder must finish registering, until their profile step starts", async () => {
+test("only a comp ticket's holder must finish registering, until they've finished its steps", async () => {
   await inRolledBackTransaction(async (tx) => {
     const editionId = await currentEditionId(tx);
     const holder = async (status: string) => {

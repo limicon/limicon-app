@@ -125,18 +125,17 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 
 ### Registration and ticketing
 
-- **REG-1** A visitor creates an account first, then buys a ticket. No guest checkout. The steps are: confirm an email; contact details and the ticket, filled in for returning attendees; the other questions; payment; the profile, which returning attendees can skip; and a welcome tour that includes features hidden until they're needed. Anyone who stops partway returns to their step.
+- **REG-1** A visitor registers and pays without an account, then connects an email; verifying it creates the account and gives the ticket. The steps are: contact info; two required questions; the ticket and agreements; payment; connecting an email; a welcome and choosing an experience; and a welcome tour that includes features hidden until they're needed. The profile comes afterwards, from the Members home. Returning members can sign in first to have their details filled in; from 2028, visitors are asked whether they're new or returning. Anyone who stops partway returns to their step.
 - **REG-2** The registration form collects:
-  - first and last name, and email
+  - first and last name (the email comes after paying)
   - address
   - location (city, state or province, country)
-  - optional reflection questions: What session would you like to participate in? What topic would you like to learn more about? What practice would you like to get better at? What conversation would you like to be a part of? Who would you like to meet? How would you like to feel? What do you wish will happen? What can you contribute?
-  - how they heard about Limicon
+  - how they heard about Limicon, and what they can contribute, both required
   - agreement to the Code of Conduct and the Privacy Policy
   - a confirmation that they will add team@limicon.org to their contacts
   - a confirmation that they will check the website and FAQ before emailing questions
 
-  Agreements store a timestamp. Admins can reword, reorder and remove these questions, and add short answers, long answers, checkboxes, headlines and paragraph text. The name and email always come first.
+  Agreements store a timestamp. Admins can reword, reorder and remove these questions, and add short answers, long answers, checkboxes, headlines and paragraph text. The name always comes first.
 - **REG-3** Ticket tiers are fixed and all give the same access. 2026 tiers were Community $25, Standard $50, Abundant $100 and Benefactor $200. Admins set the tier names and prices for each edition.
 - **REG-4** The tier picker shows admin-editable text above the tiers. By default it says:
   - Limicon aims to be financially accessible.
@@ -359,6 +358,7 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | admin\_permissions | Who holds which roles (several each) | profile, role, granted\_by, granted\_at |
 | admin\_user\_notes | Private notes admins keep about a person | profile, author, body, created\_at |
 | change\_log | The archive: every change to the tables admins manage, with deleted rows kept to restore | at, actor, table, row, action, old row, new row, transaction, restored\_at, restored\_by |
+| guest\_registrations | Registrations without an account, until an email is connected (REG-1) | edition, secret, name, answers, tier, email, payer\_email |
 | comp\_invitations | Comp tickets waiting for an email's first sign-in (REG-9) | email, edition, tier, invited\_by, invited\_at |
 | editions | One row per Limicon year | year, name, teaser, start and end with their time zones, image, about (rich text), start and end dates, registration\_open, calendar\_open |
 | edition\_links | External links for members per edition (MEM-2) | edition, label, url, sort order |

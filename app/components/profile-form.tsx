@@ -8,10 +8,8 @@ import { ProfileBackgroundField } from "~/components/profile-background-field";
 import { ProfileMusicField } from "~/components/profile-music";
 import { Icon } from "~/components/profile-ui";
 import { GripDots, useReorder } from "~/components/use-reorder";
-import { Words } from "~/components/words";
-import { countWords, LIMITS, type ProfileEdit, type ProfileErrors, type ProfileQuestion } from "~/lib/profile-form";
+import { countWords, LIMITS, type ProfileEdit, type ProfileErrors } from "~/lib/profile-form";
 import { MAX_LINKS, PLATFORMS, platformById } from "~/lib/profile-links";
-import type { RegistrationWording } from "~/lib/registration-wording";
 import { moveItem } from "~/lib/reorder";
 
 let nextRow = 0;
@@ -22,17 +20,14 @@ const help = "text-sm opacity-80";
 const fieldset = `${card} grid gap-5`;
 const legend = `${boxLegend} text-xl`;
 
-/** Marks the questions someone registering must answer. */
-const REQUIRED = <span className="font-normal opacity-80"> (required)</span>;
-
 /** The bio box, with a word count that turns into a warning past the limit. */
-function BioField({ initial, error, mark }: { initial: string; error?: string; mark: React.ReactNode }) {
+function BioField({ initial, error }: { initial: string; error?: string }) {
   const [words, setWords] = useState(() => countWords(initial));
   const over = words > LIMITS.bioWords;
   const limit = LIMITS.bioWords.toLocaleString("en-US");
   return (
     <div>
-      <label htmlFor="bio" className={label}>Bio{mark}</label>
+      <label htmlFor="bio" className={label}>Bio</label>
       <p id="bio-help" className={help}>
         Tell members about yourself: your story, what brings you to Limicon, what you hope for. Up to {limit} words. Leave a
         blank line between paragraphs.
@@ -48,52 +43,28 @@ function BioField({ initial, error, mark }: { initial: string; error?: string; m
   );
 }
 
-/**
- * The profile editor. `setup` is while it's the last step of registering, with that step's `wording` and
- * the questions admins require there; the console's registration preview shows it too. Someone
- * returning may skip it unless a required question has no answer yet (`canSkip`).
- */
-export function ProfileForm({ profile, email, userId, setup, wording, errors = {}, preview = false }: {
-  profile: ProfileEdit;
-  email: string | null;
-  userId: string;
-  setup: { returning: boolean; canSkip: boolean; required: ProfileQuestion[] } | null;
-  wording: RegistrationWording | null;
-  errors?: ProfileErrors;
-  /** Shows the fields without letting anyone use them. */
-  preview?: boolean;
-}) {
+/** The profile editor. */
+export function ProfileForm({ profile, email, userId, errors = {} }: { profile: ProfileEdit; email: string | null; userId: string; errors?: ProfileErrors }) {
   const busy = useNavigation().state !== "idle";
   const [titles, setTitles] = useState(() => withKeys((profile.titles.length ? profile.titles : [""]).map((value) => ({ value }))));
   const [links, setLinks] = useState(() => withKeys(profile.links));
   const [projects, setProjects] = useState(() => withKeys(profile.projects));
   const reorder = useReorder<HTMLOListElement>("column", projects.length, (from, to) => setProjects((current) => moveItem(current, from, to)));
-  // The returning attendees' introduction offers to skip, so it waits until they can.
-  const intro = setup && (setup.returning && !setup.canSkip
-    ? "Before you continue, please answer the questions marked (required)."
-    : wording?.[setup.returning ? "profile.returning" : "profile.intro"]);
-  const mark = (key: ProfileQuestion) => setup?.required.includes(key) && REQUIRED;
   const describe = (id: string, hint?: string) => [hint, errors[id] && `${id}-error`].filter(Boolean).join(" ") || undefined;
 
   return (
     <div>
       <header className="mb-6">
-        <h1 className="text-3xl font-semibold">{setup && wording ? wording[setup.returning ? "profile.returningTitle" : "profile.title"] : "Edit your profile"}</h1>
-        {intro && <p className="mt-2 max-w-[68ch]"><Words text={intro} /></p>}
-        {setup?.canSkip && (
-          <Form method="post" className="mt-4">
-            <button type="submit" name="intent" value="skip" disabled={busy} className={secondaryButton}>{wording?.["profile.skip"]}</button>
-          </Form>
-        )}
+        <h1 className="text-3xl font-semibold">Edit your profile</h1>
         <p className="mt-2 max-w-[68ch]">Other Limicon members see your profile. It's never shown to the public.</p>
       </header>
       {Object.keys(errors).length > 0 && <Notice tone="problem">Some fields need a change. They're marked below.</Notice>}
 
-      <Form method="post" className="grid gap-8" noValidate inert={preview}>
+      <Form method="post" className="grid gap-8" noValidate>
         <fieldset className={fieldset}>
           <legend className={legend}>Picture, background and music</legend>
           <div>
-            <p className={label}>Profile picture{mark("avatarKey")}</p>
+            <p className={label}>Profile picture</p>
             <ImageUploadField
               name="avatarKey"
               initialKey={profile.avatarKey}
@@ -107,14 +78,14 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
             <FieldError id="avatarKey-error" message={errors.avatarKey} />
           </div>
           <div>
-            <p className={label}>Background{mark("background")}</p>
+            <p className={label}>Background</p>
             <p className={help}>A banner across the top of your profile, behind your picture: a photo of your own, a solid color or a gradient.</p>
             <div className="mt-2">
               <ProfileBackgroundField initial={profile.background} error={errors.background} />
             </div>
           </div>
           <div>
-            <p className={label}>Music{mark("musicKey")}</p>
+            <p className={label}>Music</p>
             <p id="music-help" className={help}>
               Add a song that plays when members open your profile. They can mute it with the speaker button at the top right.
               Some browsers wait for a click before playing sound. Use an MP3, M4A or WAV file, up to 10 MB, and only music you
@@ -130,35 +101,35 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
           <legend className={legend}>About you</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="firstName" className={label}>First name{setup && REQUIRED}</label>
+              <label htmlFor="firstName" className={label}>First name</label>
               <input id="firstName" name="firstName" defaultValue={profile.firstName} required maxLength={LIMITS.name} autoComplete="given-name"
                 aria-invalid={errors.firstName ? true : undefined} aria-describedby={describe("firstName")} className={inputClass} />
               <FieldError id="firstName-error" message={errors.firstName} />
             </div>
             <div>
-              <label htmlFor="lastName" className={label}>Last name{mark("lastName")}</label>
+              <label htmlFor="lastName" className={label}>Last name</label>
               <input id="lastName" name="lastName" defaultValue={profile.lastName} maxLength={LIMITS.name} autoComplete="family-name"
                 aria-invalid={errors.lastName ? true : undefined} aria-describedby={describe("lastName")} className={inputClass} />
               <FieldError id="lastName-error" message={errors.lastName} />
             </div>
           </div>
           <div>
-            <label htmlFor="headline" className={label}>Headline{mark("headline")}</label>
+            <label htmlFor="headline" className={label}>Headline</label>
             <p id="headline-help" className={help}>A line about you, in your own words. Up to {LIMITS.headline} characters.</p>
             <input id="headline" name="headline" defaultValue={profile.headline ?? ""} maxLength={LIMITS.headline}
               aria-invalid={errors.headline ? true : undefined} aria-describedby={describe("headline", "headline-help")} className={inputClass} />
             <FieldError id="headline-error" message={errors.headline} />
           </div>
-          <BioField initial={profile.bio ?? ""} error={errors.bio} mark={mark("bio")} />
+          <BioField initial={profile.bio ?? ""} error={errors.bio} />
           <div>
-            <label htmlFor="location" className={label}>Location{mark("location")}</label>
+            <label htmlFor="location" className={label}>Location</label>
             <p id="location-help" className={help}>As much or as little as you like, such as a city or region.</p>
             <input id="location" name="location" defaultValue={profile.location ?? ""} maxLength={LIMITS.location}
               aria-invalid={errors.location ? true : undefined} aria-describedby={describe("location", "location-help")} className={inputClass} />
             <FieldError id="location-error" message={errors.location} />
           </div>
           <div>
-            <p id="titles-label" className={label}>Professional titles{mark("titles")}</p>
+            <p id="titles-label" className={label}>Professional titles</p>
             <p id="titles-help" className={help}>Up to {LIMITS.titles}, such as "Facilitator" or "Regenerative designer".</p>
             <ul className="mt-2 grid gap-2" aria-labelledby="titles-label">
               {titles.map((title, i) => (
@@ -180,8 +151,8 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
             <FieldError id="titles-error" message={errors.titles} />
           </div>
           <div>
-            <label htmlFor="businessName" className={label}>Business name{mark("businessName") || <span className="font-normal opacity-80"> (optional)</span>}</label>
-            <p id="businessName-help" className={help}>{mark("businessName") ? "It shows on your profile." : "Leave it blank and your profile won't mention one."}</p>
+            <label htmlFor="businessName" className={label}>Business name <span className="font-normal opacity-80">(optional)</span></label>
+            <p id="businessName-help" className={help}>Leave it blank and your profile won't mention one.</p>
             <input id="businessName" name="businessName" defaultValue={profile.businessName ?? ""} maxLength={LIMITS.businessName}
               aria-invalid={errors.businessName ? true : undefined} aria-describedby={describe("businessName", "businessName-help")} className={inputClass} />
             <FieldError id="businessName-error" message={errors.businessName} />
@@ -202,7 +173,7 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
           </p>
 
           <div>
-            <p id="links-label" className={label}>Links{mark("links")}</p>
+            <p id="links-label" className={label}>Links</p>
             <p id="links-help" className={help}>
               Up to {MAX_LINKS}: your website and your pages elsewhere. Choose where each goes, then type its address, @handle or
               username. For any other site, choose "Website" and type the full address. Your first website also gets a "Visit
@@ -252,13 +223,13 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
           <legend className={legend}>Skills and interests</legend>
           <p className={help}>Each one becomes a keyword. Members can choose a keyword to find everyone who shares it. Drag them into the order you'd like.</p>
           <KeywordInput name="skill" label="Skills" help="What you're good at or could offer others, such as facilitation or grant writing."
-            initial={profile.skills} error={errors.skills} mark={mark("skills")} />
+            initial={profile.skills} error={errors.skills} />
           <KeywordInput name="interest" label="Interests" help="What you're curious about or care for, such as permaculture or deep listening."
-            initial={profile.interests} error={errors.interests} mark={mark("interests")} />
+            initial={profile.interests} error={errors.interests} />
         </fieldset>
 
         <fieldset className={fieldset}>
-          <legend className={legend}>Projects{mark("projects")}</legend>
+          <legend className={legend}>Projects</legend>
           <p className={help}>What you're working on now. Up to {LIMITS.projects}.{projects.length > 1 && " Drag them into the order you'd like."}</p>
           {projects.length > 0 && <ol ref={reorder.list} className="grid gap-5">
           {projects.map((project, i) => {
@@ -331,11 +302,8 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
         </fieldset>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : setup && wording ? wording.continue : "Save profile"}</button>
-          {!setup && <Link to={`/members/people/${userId}`} className="underline">Cancel</Link>}
-          {setup?.canSkip && (
-            <button type="submit" name="intent" value="skip" formNoValidate disabled={busy} className={secondaryButton}>{wording?.["profile.skip"]}</button>
-          )}
+          <button type="submit" disabled={busy} className={primaryButton}>{busy ? "Saving…" : "Save profile"}</button>
+          <Link to={`/members/people/${userId}`} className="underline">Cancel</Link>
         </div>
       </Form>
     </div>

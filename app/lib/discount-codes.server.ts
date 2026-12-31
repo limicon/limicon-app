@@ -1,3 +1,4 @@
+import type { Buyer } from "~/lib/checkout.server";
 import type { Db } from "~/lib/db.server";
 import type { Discount, DiscountCodeValues } from "~/lib/discount-codes";
 
@@ -65,7 +66,7 @@ export type UsableCode = Discount & { id: number; code: string; limited: boolean
  */
 export async function findUsableCode(
   sql: Db,
-  args: { editionId: number; userId: string; code: string },
+  args: { editionId: number; buyer: Buyer; code: string },
 ): Promise<UsableCode | "invalid" | "used-up"> {
   const [row] = await sql<{ id: string; code: string; kind: Discount["kind"]; value: number; maxUses: number | null }[]>`
     select id, code, kind, value, max_uses as "maxUses" from public.discount_codes
@@ -78,7 +79,8 @@ export async function findUsableCode(
       select count(*)::int as count from public.orders
       where discount_code_id = ${row.id}
         and (status = 'paid' or (
-          status = 'pending' and buyer_id <> ${args.userId}
+          status = 'pending'
+          and ${"userId" in args.buyer ? sql`buyer_id is distinct from ${args.buyer.userId}` : sql`guest_id is distinct from ${args.buyer.guestId}`}
           and created_at > now() - make_interval(mins => ${HOLD_MINUTES})
         ))
     `;

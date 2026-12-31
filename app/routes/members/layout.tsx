@@ -27,16 +27,11 @@ import { getOwnProfile } from "~/lib/profiles.server";
 import { STITCHFEST_PATH } from "~/lib/stitchfest";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
 import { PageImageLink, usePageImagePeek } from "~/components/page-image-peek";
-import { RegistrationProgressBar } from "~/components/registration-steps";
-import { TunnelPage } from "~/components/tunnel-scene";
-import { mayEditRegistration, registrationEditor } from "~/lib/registration-wording";
-import { getWelcome, holdsComp } from "~/lib/welcome.server";
 import { requireMembership } from "~/middleware/services.server";
 import type { Route } from "./+types/layout";
 
 export const middleware: Route.MiddlewareFunction[] = [requireMembership];
 
-const onProfileEditor = (url: string) => /^\/members\/profile(\.data)?\/?$/.test(new URL(url).pathname);
 const onUpdates = (url: string | URL) => /^\/members\/updates(\.data)?\/?$/.test(new URL(url).pathname);
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -44,13 +39,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { edition, isAdmin, canHost, ended } = await services.membership();
   const db = services.db();
   const userId = services.viewer!.userId;
-  // Someone who's just registered sets up their profile before anything else here, even if they
-  // left and came back. Checked first, so a page they don't reach isn't counted as seen. It's the
-  // last step of registering, so it's in the tunnel with the others.
-  const settingUp = edition !== null && (await getWelcome(db, userId, edition.id))?.step === "profile";
-  if (settingUp && !onProfileEditor(request.url)) throw redirect("/members/profile");
-  const canEditStep = settingUp && mayEditRegistration(await services.privileges());
-  const comp = settingUp && edition ? await holdsComp(db, userId, edition.id) : false;
   // Opening Announcements counts as seeing every post on it; elsewhere the menu counts posts since then.
   const unseen = onUpdates(request.url) ? markUpdatesSeen(db, userId).then(() => 0) : countUnseenPosts(db, userId);
   // Members see their own roles beside their name, so everyone knows who holds which.
@@ -78,7 +66,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ...(hidden.includes("incident") ? [] : [{ to: "/members/incident", label: "Incident Report", pending: 0 }]),
   ];
   const me = { id: userId, name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "You", avatarKey: profile?.avatarKey ?? null };
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, experience: profile?.experience ?? null, forms, feedback, settingUp, canEditStep, comp };
+  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, experience: profile?.experience ?? null, forms, feedback };
 }
 
 /** Recounts unseen updates, notifications and messages on every move between pages, besides the usual reloads. */
@@ -257,13 +245,6 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
       </div>
     </>
   );
-  if (loaderData.settingUp) {
-    return (
-      <TunnelPage step="profile" edit={loaderData.canEditStep ? registrationEditor("profile", "profile") : null} wide progress={<RegistrationProgressBar current="profile" reached="profile" comp={loaderData.comp} />}>
-        <Outlet />
-      </TunnelPage>
-    );
-  }
   if (experience.immersive) {
     return (
       <ExperienceContext.Provider value={experience}>

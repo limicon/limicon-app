@@ -9,21 +9,21 @@ import { Payment, RegistrationProgressBar } from "./registration-steps";
 const tier = { id: 1, name: "Supporter", priceCents: 10_000 };
 const half = { code: "HALF", kind: "percent" as const, value: 50 };
 const payment = (props: Partial<Parameters<typeof Payment>[0]> = {}, answer?: () => unknown) =>
-  show(<Payment wording={ORIGINAL_WORDING} tier={tier} selling error={null} coupon={null} couponError={null} cancelled={false} processing={false} {...props} />, { answer });
+  show(<Payment wording={ORIGINAL_WORDING} tier={tier} selling error={null} coupon={null} couponError={null} cancelled={false} processing={false} guest={false} {...props} />, { answer });
 
 test("the steps done link back until everything's paid, and the one they're on doesn't", async () => {
   const links = (page: Awaited<ReturnType<typeof show>>) => page.queryAllByRole("link").map((link) => link.getAttribute("href"));
   const paying = await show(<RegistrationProgressBar current="questions" reached="payment" />);
-  expect(links(paying)).toEqual(["/tickets?step=contact", "/tickets?step=payment"]);
+  expect(links(paying)).toEqual(["/tickets?step=contact", "/tickets?step=tickets", "/tickets?step=payment"]);
   expect(paying.container.querySelector("[aria-current=step]")!.textContent).toContain("Questions");
   paying.unmount();
-  expect(links(await show(<RegistrationProgressBar current="profile" reached="profile" />))).toEqual([]);
+  expect(links(await show(<RegistrationProgressBar current="connect" reached="connect" guest paid />))).toEqual([]);
 });
 
 test("someone with a free ticket sees no ticket or payment step", async () => {
   const { container } = await show(<RegistrationProgressBar current="contact" reached="contact" comp />);
   // The words alone: the bubbles beside them are hidden from screen readers.
-  expect([...container.querySelectorAll("li")].map((li) => [...li.querySelectorAll("span")].map((span) => span.textContent).join(""))).toEqual(["Email (done)", "Details", "Questions", "Profile"]);
+  expect([...container.querySelectorAll("li")].map((li) => [...li.querySelectorAll("span")].map((span) => span.textContent).join(""))).toEqual(["Contact info", "Questions", "Agreements"]);
 });
 
 test("Enter in the coupon box applies the code rather than checking out", async () => {
@@ -62,4 +62,14 @@ test("a payment still processing, or sales not open yet, offers nothing to pay w
   const closed = await payment({ selling: false });
   closed.getByText(/Ticket sales aren't open yet/);
   expect(closed.queryByRole("button")).toBeNull();
+});
+
+test("only someone without an account has an email to connect, and hears that Stripe asks for one too", async () => {
+  const bar = await show(<RegistrationProgressBar current="contact" reached="contact" guest />);
+  bar.getByText("Connect your email");
+  bar.unmount();
+  const own = await payment();
+  expect(own.queryByText(/Stripe asks for an email/)).toBeNull();
+  own.unmount();
+  (await payment({ guest: true })).getByText(/Stripe asks for an email/);
 });

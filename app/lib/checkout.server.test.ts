@@ -38,12 +38,12 @@ const paid = (orderId: number, amount: number): CheckoutSession => ({
 test("a tier becomes one pending order at its price, and paying gives the ticket once", async () => {
   await inRolledBackTransaction(async (tx) => {
     const { userId, editionId, standard, abundant } = await setup(tx);
-    const first = await startOrder(tx, { editionId, userId, tierId: standard });
+    const first = await startOrder(tx, { editionId, buyer: { userId }, tierId: standard });
     expect(first).toMatchObject({ amountCents: 5000, tierName: "Standard" });
     await attachCheckoutSession(tx, first!.orderId, "cs_test_old");
 
     // Coming back and choosing another tier reuses the unfinished order.
-    const again = await startOrder(tx, { editionId, userId, tierId: abundant });
+    const again = await startOrder(tx, { editionId, buyer: { userId }, tierId: abundant });
     expect(again).toMatchObject({ orderId: first!.orderId, amountCents: 10000 });
     await attachCheckoutSession(tx, again!.orderId, paid(again!.orderId, 10000).id);
     expect(await tx`select count(*)::int as n from public.orders where buyer_id = ${userId}`).toEqual([{ n: 1 }]);
@@ -61,7 +61,7 @@ test("a tier becomes one pending order at its price, and paying gives the ticket
 test("a payment for someone who already holds a ticket leaves the order pending for a refund", async () => {
   await inRolledBackTransaction(async (tx) => {
     const { userId, editionId, standard } = await setup(tx);
-    const order = await startOrder(tx, { editionId, userId, tierId: standard });
+    const order = await startOrder(tx, { editionId, buyer: { userId }, tierId: standard });
     await attachCheckoutSession(tx, order!.orderId, paid(order!.orderId, 5000).id);
     await tx`insert into public.tickets (profile_id, edition_id, status) values (${userId}, ${editionId}, 'comp')`;
     expect(await completeCheckout(tx, paid(order!.orderId, 5000))).toBe("has-ticket");
@@ -73,6 +73,6 @@ test("a tier from another edition isn't sold", async () => {
   await inRolledBackTransaction(async (tx) => {
     const { userId, standard } = await setup(tx);
     const [other] = await tx<{ id: string }[]>`insert into public.editions (year) values (2092) returning id`;
-    expect(await startOrder(tx, { editionId: Number(other!.id), userId, tierId: standard })).toBeNull();
+    expect(await startOrder(tx, { editionId: Number(other!.id), buyer: { userId }, tierId: standard })).toBeNull();
   });
 });

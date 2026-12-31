@@ -10,6 +10,10 @@ import type { UsableCode } from "~/lib/discount-codes.server";
 import { describeError } from "~/lib/log-error";
 import { expireCheckoutSession, retrieveCheckoutSession, StripeError, type CheckoutSession } from "~/lib/stripe.server";
 
+/** Whose order it is: an account's, or that of someone registering who hasn't verified an email yet. */
+export type Buyer = { userId: string } | { guestId: string };
+const isBuyer = (sql: Db, buyer: Buyer) => ("userId" in buyer ? sql`buyer_id = ${buyer.userId}` : sql`guest_id = ${buyer.guestId}`);
+
 export type PendingOrder = { orderId: number; amountCents: number; tierName: string };
 
 /**
@@ -22,12 +26,12 @@ export type PendingOrder = { orderId: number; amountCents: number; tierName: str
 export async function closeEarlierCheckout(
   sql: Db,
   secretKey: string,
-  args: { editionId: number; userId: string },
+  args: { editionId: number; buyer: Buyer },
 ): Promise<"closed" | "paid" | "processing" | "unavailable"> {
-  await sql`select pg_advisory_xact_lock(hashtextextended(${`checkout:${args.editionId}:${args.userId}`}, 0))`;
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`checkout:${args.editionId}:${Object.values(args.buyer)[0]}`}, 0))`;
   const orders = await sql<{ sessionId: string }[]>`
     select stripe_checkout_session_id as "sessionId" from public.orders
-    where buyer_id = ${args.userId} and edition_id = ${args.editionId} and status = 'pending'
+    where ${isBuyer(sql, args.buyer)} and edition_id = ${args.editionId} and status = 'pending'
       and stripe_checkout_session_id is not null
   `;
   for (const { sessionId } of orders) {
@@ -55,7 +59,7 @@ export async function closeEarlierCheckout(
  * after leaving checkout reuses their latest unfinished order, so the console lists one
  * incomplete checkout per person. Null when the tier isn't this edition's.
  */
-export async function startOrder(sql: Db, args: { editionId: number; userId: string; tierId: number; discount?: UsableCode | null }): Promise<PendingOrder | null> {
+export async function startOrder(sql: Db, args: { editionId: number; buyer: Buyer; tierId: number; discount?: UsableCode | null }): Promise<PendingOrder | null> {
   const [tier] = await sql<{ name: string; priceCents: number }[]>`
     select name, price_cents as "priceCents" from public.ticket_tiers where id = ${args.tierId} and edition_id = ${args.editionId}
   `;
@@ -68,7 +72,7 @@ export async function startOrder(sql: Db, args: { editionId: number; userId: str
       discount_cents = ${discountCents}, created_at = now(), stripe_checkout_session_id = null
     where id = (
       select id from public.orders
-      where buyer_id = ${args.userId} and edition_id = ${args.editionId} and status = 'pending'
+      where ${isBuyer(sql, args.buyer)} and edition_id = ${args.editionId} and status = 'pending'
       order by created_at desc limit 1
     )
     returning id
@@ -76,8 +80,8 @@ export async function startOrder(sql: Db, args: { editionId: number; userId: str
   const [order] = reused
     ? [reused]
     : await sql<{ id: string }[]>`
-        insert into public.orders (edition_id, buyer_id, tier_id, status, amount_cents, discount_code_id, discount_cents)
-        values (${args.editionId}, ${args.userId}, ${args.tierId}, 'pending', ${amountCents}, ${codeId}, ${discountCents})
+        insert into public.orders (edition_id, buyer_id, guest_id, tier_id, status, amount_cents, discount_code_id, discount_cents)
+        values (${args.editionId}, ${"userId" in args.buyer ? args.buyer.userId : null}, ${"guestId" in args.buyer ? args.buyer.guestId : null}, ${args.tierId}, 'pending', ${amountCents}, ${codeId}, ${discountCents})
         returning id
       `;
   return { orderId: Number(order!.id), amountCents, tierName: tier.name };
@@ -93,41 +97,75 @@ export type CompleteResult = "completed" | "already" | "has-ticket" | "unpaid" |
  * Marks an order paid and gives its buyer the ticket. `amountCents` is what was actually paid.
  * Running it again for the same order changes nothing, so the webhook and the return page can
  * both call it. A buyer who meanwhile got a ticket another way keeps that one, and this order
- * stays pending for admins to refund.
+ * stays pending for admins to refund. Someone who hasn't verified an email gets the ticket when
+ * they do (guest-registration.server.ts); until then `payerEmail` is where we can reach them.
  */
-export async function completeOrder(sql: Db, args: { orderId: number; amountCents: number; sessionId: string | null }): Promise<CompleteResult> {
+export async function completeOrder(
+  sql: Db,
+  args: { orderId: number; amountCents: number; sessionId: string | null; payerEmail?: string | null },
+): Promise<CompleteResult> {
   return sql.begin(async (tx) => {
     const db = tx as unknown as Db;
-    const [order] = await db<{ status: string; buyerId: string; editionId: string; tierId: string | null }[]>`
-      select status, buyer_id as "buyerId", edition_id as "editionId", tier_id as "tierId"
+    const [order] = await db<{ status: string; buyerId: string | null; guestId: string | null; editionId: string; tierId: string | null }[]>`
+      select status, buyer_id as "buyerId", guest_id as "guestId", edition_id as "editionId", tier_id as "tierId"
       from public.orders where id = ${args.orderId} for update
     `;
     if (!order) return "unknown-order" as const;
     if (order.status === "paid") return "already" as const;
     if (order.status !== "pending") return "unknown-order" as const;
-    const held = await db`
-      select 1 from public.tickets
-      where profile_id = ${order.buyerId} and edition_id = ${order.editionId} and status in ('paid', 'comp')
-    `;
-    if (held.length) return "has-ticket" as const;
-    await db`
-      update public.orders
-      set status = 'paid', amount_cents = ${args.amountCents}, completed_at = now(), stripe_checkout_session_id = ${args.sessionId}
-      where id = ${args.orderId}
-    `;
-    await db`
-      insert into public.tickets (profile_id, edition_id, tier_id, status, amount_paid_cents, order_id, stripe_checkout_session_id)
-      values (${order.buyerId}, ${order.editionId}, ${order.tierId}, 'paid', ${args.amountCents}, ${args.orderId}, ${args.sessionId})
-    `;
-    // Profile setup and the tour come next, once per edition.
-    await db`
-      insert into public.registrations (profile_id, edition_id, tier_id, welcome_step)
-      values (${order.buyerId}, ${order.editionId}, ${order.tierId}, 'profile')
-      on conflict (profile_id, edition_id) do update
-      set welcome_step = coalesce(registrations.welcome_step, 'profile'), updated_at = now()
-    `;
-    return "completed" as const;
+    if (order.buyerId === null) {
+      await db`
+        update public.orders
+        set status = 'paid', amount_cents = ${args.amountCents}, completed_at = now(), stripe_checkout_session_id = ${args.sessionId}
+        where id = ${args.orderId}
+      `;
+      await db`update public.guest_registrations set payer_email = ${args.payerEmail ?? null}, updated_at = now() where id = ${order.guestId}`;
+      // For someone who pays and leaves. Verifying an email deletes these with the registration.
+      await db`
+        insert into public.email_outbox (automation, guest_id, dedupe, send_after)
+        select 'ticket_unconnected', ${order.guestId}, 'ticket_unconnected:' || t.wait || ':' || ${order.guestId}::text, now() + t.wait::interval
+        from unnest(array['15 minutes', '24 hours']) as t (wait)
+        on conflict (dedupe) do nothing
+      `;
+      return "completed" as const;
+    }
+    const given = await giveTicket(db, {
+      orderId: args.orderId, buyerId: order.buyerId, editionId: Number(order.editionId), tierId: order.tierId, amountCents: args.amountCents, sessionId: args.sessionId,
+    });
+    return given ? ("completed" as const) : ("has-ticket" as const);
   }) as Promise<CompleteResult>;
+}
+
+/**
+ * Gives an account the ticket its order paid for, and starts the welcome tour, once per edition.
+ * False, changing nothing, when it already holds one. Call it inside a transaction.
+ */
+export async function giveTicket(
+  db: Db,
+  args: { orderId: number; buyerId: string; editionId: number; tierId: string | null; amountCents: number; sessionId: string | null },
+): Promise<boolean> {
+  const held = await db`
+    select 1 from public.tickets
+    where profile_id = ${args.buyerId} and edition_id = ${args.editionId} and status in ('paid', 'comp')
+  `;
+  if (held.length) return false;
+  await db`
+    update public.orders
+    set status = 'paid', buyer_id = ${args.buyerId}, guest_id = null, amount_cents = ${args.amountCents},
+        completed_at = coalesce(completed_at, now()), stripe_checkout_session_id = ${args.sessionId}
+    where id = ${args.orderId}
+  `;
+  await db`
+    insert into public.tickets (profile_id, edition_id, tier_id, status, amount_paid_cents, order_id, stripe_checkout_session_id)
+    values (${args.buyerId}, ${args.editionId}, ${args.tierId}, 'paid', ${args.amountCents}, ${args.orderId}, ${args.sessionId})
+  `;
+  await db`
+    insert into public.registrations (profile_id, edition_id, tier_id, welcome_step)
+    values (${args.buyerId}, ${args.editionId}, ${args.tierId}, 'tour')
+    on conflict (profile_id, edition_id) do update
+    set welcome_step = coalesce(registrations.welcome_step, 'tour'), updated_at = now()
+  `;
+  return true;
 }
 
 /**
@@ -141,5 +179,5 @@ export async function completeCheckout(sql: Db, session: CheckoutSession): Promi
   if (!Number.isInteger(orderId) || orderId <= 0) return "unknown-order";
   const [opened] = await sql`select 1 from public.orders where id = ${orderId} and stripe_checkout_session_id = ${session.id}`;
   if (!opened) return "other-session";
-  return completeOrder(sql, { orderId, amountCents: session.amount_total ?? 0, sessionId: session.id });
+  return completeOrder(sql, { orderId, amountCents: session.amount_total ?? 0, sessionId: session.id, payerEmail: session.customer_details?.email });
 }

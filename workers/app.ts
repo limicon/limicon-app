@@ -7,6 +7,7 @@ import { serveBuildFile } from "../app/lib/build-files";
 import { createDb } from "../app/lib/db.server";
 import { googleCalendarConfig, runCalendarSync } from "../app/lib/google-calendar.server";
 import { purgeFinishedEmails, queueEventReminders, queueHostEmails, sendDueEmails } from "../app/lib/email-outbox.server";
+import { purgeGuestRegistrations } from "../app/lib/guest-registration.server";
 import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
 import { sendDuePhoneAlerts } from "../app/lib/phone-alerts-send.server";
@@ -41,7 +42,8 @@ export default {
   // them up: those that couldn't be sent when they were posted. A step that fails is logged, and the
   // rest go ahead.
   //
-  // Once a day, a second trigger only counts Limicon's statistics and deletes events past their date.
+  // Once a day, a second trigger only counts Limicon's statistics and deletes events and unpaid
+  // registrations past their date.
   async scheduled(controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
     const sql = createDb(env.HYPERDRIVE.connectionString);
@@ -50,6 +52,7 @@ export default {
     try {
       if (controller.cron && controller.cron !== "* * * * *") {
         await step("counting statistics", rollUpAnalytics(sql));
+        await step("erasing unpaid registrations", purgeGuestRegistrations(sql));
         return;
       }
       const pushKey = (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim();

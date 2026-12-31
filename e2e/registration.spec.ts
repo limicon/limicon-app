@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, signIn, signInLink, withDb } from "./support";
+import { createAccount, giveTicket, newEmail, signIn, signInLink, withDb } from "./support";
 
 // A tier of this worker's own. `e2e/global-setup.ts` holds registration open for the whole run.
 const tierName = `E2E ${crypto.randomUUID().slice(0, 8)}`;
@@ -16,26 +16,22 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await withDb(async (sql) => {
+    // The tickets and orders made with it go first.
+    await sql`delete from public.tickets where tier_id in (select id from public.ticket_tiers where name = ${tierName})`;
+    await sql`delete from public.orders where tier_id in (select id from public.ticket_tiers where name = ${tierName})`;
     await sql`delete from public.ticket_tiers where name = ${tierName}`;
   });
 });
 
 /**
- * Stands in for Stripe's payment, which tests can't make, with the rows `completeOrder` writes
- * (app/lib/checkout.server.ts, whose own tests cover it).
+ * Stands in for paying at Stripe, which tests can't do, with the rows a completed checkout writes
+ * (app/lib/checkout.server.ts, whose own tests cover it). The browser's cookie says whose it is.
  */
-async function pay(email: string) {
+async function pay(page: Page) {
+  const secret = (await page.context().cookies()).find((cookie) => cookie.name === "limicon-registration")!.value;
   await withDb((sql) => sql`
-    with buyer as (
-      select u.id, r.edition_id, r.tier_id from auth.users u
-      join public.registrations r on r.profile_id = u.id
-      where u.email = ${email}
-    ), ticket as (
-      insert into public.tickets (profile_id, edition_id, status, amount_paid_cents)
-      select id, edition_id, 'paid', 5000 from buyer
-    )
-    update public.registrations r set welcome_step = 'profile' from buyer
-    where r.profile_id = buyer.id and r.edition_id = buyer.edition_id
+    insert into public.orders (edition_id, guest_id, tier_id, status, amount_cents, completed_at)
+    select edition_id, id, tier_id, 'paid', 5000, now() from public.guest_registrations where secret = ${secret}
   `);
 }
 
@@ -61,40 +57,40 @@ async function comeUp(page: Page) {
 /** The step the progress list marks as the current one. */
 const currentStep = (page: Page) => page.getByRole("navigation", { name: "Registration steps" }).locator("[aria-current=step]");
 
-test("someone new registers from email to the welcome tour, and returns to where they left off", async ({ page, request }) => {
+test("someone new registers, pays, connects their email and takes the welcome tour", async ({ page, request }) => {
   test.slow();
   const email = newEmail();
 
-  // Email, then confirm it.
-  await page.goto("/tickets");
-  await expect(currentStep(page)).toContainText("Email");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
-  await page.goto(await signInLink(request, email));
-
-  // Contact details and the ticket, on one page. A missing ticket keeps what was typed.
-  await expect(page).toHaveURL("/tickets");
-  await expect(currentStep(page)).toContainText("Details and ticket");
+  // Contact info first, and no email. The address skips the question for returning members, which
+  // another test's earlier edition can bring up.
+  await page.goto("/tickets?new");
+  await expect(currentStep(page)).toContainText("Contact info");
+  await expect(page.getByLabel("Email")).toHaveCount(0);
   await page.getByLabel("First name").fill("Ada");
   await page.getByLabel("Last name").fill("Lovelace");
   await page.getByLabel("City").fill("Toronto");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByText("Some answers need fixing")).toBeVisible();
+  await expect(page.getByLabel("City")).toHaveValue("Toronto");
   await page.getByLabel("Country").fill("Canada");
   await page.getByRole("button", { name: "Save and continue" }).click();
-  await expect(page.getByText("Choose a ticket.", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("City")).toHaveValue("Toronto");
-  await page.getByRole("radio", { name: new RegExp(tierName) }).check();
-  await page.getByRole("button", { name: "Save and continue" }).click();
 
-  // The questions. Payment can't be reached without them, and coming back later returns here.
+  // The questions, both needed. Payment can't be reached without them, and coming back later returns here.
   await expect(currentStep(page)).toContainText("Questions");
   await page.goto("/tickets?step=payment");
   await expect(currentStep(page)).toContainText("Questions");
-  await page.goto("/sign-in");
-  await expect(page).toHaveURL("/tickets");
-  await expect(currentStep(page)).toContainText("Questions");
+  await page.getByLabel("What can you contribute?").fill("Programs");
   await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByText("Some answers need fixing")).toBeVisible();
+  await page.getByLabel("How did you hear about Limicon?").fill("A friend");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+
+  // The ticket and the agreements.
+  await expect(currentStep(page)).toContainText("Tickets");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByText("Choose a ticket.", { exact: true })).toBeVisible();
   await expect(page.getByText("Tick this box to register.").first()).toBeVisible();
+  await page.getByRole("radio", { name: new RegExp(tierName) }).check();
   for (const box of await page.getByRole("checkbox").all()) await box.check();
   await page.getByRole("button", { name: "Save and continue" }).click();
 
@@ -102,19 +98,19 @@ test("someone new registers from email to the welcome tour, and returns to where
   await expect(currentStep(page)).toContainText("Payment");
   await expect(page.getByText(`${tierName} ticket`)).toBeVisible();
 
-  // Thank you, then the profile by itself. The Members area waits for the profile.
-  await pay(email);
+  // Then their email, which can be corrected before it's verified.
+  await pay(page);
   await page.goto("/tickets?paid=1");
-  await expect(page.getByRole("heading", { name: "Thank You!" })).toBeVisible();
-  await page.locator("html[data-hydrated]").waitFor();
-  await page.clock.fastForward(5_000);
-  await expect(page).toHaveURL("/members/profile");
-  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
-  await page.goto("/members/schedule");
-  await expect(page).toHaveURL("/members/profile");
-  await page.getByLabel("Bio").fill("I write programs for machines that don't exist yet.");
-  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Connect Your Email Address" })).toBeVisible();
+  await expect(currentStep(page)).toContainText("Connect your email");
+  await page.getByLabel("Email").fill(newEmail());
+  await page.getByRole("button", { name: "Send verification email" }).click();
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("link", { name: "Use a different email, or send it again" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send verification email" }).click();
+  await expect(page.getByText(email)).toBeVisible({ timeout: 15_000 });
+  await page.goto(await signInLink(request, email));
 
   // Home asks about the tour, which then picks up where it was left.
   await comeUp(page);
@@ -139,9 +135,18 @@ test("someone new registers from email to the welcome tour, and returns to where
   expect((await ended).ok()).toBe(true);
   await expect(page).toHaveURL("/members/people");
 
+  // Home asks for a profile until there's a bio.
+  await page.goto("/members");
+  await page.getByRole("link", { name: "Create your profile" }).click();
+  await expect(page.getByLabel("First name")).toHaveValue("Ada");
+  await page.getByLabel("Bio").fill("I write programs for machines that don't exist yet.");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page).toHaveURL(/\/members\/people\/.+/);
+
   // It doesn't open by itself again, but can be taken again from the profile menu.
   await page.goto("/members");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create your profile" })).toHaveCount(0);
   await expect(tour).toHaveCount(0);
   await page.locator("html[data-hydrated]").waitFor();
   await page.getByRole("button", { name: /^Your account/ }).filter({ visible: true }).click();
@@ -149,16 +154,10 @@ test("someone new registers from email to the welcome tour, and returns to where
   await expect(tour.getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
 });
 
-test("someone returning finds their details filled in, and can skip the profile", async ({ page, request }) => {
+test("someone returning signs in and finds their details filled in", async ({ page, request }) => {
   test.slow();
   const email = newEmail();
-  await page.goto("/tickets");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
-  await page.goto(await signInLink(request, email));
-  await expect(page).toHaveURL("/tickets");
-
+  await createAccount(email);
   // An earlier edition they registered for, removed again at the end.
   const year = 1000 + Math.floor(Math.random() * 900);
   await withDb(async (sql) => {
@@ -175,29 +174,34 @@ test("someone returning finds their details filled in, and can skip the profile"
     `;
   });
   try {
-    await page.reload();
+    await page.goto("/tickets");
+    await expect(page.getByText("Are you new to Limicon, or a returning member?")).toBeVisible();
+    await page.getByRole("link", { name: "I'm a returning member" }).click();
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible({ timeout: 15_000 });
+    await page.goto(await signInLink(request, email));
+
+    await expect(page).toHaveURL("/tickets");
     await expect(page.getByText("Welcome back!")).toBeVisible();
     await expect(page.getByLabel("First name")).toHaveValue("Grace");
     await expect(page.getByLabel("City")).toHaveValue("Ottawa");
-    await page.getByRole("radio", { name: new RegExp(tierName) }).check();
+    // Nothing to connect at the end: they're signed in.
+    await expect(page.getByRole("navigation", { name: "Registration steps" }).getByText("Connect your email")).toHaveCount(0);
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.getByLabel("How did you hear about Limicon?").fill("Last year");
+    await page.getByLabel("What can you contribute?").fill("Compilers");
     await page.getByRole("button", { name: "Save and continue" }).click();
 
     // Agreements are made again each edition.
-    await expect(currentStep(page)).toContainText("Questions");
+    await expect(currentStep(page)).toContainText("Tickets");
+    await page.getByRole("radio", { name: new RegExp(tierName) }).check();
     for (const box of await page.getByRole("checkbox").all()) {
       await expect(box).not.toBeChecked();
       await box.check();
     }
     await page.getByRole("button", { name: "Save and continue" }).click();
     await expect(currentStep(page)).toContainText("Payment");
-
-    await pay(email);
-    await page.goto("/members");
-    await expect(page).toHaveURL("/members/profile");
-    await expect(page.getByRole("heading", { name: "Welcome back! Is your profile up to date?" })).toBeVisible();
-    await page.getByRole("button", { name: "Skip" }).first().click();
-    await comeUp(page);
-    await expect(page.getByRole("dialog")).toBeVisible();
   } finally {
     await withDb((sql) => sql`delete from public.editions where year = ${year}`);
   }
@@ -219,7 +223,7 @@ test("someone with a comp ticket answers and agrees before the Members area open
   }
 
   const steps = page.getByRole("navigation", { name: "Registration steps" });
-  await expect(currentStep(page)).toContainText("Details");
+  await expect(currentStep(page)).toContainText("Contact info");
   await expect(steps.getByText("Payment")).toHaveCount(0);
   await expect(page.getByText("You have a free ticket")).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
@@ -232,13 +236,16 @@ test("someone with a comp ticket answers and agrees before the Members area open
   await expect(currentStep(page)).toContainText("Questions");
   await page.goto("/members");
   await expect(currentStep(page)).toContainText("Questions");
+  await page.getByLabel("How did you hear about Limicon?").fill("NASA");
+  await page.getByLabel("What can you contribute?").fill("Orbits");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+
+  await expect(currentStep(page)).toContainText("Agreements");
   for (const box of await page.getByRole("checkbox").all()) await box.check();
   await page.getByRole("button", { name: "Save and continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Thank You!" })).toBeVisible();
   await page.getByRole("link", { name: "Continue now" }).click();
-  await expect(page).toHaveURL("/members/profile");
-  await page.getByRole("button", { name: "Save and continue" }).click();
   await comeUp(page);
   await expect(page.getByRole("dialog", { name: "Simple it is!" })).toBeVisible();
 });

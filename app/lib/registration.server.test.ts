@@ -7,6 +7,7 @@ import {
   getProgress,
   getRegistration,
   getRegistrationFields,
+  hasReturningMembers,
   markQuestionsSaved,
   saveRegistration,
   saveRegistrationFields,
@@ -32,7 +33,7 @@ async function setUp(tx: Db) {
 const values: RegistrationValues = {
   firstName: "Ada",
   lastName: "Lovelace",
-  answers: { address: "1 Main St", city: "Toronto", country: "Canada", meet_wish: "Other gardeners" },
+  answers: { address: "1 Main St", city: "Toronto", country: "Canada", contribution: "Other gardeners" },
   checked: fields.filter((f) => f.kind === "checkbox").map((f) => f.key),
 };
 
@@ -52,7 +53,7 @@ test("saved answers come back, with names on the profile", async () => {
     await saveRegistration(tx, userId, editionId, values, fields);
 
     const input = await getRegistration(tx, userId, editionId, fields);
-    expect(input).toMatchObject({ firstName: "Ada", lastName: "Lovelace", answers: { city: "Toronto", meet_wish: "Other gardeners", region: "" } });
+    expect(input).toMatchObject({ firstName: "Ada", lastName: "Lovelace", answers: { city: "Toronto", contribution: "Other gardeners", region: "" } });
     expect(input.answers.confirm_faq).toBe(true);
   });
 });
@@ -66,14 +67,14 @@ test("saving again keeps when the person agreed and drops answers they cleared",
       where profile_id = ${userId} and question = 'agree_code_of_conduct'
     `;
 
-    const { meet_wish: _cleared, ...kept } = values.answers;
+    const { contribution: _cleared, ...kept } = values.answers;
     await saveRegistration(tx, userId, editionId, { ...values, answers: kept }, fields);
 
     const rows = await tx<{ question: string; answeredAt: Date }[]>`
       select question, answered_at as "answeredAt" from public.registration_answers
       where profile_id = ${userId} and edition_id = ${editionId}
     `;
-    expect(rows.map((r) => r.question)).not.toContain("meet_wish");
+    expect(rows.map((r) => r.question)).not.toContain("contribution");
     const agreed = rows.find((r) => r.question === "agree_code_of_conduct")!;
     expect(agreed.answeredAt.toISOString()).toBe("2027-01-05T12:00:00.000Z");
   });
@@ -86,7 +87,7 @@ test("an edition's fields round-trip in order, and a removed field's answers sta
     expect(await getRegistrationFields(tx, editionId)).toEqual(DEFAULT_FIELDS);
     await saveRegistration(tx, userId, editionId, values, fields);
 
-    const shorter = fields.filter((f) => f.key !== "meet_wish");
+    const shorter = fields.filter((f) => f.key !== "contribution");
     await saveRegistrationFields(tx, editionId, [shorter[1]!, shorter[0]!, ...shorter.slice(2)]);
     const stored = await getRegistrationFields(tx, editionId);
     expect(stored.map((f) => f.key).slice(0, 2)).toEqual([shorter[1]!.key, shorter[0]!.key]);
@@ -94,7 +95,7 @@ test("an edition's fields round-trip in order, and a removed field's answers sta
 
     await saveRegistration(tx, userId, editionId, { ...values, answers: { city: "Toronto", country: "Canada" } }, stored);
     const [kept] = await tx`
-      select answer from public.registration_answers where profile_id = ${userId} and question = 'meet_wish'
+      select answer from public.registration_answers where profile_id = ${userId} and question = 'contribution'
     `;
     expect(kept).toEqual({ answer: "Other gardeners" });
   });
@@ -108,20 +109,20 @@ test("each page saves its own answers and keeps the other's, and progress rememb
       insert into public.ticket_tiers (edition_id, name, price_cents) values (${editionId}, 'Standard', 5000) returning id
     `;
     const tierId = Number(tier!.id);
-    const { meet_wish, ...details } = values.answers;
+    const { contribution, ...details } = values.answers;
 
     await saveRegistration(tx, userId, editionId, { ...values, answers: details, checked: [] }, contact);
     await saveTierChoice(tx, userId, editionId, tierId);
     expect(await getProgress(tx, userId, editionId)).toEqual({ tierId, questionsSaved: false });
 
-    await saveRegistration(tx, userId, editionId, { ...values, answers: { meet_wish: meet_wish! } }, questions);
+    await saveRegistration(tx, userId, editionId, { ...values, answers: { contribution: contribution! } }, questions);
     await markQuestionsSaved(tx, userId, editionId);
     // Changing the contact details later keeps the questions saved.
     await saveRegistration(tx, userId, editionId, { ...values, answers: { ...details, city: "Ottawa" }, checked: [] }, contact);
     await saveTierChoice(tx, userId, editionId, tierId);
     expect(await getProgress(tx, userId, editionId)).toEqual({ tierId, questionsSaved: true });
     const input = await getRegistration(tx, userId, editionId, fields);
-    expect(input.answers).toMatchObject({ city: "Ottawa", meet_wish: "Other gardeners", agree_code_of_conduct: true });
+    expect(input.answers).toMatchObject({ city: "Ottawa", contribution: "Other gardeners" });
 
     // A removed tier leaves no choice behind.
     await tx`delete from public.ticket_tiers where id = ${tierId}`;
@@ -153,5 +154,18 @@ test("contact details come from the latest earlier edition, and nothing else doe
       values (gen_random_uuid(), ${`reg-${crypto.randomUUID()}@example.org`}, 'authenticated', 'authenticated') returning id
     `;
     expect(await getEarlierContact(tx, other[0]!.id, editionId, fields)).toEqual({});
+  });
+});
+
+test("nobody can be returning until someone has registered for an earlier Limicon", async () => {
+  await inRolledBackTransaction(async (tx) => {
+    const { userId } = await setUp(tx);
+    // Before any other test's edition, so nobody else's answers count.
+    const edition = async (year: number) => Number((await tx<{ id: string }[]>`insert into public.editions (year) values (${year}) returning id`)[0]!.id);
+    const [earlier, now] = [await edition(903), await edition(904)];
+    await saveRegistration(tx, userId, now, values, fields);
+    expect(await hasReturningMembers(tx, now)).toBe(false);
+    await saveRegistration(tx, userId, earlier, values, fields);
+    expect(await hasReturningMembers(tx, now)).toBe(true);
   });
 });

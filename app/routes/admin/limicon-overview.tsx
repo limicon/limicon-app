@@ -1,6 +1,7 @@
 import { CURRENT_LINKS, OverviewSections, type OverviewLinks } from "~/components/overview-sections";
 import { getOverviewPage } from "~/lib/admin.server";
 import { editionFor } from "~/lib/current-edition.server";
+import { overviewAction } from "~/lib/overview-action.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/limicon-overview";
 
@@ -20,6 +21,11 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     ? CURRENT_LINKS
     : { holders: privileges.has("orders") || privileges.has("admin") ? `${base}/guests` : undefined, revenue: `${base}/revenue`, published: sessions, drafts: sessions };
   return { year: edition.year, links, page: await getOverviewPage(services.db(), edition.id, privileges) };
+}
+
+export async function action({ context, params, request }: Route.ActionArgs) {
+  const { services } = await editionFor(context, params.year);
+  return overviewAction(services, request);
 }
 
 /** An event's Overview: the console's front page, for this event. */

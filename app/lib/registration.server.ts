@@ -18,6 +18,20 @@ export async function isRegistrationOpen(sql: Db, editionId: number): Promise<bo
   return row?.open ?? false;
 }
 
+/**
+ * Whether anyone registered here for an earlier Limicon, so there may be details to fill in: only
+ * then does registration ask people whether they're new.
+ */
+export async function hasReturningMembers(sql: Db, editionId: number): Promise<boolean> {
+  const [row] = await sql<{ found: boolean }[]>`
+    select exists (
+      select 1 from public.registration_answers a join public.editions e on e.id = a.edition_id
+      where e.year < (select year from public.editions where id = ${editionId})
+    ) as found
+  `;
+  return row?.found ?? false;
+}
+
 /** Whether the signed-in member already holds a ticket for an edition. */
 export async function hasTicket(sql: Db, userId: string, editionId: number): Promise<boolean> {
   const [row] = await sql<{ found: boolean }[]>`
@@ -116,7 +130,15 @@ export async function getEarlierContact(
   return Object.fromEntries(rows.map((row) => [row.question, row.answer]));
 }
 
-/** Records the contact step as saved, with the tier chosen, if the edition has any. */
+/** Records the contact step as saved. */
+export async function startRegistration(sql: Db, userId: string, editionId: number) {
+  await sql`
+    insert into public.registrations (profile_id, edition_id) values (${userId}, ${editionId})
+    on conflict (profile_id, edition_id) do update set updated_at = now()
+  `;
+}
+
+/** Records the tier chosen, if the edition has any. */
 export async function saveTierChoice(sql: Db, userId: string, editionId: number, tierId: number | null) {
   await sql`
     insert into public.registrations (profile_id, edition_id, tier_id)

@@ -205,8 +205,8 @@ export default function LimiconTickets({ loaderData, actionData }: Route.Compone
           <div>
             <h2 id="registration-heading" className="text-xl font-semibold">What registrants see</h2>
             <p className="max-w-[68ch] text-sm opacity-80">
-              The registration form's questions, all together. Preview registration opens every step as people see it, from the
-              email to the welcome tour, with nothing to fill in, and lets you edit the wording around the questions.
+              The registration form's questions, all together. Preview registration opens every step as people see it, from their
+              contact info to the welcome tour, with nothing to fill in, and lets you edit the wording around the questions.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

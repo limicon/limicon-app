@@ -1,5 +1,5 @@
 /**
- * The words on the registration steps, from the email to the welcome tour, that admins edit in the
+ * The words on the registration steps, from the contact details to the welcome tour, that admins edit in the
  * registration preview (docs/feature-tickets.md → The preview and its wording). Each text has a key
  * that never changes and the wording that ships with the app; only what admins changed is stored.
  * The form's own questions are in app/lib/registration-form.ts, and tickets' names and prices in
@@ -7,19 +7,19 @@
  */
 import type { Privilege } from "~/lib/admin-roles";
 import { WORDING_MAX } from "~/lib/form-wording";
-import { PROFILE_QUESTIONS, type ProfileQuestion } from "~/lib/profile-form";
 import { PAYMENT_ACCOUNT_NAME } from "~/lib/tickets";
 import { TOUR_STOPS } from "~/lib/tour-stops";
 
 /** The preview's steps, each with the versions of its page that different people see. The first is the usual one. */
 export const PREVIEW_STEPS = [
-  { id: "email", label: "Email", versions: [["new", "Entering their email"], ["sent", "After asking for the link"], ["closed", "Registration closed"]] },
+  { id: "start", label: "New or returning", versions: [["new", "Asking whether they're new"], ["returning", "Signing in"], ["sent", "After asking for the email"], ["closed", "Registration closed"]] },
   {
     id: "contact",
-    label: "Details and ticket",
-    versions: [["new", "First Limicon"], ["returning", "Returning attendee"], ["comp", "Free ticket"], ["comp-returning", "Free ticket, returning attendee"], ["mistakes", "Something left out"], ["unpriced", "No tickets set up"]],
+    label: "Contact info",
+    versions: [["new", "First Limicon"], ["returning", "Returning attendee"], ["comp", "Free ticket"], ["mistakes", "Something left out"]],
   },
-  { id: "questions", label: "Questions", versions: [["new", "Buying a ticket"], ["comp", "Free ticket"], ["mistakes", "Something left out"]] },
+  { id: "questions", label: "Questions", versions: [["new", "Everyone"], ["mistakes", "Something left out"]] },
+  { id: "tickets", label: "Tickets", versions: [["new", "Buying a ticket"], ["comp", "Free ticket"], ["mistakes", "Something left out"], ["unpriced", "No tickets set up"]] },
   {
     id: "payment",
     label: "Payment",
@@ -28,39 +28,21 @@ export const PREVIEW_STEPS = [
       ["processing", "Payment still processing"], ["not-selling", "Ticket sales not open"], ["unpriced", "No tickets set up"],
     ],
   },
-  { id: "thanks", label: "Thank you", versions: [["paid", "Just paid"], ["free", "Nothing to pay"], ["already", "Already has a ticket"], ["again", "Paid twice by mistake"]] },
-  { id: "profile", label: "Profile", versions: [["new", "First Limicon"], ["returning", "Returning attendee"]] },
+  { id: "connect", label: "Connect your email", versions: [["paid", "Just paid"], ["sent", "After asking for the email"], ["free", "Nothing to pay"], ["signed-in", "Already signed in"]] },
+  { id: "thanks", label: "Thank you, with an account", versions: [["paid", "Just paid"], ["free", "Nothing to pay"], ["already", "Already has a ticket"], ["again", "Paid twice by mistake"]] },
   { id: "tour", label: "Welcome and tour", versions: [["all", "Every card"]] },
 ] as const satisfies readonly { id: string; label: string; versions: readonly (readonly [string, string])[] }[];
 export type PreviewStep = (typeof PREVIEW_STEPS)[number]["id"];
+/** Where the preview opens: the first step everyone has. */
+export const FIRST_PREVIEW_STEP: PreviewStep = "contact";
 
 /** Editing the wording takes either: it's part of the website and of the event's registration. */
 export const mayEditRegistration = (privileges: ReadonlySet<Privilege>) => privileges.has("website") || privileges.has("settings");
-
-/** The names the editor posts the profile questions' Required boxes under, as "yes" or "no". */
-export const requiredName = (key: ProfileQuestion) => `required.${key}`;
-
-/** The profile questions admins ticked as required, from what's saved. None are until they do. */
-export function requiredQuestions(saved: unknown): ProfileQuestion[] {
-  const choices = (saved ?? {}) as Record<string, unknown>;
-  return PROFILE_QUESTIONS.map((q) => q.key).filter((key) => Object.hasOwn(choices, key) && choices[key] === true);
-}
-
-/** The Required boxes that changed, by question. */
-export function checkRequired(form: { get(name: string): unknown }): Partial<Record<ProfileQuestion, boolean>> {
-  return Object.fromEntries(
-    PROFILE_QUESTIONS.flatMap(({ key }) => {
-      const value = form.get(requiredName(key));
-      return value === "yes" || value === "no" ? [[key, value === "yes"]] : [];
-    }),
-  );
-}
 
 /** Where the page that opened Edit is, for the way back to it. */
 export const EDITOR_BACK = {
   website: { to: "/admin/website", label: "Website" },
   tickets: { to: "/tickets", label: "Registration" },
-  profile: { to: "/members/profile", label: "Registration" },
 } as const;
 
 /** The address of the registration pages in the console, at a step and version, with the wording open to edit. */
@@ -98,59 +80,64 @@ export const TOKENS: Record<string, string> = {
 
 /** Every text, by the preview step whose Edit wording lists it. Texts on several steps are listed under the first. */
 export const REGISTRATION_TEXTS: Record<PreviewStep, RegistrationText[]> = {
-  email: [
-    { key: "title", label: "Title, on every step up to payment", text: `Register for ${EDITION}`, on: ["new", "closed"] },
-    {
-      key: "email.intro",
-      label: "Introduction",
-      long: true,
-      on: ["new"],
-      text: "Enter your email, and we'll send you a link to confirm it's yours. If you've been to Limicon before, use the same email as last time. If you've already started registering, this takes you back to where you left off.",
-    },
-    { key: "email.button", label: "Button", text: "Email me a link", on: ["new"] },
-    { key: "sent.title", label: "Title once the link is sent", text: "Check Your Email", on: ["sent"] },
-    { key: "sent.text", label: "Message once the link is sent", long: true, on: ["sent"], text: `We sent a link to ${EMAIL}. Open it to confirm your email and carry on registering.` },
+  start: [
+    { key: "title", label: "Title, on every step up to payment", text: `Register for ${EDITION}`, on: ["new", "returning", "closed"] },
+    { key: "start.question", label: "Question", text: "Are you new to Limicon, or a returning member?", on: ["new"] },
+    { key: "start.text", label: "Under the question", long: true, optional: true, on: ["new"], text: "If you've been before, sign in and we'll fill in your details from last time." },
+    { key: "start.new", label: "Button for new people", text: "I'm new", on: ["new"] },
+    { key: "start.returning", label: "Button for returning members", text: "I'm a returning member", on: ["new"] },
+    { key: "start.signIn", label: "Signing in", long: true, on: ["returning"], text: "Enter the email on your Limicon account, and we'll send you a link to sign in. Then you can carry on registering." },
+    { key: "start.button", label: "Button to sign in", text: "Email me a sign-in link", on: ["returning"] },
+    { key: "start.without", label: "Link to register without signing in", text: "I don't have an account", on: ["returning"] },
+    { key: "sent.title", label: "Title once an email is sent", text: "Check Your Email", on: ["sent"] },
+    { key: "start.sent", label: "Message once the email is sent", long: true, on: ["sent"], text: `We sent an email to ${EMAIL}. Open the link in it to sign in and carry on registering, or type its 6-digit code here.` },
+    { key: "sent.code", label: "Box for the code", text: "6-digit code", on: ["sent"] },
+    { key: "sent.verify", label: "Button for the code", text: "Verify", on: ["sent"] },
+    { key: "sent.again", label: "Link back to the email box", text: "Use a different email, or send it again", on: ["sent"] },
     { key: "closed.text", label: "The registration page while registration is closed", long: true, on: ["closed"], text: "Registration isn't open yet. Once it is, this is where you'll register and choose a ticket." },
     { key: "closed.title", label: "Pop-up on the website while registration is closed: title", on: ["closed"], text: "Registration hasn't opened yet" },
     { key: "closed.list", label: "Pop-up on the website: above the mailing list box", long: true, on: ["closed"], text: "Sign up for our mailing list to be notified when it does." },
   ],
   contact: [
-    { key: "contact.intro", label: "Introduction", long: true, optional: true, on: ["new", "unpriced"], text: "Tell us how to reach you, and choose your ticket. You'll pay in a later step." },
-    { key: "returning.hello", label: "Greeting, in bold, for returning attendees", optional: true, on: ["returning", "comp-returning"], text: "Welcome back!" },
+    { key: "details.intro", label: "Introduction", long: true, optional: true, on: ["new"], text: "Tell us who you are and how to reach you." },
+    { key: "details.account", label: "Before the link to sign in", text: "Already have an account?", optional: true, on: ["new"] },
+    { key: "details.signIn", label: "Link to sign in", text: "Sign in", on: ["new"] },
+    { key: "returning.hello", label: "Greeting, in bold, for returning attendees", optional: true, on: ["returning"], text: "Welcome back!" },
     {
-      key: "contact.returning",
+      key: "details.returning",
       label: "Introduction for returning attendees",
       long: true,
       on: ["returning"],
-      text: "We've filled in your details from last time. Is anything out of date? Update it here. If not, just choose your ticket and continue.",
+      text: "We've filled in your details from last time. Is anything out of date? Update it here. If not, just continue.",
     },
     {
-      key: "contact.comp",
+      key: "details.comp",
       label: "Introduction for people with a free ticket",
       long: true,
       optional: true,
       on: ["comp"],
-      text: "You have a free ticket, so there's nothing to pay. Before you go into the Members area, tell us how to reach you. Next, you'll answer a few questions and accept the agreements.",
+      text: "You have a free ticket, so there's nothing to pay. Before you go into the Members area, tell us how to reach you. Next, you'll answer two questions and accept the agreements.",
     },
-    {
-      key: "contact.compReturning",
-      label: "Introduction for returning attendees with a free ticket",
-      long: true,
-      on: ["comp-returning"],
-      text: "We've filled in your details from last time. Is anything out of date? Update it here. If not, just continue. Your ticket is free, so there's nothing to pay.",
-    },
-    { key: "mistakes", label: "When something's missing, here and on Questions", long: true, on: ["mistakes"], text: "Some answers need fixing. They're marked below." },
+    { key: "mistakes", label: "When something's missing, here and on Questions and Tickets", long: true, on: ["mistakes"], text: "Some answers need fixing. They're marked below." },
     { key: "about.heading", label: "First section's heading", text: "About you" },
     { key: "about.firstName", label: "First name", text: "First name" },
     { key: "about.lastName", label: "Last name", text: "Last name" },
-    { key: "about.email", label: "Under their email", long: true, optional: true, text: "The email on your account. Limicon writes to you here." },
-    { key: "tickets.heading", label: "Tickets heading", text: "Choose your ticket", on: ["new", "returning", "mistakes", "unpriced"] },
+    { key: "about.email", label: "Under their email, for people signed in", long: true, optional: true, on: ["returning", "comp"], text: "The email on your account. Limicon writes to you here." },
+    { key: "continue", label: "Button, here and on Questions and Tickets", text: "Save and continue" },
+  ],
+  questions: [
+    { key: "asked.intro", label: "Introduction", long: true, optional: true, on: ["new"], text: "Next, tell us a little about you and Limicon. Then you'll choose your ticket." },
+  ],
+  tickets: [
+    { key: "tickets.intro", label: "Introduction", long: true, optional: true, on: ["new", "unpriced"], text: "Choose your ticket, and read and accept the agreements. Payment comes next." },
+    { key: "tickets.comp", label: "Introduction for people with a free ticket", long: true, optional: true, on: ["comp"], text: "Your ticket is free, so there's nothing to choose or pay. Read and accept the agreements, and you're in." },
+    { key: "tickets.heading", label: "Heading", text: "Tickets", on: ["new", "mistakes", "unpriced"] },
     {
       key: "tickets.points",
       label: "Above the tickets",
       long: true,
       optional: true,
-      on: ["new", "returning", "mistakes", "unpriced"],
+      on: ["new", "mistakes", "unpriced"],
       note: "Each line is a bullet point.",
       text: [
         "Every ticket gives the same access. Pick what you can afford.",
@@ -161,11 +148,6 @@ export const REGISTRATION_TEXTS: Record<PreviewStep, RegistrationText[]> = {
     },
     { key: "tickets.missing", label: "When no ticket is chosen", text: "Choose a ticket.", on: ["mistakes"] },
     { key: "tickets.none", label: "Before any tickets are set up", long: true, on: ["unpriced"], text: "Tickets aren't priced yet. You can carry on, and choose one once they are." },
-    { key: "continue", label: "Button, here and on Questions and Profile", text: "Save and continue" },
-  ],
-  questions: [
-    { key: "questions.intro", label: "Introduction", long: true, optional: true, on: ["new"], text: "Tell us what you hope for from Limicon, and read and accept the agreements. Payment comes next." },
-    { key: "questions.comp", label: "Introduction for people with a free ticket", long: true, optional: true, on: ["comp"], text: "Tell us what you hope for from Limicon, and read and accept the agreements. Your profile comes next." },
   ],
   payment: [
     { key: "payment.heading", label: "Heading", text: "Payment" },
@@ -181,6 +163,14 @@ export const REGISTRATION_TEXTS: Record<PreviewStep, RegistrationText[]> = {
       on: ["ready", "coupon", "cancelled"],
       text: `You'll pay on Stripe's secure page, then come back here. Limicon takes payments through ${PAYMENT_ACCOUNT_NAME}'s Stripe account, so you'll see that name on Stripe's page and your receipt.`,
     },
+    {
+      key: "payment.email",
+      label: "Under that, for people without an account",
+      long: true,
+      optional: true,
+      on: ["ready", "coupon", "cancelled"],
+      text: "Stripe asks for an email address, for your receipt. After you pay, you'll connect the one for your Limicon account here.",
+    },
     { key: "payment.free", label: "Button when there's nothing to pay", text: "Complete registration", on: ["free"] },
     { key: "payment.cancelled", label: "After leaving checkout", long: true, on: ["cancelled"], text: "You left checkout before paying, so nothing was charged. You can try again when you're ready." },
     {
@@ -193,11 +183,39 @@ export const REGISTRATION_TEXTS: Record<PreviewStep, RegistrationText[]> = {
     { key: "payment.notSelling", label: "Before ticket sales open", long: true, on: ["not-selling"], text: "Your answers are saved. Ticket sales aren't open yet. Once they are, come back here to pay." },
     { key: "payment.unpriced", label: "Before any tickets are set up", long: true, on: ["unpriced"], text: "Your answers are saved. Tickets aren't priced yet. Once they are, come back here to choose one and pay." },
   ],
+  connect: [
+    { key: "connect.title", label: "Title", text: "Connect Your Email Address", on: ["paid", "free", "signed-in"] },
+    { key: "connect.paid", label: "First line, after paying", on: ["paid", "signed-in"], text: "Your payment went through. Thank you!" },
+    { key: "connect.free", label: "First line, when there was nothing to pay", on: ["free"], text: "There's nothing to pay. Your ticket is yours once you verify your email address." },
+    {
+      key: "connect.text",
+      label: "What to do",
+      long: true,
+      on: ["paid", "free"],
+      text: "Enter your email address and we'll send you a message to verify it. Once it's verified, your Limicon account will be created and you can access the Members area.",
+    },
+    { key: "connect.button", label: "Button", text: "Send verification email", on: ["paid", "free"] },
+    {
+      key: "connect.sent",
+      label: "Message once the email is sent",
+      long: true,
+      on: ["sent"],
+      text: `We sent an email to ${EMAIL}. Open the link in it to verify your address, or type its 6-digit code here. If you don't see it, check your spam folder.`,
+    },
+    {
+      key: "connect.account",
+      label: "For someone already signed in",
+      long: true,
+      on: ["signed-in"],
+      text: `You're signed in as ${EMAIL}. Connect your ticket to this account to open the Members area. To use another address, sign out first.`,
+    },
+    { key: "connect.accountButton", label: "Button for someone already signed in", text: "Connect my ticket", on: ["signed-in"] },
+  ],
   thanks: [
     { key: "thanks.title", label: "Title", text: "Thank You!", on: ["paid", "free"] },
     { key: "thanks.paid", label: "After paying", long: true, on: ["paid"], text: `You're registered for ${EDITION}. Your ticket is paid, and Stripe will email your receipt from ${PAYMENT_ACCOUNT_NAME}.` },
     { key: "thanks.free", label: "When there was nothing to pay", long: true, on: ["free"], text: `You're registered for ${EDITION}. There was nothing to pay.` },
-    { key: "thanks.next", label: "What's next", long: true, optional: true, on: ["paid", "free"], note: "The page goes on to the profile by itself after 5 seconds.", text: "Next, set up your profile. We'll take you there in a few seconds." },
+    { key: "thanks.onward", label: "What's next", long: true, optional: true, on: ["paid", "free"], note: "The page goes on to the Members area by itself after 5 seconds.", text: "Next is the Members area. We'll take you there in a few seconds." },
     { key: "thanks.button", label: "Button", text: "Continue now", on: ["paid", "free"] },
     { key: "registered.title", label: "Title for someone who already has a ticket", text: "You're Registered", on: ["already", "again"] },
     { key: "registered.lead", label: "First line, in bold", text: `You already have a ticket for ${EDITION}.`, on: ["already", "again"] },
@@ -205,29 +223,8 @@ export const REGISTRATION_TEXTS: Record<PreviewStep, RegistrationText[]> = {
     { key: "registered.again", label: "Message if they paid a second time", long: true, on: ["again"], text: "You were just charged for a second one, which you don't need. Email team@limicon.org and we'll refund it." },
     { key: "registered.button", label: "Button", text: "Go to the Members area", on: ["already", "again"] },
   ],
-  profile: [
-    { key: "profile.title", label: "Title", text: "Set up your profile", on: ["new"] },
-    {
-      key: "profile.intro",
-      label: "Introduction",
-      long: true,
-      optional: true,
-      on: ["new"],
-      text: "This is the last step of registering. Introduce yourself to other members, starting with your bio. You only need your first name to continue, and you can add to your profile at any time.",
-    },
-    { key: "profile.returningTitle", label: "Title for returning attendees", text: "Welcome back! Is your profile up to date?", on: ["returning"] },
-    {
-      key: "profile.returning",
-      label: "Introduction for returning attendees",
-      long: true,
-      optional: true,
-      on: ["returning"],
-      text: "Here's what we have for you. Would you like to update anything? Make your changes and save them, or skip this step.",
-    },
-    { key: "profile.skip", label: "Button to skip", text: "Skip", on: ["returning"] },
-  ],
   tour: [
-    { key: "welcome.title", label: "Welcome, after the profile", text: "Welcome to Limicon" },
+    { key: "welcome.title", label: "Welcome, once they're registered", text: "Welcome to Limicon" },
     { key: "welcome.question", label: "Above the Simple, Dreamy and Immersive slider", text: "How would you like to experience the site?" },
     { key: "tour.ask.title", label: "Offering the tour: title", text: `${EXPERIENCE} it is!` },
     { key: "tour.ask.text", label: "Offering the tour", long: true, text: "Would you like a quick tour? It takes about a minute, and you can take it again any time from your profile menu." },
@@ -245,8 +242,9 @@ export const REGISTRATION_TEXTS: Record<PreviewStep, RegistrationText[]> = {
 const SHARED: Partial<Record<PreviewStep, [key: string, on?: string[]][]>> = {
   contact: [["title"]],
   questions: [["title"], ["mistakes", ["mistakes"]], ["continue"]],
+  tickets: [["title"], ["mistakes", ["mistakes"]], ["continue"]],
   payment: [["title"]],
-  profile: [["continue"]],
+  connect: [["sent.title", ["sent"]], ["sent.code", ["sent"]], ["sent.verify", ["sent"]], ["sent.again", ["sent"]]],
 };
 
 /** Everything the preview's Edit wording offers on a step. */
@@ -273,9 +271,9 @@ export function registrationWording(saved: Record<string, unknown> | null | unde
 
 export const ORIGINAL_WORDING: RegistrationWording = registrationWording(null);
 
-/** Only the steps a page shows, to keep what it loads small. */
+/** Only the texts on the steps a page shows, to keep what it loads small. */
 export function wordingOf(wording: RegistrationWording, ...steps: PreviewStep[]): RegistrationWording {
-  return Object.fromEntries(steps.flatMap((step) => REGISTRATION_TEXTS[step]).map(({ key }) => [key, wording[key]!]));
+  return Object.fromEntries(steps.flatMap(textsOn).map(({ key }) => [key, wording[key]!]));
 }
 
 /** Fills in `{edition}` and the like. */

@@ -52,14 +52,13 @@ Each page and event exists to answer one of these. A new event needs a question 
 |---|---|---|
 | Opened the tickets page | `page_viewed` on `/tickets`, as a count without identities | Event |
 | Asked to sign in | `sign_in_requested` count, by method | Event |
-| Account exists | `profiles.created_at` | Now |
-| Signed in at least once | `auth.users.last_sign_in_at` isn't null | Now |
-| Saved their answers | Earliest `registration_answers.answered_at` for the edition | Now |
+| Saved their answers | Earliest `registration_answers.answered_at` for the edition, or `guest_registrations.created_at` without an account | Now |
 | Started checkout | `orders` in `change_log` | Now |
+| Paid | `orders.completed_at`, or holding a ticket | Now |
 | Holds a paid or comp ticket | `tickets` | Now |
 | Opened the Members area | `page_viewed` under `/members` | Event |
 
-Steps before an account are counts without identities, with [limits](#from-visitor-to-account-what-cant-be-measured) on what they can show. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and how people say they heard about Limicon, which is free text and shown only as counts, sorted by the words in it.
+Steps before the first saved answers are counts without identities, with [limits](#from-visitor-to-account-what-cant-be-measured) on what they can show. Alongside: time between steps; which fields refuse the form (`form_rejected`); sign-in links that fail; tiers chosen; and how people say they heard about Limicon, which is free text and shown only as counts, sorted by the words in it.
 
 ### From visitor to account: what can't be measured
 
@@ -290,7 +289,7 @@ The rules (dates, small groups, funnel arithmetic) are in `app/lib/insights.ts`,
 
 How the built pages settle what the plan leaves open:
 
-- **Who's in the registration funnel.** Anyone whose account was made since the last edition ended, and older accounts that have saved an answer, started checkout or got a ticket for this one. Accounts made on Liminal Calendar can't be told apart.
+- **Who's in the registration funnel.** Anyone who has saved an answer, started checkout or got a ticket for this edition, with an account or without. Someone without one becomes the account they connect, so they count once, but the same person starting over in another browser counts again. Between paying and holding the ticket is connecting an email.
 - **People who skipped a step** are left out of the whole funnel and counted under it, so every gap still adds up.
 - **"Can't tell".** Whether a ticket holder came in is unknown for those who opted out of being counted, and for those whose week was over before recording began. They're neither stopped nor in progress. Browsers sending Global Privacy Control can't be told from people who never came in.
 - **Hosts who accepted the guidelines** count as having opened the page, whether or not the opening was recorded. A host with a published session is in progress until it starts.
@@ -346,15 +345,15 @@ Each funnel opens its page, so an admin sees where people stop before anything e
 Registration · this edition                Compared with last edition (from 2028)
 ⚠ Largest drop-off: after Saved their answers. 36 of 150 people (24%) stopped here.
 
-Signed in        ████████████████████████████  180
-                   ▼ 20 stopped (11%) · 10 in progress            2 points better
 Saved answers    ███████████████████████       150
                    ▼ 36 stopped (24%) · 12 in progress            6 points worse  ⚠
 Started checkout ███████████████               102
-                   ▼ 8 stopped (8%) · 4 in progress               no change
+                   ▼ 6 stopped (6%) · 3 in progress               no change
+Paid             ██████████████                 93
+                   ▼ 1 stopped (1%) · 2 in progress               no change
 Has a ticket     ██████████████                 90
 
-Started to finished: 90 of 180 (50%)     Comped without checkout: 14
+Started to finished: 90 of 150 (60%)     Comped without checkout: 14
 ```
 
 - **Drop-off sits between steps.** Each gap gives the people who stopped, as a count and a share of those who reached the step above, and the people still in progress. Continued, stopped and in progress always add up to the step above.
@@ -377,7 +376,7 @@ Started to finished: 90 of 180 (50%)     Comped without checkout: 14
 - **Evidence, not cause.** These are headed "What we know about this step", since a failure beside a drop-off needn't explain it.
 - **Trend.** Opening a gap also charts its share stopped by week, for people whose window has closed, with the dates of noted changes marked, so a fix's effect can be seen.
 - **Split by** tier, screen width or first-time against returning members, side by side for the same funnel, under the small-group rule. Screen width needs events, and applies only to steps after sign-in.
-- **Steps not recorded yet** stay in place, grayed, with "Not recorded yet", and no drop-off is worked out on either side of them. Phase 1's registration funnel therefore starts at the account, and ends at the ticket.
+- **Steps not recorded yet** stay in place, grayed, with "Not recorded yet", and no drop-off is worked out on either side of them. The registration funnel's recorded steps therefore start at the saved answers, and end at the ticket until events are on.
 - **Counts without identities**, the steps before an account, sit above the funnel under "Before an account", as totals with no drop-off figure, with accounts per 100 arrivals and a line saying it isn't a share of people.
 - **Who stopped** stays a count, with the two exceptions in [Privacy](#privacy).
 - **For screen readers and downloads**, the same funnel is a table with a column each for step, reached, continued, stopped, in progress and change; Download CSV gives that table.

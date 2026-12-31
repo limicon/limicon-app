@@ -1,9 +1,10 @@
-import { Link } from "react-router";
+import { Form, Link } from "react-router";
 
-import { card, formatWhen } from "~/components/admin-ui";
+import { card, formatWhen, secondaryButton } from "~/components/admin-ui";
+import { ConfirmButton } from "~/components/confirm-button";
 import { WeeklyChart } from "~/components/weekly-chart";
 import { formatDollars } from "~/lib/admin-forms";
-import type { IncompleteOrder, OverviewPage, OverviewTotals, RecentBuyer } from "~/lib/admin.server";
+import type { IncompleteOrder, OverviewPage, OverviewTotals, RecentBuyer, UnconnectedOrder } from "~/lib/admin.server";
 import type { LayoutCounts } from "~/lib/schedule-layout.server";
 
 /** Where the numbers link: the console's own pages for the current event, or an event's tabs. A missing one isn't a link. */
@@ -20,7 +21,7 @@ export const CURRENT_LINKS: OverviewLinks = {
 /** How an event is going: the console's front page for the current one, and each event's Overview tab. */
 export function OverviewSections({ page, year, links }: { page: OverviewPage; year: number; links: OverviewLinks }) {
   const { overview, purchases, canSeeOrders, layouts } = page;
-  const { totals, thisWeek, recentBuyers, incomplete } = overview;
+  const { totals, thisWeek, recentBuyers, incomplete, unconnected } = overview;
   return (
     <>
       <section aria-labelledby="totals-heading">
@@ -28,6 +29,7 @@ export function OverviewSections({ page, year, links }: { page: OverviewPage; ye
         <TotalsRow totals={totals} pendingInvitations={overview.pendingInvitations} showMoney={canSeeOrders} links={links} />
       </section>
 
+      {canSeeOrders && unconnected.length > 0 && <Unconnected orders={unconnected} />}
       {canSeeOrders && <IncompletePurchases orders={incomplete} link={links.pending} />}
 
       <section aria-labelledby="week-heading" className="mt-6">
@@ -89,6 +91,53 @@ function TotalsRow({ totals, pendingInvitations, showMoney, links }: { totals: O
   );
 }
 
+/**
+ * People who paid and have no ticket yet, so an admin can help them connect an email, and payments
+ * by someone who already had a ticket, to refund. Shown only while there are any.
+ */
+function Unconnected({ orders }: { orders: UnconnectedOrder[] }) {
+  return (
+    <section aria-labelledby="unconnected-heading" className="mt-6 rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-4 dark:bg-[#3A3214]">
+      <h2 id="unconnected-heading" className="text-xl font-semibold">⚠ Paid, but no ticket yet ({orders.length})</h2>
+      <p className="mt-1 max-w-[80ch] text-sm">
+        Not connected means they've paid but haven't verified an email. We email the address they gave Stripe a link to finish, after 15 minutes and again
+        after a day. Paid twice means they already had a ticket: refund them in Stripe, then mark it here.
+      </p>
+      <div className="mt-3 overflow-x-auto rounded-lg border border-[#C9A227] bg-white dark:bg-brand-12201f">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-[#FFF8E1] dark:bg-[#3A3214]">
+            <tr>
+              {["Name", "Email", "Ticket", "Paid", "When", "What happened", "Refund"].map((label) => <th key={label} scope="col" className="px-3 py-2 font-semibold">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((o) => (
+              <tr key={o.orderId} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
+                <td className="px-3 py-2 font-semibold">{o.paidTwice ? <Link to={`/admin/users/${o.paidTwice}`} className="underline">{o.name}</Link> : o.name}</td>
+                <td className="px-3 py-2 break-all">{o.email && <a href={`mailto:${o.email}`} className="underline">{o.email}</a>}</td>
+                <td className="px-3 py-2">{o.tier ?? "No tier"}</td>
+                <td className="px-3 py-2 tabular-nums">{formatDollars(o.amountCents)}</td>
+                <td className="px-3 py-2 whitespace-nowrap">{formatWhen(o.paidAt, { dateStyle: "medium", timeStyle: "short" })} UTC</td>
+                <td className="px-3 py-2">{o.paidTwice ? "Paid twice" : "Not connected"}</td>
+                <td className="px-3 py-2">
+                  <Form method="post" preventScrollReset>
+                    <ConfirmButton
+                      message={`Mark ${o.name}'s ${formatDollars(o.amountCents)} as refunded? This doesn't refund it: do that in Stripe first.`}
+                      name="refunded" value={o.orderId} aria-label={`Mark ${o.name}'s payment refunded`} className={`${secondaryButton} whitespace-nowrap`}
+                    >
+                      Mark refunded
+                    </ConfirmButton>
+                  </Form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 /** Checkouts people started and didn't finish, newest first, so an admin can follow up. */
 function IncompletePurchases({ orders, link }: { orders: IncompleteOrder[]; link?: string }) {
   return (
@@ -105,7 +154,7 @@ function IncompletePurchases({ orders, link }: { orders: IncompleteOrder[]; link
         <p className="mt-2 text-sm">None. Everyone who started buying a ticket finished.</p>
       ) : (
         <>
-          <p className="mt-1 text-sm">These people started buying a ticket and didn't finish paying. Email them to follow up.</p>
+          <p className="mt-1 text-sm">These people started buying a ticket and didn't finish paying. Email them to follow up. People without an account aren't here: they give no email until they've paid.</p>
           <div className="mt-3 overflow-x-auto rounded-lg border border-[#E8B4B0] bg-white dark:bg-brand-12201f">
             <table className="w-full text-left text-sm">
               <thead className="bg-[#FCEDEC] dark:bg-[#2A1513]">

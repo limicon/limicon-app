@@ -167,7 +167,7 @@ describe("the ticket emails", () => {
     const { clerk, post, page } = await ticketsTab(app, ["settings", "email"]);
     const emails = async () => (await page()).emails.map((e: { automation: { key: string }; text: { subject: string; edited: boolean } }) => [e.automation.key, e.text.subject, e.text.edited]);
     const [confirmation, ...others] = await emails();
-    expect([confirmation, ...others].map(([key]) => key)).toEqual(["ticket_confirmation", "comp_ticket", "registration_unfinished", "profile_unfinished", "event_reminder"]);
+    expect([confirmation, ...others].map(([key]) => key)).toEqual(["ticket_confirmation", "comp_ticket", "ticket_unconnected", "registration_unfinished", "profile_unfinished", "event_reminder"]);
 
     expect((await post("save-wording", wording)).location).toBe("/admin/limicon/tickets?saved=email");
     const automation = "/admin/automations/ticket_confirmation";
@@ -192,7 +192,7 @@ describe("the ticket emails", () => {
     const { post, page } = await ticketsTab(app);
     expect((await post("save-wording", wording)).status).toBe(403);
     expect((await post("reset-wording", wording)).status).toBe(403);
-    expect(await page()).toMatchObject({ canEditEmails: false, emails: [{ text: { edited: false } }, {}, {}, {}, {}] });
+    expect(await page()).toMatchObject({ canEditEmails: false, emails: [{ text: { edited: false } }, {}, {}, {}, {}, {}] });
   }));
 });
 

@@ -1,10 +1,12 @@
 import { data, redirect } from "react-router";
 
 import type { RequestServices } from "~/context";
+import { claimOnSignIn, guestCookie, readGuestCookie } from "~/lib/guest-registration.server";
 import { landingPath } from "~/lib/membership";
 import { getMembership } from "~/lib/membership.server";
 import { allowedReturn, CLEAR_RETURN_COOKIES, emailCallbackUrl, returnPath } from "~/lib/sign-in-return";
 import type { SupabaseClient } from "~/lib/supabase.server";
+import { ARRIVED } from "~/lib/tunnel";
 import { normalizeEmail } from "~/lib/validation";
 
 /**
@@ -64,16 +66,20 @@ export async function signInWithCode(request: Request, form: FormData, services:
 
 /**
  * The redirect for someone who just signed in: on to the link's `next` or the page this browser's
- * cookies remember, else members into the Members area and everyone else to registration. 303, so
+ * cookies remember, else members into the Members area and everyone else to registration. Someone
+ * verifying the email they registered with gets their ticket first, and goes to the welcome. 303, so
  * that after a form post the browser follows with a GET.
  */
 export async function afterSignIn(request: Request, services: RequestServices, userId: string, next: unknown) {
   services.track("signed_in", {}, { profileId: userId });
-  const returnTo = allowedReturn(next) ?? returnPath(request.headers.get("Cookie"));
+  const claim = await claimOnSignIn(services.db(), userId, readGuestCookie(request.headers.get("Cookie")));
+  if (claim === "has-ticket") console.warn("Paid order for someone who already holds a ticket", userId);
+  const returnTo = claim ? { ticket: ARRIVED, "has-ticket": "/tickets?paid=again", saved: "/tickets" }[claim] : allowedReturn(next) ?? returnPath(request.headers.get("Cookie"));
   // The request began signed out, so look up the new session's membership directly.
   const to = returnTo ?? landingPath((await getMembership(services.db(), userId)).status);
   const headers = new Headers();
   for (const cookie of CLEAR_RETURN_COOKIES) headers.append("Set-Cookie", cookie);
+  if (claim) headers.append("Set-Cookie", guestCookie(null));
   return redirect(to, { status: 303, headers });
 }
 

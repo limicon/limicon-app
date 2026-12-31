@@ -34,13 +34,13 @@ const FADE_MS = 1000;
 /**
  * The underwater cave registration swims through, filling the screen behind the step's form. Each
  * step glides closer to the light at its end, which glows brighter, and never pulls back. Bubbles
- * belong to the plunge from the dock, so only arriving has them. The profile, after payment, fades
- * to the cave's exit and rises to look up at the light on the water.
+ * belong to the plunge from the dock, so only arriving has them. Connecting an email, after
+ * payment, fades to the cave's exit and rises to look up at the light on the water.
  *
  * - `arrive`: just dived in through the cave's opening. A flash of pale blue clears over the whole tunnel, which
  *   glides in to the step through two seconds of bubbles; then `onSettled` runs, so the form can come in.
  *   For people who ask for less motion, black clears, slowly, over a still tunnel.
- * - `fadeToExit`: just back from payment. The profile step opens in the cave and fades to its exit;
+ * - `fadeToExit`: just back from payment. The last step opens in the cave and fades to its exit;
  *   otherwise it opens at the exit, already looking up at the light.
  * - `surface`: the last step is done. The camera rises through the light at the exit until the
  *   screen is white, then `onSurfaced` runs. The white stays, for "Welcome to Limicon" to fade in from.
@@ -190,7 +190,7 @@ export function TunnelScene({
     // The scene is set up once; steps and surfacing move it below.
   }, []);
 
-  // A new step: swim on toward the light. The profile, after payment, fades to the cave's exit,
+  // A new step: swim on toward the light. The last one, after payment, fades to the cave's exit,
   // even when its page is the first one opened (coming back from payment).
   const first = useRef(true);
   useEffect(() => {
@@ -278,7 +278,8 @@ function keptFields(form: HTMLFormElement) {
 /** Keeps this page's unsaved answers in the browser when someone leaves registration with the X. */
 function keepAnswers(pane: HTMLElement | null, step: TunnelStep) {
   const form = pane?.querySelector("form");
-  if (!form) return;
+  // An email or its code is quicker to type again than safe to leave on a shared computer.
+  if (!form || step === "start" || step === "connect") return;
   const answers: Record<string, string | string[]> = {};
   for (const el of keptFields(form)) {
     if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
@@ -347,7 +348,7 @@ export function Arrival({ title, onDone }: { title: string; onDone: () => void }
   if (phase === "rise") {
     return (
       <div className="lc-arrival" aria-hidden>
-        <TunnelScene step="profile" surface onSurfaced={() => setPhase("hello")} />
+        <TunnelScene step="connect" surface onSurfaced={() => setPhase("hello")} />
       </div>
     );
   }

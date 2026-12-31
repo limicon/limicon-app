@@ -10,11 +10,11 @@ import { ticketLabel } from "~/lib/tickets";
 export type Tier = { id: number; name: string; priceCents: number };
 
 const STEPS = [
-  { id: "email", label: "Email" },
-  { id: "contact", label: "Details and ticket" },
+  { id: "contact", label: "Contact info" },
   { id: "questions", label: "Questions" },
+  { id: "tickets", label: "Tickets" },
   { id: "payment", label: "Payment" },
-  { id: "profile", label: "Profile" },
+  { id: "connect", label: "Connect your email" },
 ] as const;
 export type StepId = (typeof STEPS)[number]["id"];
 
@@ -25,19 +25,21 @@ const note = "rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 dark:bg-[#3A32
 
 /**
  * Where the registrant is. `reached` is the first step left to do: the ticket steps up to it
- * link back, so they can change what they entered. `comp` leaves out the ticket and payment.
+ * link back, so they can change what they entered, until they've paid (`paid`). `comp` leaves out
+ * choosing a ticket and paying. Only someone without an account (`guest`) has an email to connect.
  * In the tunnel the steps are lit bubbles along the bottom, and each pops as it's done.
  */
-export function RegistrationProgressBar({ current, reached, comp = false, onStep }: {
+export function RegistrationProgressBar({ current, reached, comp = false, guest = false, paid = false, onStep }: {
   current: StepId;
   reached: StepId;
   comp?: boolean;
+  guest?: boolean;
+  paid?: boolean;
   /** In the console's preview, every step is a button that opens it. */
   onStep?: (step: StepId) => void;
 }) {
-  const steps = comp
-    ? STEPS.filter((step) => step.id !== "payment").map((step) => (step.id === "contact" ? { ...step, label: "Details" } : step))
-    : STEPS;
+  const steps = STEPS.filter((step) => (step.id === "connect" ? guest : step.id === "payment" ? !comp : true))
+    .map((step) => (comp && step.id === "tickets" ? { ...step, label: "Agreements" } : step));
   const index = (id: StepId) => steps.findIndex((step) => step.id === id);
   const popping = usePopping(index(reached), !onStep);
   return (
@@ -46,7 +48,7 @@ export function RegistrationProgressBar({ current, reached, comp = false, onStep
         {steps.map((step, i) => {
           const here = step.id === current;
           const done = i < index(reached);
-          const opens = !here && (step.id === "contact" || step.id === "questions" || step.id === "payment") && i <= index(reached) && reached !== "profile";
+          const opens = !here && !paid && step.id !== "connect" && i <= index(reached);
           const text = (
             <>
               <i aria-hidden="true">{done && <b>✓</b>}</i>
@@ -69,8 +71,8 @@ const POPPED = "lc-registration-popped";
 
 /**
  * The first step whose bubble should pop now: one done since this tab last showed the steps. The
- * tab remembers how many it has popped, since some steps end on another site or page (the sign-in
- * email, Stripe), and so that a reload or going back to change something doesn't pop them again.
+ * tab remembers how many it has popped, since paying happens on another site (Stripe), and so that
+ * a reload or going back to change something doesn't pop them again.
  */
 function usePopping(done: number, live: boolean): number {
   const [from, setFrom] = useState(Infinity);
@@ -89,8 +91,8 @@ function usePopping(done: number, live: boolean): number {
 }
 
 /**
- * The tiers, all giving the same access (REG-3), under the REG-4 text. It's part of the contact
- * details' form, so one button saves both.
+ * The tiers, all giving the same access (REG-3), under the REG-4 text. It's in one form with the
+ * agreements, so one button saves both.
  */
 export function TicketChoices({ wording, tiers, chosen, missing }: { wording: RegistrationWording; tiers: Tier[]; chosen: number | null; missing: boolean }) {
   const points = wording["tickets.points"]!.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -138,6 +140,7 @@ export function Payment({
   couponError,
   cancelled,
   processing,
+  guest,
 }: {
   wording: RegistrationWording;
   tier: Tier | null;
@@ -148,6 +151,8 @@ export function Payment({
   cancelled: boolean;
   /** They came back from Stripe, and the payment hasn't cleared yet. */
   processing: boolean;
+  /** They have no account yet, so Stripe asks for an email of its own. */
+  guest: boolean;
 }) {
   const navigation = useNavigation();
   const [code, setCode] = useState(coupon?.code ?? "");
@@ -178,7 +183,7 @@ export function Payment({
           <div className="mt-4 flex max-w-md items-center justify-between gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b">
             <span>
               <span className="block font-medium">{ticketLabel(tier.name)}</span>
-              <Link to="/tickets?step=contact#ticket" className="text-sm underline">{wording["payment.change"]}</Link>
+              <Link to="/tickets?step=tickets" className="text-sm underline">{wording["payment.change"]}</Link>
             </span>
             <span className="text-right text-lg font-semibold tabular-nums">
               {total !== tier.priceCents && (
@@ -232,6 +237,11 @@ export function Payment({
                 {total > 0 && wording["payment.stripe"] && (
                   <p className="mt-2 max-w-md text-sm opacity-80">
                     <Words text={wording["payment.stripe"]} />
+                  </p>
+                )}
+                {guest && wording["payment.email"] && (
+                  <p className="mt-2 max-w-md text-sm opacity-80">
+                    <Words text={wording["payment.email"]} />
                   </p>
                 )}
               </div>

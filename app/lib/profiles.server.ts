@@ -132,6 +132,12 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
   return { ...rest, background, skills: pick("skill"), interests: pick("interest") };
 }
 
+/** Whether a member has introduced themselves: until they do, their Members home asks them to. */
+export async function hasBio(sql: Db, userId: string): Promise<boolean> {
+  const [row] = await sql<{ found: boolean }[]>`select coalesce(trim(bio), '') <> '' as found from public.profiles where id = ${userId}`;
+  return row?.found ?? false;
+}
+
 /** The member's own profile as the editor fills it in. */
 export async function getProfileForEdit(sql: Db, userId: string): Promise<ProfileEdit | null> {
   const [row] = await sql<(Omit<ProfileEdit, "skills" | "interests" | "background"> & BackgroundColumns & { keywords: { kind: string; keyword: string }[] })[]>`

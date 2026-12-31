@@ -93,10 +93,10 @@ export default function AdminRegistrationForm({ loaderData, actionData }: Route.
       <div className="mt-4">
         <PageHeading title="Edit the registration form">
           <p>
-            Registrants fill this in before paying for Limicon {loaderData.year}. The first and last name and the email
-            always come first. Anything before the first headline, and each section with the original address, city,
-            region or country question, shows on the same page as the ticket tiers. The other sections come on the next
-            page. Rewording a question keeps the answers people already gave.
+            Registrants fill this in before paying for Limicon {loaderData.year}. The first and last name always come first.
+            Anything before the first headline, and each section with the original address, city, region or country
+            question, shows with the contact info. Sections with only checkboxes show under the tickets. The other
+            sections have a page of their own between them. Rewording a question keeps the answers people already gave.
           </p>
         </PageHeading>
       </div>

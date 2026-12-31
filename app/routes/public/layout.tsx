@@ -29,7 +29,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     listPolicyLinks(services.db()),
   ]);
   // Only the box that says registration hasn't opened needs it.
-  const closedWording = registering ? null : wordingOf(await getRegistrationWording(services.db()), "email");
+  const closedWording = registering ? null : wordingOf(await getRegistrationWording(services.db()), "start");
   return { signedIn: services.viewer !== null, membership, canRegister: registering, closedWording, menuPages, policies, nonce: services.nonce };
 }
 

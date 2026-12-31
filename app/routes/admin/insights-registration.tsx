@@ -37,7 +37,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
-/** Where people stop between having an account and coming in with a ticket (docs/feature-analytics.md → Registration). */
+/** Where people stop between starting to register and coming in with a ticket (docs/feature-analytics.md → Registration). */
 export default function InsightsRegistration({ loaderData }: Route.ComponentProps) {
   const { year, filters, recording, funnel, comped, totals, refused, canSeeOrders, returning, sources, countedAt } = loaderData;
   return (
@@ -48,7 +48,7 @@ export default function InsightsRegistration({ loaderData }: Route.ComponentProp
 
       {totals && (
         <section aria-labelledby="before-heading" className={`${card} mb-6`}>
-          <h2 id="before-heading" className="text-xl font-semibold">Before an account</h2>
+          <h2 id="before-heading" className="text-xl font-semibold">Visits and accounts</h2>
           <p className="mt-1 max-w-[68ch] text-sm opacity-80">These count times, not people: one person coming back five times is five. So no drop-off can be worked out from them.</p>
           <dl className="mt-3 grid gap-3 sm:grid-cols-3">
             <Total label="Tickets page opened" value={totals.ticketsPage} />
@@ -64,19 +64,24 @@ export default function InsightsRegistration({ loaderData }: Route.ComponentProp
 
       <FunnelView
         id="registration-heading"
-        title="From an account to the Members area"
+        title="From contact info to the Members area"
         note={filters.from || filters.to ? "People who started on the dates chosen, and how far they've got since." : "Everyone who has started for this edition."}
         funnel={funnel}
         extra={comped > 0 ? [`Given a ticket without checkout: ${comped}, who aren't in the steps.`] : undefined}
         about={totals && refused ? {
-          account: (
+          paid: (
             <ul className="list-disc pl-5">
-              <li>Sign-in links that failed: {totals.failedRejected} expired, already used or replaced by a newer one, and {totals.failedNoCode} incomplete</li>
-              <li>Sign-in requests refused, such as for a mistyped address: {totals.askRefused}</li>
+              <li>Verification and sign-in links that failed: {totals.failedRejected} expired, already used or replaced by a newer one, and {totals.failedNoCode} incomplete</li>
+              <li>Requests for one refused, such as for a mistyped address: {totals.askRefused}</li>
               <li>These count times, not people.</li>
             </ul>
           ),
-          signed_in: <RefusedFieldList {...refused} />,
+          answers: (
+            <>
+              <RefusedFieldList {...refused} />
+              <p className="mt-1">Only people signed in are counted here: we can't tell apart people without an account.</p>
+            </>
+          ),
           checkout: (
             <ul className="list-disc pl-5">
               <li>Came back from Stripe without paying: {totals.checkoutsCancelled} times</li>

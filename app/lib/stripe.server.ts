@@ -50,11 +50,13 @@ export type CheckoutSession = {
   amount_total: number | null;
   client_reference_id: string | null;
   metadata: Record<string, string> | null;
+  /** What the payer typed on Stripe's page, once they've paid. */
+  customer_details?: { email: string | null } | null;
 };
 
 /**
  * A hosted Checkout page for one ticket at `amountCents` (USD). `orderId` ties it back to the
- * order. It closes at `expiresAt`, at least 30 minutes away, or after Stripe's usual 24 hours.
+ * order. Without an `email`, Stripe asks for one, for its receipt. It closes at `expiresAt`, at least 30 minutes away, or after Stripe's usual 24 hours.
  */
 export function createCheckoutSession(
   secretKey: string,

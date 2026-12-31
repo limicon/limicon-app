@@ -90,41 +90,6 @@ describe("editing one's profile", () => {
   }));
 });
 
-describe("setting up a profile while registering", () => {
-  const step = async (app: TestApp, who: Person) => (await app.db`select welcome_step from public.registrations where profile_id = ${who.id}`)[0]!.welcome_step;
-  async function registering(app: TestApp, first: string) {
-    const who = await app.member({ first });
-    await app.db`update public.registrations set welcome_step = 'profile' where profile_id = ${who.id}`;
-    return who;
-  }
-
-  test("every Members page leads there until it's saved, then the tour starts", () => inApp(async (app) => {
-    const ada = await registering(app, "Ada");
-    for (const path of ["/members", "/members/community", "/members/updates"]) expect((await app.as(ada).get(path)).location).toBe(EDIT);
-    expect((await app.as(ada).get(EDIT)).text).toContain("Set up your profile");
-    expect((await app.as(ada).post(EDIT, { firstName: "" })).status).toBe(400);
-    expect(await step(app, ada)).toBe("profile");
-    expect((await app.as(ada).post(EDIT, { firstName: "Ada" })).location).toBe("/members?arrived");
-    expect(await step(app, ada)).toBe("tour");
-  }));
-
-  test("someone returning may skip it, and someone new may not", () => inApp(async (app) => {
-    const [ada, grace] = [await registering(app, "Ada"), await registering(app, "Grace")];
-    await set(app, grace, { headline: "Back again" });
-    expect((await app.as(ada).post(EDIT, { intent: "skip" })).location).toBe("/members");
-    expect(await step(app, ada)).toBe("profile");
-    expect((await app.as(grace).get(EDIT)).text).toContain("Welcome back! Is your profile up to date?");
-    expect((await app.as(grace).post(EDIT, { intent: "skip" })).location).toBe("/members?arrived");
-    expect(await step(app, grace)).toBe("tour");
-  }));
-
-  test("skipping later changes nothing", () => inApp(async (app) => {
-    const ada = await app.member();
-    expect((await app.as(ada).post(EDIT, { intent: "skip" })).location).toBe("/members");
-    expect(await step(app, ada)).toBe("done");
-  }));
-});
-
 describe("the song on a profile", () => {
   test("only its uploader plays it until it's on their profile, and nobody else can take it for theirs", () => inApp(async (app) => {
     const [ada, grace] = [await app.member(), await app.member()];

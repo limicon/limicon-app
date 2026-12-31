@@ -3,8 +3,7 @@ import { data, Link, useBeforeUnload, useBlocker, useFetcher, useSearchParams, t
 
 import { FieldError, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { LinkedText } from "~/components/linked-text";
-import { ProfileForm } from "~/components/profile-form";
-import { AlreadyRegisteredPage, AnswersForm, ClosedPage, EmailPage, ThankYouPage } from "~/components/registration-pages";
+import { AlreadyRegisteredPage, AnswersForm, ClosedPage, ConnectPage, ReturningPage, StartPage, ThankYouPage } from "~/components/registration-pages";
 import { Payment, RegistrationProgressBar, TicketChoices, type StepId, type Tier } from "~/components/registration-steps";
 import { TunnelPage } from "~/components/tunnel-scene";
 import { Words } from "~/components/words";
@@ -14,13 +13,11 @@ import { blankRegistration, checkRegistrationForm, splitFields, type Registratio
 import { getRegistrationFields } from "~/lib/registration.server";
 import {
   checkRegistrationWording,
-  checkRequired,
   EDITOR_BACK,
   fillIn,
+  FIRST_PREVIEW_STEP,
   mayEditRegistration,
-  ORIGINAL_WORDING,
   PREVIEW_STEPS,
-  requiredName,
   textsOn,
   TOKENS,
   tokensIn,
@@ -28,10 +25,9 @@ import {
   type RegistrationText,
   type RegistrationWording,
 } from "~/lib/registration-wording";
-import { getRegistrationSetup, saveRegistrationSetup } from "~/lib/registration-wording.server";
+import { getRegistrationWording, saveRegistrationWording } from "~/lib/registration-wording.server";
 import { TOUR_STOPS } from "~/lib/tour-stops";
 import { requireAdmin } from "~/middleware/services.server";
-import { PROFILE_QUESTIONS, type ProfileEdit, type ProfileQuestion } from "~/lib/profile-form";
 import type { Route } from "./+types/registration-preview";
 
 /** Any admin may look; changing the wording takes `website` or `settings`, which the action checks. */
@@ -44,10 +40,10 @@ export function meta({}: Route.MetaArgs) {
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { services, edition, path } = await editionFor(context, params.year);
   const db = services.db();
-  const [fields, tiers, { wording, required }, privileges] = await Promise.all([
+  const [fields, tiers, wording, privileges] = await Promise.all([
     getRegistrationFields(db, edition.id),
     listTiers(db, edition.id),
-    getRegistrationSetup(db),
+    getRegistrationWording(db),
     services.privileges(),
   ]);
   return {
@@ -56,7 +52,6 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     fields,
     tiers: tiers.map(({ id, name, priceCents }): Tier => ({ id, name, priceCents })),
     wording,
-    required,
     canEdit: mayEditRegistration(privileges),
     // The questions, tickets and emails each have a page of their own, for roles that open it.
     canSettings: privileges.has("settings"),
@@ -65,7 +60,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   };
 }
 
-/** Saves the texts and Required boxes that were changed. Nothing else on the page is ever sent. */
+/** Saves the texts that were changed. Nothing else on the page is ever sent. */
 export async function action({ context, params, request }: Route.ActionArgs) {
   const { services } = await editionFor(context, params.year);
   if (!mayEditRegistration(await services.privileges())) {
@@ -74,7 +69,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   const form = await request.formData();
   const checked = checkRegistrationWording(form);
   if (!checked.ok) return data({ ok: false as const, errors: checked.errors }, { status: 400 });
-  await saveRegistrationSetup(services.db(), { ...checked, required: checkRequired(form) }, services.viewer!.userId);
+  await saveRegistrationWording(services.db(), checked, services.viewer!.userId);
   return { ok: true as const, errors: {} as Record<string, string> };
 }
 
@@ -92,7 +87,8 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 export default function RegistrationPreview({ loaderData }: Route.ComponentProps) {
   const { name, path, canEdit, canSettings } = loaderData;
   const [params, setParams] = useSearchParams();
-  const at = Math.max(0, PREVIEW_STEPS.findIndex((s) => s.id === params.get("step")));
+  const indexOf = (id: string | null) => PREVIEW_STEPS.findIndex((s) => s.id === id);
+  const at = indexOf(params.get("step")) < 0 ? indexOf(FIRST_PREVIEW_STEP) : indexOf(params.get("step"));
   const step = PREVIEW_STEPS[at]!;
   const versions: readonly (readonly [string, string])[] = step.versions;
   const version = (versions.find(([id]) => id === params.get("version")) ?? versions[0]!)[0];
@@ -104,11 +100,6 @@ export default function RegistrationPreview({ loaderData }: Route.ComponentProps
     : canSettings ? { to: `${path}/tickets#registration`, label: "Tickets" } : { to: "/admin", label: "Admin" };
   const wording: RegistrationWording = { ...loaderData.wording, ...edits };
 
-  const required = PROFILE_QUESTIONS.map((q) => q.key).filter((key) => {
-    const edited = edits[requiredName(key)];
-    return edited ? edited === "yes" : loaderData.required.includes(key);
-  });
-
   const show = (to: PreviewStep, as?: string) =>
     setParams((now) => {
       const next = new URLSearchParams(now);
@@ -117,12 +108,14 @@ export default function RegistrationPreview({ loaderData }: Route.ComponentProps
       else next.delete("version");
       return next;
     }, { replace: true });
-  const free = version.startsWith("comp");
+  const comp = version.startsWith("comp");
   const next = () => {
-    if (step.id === "contact" && free) return show("questions", "comp");
+    if (step.id === "contact" && comp) return show("tickets", "comp");
     // A free ticket has no payment step.
-    if (step.id === "questions" && free) return show("thanks", "free");
-    if (step.id === "payment" && version === "free") return show("thanks", "free");
+    if (step.id === "tickets" && comp) return show("thanks", "free");
+    if (step.id === "payment" && version === "free") return show("connect", "free");
+    // Verifying an email leads straight to the welcome. The thank you is for people with an account.
+    if (step.id === "connect") return show("tour");
     const to = PREVIEW_STEPS[at + 1];
     if (to) show(to.id);
   };
@@ -135,13 +128,18 @@ export default function RegistrationPreview({ loaderData }: Route.ComponentProps
     if (href !== null && !/^\/(tickets|members)\b/.test(href)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (href?.startsWith("/tickets")) show("contact");
+    if (href?.endsWith("?returning")) show("start", "returning");
+    else if (href === "/tickets") show("connect");
+    else if (href?.startsWith("/tickets")) show(href.includes("step=tickets") ? "tickets" : "contact");
     else if (el.getAttribute("value") === "coupon") show("payment", "coupon");
-    else if (step.id === "email") show("email", "sent");
+    else if (step.id === "start" && version === "returning") show("start", "sent");
+    else if (step.id === "start") show("contact", "returning");
+    else if (step.id === "connect" && (version === "paid" || version === "free")) show("connect", "sent");
     else next();
   };
 
-  const current: StepId = step.id === "thanks" || step.id === "tour" ? "profile" : step.id;
+  const current = step.id === "thanks" || step.id === "tour" ? "connect" : step.id;
+  const steps: StepId = current === "start" ? "contact" : current;
   return (
     <div className={`lc-preview ${editing ? "lc-preview-open" : ""}`}>
       <header className="lc-preview-bar flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 bg-brand-15383f px-4 py-2 text-white">
@@ -170,10 +168,9 @@ export default function RegistrationPreview({ loaderData }: Route.ComponentProps
         <TunnelPage
           preview
           step={current}
-          wide={step.id === "profile"}
-          progress={<RegistrationProgressBar current={current} reached={current} comp={free} onStep={(to) => show(to)} />}
+          progress={<RegistrationProgressBar current={steps} reached={steps} comp={comp} guest={!comp} onStep={(to) => show(to)} />}
         >
-          <StepPage key={`${step.id}-${version}`} {...loaderData} step={step.id} version={version} wording={wording} required={required} name={name} />
+          <StepPage key={`${step.id}-${version}`} {...loaderData} step={step.id} version={version} wording={wording} name={name} />
         </TunnelPage>
       </div>
       {editing && (
@@ -191,13 +188,6 @@ export default function RegistrationPreview({ loaderData }: Route.ComponentProps
               <p role="alert" className="text-sm font-medium text-[#B3261E] dark:text-[#F2B8B5]">A text on another step needs fixing too.</p>
             )}
             <Elsewhere step={step.id} {...loaderData} />
-            {step.id === "profile" && (
-              <RequiredBoxes
-                required={required}
-                introStale={required.length > 0 && wording["profile.intro"] === ORIGINAL_WORDING["profile.intro"]}
-                onChange={(key, on) => edit(requiredName(key), on ? "yes" : "no", loaderData.required.includes(key) ? "yes" : "no")}
-              />
-            )}
             {textsOn(step.id).map((item) => (
               <TextBox
                 key={item.key}
@@ -286,38 +276,20 @@ function TextBox({ item, value, error, onChange, onFocus }: { item: Registration
   );
 }
 
-/** Which of the profile's questions people must answer to finish registering. */
-function RequiredBoxes({ required, introStale, onChange }: { required: ProfileQuestion[]; introStale: boolean; onChange: (key: ProfileQuestion, on: boolean) => void }) {
-  return (
-    <fieldset>
-      <legend className="text-sm font-semibold">Required questions</legend>
-      <p className="mt-1 text-xs opacity-80">
-        Tick what people must answer to finish registering. The rest are up to them. Members can still change or clear their answers later.
-      </p>
-      <div className="mt-2 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
-        <label className="flex items-center gap-2 opacity-80"><input type="checkbox" checked disabled className="size-4" /> First name (always)</label>
-        {PROFILE_QUESTIONS.map(({ key, label }) => (
-          <label key={key} className="flex items-center gap-2">
-            <input type="checkbox" checked={required.includes(key)} onChange={(event) => onChange(key, event.target.checked)} className="size-4" /> {label}
-          </label>
-        ))}
-      </div>
-      {introStale && (
-        <p role="status" className="mt-3 rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 text-sm dark:bg-[#3A3214]">
-          The introduction still says people only need their first name. Change it below to match.
-        </p>
-      )}
-    </fieldset>
-  );
-}
-
 /** What else is on the step, and where admins change it. */
 function Elsewhere({ step, path, canSettings, canEmails }: { step: PreviewStep; path: string; canSettings: boolean; canEmails: boolean }) {
   const links = [
-    canSettings && (step === "contact" || step === "questions") && { to: `${path}/form`, label: "Edit the form's questions" },
-    canSettings && (step === "contact" || step === "payment") && { to: `${path}/tickets`, label: "Edit ticket names and prices" },
-    canEmails && (step === "email" || step === "thanks") && { to: "/admin/automations", label: "Edit the emails people get" },
+    canSettings && (step === "contact" || step === "questions" || step === "tickets") && { to: `${path}/form`, label: "Edit the form's questions" },
+    canSettings && (step === "tickets" || step === "payment") && { to: `${path}/tickets`, label: "Edit ticket names and prices" },
+    canEmails && (step === "connect" || step === "thanks") && { to: "/admin/automations", label: "Edit the emails people get" },
   ].filter((link) => !!link);
+  if (step === "start") {
+    return (
+      <p className="rounded-lg border border-[#C9A227] bg-[#FFF8E1] p-3 text-sm dark:bg-[#3A3214]">
+        People are asked this only once someone has registered here for an earlier Limicon. Until then, registration opens on Contact info.
+      </p>
+    );
+  }
   if (links.length === 0) return null;
   return (
     <p className="flex flex-wrap gap-2">
@@ -330,24 +302,20 @@ const SAMPLE_EMAIL = "name@example.org";
 /** What a returning attendee's contact details start from. */
 const SAMPLE_ANSWERS: Record<string, string> = { address: "12 Lake Street", city: "Toronto", region: "Ontario", country: "Canada" };
 const SAMPLE_TIER: Tier = { id: 0, name: "Example", priceCents: 10_000 };
-const BLANK_PROFILE: ProfileEdit = {
-  firstName: "Robin", lastName: "Example", avatarKey: null, headline: null, bio: null, location: null, businessName: null, titles: [],
-  showEmail: false, showRsvps: true, showActivity: true, musicKey: null, background: null, links: [], skills: [], interests: [], projects: [],
-};
-
-function StepPage({ step, version, wording, required, name, fields, tiers, googleEnabled }: {
+function StepPage({ step, version, wording, name, fields, tiers, googleEnabled }: {
   step: PreviewStep;
   version: string;
   wording: RegistrationWording;
-  required: ProfileQuestion[];
   name: string;
   fields: RegistrationField[];
   tiers: Tier[];
   googleEnabled: boolean;
 }) {
   const page = { wording, name };
-  if (step === "email") {
-    if (version !== "closed") return <EmailPage {...page} sentTo={version === "sent" ? SAMPLE_EMAIL : null} googleEnabled={googleEnabled} error={null} />;
+  const sign = { googleEnabled, sentTo: version === "sent" ? SAMPLE_EMAIL : null, error: null };
+  if (step === "start") {
+    if (version === "new") return <StartPage {...page} />;
+    if (version !== "closed") return <ReturningPage {...page} {...sign} />;
     return (
       <>
         <ClosedPage {...page} />
@@ -359,7 +327,7 @@ function StepPage({ step, version, wording, required, name, fields, tiers, googl
       </>
     );
   }
-  if (step === "contact" || step === "questions") {
+  if (step === "contact" || step === "questions" || step === "tickets") {
     const shown = splitFields(fields)[step];
     const comp = version.startsWith("comp");
     const returning = version.endsWith("returning");
@@ -371,8 +339,8 @@ function StepPage({ step, version, wording, required, name, fields, tiers, googl
     return (
       <>
         <h1>{fillIn(wording.title!, { edition: name })}</h1>
-        <AnswersForm wording={wording} step={step} fields={shown} input={input} errors={checked && !checked.ok ? checked.errors : {}} email={SAMPLE_EMAIL} prefilled={returning} comp={comp}>
-          {step === "contact" && !comp && <TicketChoices wording={wording} tiers={version === "unpriced" ? [] : tiers} chosen={null} missing={version === "mistakes"} />}
+        <AnswersForm wording={wording} step={step} fields={shown} input={input} errors={checked && !checked.ok ? checked.errors : {}} email={comp || returning ? SAMPLE_EMAIL : null} prefilled={returning} comp={comp}>
+          {step === "tickets" && !comp && <TicketChoices wording={wording} tiers={version === "unpriced" ? [] : tiers} chosen={null} missing={version === "mistakes"} />}
         </AnswersForm>
       </>
     );
@@ -391,6 +359,7 @@ function StepPage({ step, version, wording, required, name, fields, tiers, googl
           couponError={null}
           cancelled={version === "cancelled"}
           processing={version === "processing"}
+          guest
         />
       </>
     );
@@ -400,13 +369,13 @@ function StepPage({ step, version, wording, required, name, fields, tiers, googl
       ? <ThankYouPage {...page} free={version === "free"} />
       : <AlreadyRegisteredPage {...page} paidAgain={version === "again"} />;
   }
-  if (step === "profile") {
-    return <ProfileForm profile={BLANK_PROFILE} email={SAMPLE_EMAIL} userId="" setup={{ returning: version === "returning", canSkip: version === "returning", required }} wording={wording} preview />;
+  if (step === "connect") {
+    return <ConnectPage {...page} {...sign} free={version === "free"} account={version === "signed-in" ? SAMPLE_EMAIL : null} asked={null} />;
   }
   return <Welcome wording={wording} />;
 }
 
-/** Everything after the profile, as a list to read: the welcome, the offer of a tour and each of its cards. */
+/** Everything after registering, as a list to read: the welcome, the offer of a tour and each of its cards. */
 function Welcome({ wording }: { wording: RegistrationWording }) {
   const cards = [
     { title: fillIn(wording["tour.ask.title"]!, { experience: "Dreamy" }), text: wording["tour.ask.text"]!, foot: [wording["tour.ask.yes"]!, wording["tour.ask.no"]!] },

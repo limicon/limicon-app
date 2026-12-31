@@ -138,7 +138,7 @@ describe("an automated email's wording", () => {
       const { category, automations } = (await app.as(helper).get(`/admin/automations${query}`)).data("routes/admin/automations");
       return [category, automations.map((a: { key: string }) => a.key)];
     };
-    const tickets = ["Tickets", ["ticket_confirmation", "comp_ticket", "registration_unfinished", "profile_unfinished", "event_reminder"]];
+    const tickets = ["Tickets", ["ticket_confirmation", "comp_ticket", "ticket_unconnected", "registration_unfinished", "profile_unfinished", "event_reminder"]];
     const hosts = ["Hosts", ["host_reminder", "host_follow_up"]];
     expect(await tab("")).toEqual(tickets);
     expect(await tab("?tab=nope")).toEqual(tickets);

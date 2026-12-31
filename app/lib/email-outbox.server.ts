@@ -86,8 +86,8 @@ export async function queueHostEmails(db: Db): Promise<void> {
 }
 
 /**
- * Asks someone who has just started registering whether they're still interested, 24 hours from now.
- * `prepare` drops it if they've paid and reached the profile step by then. Once per person and edition: the queue forgets
+ * Asks someone signed in who has just started registering whether they're still interested, 24 hours from now.
+ * `prepare` drops it if they've paid by then. Once per person and edition: the queue forgets
  * finished emails after a week, so anyone sent one in the last six months is left out too.
  */
 export async function queueRegistrationNudge(db: Db, args: { userId: string; editionId: number }): Promise<void> {
@@ -138,6 +138,7 @@ type OutboxRow = {
   reportId: string | null;
   discussionPostId: string | null;
   discussionCommentId: string | null;
+  guestId: string | null;
 };
 
 type Prepared = {
@@ -187,6 +188,22 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
     };
   }
 
+  if (row.automation === "ticket_unconnected") {
+    // Someone without an account, at the address they gave the payment page. Not once it's connected or refunded.
+    const [guest] = await db<{ email: string; firstName: string; secret: string; year: number }[]>`
+      select g.payer_email as email, g.first_name as "firstName", g.secret, e.year
+      from public.guest_registrations g join public.editions e on e.id = g.edition_id
+      where g.id = ${row.guestId} and g.payer_email is not null and g.duplicate_for is null
+        and exists (select 1 from public.orders o where o.guest_id = g.id and o.status = 'paid')
+    `;
+    if (!guest) return null;
+    return {
+      to: guest.email,
+      profileId: null,
+      values: { "first name": firstNameOrThere(guest.firstName), year: String(guest.year), "finish link": `${origin}/tickets?finish=${guest.secret}` },
+    };
+  }
+
   if (row.automation === "incident_report") {
     const report = row.incidentId ? await getIncident(db, row.incidentId) : null;
     if (!report) return null;
@@ -233,7 +250,7 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
       return { ...base, values: { "first name": firstName, year: String(ticket.year), "members link": `${origin}/members` } };
     }
     case "registration_unfinished": {
-      // Paying, whether or not they came back from Stripe, gives the ticket and starts the profile step.
+      // Paying, whether or not they came back from Stripe, gives the ticket and starts the tour.
       // An unpaid order doesn't count: they may have left Stripe's page without paying.
       const [edition] = await db<{ year: number }[]>`
         select e.year from (select * from public.editions where live order by year desc limit 1) e
@@ -245,12 +262,12 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
       return { ...base, values: { "first name": firstName, year: String(edition.year), "registration link": `${origin}/tickets` } };
     }
     case "profile_unfinished": {
-      // Not once they've saved or skipped it, lost the ticket, or Limicon is over.
+      // Not once their bio is written, they've lost the ticket, or Limicon is over.
       const [ticket] = await db<{ year: number }[]>`
         select e.year from public.tickets t
         join public.editions e on e.id = t.edition_id
-        join public.registrations r on r.profile_id = t.profile_id and r.edition_id = t.edition_id
-        where t.id = ${row.ticketId} and t.status in ('paid', 'comp') and r.welcome_step = 'profile'
+        join public.profiles p on p.id = t.profile_id
+        where t.id = ${row.ticketId} and t.status in ('paid', 'comp') and coalesce(trim(p.bio), '') = ''
           and coalesce(e.ends_at > now(), true)
       `;
       if (!ticket) return null;
@@ -377,7 +394,7 @@ export async function sendDueEmails(db: Db, args: { token: string; origin: strin
               notification_id::int as "notificationId", update_post_id as "updatePostId", session_id as "sessionId", incident_id as "incidentId",
               about_profile_id as "aboutProfileId", to_everyone as "toEveryone", attempts,
               alert, task_id as "taskId", task_comment_id as "taskCommentId", inbox_thread_id as "threadId", report_id as "reportId",
-              discussion_post_id as "discussionPostId", discussion_comment_id as "discussionCommentId"
+              discussion_post_id as "discussionPostId", discussion_comment_id as "discussionCommentId", guest_id as "guestId"
   `;
   const result = { sent: 0, dropped: 0, failed: 0 };
   for (const row of rows) {

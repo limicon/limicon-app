@@ -103,6 +103,8 @@ Members home is a stack of full-width boxes, straight on the sky rather than on 
 6. **Stitchfest:** Coming Soon.
 7. **Network map:** Coming Soon. Always last.
 
+Above everything, until the member has a bio, a box says "Share about yourself, connect with others, and take part in member matching." with a **Create your profile** button. It shows on every visit and can't be hidden; only the bio clears it, and nothing else on the profile is asked for.
+
 **Edit dashboard** turns each box into a dashed title to drag (or move with the arrow keys) with a Hide link; hidden boxes are listed A to Z on the right, and choosing one adds it at the bottom. Every change saves at once to `profiles.dashboard_widgets` through `/members/dashboard` (null means the default; a box left out is hidden; a list with no box that exists now also means the default). `app/lib/dashboard.ts` holds the boxes and order rules; `app/lib/dashboard.server.ts` reads what they show.
 
 "Since I last checked" comes from `profiles.home_seen_at` and `previous_visit_at`: opening Members home more than an hour after the last time starts a new visit, so moving around the Members area doesn't empty the box. A first visit counts the past week. New sessions count from when they were created, since sessions keep no publish time.

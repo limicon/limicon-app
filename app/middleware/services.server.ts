@@ -105,10 +105,11 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
 
   try {
     // A signed-in viewer's form post runs in one transaction tagged with who sent it, so the
-    // change log (supabase/migrations/*_change_log.sql) records them as its actor.
+    // change log (supabase/migrations/*_change_log.sql) records them as its actor. So does one from
+    // someone registering, who has no account until they've paid.
     const response =
-      viewer && !isEvents && request.method !== "GET" && request.method !== "HEAD"
-        ? await asActor(connection(), viewer.userId, async (t) => {
+      (viewer || /^\/tickets(\.data)?$/.test(new URL(request.url).pathname)) && !isEvents && request.method !== "GET" && request.method !== "HEAD"
+        ? await asActor(connection(), viewer?.userId ?? null, async (t) => {
             tx = t;
             try {
               return await next();

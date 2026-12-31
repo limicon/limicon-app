@@ -1,6 +1,6 @@
-import { data, Form, redirect, useNavigation } from "react-router";
+import { data, redirect } from "react-router";
 
-import { SignInForm } from "~/components/sign-in-form";
+import { SignInCodeForm, SignInForm } from "~/components/sign-in-form";
 import { servicesContext } from "~/context";
 import { joinPath, joinReturnCookie, joinSessionId } from "~/lib/attendance";
 import { RETURN_COOKIE } from "~/lib/liminal";
@@ -47,7 +47,6 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {
-  const busy = useNavigation().state !== "idle";
   if (actionData?.sentTo) {
     return (
       <main className="mx-auto max-w-md p-4 pt-16">
@@ -57,16 +56,13 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
           signing in.</span>
         </p>
         {/* Only in the app on a phone's Home Screen: the link opens in the browser, which signs in there instead. */}
-        <Form method="post" className="mt-6 hidden space-y-3 [@media(display-mode:standalone)]:block">
-          <input type="hidden" name="email" value={actionData.sentTo} />
-          <label htmlFor="code" className="block font-medium">Type the 6-digit code from that email</label>
-          <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={12} required
-            aria-describedby={actionData.error ? "code-error" : undefined} className="w-full rounded-lg border border-gray-400 px-3 py-2 text-lg tracking-widest" />
-          {actionData.error && <p id="code-error" role="alert" className="text-red-700 dark:text-red-400">{actionData.error}</p>}
-          <button type="submit" name="intent" value="code" disabled={busy} className="w-full rounded-lg bg-gray-900 px-3 py-2 text-white disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900">
-            Sign in
-          </button>
-        </Form>
+        <SignInCodeForm
+          email={actionData.sentTo}
+          error={actionData.error}
+          label="Type the 6-digit code from that email"
+          submitLabel="Sign in"
+          className="hidden [@media(display-mode:standalone)]:block"
+        />
       </main>
     );
   }

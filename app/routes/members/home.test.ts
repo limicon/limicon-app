@@ -121,6 +121,15 @@ describe("Members home", () => {
   }));
 });
 
+test("home asks for a profile on every visit until there's a bio, and nothing else is needed", () => inApp(async (app) => {
+  const ada = await app.member();
+  const asks = async () => (await app.as(ada).get("/members")).text.includes("Create your profile");
+  await app.as(ada).post("/members/profile", { firstName: "Ada", headline: "Counting" });
+  expect([await asks(), await asks()]).toEqual([true, true]);
+  await app.as(ada).post("/members/profile", { firstName: "Ada", bio: "I count." });
+  expect(await asks()).toBe(false);
+}));
+
 test("the dashboard keeps the member's widgets in order, dropping any it doesn't know", () => inApp(async (app) => {
   const [ada, grace] = [await app.member(), await app.member()];
   const usual = (await home(app, grace)).order;

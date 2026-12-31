@@ -1,6 +1,6 @@
 /**
  * The underwater cave that registration swims through (components/tunnel-scene.tsx): each step
- * brings the light at its end closer, and the profile, after payment, looks up from the cave's exit
+ * brings the light at its end closer, and connecting an email, after payment, looks up from the cave's exit
  * at the light on the water. Everything here is in a photo's own pixels unless it says screen.
  */
 import type { Camera } from "~/lib/dock";
@@ -14,18 +14,20 @@ export const CAVE_VIEW: TunnelView = { src: "/images/dock/cave.jpg", w: 1800, h:
 export const EXIT_VIEW: TunnelView = { src: "/images/dock/cave-exit.jpg", w: 1200, h: 1800, light: [580, 380] };
 export const KNOT = "/images/dock/knot.png";
 
-/** The registration steps in the order they're swum, from the email to the profile. */
-export const TUNNEL_STEPS = ["email", "contact", "questions", "payment", "profile"] as const;
+/** The registration steps in the order they're swum, from asking whether they're new to connecting an email. */
+export const TUNNEL_STEPS = ["start", "contact", "questions", "tickets", "payment", "connect"] as const;
 export type TunnelStep = (typeof TUNNEL_STEPS)[number];
 
-/** How close each step in the cave is to the light, as zoom past "just covers the screen". The profile is at the exit. */
-const STEP_ZOOM = [1.1, 1.3, 1.55, 1.85] as const;
+/** How close each step in the cave is to the light, as zoom past "just covers the screen". Connecting an email is at the exit. */
+const STEP_ZOOM = [1.1, 1.22, 1.4, 1.6, 1.85] as const;
+/** The light's brightness at the cave's last step. */
+const BRIGHTEST = 3;
 
 /** Where the dive lands, before the first step: the whole cave. */
 export const ARRIVAL_ZOOM = 1;
 
 /** Whether a step is at the cave's exit rather than in the cave. */
-export const atExit = (step: TunnelStep) => step === "profile";
+export const atExit = (step: TunnelStep) => step === "connect";
 
 /** How close a step in the cave is to the light; the exit's step stays at the cave's last. */
 export const stepZoom = (step: TunnelStep): number => STEP_ZOOM[Math.min(TUNNEL_STEPS.indexOf(step), STEP_ZOOM.length - 1)]!;
@@ -56,5 +58,5 @@ export const SURFACE_CAMERA: Camera = { ix: EXIT_VIEW.light[0], iy: EXIT_VIEW.li
 /** Where registering ends: the Members home, which comes up through the light to "Welcome to Limicon". */
 export const ARRIVED = "/members?arrived";
 
-/** How bright the cave's light is at a step: 0 at the first, growing by one with each step. */
-export const lightAt = (step: TunnelStep) => Math.min(TUNNEL_STEPS.indexOf(step), STEP_ZOOM.length - 1);
+/** How bright the cave's light is at a step: 0 at the first, growing evenly to the cave's last. */
+export const lightAt = (step: TunnelStep) => (Math.min(TUNNEL_STEPS.indexOf(step), STEP_ZOOM.length - 1) * BRIGHTEST) / (STEP_ZOOM.length - 1);

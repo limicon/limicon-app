@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { useNavigate, useRouteLoaderData, useSearchParams } from "react-router";
+import { Link, useNavigate, useRouteLoaderData, useSearchParams } from "react-router";
 
 import { DashboardEditor } from "~/components/dashboard";
 import { AnnouncementsBox, HarvestBox, NetworkMapBox, NowBox, ShapeBox, SinceBox, StitchfestBox, type HarvestForm } from "~/components/dashboard-boxes";
@@ -20,7 +20,7 @@ import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS, type FeedbackKin
 import { countFeedback, listFeedback } from "~/lib/feedback.server";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { hiddenForms } from "~/lib/form-wording.server";
-import { aiLevelOf } from "~/lib/profiles.server";
+import { aiLevelOf, hasBio } from "~/lib/profiles.server";
 import { wordingOf } from "~/lib/registration-wording";
 import { getRegistrationWording } from "~/lib/registration-wording.server";
 import { scheduleVersion } from "~/lib/schedule.server";
@@ -53,7 +53,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const db = services.db();
   const userId = services.viewer!.userId;
   const now = new Date();
-  const [previous, order, welcome, zone, hidden, custom, feedback, aiLevel] = await Promise.all([
+  const [previous, order, welcome, zone, hidden, custom, feedback, aiLevel, introduced] = await Promise.all([
     startHomeVisit(db, userId),
     getWidgetOrder(db, userId),
     edition ? getWelcome(db, userId, edition.id) : null,
@@ -62,6 +62,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     listCustomForms(db),
     edition ? countFeedback(db, userId, edition.id) : null,
     aiLevelOf(db, userId),
+    hasBio(db, userId),
   ]);
   const [dashboard, version] = await Promise.all([
     getDashboard(db, userId, edition?.id ?? null, previous, now),
@@ -102,6 +103,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     order,
     harvest,
     adventure: adventure ? { title: adventure.title, to: customFormPath(adventure.slug) } : null,
+    introduced,
     // Always here, since the tour can be taken again from any page.
     wording: wordingOf(wording, "tour"),
     zone: zone.zone,
@@ -185,6 +187,15 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
 
   const home = (
     <div className={editing ? "mem-home mem-home-editing" : "mem-home"}>
+      {/* On every visit until they've written a bio. */}
+      {!loaderData.introduced && !editing && (
+        <section aria-label="Your profile" className="mem-w mb-5">
+          <p className="max-w-[68ch] font-medium">Share about yourself, connect with others, and take part in member matching.</p>
+          <p className="mt-3">
+            <Link to="/members/profile" className="inline-block rounded-lg bg-brand-1f5f68 px-4 py-2 font-medium text-white">Create your profile</Link>
+          </p>
+        </section>
+      )}
       <div className="mem-head">
         <h1>Welcome to <span className="mem-wordmark">{name}</span></h1>
         <button type="button" className="mem-edit-btn" aria-pressed={editing} onClick={() => setEditing(!editing)}>

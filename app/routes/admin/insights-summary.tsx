@@ -28,12 +28,12 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     getSummary(db, edition.id, filters, recording),
     ...FUNNELS.map(({ key }) => getFunnel(db, key, edition.id, whole, recording)),
   ]);
-  const [account, ticket] = ["account", "ticket"].map((key) => funnels[0]!.funnel.steps.find((step) => step.key === key)!.reached ?? 0);
+  const [started, ticket] = ["answers", "ticket"].map((key) => funnels[0]!.funnel.steps.find((step) => step.key === key)!.reached ?? 0);
   // Nothing's left to act on once an edition is over.
   const facts = recording.over ? null : await getAttentionFacts(db, edition.id, filters.team, recording, funnels[0]!.funnel);
   return {
     attention: facts && needsAttention(facts),
-    year: edition.year, filters, recording, summary, bought: { account: account!, ticket: ticket! },
+    year: edition.year, filters, recording, summary, bought: { started: started!, ticket: ticket! },
     dropOffs: funnels.map(({ funnel }) => dropOffSentence(funnel)), countedAt: new Date(),
   };
 }
@@ -55,7 +55,7 @@ export default function InsightsSummary({ loaderData }: Route.ComponentProps) {
       value: measures.active.lastWeek ?? "—",
       detail: measures.active.lastWeek === null ? (recording.over ? "Only the weekly figures were kept" : "Not recorded yet") : `in the last 7 days, of ${counted} ticket holders${shareOf(measures.active.lastWeek, counted)}`,
     },
-    tickets: { value: members, detail: bought.account === 0 ? "with a ticket now" : `${bought.ticket} of ${bought.account} people with an account bought one${shareOf(bought.ticket, bought.account)}` },
+    tickets: { value: members, detail: bought.started === 0 ? "with a ticket now" : `${bought.ticket} of ${bought.started} people who started registering bought one${shareOf(bought.ticket, bought.started)}` },
     sessions: { value: summary.sessions, detail: "published" },
     rsvps: { value: members ? (summary.rsvps / members).toFixed(1) : "—", detail: `${summary.rsvps} RSVPs in all` },
     harvests: { value: summary.harvestsSent, detail: summary.harvestsOwed ? `of ${summary.harvestsOwed} asked for${shareOf(summary.harvestsSent, summary.harvestsOwed)}` : "None asked for yet: no session with RSVPs has ended" },

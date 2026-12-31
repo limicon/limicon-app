@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-30 | Lauren (with Opus 5.6) | People register and pay before giving an email
+
+Registration asks for no email until after payment, by the owner's choice, so a mistyped address stops nobody from paying. Until one is verified, a registration belongs to the browser (`guest_registrations`) and its order has no buyer. The profile is no longer part of registering. From 2028, visitors are asked whether they're returning ([`feature-tickets.md`](feature-tickets.md)).
+
 ## 2026-12-30 | Lauren (with Opus 5.6) | The dashboard is seven full-width boxes
 
 Members home shows announcements, what's new, what's on now with **RSVP & Join**, ways to help shape Limicon, the after-session forms, Stitchfest and the network map. Updates is now Limicon Announcements, and the Session Harvest form Session Participant Feedback; addresses and code names stay ([`feature-profiles.md`](feature-profiles.md#dashboard)).

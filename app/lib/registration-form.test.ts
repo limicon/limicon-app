@@ -18,7 +18,7 @@ const checkboxes = fields.filter((f) => f.kind === "checkbox").map((f) => f.key)
 
 function complete(answers: Record<string, string | boolean> = {}, names: Partial<RegistrationInput> = {}): RegistrationInput {
   const input = blankRegistration(fields);
-  Object.assign(input.answers, { address: "1 Main St", city: "Toronto", country: "Canada" });
+  Object.assign(input.answers, { address: "1 Main St", city: "Toronto", country: "Canada", heard_about: "A friend", contribution: "Songs" });
   for (const key of checkboxes) input.answers[key] = true;
   Object.assign(input.answers, answers);
   return { ...input, firstName: " Ada ", lastName: "Lovelace", ...names };
@@ -26,21 +26,21 @@ function complete(answers: Record<string, string | boolean> = {}, names: Partial
 
 describe("checkRegistrationForm", () => {
   test("accepts the required answers, trimmed, and leaves blank optional ones out", () => {
-    expect(checkRegistrationForm(complete({ meet_wish: "  Other gardeners " }), fields)).toEqual({
+    expect(checkRegistrationForm(complete({ contribution: "  Bread " }), fields)).toEqual({
       ok: true,
       values: {
         firstName: "Ada",
         lastName: "Lovelace",
-        answers: { address: "1 Main St", city: "Toronto", country: "Canada", meet_wish: "Other gardeners" },
+        answers: { address: "1 Main St", city: "Toronto", country: "Canada", heard_about: "A friend", contribution: "Bread" },
         checked: checkboxes,
       },
     });
   });
 
-  test("asks for name and location, but not address", () => {
-    const result = checkRegistrationForm(complete({ address: "", city: "", country: "" }, { firstName: "", lastName: " " }), fields);
+  test("asks for name, location and both questions, but not address", () => {
+    const result = checkRegistrationForm(complete({ address: "", city: "", country: "", heard_about: "", contribution: "" }, { firstName: "", lastName: " " }), fields);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["city", "country", "firstName", "lastName"]);
+    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["city", "contribution", "country", "firstName", "heard_about", "lastName"]);
   });
 
   test("needs every required checkbox ticked", () => {
@@ -57,9 +57,9 @@ describe("checkRegistrationForm", () => {
   });
 
   test("limits answer lengths", () => {
-    const result = checkRegistrationForm(complete({ city: "x".repeat(201), hope: "y".repeat(2001) }), fields);
+    const result = checkRegistrationForm(complete({ city: "x".repeat(201), contribution: "y".repeat(2001) }), fields);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["city", "hope"]);
+    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["city", "contribution"]);
   });
 });
 
@@ -140,28 +140,31 @@ describe("the registration steps", () => {
   const step = (args: Partial<Parameters<typeof nextStep>[0]> = {}) =>
     nextStep({ fields, saved: complete(), progress: done, tierIds: [1, 2], ...args });
 
-  test("contact sections go with the tickets, and the agreements come after", () => {
-    const { contact, questions } = splitFields(fields);
+  test("contact details come first, the agreements go with the tickets, and the questions are between", () => {
+    const { contact, questions, tickets } = splitFields(fields);
     expect(contact.map((f) => f.key)).toEqual(["address", "location_heading", "location_note", "city", "region", "country"]);
-    expect(questions[0]!.key).toBe("hopes_heading");
-    expect(questions.map((f) => f.key)).toContain("agree_code_of_conduct");
-    expect([...contact, ...questions]).toEqual(fields);
+    expect(questions.map((f) => f.key)).toEqual(["hopes_heading", "heard_about", "contribution"]);
+    expect(tickets[0]!.key).toBe("agreements_heading");
+    expect(tickets.filter((f) => f.kind === "checkbox").map((f) => f.key)).toEqual(checkboxes);
+    expect([...contact, ...questions, ...tickets]).toEqual(fields);
   });
 
-  test("go contact, questions, payment", () => {
+  test("go contact, questions, tickets, payment", () => {
     expect(step({ progress: null })).toBe("contact");
-    expect(step({ progress: { tierId: 1, questionsSaved: false } })).toBe("questions");
+    expect(step({ progress: { tierId: null, questionsSaved: false } })).toBe("questions");
+    expect(step({ progress: { tierId: null, questionsSaved: true } })).toBe("tickets");
     expect(step()).toBe("payment");
   });
 
   test("a removed tier, or none chosen once there are some, goes back to the tickets", () => {
-    expect(step({ tierIds: [2] })).toBe("contact");
-    expect(step({ progress: { ...done, tierId: null } })).toBe("contact");
+    expect(step({ tierIds: [2] })).toBe("tickets");
+    expect(step({ progress: { ...done, tierId: null } })).toBe("tickets");
     expect(step({ progress: { ...done, tierId: null }, tierIds: [] })).toBe("payment");
   });
 
   test("nobody reaches payment without every required answer and agreement", () => {
-    expect(step({ saved: complete({ agree_privacy_policy: false }) })).toBe("questions");
+    expect(step({ saved: complete({ agree_privacy_policy: false }) })).toBe("tickets");
+    expect(step({ saved: complete({ heard_about: "" }) })).toBe("questions");
     expect(step({ saved: complete({ city: "" }) })).toBe("contact");
   });
 

@@ -19,23 +19,28 @@ test("an admin goes through registration without typing anything, and nothing is
   });
   await page.goto(PREVIEW);
   await page.locator("html[data-hydrated]").waitFor();
-  await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
+  await expect(step(page)).toHaveValue("contact");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(step(page)).toHaveValue("questions");
   await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(step(page)).toHaveValue("tickets");
+  await page.getByRole("button", { name: "Save and continue" }).click();
   await page.getByRole("button", { name: "Continue to payment" }).click();
-  await expect(page.getByRole("heading", { name: "Thank You!" })).toBeVisible();
-  await page.getByRole("link", { name: "Continue now" }).click();
-  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Connect Your Email Address" })).toBeVisible();
+  await page.getByRole("button", { name: "Send verification email" }).click();
+  await expect(page.getByRole("heading", { name: "Check Your Email" })).toBeVisible();
+  await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Welcome to the Members area" })).toBeVisible();
 
   // The bubbles go to any step, and the menu to what other people see there.
-  await page.getByRole("navigation", { name: "Registration steps" }).getByRole("button", { name: "Details and ticket" }).click();
+  await page.getByRole("navigation", { name: "Registration steps" }).getByRole("button", { name: "Tickets" }).click();
   await version(page).selectOption({ label: "Something left out" });
   await expect(page.getByText("Choose a ticket.", { exact: true })).toBeVisible();
+
+  // The question that shows only once there are returning members can be seen, and followed, here.
+  await step(page).selectOption("start");
+  await page.getByRole("link", { name: "I'm a returning member" }).click();
+  await expect(version(page)).toHaveValue("returning");
   expect(new URL(page.url()).pathname).toBe(PREVIEW);
   expect(posts).toEqual([]);
 });
@@ -78,17 +83,4 @@ test("Edit on a real registration page opens its wording, and the way back keeps
   await page.getByRole("link", { name: "Edit Registration" }).click();
   await expect(page.getByRole("region", { name: "Edit wording" })).toBeVisible();
   await expect(page.getByRole("link", { name: "← Website" })).toBeVisible();
-});
-
-test("ticking Required marks the question on the page straight away", async ({ page }) => {
-  await page.goto(`${PREVIEW}?step=profile&edit=1`);
-  await page.locator("html[data-hydrated]").waitFor();
-  const panel = page.getByRole("region", { name: "Edit wording" });
-  await expect(page.getByText("Bio (required)")).toHaveCount(0);
-  await panel.getByRole("checkbox", { name: "Bio" }).check();
-  await expect(page.getByText("Bio (required)")).toBeVisible();
-  await expect(panel.getByText("The introduction still says people only need their first name.")).toBeVisible();
-  // Not saved: this wording is shared with the other tests.
-  await panel.getByRole("checkbox", { name: "Bio" }).uncheck();
-  await expect(panel.getByRole("button", { name: "Save" })).toBeDisabled();
 });

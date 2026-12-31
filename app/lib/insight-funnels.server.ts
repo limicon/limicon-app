@@ -14,11 +14,10 @@ const DAY = 86_400_000;
 
 export const FUNNELS = {
   registration: [
-    { key: "account", label: "Has an account", days: 7, counts: "An account made since the last Limicon ended, or an older one that has done something towards this ticket. Asking for a sign-in email can be enough to make one. Accounts made on Liminal Calendar count too." },
-    { key: "signed_in", label: "Signed in", days: 7, counts: "Has signed in at least once." },
-    { key: "answers", label: "Saved their answers", days: 7, counts: "Has saved at least one answer on this edition's registration form." },
+    { key: "answers", label: "Saved their contact info", days: 7, counts: "Saved the first page of registering, with an account or before having one. Someone who starts again in another browser without an account counts again." },
     { key: "checkout", label: "Started checkout", days: 7, counts: "Went on to pay. Starting again counts once." },
-    { key: "ticket", label: "Has a ticket", days: 7, counts: "Paid for a ticket, even if it was refunded later." },
+    { key: "paid", label: "Paid", days: 7, counts: "Paid, even if it was refunded later. A free ticket counts once it's given." },
+    { key: "ticket", label: "Has a ticket", days: 7, counts: "Connected an email, which gives the ticket. People with an account have theirs as soon as they pay." },
     { key: "opened", label: "Opened the Members area", days: 7, event: true, counts: "Opened any page of the Members area since recording began." },
   ],
   hosting: [
@@ -48,23 +47,19 @@ export const isTeam = (sql: Db) => sql`exists (select 1 from public.admin_permis
 
 async function registrationPeople(sql: Db, { id, since }: Edition): Promise<Row[]> {
   const rows = await sql<{
-    account: Date; signedIn: Date | null; answers: Date | null; checkout: Date | null; ticket: Date | null; opened: Date | null;
-    comped: boolean; team: boolean; counted: boolean; isNew: boolean; compedAt: Date | null;
+    answers: Date | null; checkout: Date | null; paid: Date | null; ticket: Date | null; opened: Date | null;
+    comped: boolean; team: boolean; counted: boolean; compedAt: Date | null;
   }[]>`
-    with edition as (
-      select ((select max(b.ends_on) + 1 from public.editions b where b.year < e.year)::timestamp at time zone 'America/Toronto') as opens,
-             ((e.ends_on + 1)::timestamp at time zone 'America/Toronto') as closes
-      from public.editions e where e.id = ${id}
-    ), answers as (
+    with answers as (
       select profile_id, min(answered_at) as at from public.registration_answers where edition_id = ${id} group by 1
     ), checkouts as (
       -- Starting again reuses the order and moves its created_at, so the log has the first start.
-      select buyer_id, min(at) as at from (
-        select (l.new_row->>'buyer_id')::uuid as buyer_id, l.at from public.change_log l
+      select buyer_id, min(at) as at, min(paid_at) as paid_at from (
+        select (l.new_row->>'buyer_id')::uuid as buyer_id, l.at, null::timestamptz as paid_at from public.change_log l
         where l.table_name = 'orders' and l.action in ('insert', 'update') and l.new_row->>'edition_id' = ${String(id)} and l.new_row->>'status' = 'pending'
         union all
-        select o.buyer_id, o.created_at from public.orders o where o.edition_id = ${id} and o.status <> 'comp'
-      ) starts group by 1
+        select o.buyer_id, o.created_at, o.completed_at from public.orders o where o.edition_id = ${id} and o.status <> 'comp'
+      ) starts where buyer_id is not null group by 1
     ), held as (
       select profile_id, min(created_at) filter (where status <> 'comp') as at, min(created_at) filter (where status = 'comp') as comped_at
       from public.tickets where edition_id = ${id} group by 1
@@ -72,26 +67,27 @@ async function registrationPeople(sql: Db, { id, since }: Edition): Promise<Row[
       select profile_id, min(at) as at from public.analytics_events
       where edition_id = ${id} and name = 'page_viewed' and profile_id is not null and (route = '/members' or route like '/members/%') group by 1
     )
-    select p.created_at as account, case when u.last_sign_in_at is not null then coalesce(u.email_confirmed_at, u.last_sign_in_at) end as "signedIn",
-           a.at as answers, c.at as checkout, h.at as ticket, o.at as opened, h.comped_at is not null as comped, h.comped_at as "compedAt",
-           ${isTeam(sql)} as team, p.count_visits as counted, new.is_new as "isNew"
+    select a.at as answers, c.at as checkout, coalesce(c.paid_at, h.at) as paid, h.at as ticket, o.at as opened, h.comped_at is not null as comped,
+           h.comped_at as "compedAt", ${isTeam(sql)} as team, p.count_visits as counted
     from public.profiles p
-    join auth.users u on u.id = p.id
-    cross join edition e
-    cross join lateral (select (e.opens is null or p.created_at >= e.opens) and (e.closes is null or p.created_at < e.closes) as is_new) new
     left join answers a on a.profile_id = p.id
     left join checkouts c on c.buyer_id = p.id
     left join held h on h.profile_id = p.id
     left join opened o on o.profile_id = p.id
-    where new.is_new or a.at is not null or c.at is not null or h.profile_id is not null
+    where a.at is not null or c.at is not null or h.profile_id is not null
+    union all
+    -- People registering who haven't connected an email. A second payment by someone counted above isn't another person.
+    select g.created_at, min(o.created_at), min(o.completed_at), null, null, false, null, false, true
+    from public.guest_registrations g left join public.orders o on o.guest_id = g.id
+    where g.edition_id = ${id} and g.duplicate_for is null group by g.id
   `;
   return rows.map((r) => {
     const activity = [r.answers, r.checkout, r.ticket, r.compedAt].filter((d) => d !== null).map(Number);
     return {
-      at: [r.account, r.signedIn, r.answers, r.checkout, r.ticket, r.opened],
+      at: [r.answers, r.checkout, r.paid, r.ticket, r.opened],
       // Whoever turned off being counted, or whose week was over before counting began, may well have come in.
       unknownLast: !r.counted || (r.ticket !== null && since !== null && after(r.ticket, 7)! < since),
-      entered: r.isNew ? r.account : new Date(Math.min(...activity)),
+      entered: new Date(Math.min(...activity)),
       team: r.team, comped: r.comped,
     };
   });

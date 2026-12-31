@@ -99,6 +99,7 @@ describe("row-level security backstop", () => {
         insert into public.orders (edition_id, buyer_id, tier_id, status, amount_cents)
         values (${edition!.id}, ${user!.id}, ${tier!.id}, 'pending', 5000)
       `;
+      await tx`insert into public.guest_registrations (edition_id, first_name, last_name) values (${edition!.id}, 'Ada', 'Lovelace')`;
       await tx`
         insert into public.registration_fields (edition_id, key, kind, label)
         values (${edition!.id}, 'city', 'short', 'City')

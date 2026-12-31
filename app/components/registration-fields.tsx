@@ -39,9 +39,9 @@ const autoComplete: Record<string, string> = {
 };
 
 /**
- * The registration form's fields as registrants see them: the name and email, then each field
- * admins set up, with a headline starting a new section. `withName` leaves the name and email
- * out, for the page after they're given. `preview` draws the form for admins, with nothing to
+ * The registration form's fields as registrants see them: the name, then each field
+ * admins set up, with a headline starting a new section. `withName` leaves the name out, for the
+ * pages after it's given. Only someone with an account has an `email` to show. `preview` draws the form for admins, with nothing to
  * fill in.
  */
 export function RegistrationFields({
@@ -145,11 +145,13 @@ export function RegistrationFields({
                 <FieldError id="lastName-error" message={errors.lastName} />
               </div>
             </div>
-            <div>
-              <p className="font-medium">Email</p>
-              <p className="wrap-anywhere">{email ?? "name@example.org"}</p>
-              {wording["about.email"] && <p className="text-sm whitespace-pre-line"><LinkedText text={wording["about.email"]} /></p>}
-            </div>
+            {email && (
+              <div>
+                <p className="font-medium">Email</p>
+                <p className="wrap-anywhere">{email}</p>
+                {wording["about.email"] && <p className="text-sm whitespace-pre-line"><LinkedText text={wording["about.email"]} /></p>}
+              </div>
+            )}
             {section.fields.map(renderField)}
           </Section>
         ) : (
