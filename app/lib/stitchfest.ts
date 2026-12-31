@@ -12,7 +12,8 @@ import { isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
 
 export const STITCHFEST_PATH = "/members/stitchfest";
 export const STITCHFEST_APPLY_PATH = `${STITCHFEST_PATH}/apply`;
-export const STITCHFEST_EVENT_PATH = "/admin/forms/stitchfest/event";
+/** The current event's Stitchfest tab under Limicon Events. */
+export const STITCHFEST_EVENT_PATH = "/admin/limicon/stitchfest";
 export const STITCHFEST_APPLICATIONS_PATH = "/admin/forms/stitchfest/applications";
 
 /** The Members menu's forms with Stitchfest right under Choose Your Own Adventure, or last while admins hide that form. */

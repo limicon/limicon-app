@@ -29,7 +29,7 @@ const access: Record<string, Access> = {
   // Old addresses, which only lead to the pages that replaced them.
   ...every("admin", "admin", ["form-submissions", "guests", "orders", "roles"]),
   ...every("admin", ["organizing"], ["discussions", "discussions-pictures", "discussions-reactions", "discussions-version", "schedule", "schedule-busy", "schedule-google", "schedule-mine"]),
-  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "forms", "stitchfest-event", "stitchfest-applications", "limicon-layout", "limicon-new", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "registration-form"]),
+  ...every("admin", ["settings"], ["custom-form-edit", "custom-form-preview", "custom-form-responses", "form-edit", "form-preview", "forms", "stitchfest-applications", "limicon-layout", "limicon-new", "limicon-event", "limicon-tickets", "limicon-discounts", "limicon-settings", "limicon-links", "limicon-stitchfest", "registration-form"]),
   // Viewing Limicon Events; Guests, Sessions and Revenue keep to what the console's own pages for them take.
   ...every("admin", ["settings", "orders"], ["limicon", "limicon-view", "limicon-view-index", "limicon-overview"]),
   "routes/admin/limicon-guests": ["admin", "orders"],

@@ -19,6 +19,7 @@ const TABS = [
   { tab: "discounts", label: "Discounts" },
   { tab: "settings", label: "Settings" },
   { tab: "links", label: "Member Links" },
+  { tab: "stitchfest", label: "Stitchfest" },
 ];
 
 /** Editing an event: its name and the tabs, in the Emails tabs' style. */

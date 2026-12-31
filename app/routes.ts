@@ -144,6 +144,7 @@ export default [
         route("discounts", "routes/admin/limicon-discounts.tsx"),
         route("settings", "routes/admin/limicon-settings.tsx"),
         route("links", "routes/admin/limicon-links.tsx"),
+        route("stitchfest", "routes/admin/limicon-stitchfest.tsx"),
       ]),
       route("users", "routes/admin/users.tsx"),
       route("users/:userId", "routes/admin/user.tsx"),
@@ -161,7 +162,6 @@ export default [
       route("forms/submissions", "routes/admin/form-submissions.ts"),
       route("forms/submissions/:kind", "routes/admin/form-submissions-kind.tsx"),
       // Stitchfest: when and what it is, and approving members' applications.
-      route("forms/stitchfest/event", "routes/admin/stitchfest-event.tsx"),
       route("forms/stitchfest/applications", "routes/admin/stitchfest-applications.tsx"),
       route("forms/:form", "routes/admin/form-edit.tsx"),
       route("forms/custom/:slug", "routes/admin/custom-form-edit.tsx"),

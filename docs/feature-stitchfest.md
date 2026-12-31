@@ -25,7 +25,7 @@ It's one of the built-in forms (`stitchfest` in `app/lib/form-wording.ts`), so a
 
 Everything here takes the `settings` privilege, like Forms.
 
-- **Edit event**, on the form's row under Forms, and **Edit** on the members' page set the date, start, optional end, time zone and description.
+- **Stitchfest**, a tab of each event under Limicon Events, is where admins add that event's Stitchfest: its date, start, optional end, time zone and description. Once added, the same tab edits it. Next year's can be set up before that event is live. **Edit event**, on the form's row under Forms, and **Edit** on the members' page open the current event's.
 - **Submissions**, on the same row, lists every application: those to approve, those on the page, and those declined. **Approve** puts one on the members' page. **Decline** leaves it off, and **Take off the page** moves an approved one to Declined; both ask first, and either can be approved again. Members aren't told of a decision: an approved application shows on the page, and a declined one stops showing as waiting.
 - A badge beside the form under **Forms** in the menu counts applications waiting, as part of Forms' own number. Each admin can turn it off in their Settings ([`feature-admin-console.md`](feature-admin-console.md#badges)).
 

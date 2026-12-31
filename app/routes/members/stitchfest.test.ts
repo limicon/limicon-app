@@ -9,7 +9,7 @@ const { inApp } = connectTestApp();
 const PAGE = "/members/stitchfest";
 const APPLY = `${PAGE}/apply`;
 const APPLICATIONS = "/admin/forms/stitchfest/applications";
-const EVENT = "/admin/forms/stitchfest/event";
+const EVENT = "/admin/limicon/stitchfest";
 
 const answers = { title: "River quilt", description: "A quilt about the river.", lookingFor: ["funding", "other"], lookingForOther: "A venue", link: "https://quilt.example.org/" };
 
@@ -113,6 +113,23 @@ describe("editing Stitchfest", () => {
     expect(page.text).toMatch(/Saturday, March 20.*10:00 AM.*12:00 PM PDT/);
     expect(page.text).toContain("Bring your threads.");
     expect((await app.as(clerk).get(EVENT)).data().event.input).toEqual({ date: "2027-03-20", startTime: "13:00", endTime: "15:00", timeZone: "America/Toronto" });
+  }));
+
+  test("it's a tab of each Limicon event, to add it and then to edit it", () => inApp(async (app) => {
+    const clerk = await app.helper(["settings"]);
+    const { year } = (await app.as(clerk).get("/admin/limicon/tickets")).data("routes/admin/limicon-tickets");
+    const page = async (path: string) => (await app.as(clerk).get(path)).text;
+    expect((await app.as(clerk).get("/admin/limicon/event")).html).toContain(`href="${EVENT}"`);
+    expect(await page(EVENT)).toContain("The date, time and description at the top");
+    expect(await page(EVENT)).not.toContain("Edit Stitchfest");
+
+    // Next year's can be set up before it's live, without changing this year's.
+    const next = `/admin/limicon/${year + 1}`;
+    await app.as(clerk).post("/admin/limicon/new", { intent: "event", name: "Next One", startDate: `${year + 1}-03-07`, startTime: "10:00", startTimeZone: "UTC", endDate: `${year + 1}-04-03`, endTime: "10:00", endTimeZone: "UTC" });
+    const saved = await app.as(clerk).post(`${next}/stitchfest`, { date: `${year + 1}-03-20`, startTime: "13:00", timeZone: "UTC" });
+    expect(saved.location).toBe(`${next}/stitchfest?saved=1`);
+    expect(await page(`${next}/stitchfest`)).toContain("Edit Stitchfest");
+    expect(await page(EVENT)).not.toContain("Edit Stitchfest");
   }));
 
   test("only people who edit forms get Edit, or can save", () => inApp(async (app) => {

@@ -71,7 +71,7 @@ export default function LimiconEvent({ loaderData, actionData }: Route.Component
       {loaderData.saved && !actionData && (
         <Notice>
           {loaderData.saved === "created"
-            ? "Event created. Set up its tickets, discounts, settings and member links in the tabs above, then make it live under Settings."
+            ? "Event created. Set up its tickets, discounts, settings, member links and Stitchfest in the tabs above, then make it live under Settings."
             : loaderData.current ? "Event saved. The link you share shows the changes now." : "Event saved."}
         </Notice>
       )}
