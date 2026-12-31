@@ -51,4 +51,4 @@ Studio, Supabase's database browser, is off in `supabase/config.toml`. It's the 
 
 ## Google sign-in
 
-Off until Limicon has a Google Cloud OAuth client. To turn it on locally, put the client's ID and secret in `supabase/.env` as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, set `enabled = true` under `[auth.external.google]` in `supabase/config.toml`, restart Supabase, and set `GOOGLE_SIGN_IN_ENABLED=true` in `.dev.vars`. The client needs `http://127.0.0.1:54371/auth/v1/callback` as an authorised redirect URI.
+Off locally; sign in by email instead. To test Google sign-in itself, create a separate development client in Google Cloud, so the live site's secret stays off developers' computers. Put that client's ID and secret in `supabase/.env` as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, set `enabled = true` under `[auth.external.google]` in `supabase/config.toml`, restart Supabase, and set `GOOGLE_SIGN_IN_ENABLED=true` in `.dev.vars`. The client needs `http://127.0.0.1:54371/auth/v1/callback` as an authorised redirect URI.

@@ -4,12 +4,13 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 ## Security
 
-- [ ] **Protect `main` on GitHub and require two-factor sign-in** for the organization.
+- [ ] **Late January 2027: protect `main` on GitHub,** with James.
+- [ ] **Require two-factor sign-in for the GitHub organization.** Agree the timing with James.
 - [x] **Set up the human check on the contact form and mailing list.** Steps: [`config-cloudflare.md`](config-cloudflare.md#human-check-on-public-forms).
 - [x] **Give the app its own Supabase sign-in key,** so nobody can go around the sign-in limits. Details: [`config-supabase.md`](config-supabase.md#sign-in-key).
 - [x] **Make sign-in codes 8 digits:** paste [`sign-in.html`](../supabase/templates/sign-in.html) into Supabase again, then set **Email OTP Length** to 8. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
 - [ ] **Check that two-step sign-in is on for the accounts that run Limicon:** team@limicon.org's Google account first, then Cloudflare, Supabase, Stripe and Postmark, for everyone who can sign in to them.
-- [ ] **Set a monthly spend limit in the Claude Console** before AI search is turned on.
+- [ ] **Set a monthly spend limit in the Claude Console** before AI search is turned on. First, get the team's payment card added to the account.
 
 ## Statistics
 
@@ -73,10 +74,10 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 Edit answers in Admin > FAQ.
 
-- [ ] **Answer "Why can't I access the Limicon 2026 Calendar?"** It's a draft that says "To be written." Write the answer, update the year if needed, then tick **Show on the public FAQ page** and save. How members get the calendar: [`feature-calendaring.md`](feature-calendaring.md#google-calendar).
-- [ ] **Check the answers carried over from limicon.org.** The ones most likely to be out of date:
+- [ ] **Update "How is my personal data used?"** once the new Privacy Policy is ready. It compares with "last year" and mentions the network map and Miro.
+- [x] **Answer "Why can't I access the Limicon 2026 Calendar?"** It's a draft that says "To be written." Write the answer, update the year if needed, then tick **Show on the public FAQ page** and save. How members get the calendar: [`feature-calendaring.md`](feature-calendaring.md#google-calendar).
+- [x] **Check the answers carried over from limicon.org.** The ones most likely to be out of date:
   - "How can I propose a session?" says people get an email about it after registering, and links to the old Co-Create page. In the app, members use **Host a session** in the Members area
-  - "How is my personal data used?" compares with "last year" and mentions the network map and Miro
   - "Can I bring a friend?" mentions the network map
   - "Will the sessions be recorded?" says "Limicon 2026"
   - "Where does the money from ticket sales go?" names Zoom, Miro and website hosting. Check that the list is right
