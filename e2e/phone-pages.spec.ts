@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { giveTicket, newEmail, setName, signIn, withDb } from "./support";
+import { giveTicket, newEmail, publishSession, setName, signIn, withDb } from "./support";
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -79,5 +79,42 @@ test("the dashboard keeps an announcement until the member opens it", async ({ p
     await expect(box.getByRole("link", { name: title })).toBeHidden();
   } finally {
     await withDb((sql) => sql`delete from public.update_posts where id = ${id}`);
+  }
+});
+
+test("words too long for a line break instead of widening the page or squeezing what's beside them", async ({ page, request }) => {
+  test.slow();
+  const email = `e2e-${crypto.randomUUID().replaceAll("-", "")}0000@example.com`;
+  const word = "Donaudampfschifffahrtselektrizitaetenhauptbetrieb";
+  await signIn(page, request, email);
+  await giveTicket(email);
+  await setName(email, "Wilhelmina-Alexandrina", "Featherstonehaugh");
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const session = await publishSession({ hostEmail: email, title: `Past ${word}`, startsAt: at(1), minutes: 60, timeZone: "America/Toronto" });
+  await publishSession({ hostEmail: email, title: "Gathering our neighbors together", startsAt: at(2), minutes: 60, timeZone: "America/Toronto" });
+  const id = await withDb(async (sql) => {
+    const [{ id }] = await sql<[{ id: string }]>`select id from auth.users where email = ${email}`;
+    await sql`insert into public.admin_permissions (profile_id, permission) values (${id}, 'full')`;
+    await sql`update public.profiles set headline = ${word}, location = ${word}, business_name = ${word} where id = ${id}`;
+    await sql`insert into public.community_posts (author_id, body) values (${id}, ${word})`;
+    return id;
+  });
+  for (const path of ["/members", "/members/schedule", `/members/schedule/${session}`, `/members/host/${session}`, `/admin/sessions/${session}`, "/members/community", "/members/people", `/members/people/${id}`, "/admin/sessions", "/admin/tasks", "/admin/team", "/admin/users"]) {
+    for (const width of [320, 768]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      const wide = await page.evaluate(async () => {
+        await document.fonts.ready;
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      });
+      expect.soft(wide, `${path} fits ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
+  // Titles beside buttons keep room for their words, on a small phone and beside the menu on a tablet.
+  for (const [path, width] of [["/admin/sessions", 320], ["/members/schedule", 768]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(path);
+    const title = await page.getByRole("heading", { name: "Gathering our neighbors together" }).first().boundingBox();
+    expect.soft(title!.width, `${path} at ${width}px`).toBeGreaterThan(140);
   }
 });

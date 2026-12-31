@@ -31,7 +31,7 @@ export default function AdminCustomFormPreview({ loaderData }: Route.ComponentPr
         <Link to="/admin/forms" className="underline">Back to Forms</Link>
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{title}</h1>
+        <h1 className="min-w-0 text-3xl font-semibold wrap-anywhere">{title}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Link to={customFormAdminPath(slug)} className={primaryButton}>Edit</Link>
           <ShareFormButton title={title} path={customFormPath(slug)} />

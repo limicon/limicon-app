@@ -268,7 +268,7 @@ export default function InboxThreadPage({ loaderData, actionData }: Route.Compon
             {canReassign && (
             <details className="relative">
               <summary className={`${secondaryButton} cursor-pointer list-none`}>Reassign</summary>
-              <Form method="post" className="absolute z-20 mt-2 flex w-72 flex-col gap-2 rounded-lg border border-black/10 bg-white p-3 text-brand-15383f shadow-lg">
+              <Form method="post" className="absolute z-20 mt-2 flex w-72 flex-col md:right-0 gap-2 rounded-lg border border-black/10 bg-white p-3 text-brand-15383f shadow-lg">
                 <label htmlFor="reassign-to" className="text-sm font-medium">Hand it to</label>
                 <select id="reassign-to" name="to" required className={inputClass} defaultValue="">
                   <option value="" disabled>Choose an admin</option>

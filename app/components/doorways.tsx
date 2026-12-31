@@ -49,8 +49,9 @@ export function Doorways({ doors }: { doors: Record<DoorKey, Door> }) {
           DOORS.map((door) => {
             const { to, news, closed } = doors[door.key];
             const place = layout.doors[door.key];
-            const style = { left: place.left, top: place.top, width: place.width, height: place.height };
-            const end = size && place.left > size.width * 0.75 ? " mem-door-tag-end" : "";
+            // `left` is a doorway's middle. One can start past the window's left edge; its label then starts inside it.
+            const style = { left: place.left, top: place.top, width: place.width, height: place.height, "--tag-left": `${Math.max(0, 8 - (place.left - place.width / 2))}px` } as React.CSSProperties;
+            const end = size && place.left > size.width * 0.75 ? " mem-door-tag-end" : size && place.left < 100 ? " mem-door-tag-start" : "";
             const className = `mem-door${door.tone === "cool" ? " mem-door-cool" : ""}${news > 0 && !closed ? " mem-door-calling" : ""}${end}`;
             if (closed) {
               return (

@@ -39,7 +39,7 @@ export function RsvpButton({
   // Hosts are always going, with no RSVP to make or cancel.
   if (status === "hosting") {
     return (
-      <span className="inline-block rounded-full bg-[#CDEBE3] px-3 py-0.5 text-sm font-semibold text-[#0F4A3C]">
+      <span className="inline-block justify-self-start rounded-full bg-[#CDEBE3] px-3 py-0.5 text-sm font-semibold text-[#0F4A3C]">
         Going · You're hosting
       </span>
     );

@@ -29,7 +29,7 @@ export default function LimiconEvents({ loaderData }: Route.ComponentProps) {
   const { upcoming, past, share, canEdit } = loaderData;
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="max-sm:mb-6 flex flex-wrap items-start justify-between gap-4">
         <PageHeading title="Limicon Events" />
         {canEdit && <Link to="/admin/limicon/new" className={primaryButton}>Create new event</Link>}
       </div>

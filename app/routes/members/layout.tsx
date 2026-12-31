@@ -209,7 +209,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   const account = (
     <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/15 pt-4 text-sm md:mt-8 md:flex-col md:items-start">
       {loaderData.email && (
-        <span className="opacity-80">
+        <span className="max-w-full wrap-anywhere opacity-80">
           {loaderData.email}
           {loaderData.roleNames.length > 0 && (
             <span className="mt-1 flex flex-wrap gap-1">

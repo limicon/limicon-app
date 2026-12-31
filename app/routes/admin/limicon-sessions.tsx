@@ -41,7 +41,7 @@ export default function LimiconSessions({ loaderData }: Route.ComponentProps) {
         {sessions.map((s) => (
           <li key={s.id} className={`${card} p-4`}>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-semibold break-words">
+              <h2 className="min-w-0 font-semibold wrap-anywhere">
                 {editable ? <Link to={`/admin/sessions/${s.id}`} className="hover:underline">{s.title}</Link> : s.title}
               </h2>
               {!s.published && <Badge tone="amber">Draft</Badge>}

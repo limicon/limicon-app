@@ -99,7 +99,7 @@ export default function AdminStitchfestApplications({ loaderData }: Route.Compon
 function ApplicationCard({ application: a }: { application: Application }) {
   const busy = useNavigation().state !== "idle";
   return (
-    <li className={`${card} flex flex-wrap gap-4 sm:flex-nowrap`}>
+    <li className={`${card} flex flex-col gap-4 sm:flex-row`}>
       <StitchPhoto stitch={a} />
       <div className="grid min-w-0 flex-1 gap-3">
         <div>

@@ -84,7 +84,7 @@ export default function Stitchfest({ loaderData }: Route.ComponentProps) {
 
 function StitchCard({ stitch }: { stitch: Omit<Stitch, "lookingFor"> & { lookingFor: string } }) {
   return (
-    <li className={`${card} flex gap-4`}>
+    <li className={`${card} flex flex-col gap-4 sm:flex-row`}>
       <StitchPhoto stitch={stitch} />
       <div className="min-w-0 flex-1">
         <h3 className="text-lg font-semibold wrap-anywhere">{stitch.title}</h3>

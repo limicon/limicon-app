@@ -126,53 +126,56 @@ export default function Content({ loaderData }: Route.ComponentProps) {
       {/* A new key after each search resets the boxes, as when Clear empties them. */}
       <SearchBar key={JSON.stringify(filters)} filters={filters} />
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <aside
-          ref={player}
-          aria-labelledby="playlist"
-          className="flex max-h-[80vh] flex-col overflow-hidden rounded-lg border border-brand-c9dadc bg-white lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-2rem)] dark:border-brand-24363b dark:bg-brand-12201f"
-        >
-          <Playlist
-            playlist={playlist}
-            sessions={sessions}
-            progress={progress}
-            playing={playing}
-            onPlay={play}
-            onLocked={() => setLocked(true)}
-            zone={zone}
-          />
-        </aside>
+      {/* Beside each other once this page has the room, since Immersive's page is narrower than the window. */}
+      <div className="@container mt-6">
+        <div className="grid gap-8 @2xl:grid-cols-[minmax(0,1fr)_22rem] @2xl:items-start">
+          <aside
+            ref={player}
+            aria-labelledby="playlist"
+            className="flex max-h-[80vh] flex-col overflow-hidden rounded-lg border border-brand-c9dadc bg-white @2xl:sticky @2xl:top-4 @2xl:col-start-2 @2xl:row-start-1 @2xl:max-h-[calc(100vh-2rem)] dark:border-brand-24363b dark:bg-brand-12201f"
+          >
+            <Playlist
+              playlist={playlist}
+              sessions={sessions}
+              progress={progress}
+              playing={playing}
+              onPlay={play}
+              onLocked={() => setLocked(true)}
+              zone={zone}
+            />
+          </aside>
 
-        <div className="lg:col-start-1 lg:row-start-1">
-          {days.length === 0 ? (
-            <p>
-              {filtered ? (
-                <>
-                  No sessions that have happened match your search.{" "}
-                  <Link to="/members/content" className="underline">Clear search and filters</Link>
-                </>
-              ) : (
-                "No sessions have happened yet. Each one appears here once it ends."
-              )}
-            </p>
-          ) : (
-            <div className="grid gap-8">
-              {days.map(({ key, sessions: daySessions }) => (
-                <section key={key} aria-labelledby={`day-${key}`}>
-                  <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-brand-f4f7f7 py-2 text-lg font-semibold dark:bg-brand-0b1417">
-                    {dayHeading(key)}
-                  </h2>
-                  <ul className="mt-2 grid gap-3">
-                    {daySessions.map((session) => (
-                      <li key={session.id}>
-                        <ContentCard session={session} media={media[session.id]} zone={zone} onPlay={play} onLocked={() => setLocked(true)} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
+          <div className="@2xl:col-start-1 @2xl:row-start-1">
+            {days.length === 0 ? (
+              <p>
+                {filtered ? (
+                  <>
+                    No sessions that have happened match your search.{" "}
+                    <Link to="/members/content" className="underline">Clear search and filters</Link>
+                  </>
+                ) : (
+                  "No sessions have happened yet. Each one appears here once it ends."
+                )}
+              </p>
+            ) : (
+              <div className="grid gap-8">
+                {days.map(({ key, sessions: daySessions }) => (
+                  <section key={key} aria-labelledby={`day-${key}`}>
+                    <h2 id={`day-${key}`} className="sticky top-0 z-10 bg-brand-f4f7f7 py-2 text-lg font-semibold dark:bg-brand-0b1417">
+                      {dayHeading(key)}
+                    </h2>
+                    <ul className="mt-2 grid gap-3">
+                      {daySessions.map((session) => (
+                        <li key={session.id}>
+                          <ContentCard session={session} media={media[session.id]} zone={zone} onPlay={play} onLocked={() => setLocked(true)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <ParticipantsOnly open={locked} onClose={() => setLocked(false)} />

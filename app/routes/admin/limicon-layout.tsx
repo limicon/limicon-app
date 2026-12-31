@@ -31,7 +31,7 @@ export default function LimiconLayout({ loaderData }: Route.ComponentProps) {
       </p>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="min-w-0 text-3xl font-semibold break-words">Edit {name}</h1>
-        <nav aria-label="Edit event" className="grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:inline-grid sm:w-auto sm:grid-cols-[repeat(5,auto)] dark:border-brand-24363b dark:bg-brand-12201f">
+        <nav aria-label="Edit event" className="grid w-full grid-cols-2 gap-1 rounded-lg border border-brand-c9dadc bg-white p-1 sm:flex sm:w-auto sm:flex-wrap dark:border-brand-24363b dark:bg-brand-12201f">
           {TABS.map(({ tab, label }) => (
             <NavLink key={tab} to={`${path}/${tab}`} className={({ isActive }) => emailTabClass(isActive)}>{label}</NavLink>
           ))}

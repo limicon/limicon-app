@@ -16,7 +16,7 @@ export function SocialText({ body, doc, mentions = [], className = "", inherit =
   return doc ? (
     <RichText doc={doc} compact mentions={mentions} inherit={inherit} className={`break-words [&>*]:min-w-0 ${className}`} />
   ) : (
-    <MentionText body={body} mentions={mentions} inherit={inherit} className={`break-words whitespace-pre-line ${className}`} />
+    <MentionText body={body} mentions={mentions} inherit={inherit} className={`wrap-anywhere whitespace-pre-line ${className}`} />
   );
 }
 

@@ -222,7 +222,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
           <ul className="divide-y divide-brand-e2e8e9 dark:divide-brand-24363b">
             {holders.map((member) => (
               <li key={member.profileId} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-64">
                   <Link to={`/admin/users/${member.profileId}`} className="font-semibold underline">{member.name ?? member.email}</Link>
                   {member.profileId === userId && <span className="ml-2 text-sm opacity-80">(you)</span>}
                   {member.name && <span className="block text-sm break-all">{member.email}</span>}
@@ -239,7 +239,7 @@ function RoleSection({ role, loaderData, actionData }: { role: Role; loaderData:
             ))}
             {waiting.map((invite) => (
               <li key={invite.email} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-64">
                   <span className="font-semibold break-all">{invite.email}</span> <Badge tone="gray">Waiting for first sign-in</Badge>
                   <span className="block text-sm opacity-80">
                     Invited {formatWhen(invite.invitedAt)}

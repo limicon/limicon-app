@@ -89,7 +89,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
       <header className={night ? "lc-head" : "border-b border-gray-200 dark:border-gray-800"} data-no-light>
         <nav
           aria-label="Main"
-          className={`relative mx-auto flex items-center gap-y-2 ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-3 px-4 py-4 lg:gap-x-6"}`}
+          className={`relative mx-auto flex items-center gap-y-2 lg:flex-wrap ${night ? "gap-x-1 px-[max(12px,3vw)] py-3.5 text-[0.95rem]" : "max-w-5xl gap-x-3 px-4 py-4 lg:gap-x-6"}`}
         >
           {night ? (
             <span className="mr-auto flex items-baseline gap-2">

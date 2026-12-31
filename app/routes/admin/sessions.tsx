@@ -107,9 +107,9 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
           {sessions.map((session) => (
             <li key={session.id} className={`${card} p-4`}>
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-64">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-semibold">
+                    <h2 className="min-w-0 font-semibold wrap-anywhere">
                       <Link to={`/admin/sessions/${session.id}`} className="hover:underline">{session.title}</Link>
                     </h2>
                     <Badge tone={session.published ? "green" : "amber"}>{session.published ? "On the calendar" : "Draft"}</Badge>

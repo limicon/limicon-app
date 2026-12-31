@@ -12,7 +12,7 @@ export function StatGrid({ stats }: { stats: EmailStats }) {
     { label: "Bounced or marked spam", value: stats.bounced + stats.spam, help: rate(stats.bounced + stats.spam, stats.sent) },
   ];
   return (
-    <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <dl className="mt-6 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-3">
       {boxes.map((b) => (
         <div key={b.label} className={`${card} p-4`}>
           <dt className="text-sm opacity-80">{b.label}</dt>

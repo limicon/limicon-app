@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-31 | Lauren (with Opus 5.6) | Long words and links can't widen a page
+
+Base rules at the end of `app.css` break any word too long for its line, so pages fit from 320 pixels up. Text beside buttons or photos needs a `basis-` width or a container query, so it wraps under them rather than narrowing to letters. `phone-pages.spec.ts` checks both.
+
 ## 2026-12-31 | Lauren (with Opus 5.6) | The Members page opens with who's new
 
 A box at the top of Members shows who joined since the member last looked, to encourage browsing people on every visit; all members follow, A to Z by default. The dashboard's New members links lead there ([`feature-profiles.md`](feature-profiles.md#new-members)).

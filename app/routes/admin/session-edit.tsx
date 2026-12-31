@@ -75,7 +75,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         <Link to="/admin/sessions" className="underline">Back to all sessions</Link>
       </p>
       <div className="mt-4 mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-semibold">{loaderData.title}</h1>
+        <h1 className="min-w-0 text-3xl font-semibold wrap-anywhere">{loaderData.title}</h1>
         <Badge tone={published ? "green" : "amber"}>{published ? "On the calendar" : "Draft"}</Badge>
       </div>
       {saved && savedMessages[saved] && !actionData && (

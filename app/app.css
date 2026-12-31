@@ -884,3 +884,20 @@ main:focus { outline: none; }
     :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { background-color: var(--tint-field); }
   }
 }
+
+/*
+ * Nothing members write can push a page wider than its screen: a name, address or word too long for
+ * its line breaks instead. Words count as breakable when boxes are sized (`anywhere`) only in blocks
+ * of text. Headings, tables and buttons keep whole words, so none of them shrinks to letters.
+ */
+@layer base {
+  body { overflow-wrap: break-word; }
+  :where(p, li, dt, dd, blockquote, figcaption, legend, summary, label) { overflow-wrap: anywhere; }
+  :where(h1, h2, h3, h4, h5, h6, table, table *, button, button *) { overflow-wrap: break-word; }
+  /* A form section is otherwise as wide as its widest field, whatever its box. */
+  fieldset { min-width: 0; }
+  /* A plain grid's one column is otherwise as wide as its longest unbroken line. Column classes win. */
+  :where(.grid) { grid-template-columns: minmax(0, 1fr); }
+  /* Holds a wide table's words for screen readers, placed on their own, so they scroll with it instead of widening the page. */
+  :where(.overflow-x-auto) { position: relative; }
+}

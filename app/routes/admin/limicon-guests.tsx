@@ -48,7 +48,7 @@ export default function LimiconGuests({ loaderData }: Route.ComponentProps) {
                 <td className="px-3 py-2">
                   <Link to={`/admin/users/${g.profileId}`} className="font-semibold underline">{g.name ?? g.email ?? "Unknown"}</Link>
                 </td>
-                <td className="px-3 py-2 break-all">{g.email && <a href={`mailto:${g.email}`} className="underline">{g.email}</a>}</td>
+                <td className="px-3 py-2 min-w-52 break-all">{g.email && <a href={`mailto:${g.email}`} className="underline">{g.email}</a>}</td>
                 <td className="px-3 py-2">{g.tier ?? "No tier"}{!showMoney && g.status === "comp" && " (comp)"}</td>
                 {showMoney && <td className="px-3 py-2 text-right tabular-nums">{g.status === "comp" ? "Comped" : formatDollars(g.paidCents)}</td>}
                 <td className="px-3 py-2 whitespace-nowrap">{formatWhen(g.at)}</td>

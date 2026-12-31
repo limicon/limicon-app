@@ -16,7 +16,7 @@ export function firstEmailTab(privileges: readonly string[]): string | null {
 
 /** One tab in the console's tab style, for the Emails tabs and the Automations page's own. */
 export const emailTabClass = (active: boolean) =>
-  `flex items-center justify-center rounded-lg px-2 py-2 text-center text-sm font-semibold sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
+  `flex items-center justify-center rounded-lg px-1 py-2 text-center text-[0.8125rem] font-semibold min-[360px]:text-sm sm:px-4 sm:text-base ${active ? "bg-brand-15383f text-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f" : "hover:bg-black/5 dark:hover:bg-white/10"}`;
 
 /**
  * The Emails page's heading and its tabs, Inbox, Campaigns and Automations, in the Schedule's tab

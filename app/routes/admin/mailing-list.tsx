@@ -126,7 +126,7 @@ export default function MailingListPage({ loaderData, actionData }: Route.Compon
               <tbody>
                 {contacts.map((c) => (
                   <tr key={c.id} className="border-b border-brand-e2e8e9 last:border-0 dark:border-brand-1c3238">
-                    <td className="py-2 pr-4 break-all">{c.email}</td>
+                    <td className="py-2 pr-4 min-w-52 break-all">{c.email}</td>
                     <td className="py-2 pr-4">{c.name ?? ""}</td>
                     <td className="py-2 pr-4">{SOURCE_LABELS[c.source]}</td>
                     <td className="py-2 pr-4 whitespace-nowrap">{formatWhen(c.createdAt)}</td>

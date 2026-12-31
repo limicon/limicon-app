@@ -311,11 +311,11 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
     // RSVP and Edit controls sit above it and keep their own clicks.
     <article
       aria-labelledby={`session-${session.id}`}
-      className="group relative flex overflow-hidden rounded-lg border border-brand-c9dadc bg-white transition-colors hover:border-brand-15383f hover:bg-brand-f7fafa has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:has-[a[data-card]:focus-visible]:outline-brand-8cc7d3"
+      className="group @container relative flex overflow-hidden rounded-lg border border-brand-c9dadc bg-white transition-colors hover:border-brand-15383f hover:bg-brand-f7fafa has-[a[data-card]:focus-visible]:outline-2 has-[a[data-card]:focus-visible]:outline-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3 dark:hover:bg-brand-162826 dark:has-[a[data-card]:focus-visible]:outline-brand-8cc7d3"
     >
       <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: sessionColor(session) }} />
-      {!session.meeting && <SessionPhoto session={session} className="mt-4 ml-3 size-16 sm:ml-4 sm:size-20" />}
-      <div className="grid min-w-0 flex-1 gap-1 p-4 pl-3 sm:grid-cols-[9rem_1fr_auto] sm:items-start sm:gap-4 sm:pl-4">
+      {!session.meeting && <SessionPhoto session={session} className="mt-4 ml-3 size-16 @xl:ml-4 @xl:size-20" />}
+      <div className="grid min-w-0 flex-1 gap-1 p-4 pl-3 @xl:grid-cols-[9rem_minmax(0,1fr)_auto] @xl:items-start @xl:gap-4 @xl:pl-4">
         <span className="font-semibold tabular-nums">{session.meeting?.allDay ? "All day" : timeRange(session.startsAt, session.endsAt, zone)}</span>
         <div className="grid min-w-0 gap-1">
           <h3 id={`session-${session.id}`} className="text-lg font-semibold">
@@ -341,16 +341,16 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
           {session.description && <About session={session} />}
         </div>
         {hosting ? (
-          <div className="relative z-10 mt-2 flex flex-wrap gap-2 sm:mt-0 sm:flex-col sm:text-center">
+          <div className="relative z-10 mt-2 flex flex-wrap gap-2 @xl:mt-0 @xl:flex-col @xl:text-center">
             <HostRsvps sessionId={session.id} title={session.title} startsAt={session.startsAt} />
             <EditSession session={session} now={now} />
           </div>
         ) : session.meeting ? (
           session.meeting.link && canRsvp && (
-            <a href={session.meeting.link} target="_blank" rel="noreferrer" className={`${primaryButton} relative z-10 mt-2 justify-self-start sm:mt-0`} aria-label={`Join ${session.title}`}>Join</a>
+            <a href={session.meeting.link} target="_blank" rel="noreferrer" className={`${primaryButton} relative z-10 mt-2 justify-self-start @xl:mt-0`} aria-label={`Join ${session.title}`}>Join</a>
           )
         ) : canRsvp && (
-          <div className="relative z-10 mt-2 justify-self-start sm:mt-0">
+          <div className="relative z-10 mt-2 justify-self-start @xl:mt-0">
             <RsvpButton sessionId={session.id} status={session.myRsvp} title={session.title} />
           </div>
         )}

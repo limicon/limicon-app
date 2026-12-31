@@ -67,7 +67,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         <Link to="/members/host" className="underline">Back to your sessions</Link>
       </p>
       <div className="mt-4 mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-semibold">{loaderData.title}</h1>
+        <h1 className="min-w-0 text-3xl font-semibold wrap-anywhere">{loaderData.title}</h1>
         <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${published ? "bg-[#CDEBE3] text-[#0F4A3C]" : "bg-[#F9DCBD] text-[#5A3612]"}`}>
           {published ? "On the calendar" : "Draft"}
         </span>

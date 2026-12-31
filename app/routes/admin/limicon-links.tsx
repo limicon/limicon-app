@@ -75,7 +75,7 @@ function LinksForm({ initial, errors, message, busy }: { initial: MemberLink[]; 
         {rows.map((row, index) => {
           const rowErrors = errors[index] ?? {};
           return (
-            <li key={row.key} className="grid items-start gap-2 rounded-lg border border-brand-e2e8e9 p-3 sm:grid-cols-[12rem_1fr_auto] dark:border-brand-24363b">
+            <li key={row.key} className="grid items-start gap-2 rounded-lg border border-brand-e2e8e9 p-3 lg:grid-cols-[12rem_minmax(0,1fr)_auto] dark:border-brand-24363b">
               <div>
                 <label htmlFor={`label-${row.key}`} className="block text-sm font-medium">Name</label>
                 <input
@@ -103,7 +103,7 @@ function LinksForm({ initial, errors, message, busy }: { initial: MemberLink[]; 
                 />
                 <FieldError id={`url-${row.key}-error`} message={rowErrors.url} />
               </div>
-              <div className="flex gap-1 sm:mt-6">
+              <div className="flex gap-1 lg:mt-6">
                 <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Move ${row.label || "link"} up`} className={`${secondaryButton} disabled:opacity-40`}>↑</button>
                 <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label={`Move ${row.label || "link"} down`} className={`${secondaryButton} disabled:opacity-40`}>↓</button>
                 <button type="button" onClick={() => confirm(`Remove ${row.label ? `“${row.label}”` : "this link"}?`) && setRows((current) => current.filter((r) => r.key !== row.key))} className={dangerButton}>Remove</button>

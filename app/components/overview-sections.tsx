@@ -114,7 +114,7 @@ function Unconnected({ orders }: { orders: UnconnectedOrder[] }) {
             {orders.map((o) => (
               <tr key={o.orderId} className="border-t border-brand-e2e8e9 dark:border-brand-24363b">
                 <td className="px-3 py-2 font-semibold">{o.paidTwice ? <Link to={`/admin/users/${o.paidTwice}`} className="underline">{o.name}</Link> : o.name}</td>
-                <td className="px-3 py-2 break-all">{o.email && <a href={`mailto:${o.email}`} className="underline">{o.email}</a>}</td>
+                <td className="px-3 py-2 min-w-52 break-all">{o.email && <a href={`mailto:${o.email}`} className="underline">{o.email}</a>}</td>
                 <td className="px-3 py-2">{o.tier ?? "No tier"}</td>
                 <td className="px-3 py-2 tabular-nums">{formatDollars(o.amountCents)}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{formatWhen(o.paidAt, { dateStyle: "medium", timeStyle: "short" })} UTC</td>
@@ -172,7 +172,7 @@ function IncompletePurchases({ orders, link }: { orders: IncompleteOrder[]; link
                     <td className="px-3 py-2">
                       <Link to={`/admin/users/${o.profileId}`} className="font-semibold underline">{o.name ?? o.email ?? "Unknown"}</Link>
                     </td>
-                    <td className="px-3 py-2 break-all">{o.email && <a href={`mailto:${o.email}`} className="underline">{o.email}</a>}</td>
+                    <td className="px-3 py-2 min-w-52 break-all">{o.email && <a href={`mailto:${o.email}`} className="underline">{o.email}</a>}</td>
                     <td className="px-3 py-2">{o.tier ?? "No tier"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatDollars(o.amountCents)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatWhen(o.startedAt, { dateStyle: "medium", timeStyle: "short" })} UTC</td>
@@ -208,7 +208,7 @@ function BuyerList({ buyers }: { buyers: RecentBuyer[] }) {
               <td className="px-3 py-2">
                 <Link to={`/admin/users/${b.profileId}`} className="font-semibold underline">{b.name ?? b.email ?? "Unknown"}</Link>
               </td>
-              <td className="px-3 py-2 break-all">{b.email && <a href={`mailto:${b.email}`} className="underline">{b.email}</a>}</td>
+              <td className="px-3 py-2 min-w-52 break-all">{b.email && <a href={`mailto:${b.email}`} className="underline">{b.email}</a>}</td>
               <td className="px-3 py-2">{b.tier ?? "No tier"}</td>
               <td className="px-3 py-2 text-right tabular-nums">{b.status === "comp" ? "Comped" : formatDollars(b.amountCents)}</td>
               <td className="px-3 py-2 whitespace-nowrap">{formatWhen(b.at, { dateStyle: "medium", timeStyle: "short" })} UTC</td>
