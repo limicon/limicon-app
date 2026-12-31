@@ -343,7 +343,7 @@ export default function Tickets({ loaderData, actionData }: Route.ComponentProps
 
   if (state.stage === "connect") {
     return (
-      <TunnelPage step="connect" fadeToExit={paid !== null} edit={edit("connect", sign.sentTo ? "sent" : state.email ? "signed-in" : state.free ? "free" : "paid")} progress={<RegistrationProgressBar current="connect" reached="connect" guest paid={!state.free} />}>
+      <TunnelPage step="connect" fromPayment={paid !== null} edit={edit("connect", sign.sentTo ? "sent" : state.email ? "signed-in" : state.free ? "free" : "paid")} progress={<RegistrationProgressBar current="connect" reached="connect" guest paid={!state.free} />}>
         <ConnectPage wording={wording} name={name} free={state.free} account={state.email} asked={state.asked} {...sign} />
       </TunnelPage>
     );
@@ -433,7 +433,7 @@ function ThankYou({ edit, ...page }: ComponentProps<typeof ThankYouPage> & { edi
     return () => window.clearTimeout(timer);
   }, [navigate]);
   return (
-    <TunnelPage step="connect" edit={edit} fadeToExit>
+    <TunnelPage step="connect" edit={edit} fromPayment>
       <ThankYouPage {...page} />
     </TunnelPage>
   );

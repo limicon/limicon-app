@@ -1,8 +1,9 @@
 /**
- * The home page's one place for sound: the visitor's choice (lib/site-sound.ts), and playing within
+ * The public site's one place for sound: the visitor's choice (lib/site-sound.ts), and playing within
  * it. It outlives the page's components, so the dive's plunge carries on as registration opens.
  */
 import { BOTTLE_SOUND, DIVE_SOUND, HANDHELD, HANDHELD_VOLUME } from "~/lib/dock";
+import { SWIM_SOUND } from "~/lib/tunnel";
 import { readSoundChoice, SOUND_KEY, type SoundChoice } from "~/lib/site-sound";
 
 /** The choice for this visit, for browsers that keep nothing. */
@@ -111,6 +112,11 @@ export function readyEffects() {
   for (const { src } of [BOTTLE_SOUND, DIVE_SOUND]) fileOf(src).catch(() => {});
 }
 
+/** Downloads the sound of swimming through the cave ahead of the first step, unless the visitor wants silence. */
+export function readySwim() {
+  if (soundChoice() !== "off") fileOf(SWIM_SOUND.src).catch(() => {});
+}
+
 /** How late a sound may start and still belong to what it's for, in seconds. */
 const LATE = 0.3;
 
@@ -139,5 +145,7 @@ async function playEffect({ src, volume }: { src: string; volume: number }, wait
 }
 
 export const playBottle = () => playEffect(BOTTLE_SOUND);
+/** Swimming on to the next step of registering. */
+export const playSwim = () => playEffect(SWIM_SOUND);
 /** `splash` is when the dive reaches the water, in seconds from now. */
 export const playDive = (splash: number) => playEffect(DIVE_SOUND, Math.max(0, splash - DIVE_SOUND.splash));

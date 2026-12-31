@@ -1,6 +1,6 @@
 /**
  * Runs in the home page before React has loaded, which can take seconds on a phone. A tap on a
- * Register link then would open registration as an ordinary link, with no dive and no bubbles, so
+ * Register link then would open registration as an ordinary link, with no dive, so
  * this holds the tap, starts hiding what the dive hides, and leaves word for the dock, which dives
  * as soon as it can. If React hasn't loaded in 6 seconds, the link opens after all.
  */

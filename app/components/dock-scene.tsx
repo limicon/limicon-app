@@ -8,7 +8,7 @@ import { PaperScroll } from "~/components/paper-scroll";
 import { PlainText } from "~/components/plain-text";
 import { CanRegister } from "~/components/registration-closed";
 import { readyBubbles } from "~/components/rising-bubbles";
-import { playBottle, playDive, readyEffects } from "~/components/site-sound";
+import { playBottle, playDive, readyEffects, readySwim } from "~/components/site-sound";
 import { glow, light, sparkle } from "~/components/star-light";
 import {
   BOTTLE,
@@ -34,7 +34,7 @@ import {
 } from "~/lib/dock";
 import { takeEarlyDive } from "~/lib/early-dive";
 import { REGISTER_PATH as REGISTER } from "~/lib/register-link";
-import { CAVE_VIEW } from "~/lib/tunnel";
+import { CAVE_VIEW, DIVE_WATER, UNDER_VIEW } from "~/lib/tunnel";
 import { BOTTLE_MESSAGE_MAX, BOTTLE_TITLE_MAX, SIGN_MAX, type DockBottle, type Section } from "~/lib/site-pages";
 
 type DockSection = Extract<Section, { type: "dock" }>;
@@ -56,9 +56,9 @@ const NIGHT = [0.74, 0.85] as const;
 /** How dark the night is away from the light. Lighter on phones, where few people move the light around to see. */
 const DARK = { computer: 0.8, handheld: 0.4 } as const;
 
-/** The dive's parts, in milliseconds: gliding to the cave as the night lifts, then rushing through its opening. */
+/** The dive's parts, in milliseconds: gliding to the cave as the night lifts, then rushing into its opening until the water closes over. */
 const DIVE_MS = { glide: 2000, rush: 500 };
-/** For people who ask for less motion, the lake fades to black and nothing moves. */
+/** For people who ask for less motion, the lake fades to the water's color and nothing moves. */
 const FADE_MS = 700;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const TAU = Math.PI * 2;
@@ -111,8 +111,8 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
  * or less data; the lake's sound waits for its button, while bottles and the dive have soft sounds of their own. The sign's words shrink to fit it, down to a size that's still easy to read, and then
  * scroll, so whatever admins write never breaks the layout. A bottle opens its message on a sheet
  * of paper held out over a dark veil. The cave is the way in to register: from the dock, the view
- * glides toward the cave as the night lifts, then rushes through its opening, and registration opens
- * underwater in a flash of pale blue.
+ * glides toward the cave as the night lifts, then rushes into its opening until the water
+ * closes over, and registration opens rising through that water into its own cave.
  */
 export function DockScene({ section, editing }: { section: DockSection; editing?: DockEditing }) {
   const wrap = useRef<HTMLElement>(null);
@@ -582,17 +582,19 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   useEffect(() => {
     if (editing) return;
     readyEffects();
-    if (canRegister) readyBubbles();
+    if (!canRegister) return;
+    readyBubbles();
+    readySwim();
   }, [editing, canRegister]);
 
-  // Dives in, then opens registration in the cave. The lake stays on screen, close on the cave, until
-  // registration is ready. With less motion the lake fades to black, which the cave clears from.
+  // Dives in, then opens registration in the cave. The water's color fills the screen as the view
+  // rushes in, and stays until registration's view of the water clears it. With less motion that's all that happens.
   const leaving = useRef(false);
   const dive = useCallback(() => {
     if (leaving.current || !canRegister) return;
     leaving.current = true;
     setOpen(null);
-    new Image().src = CAVE_VIEW.src;
+    for (const { src } of [CAVE_VIEW, UNDER_VIEW]) new Image().src = src;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       closing.current?.animate({ opacity: [0, 1] }, { duration: FADE_MS, easing: "ease-in-out", fill: "forwards" });
       setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), FADE_MS + 100);
@@ -600,6 +602,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     }
     diveStart.current = performance.now();
     void playDive((DIVE_MS.glide + DIVE_MS.rush) / 1000);
+    closing.current?.animate({ opacity: [0, 1] }, { duration: DIVE_MS.rush, delay: DIVE_MS.glide, easing: "ease-in", fill: "forwards" });
     setDiving(true);
     document.documentElement.classList.add("lc-diving");
     setTimeout(() => void navigate(REGISTER, { state: { dived: true } }), DIVE_MS.glide + DIVE_MS.rush);
@@ -730,7 +733,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
           editing={editing ? { onBottle: (patch) => editing.onBottle(open, patch) } : undefined}
         />
       )}
-      <div ref={closing} aria-hidden className="lc-tunnel-flash lc-dive-dark" />
+      <div ref={closing} aria-hidden className="lc-tunnel-flash" style={{ background: `rgb(${DIVE_WATER})` }} />
     </section>
   );
 }

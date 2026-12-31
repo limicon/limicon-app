@@ -699,12 +699,11 @@ html:has(.lc-dock-only .lc-dock) { overscroll-behavior: none; background: #05081
 
 /*
  * The dive and the tunnel (components/dock-scene.tsx, components/tunnel-scene.tsx). Diving hides
- * the dock's sign, bottles and menu; the black of closed eyes carries over into the tunnel.
+ * the dock's sign, bottles and menu; the water's color carries over into the tunnel.
  */
 :is(.lc-dock-diving, .lc-diving) :is(.lc-on, .lc-sign, .lc-hint, .lc-tip-title) { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .lc-diving .lc-head { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .lc-tunnel-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; opacity: 0; }
-.lc-dive-dark { background: #000; }
 .lc-tunnel-canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; }
 /* The dark color shows until the cave's photo is drawn over it. */
 .lc-tunnel { position: relative; background-color: #06101e; min-height: 100vh; min-height: 100dvh; color: #eceaf6; font-family: var(--lc-body); padding: calc(72px + 2vh) max(16px, 3vw) 110px; }

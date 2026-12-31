@@ -17,8 +17,8 @@ export const DOCK_PHONE_VIDEO: LakeVideo = { src: "/images/dock/home-phone-loop.
 export const LAKE_SOUND = { src: "/images/dock/home-loop.m4a", start: 0.5, end: 9.5, volume: 0.45 } as const;
 /** A bottle coming out of the water. Soft, like the dive, since nobody asked for either. */
 export const BOTTLE_SOUND = { src: "/images/dock/bottle.m4a", volume: 0.3375 } as const;
-/** Diving in: a run-up, then the splash, `splash` seconds into the recording. */
-export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.2625 } as const;
+/** Diving in: a run-up, then the splash, `splash` seconds into the recording. Kept low, since a loud splash startles people. */
+export const DIVE_SOUND = { src: "/images/dock/dive.m4a", splash: 0.35, volume: 0.17 } as const;
 /** Phones and upright tablets, as a media query: the lake rests lighter there, its sounds are quieter and messages come on a paper scroll. */
 export const HANDHELD = "(max-aspect-ratio: 115/100), (max-height: 500px)";
 /** How loud the sounds are on those screens, next to a computer. */

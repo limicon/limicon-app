@@ -44,6 +44,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+test("swimming on through registration sounds, unless the visitor chose silence", async () => {
+  const sound = stubSound();
+  const { playSwim, chooseSound } = await reload();
+  await playSwim();
+  expect(sound.started).toEqual(["effect"]);
+  chooseSound("off");
+  await playSwim();
+  expect(sound.started).toEqual(["effect"]);
+});
+
 test("bottles and the dive sound without anyone turning sound on, and rest afterwards", async () => {
   const sound = stubSound();
   const { playBottle, playDive } = await reload();
