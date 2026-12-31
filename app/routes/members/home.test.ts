@@ -79,6 +79,7 @@ describe("Members home", () => {
     ]);
     const other = await app.as(grace).get("/members");
     expect((other.data(HOME).harvest as Form[]).map((form) => form.waiting.length)).toEqual([0, 0, 0]);
+    expect(other.text).toContain("Go to Stitchfest");
     for (const title of ["Session Host Feedback", "Session Participant Feedback", "Submit Session Content", "Stitchfest", "Coming Soon", "Choose Your Own Adventure"]) expect(other.text).toContain(title);
   }));
 
@@ -89,7 +90,7 @@ describe("Members home", () => {
   }));
 
   test("sends suggestions for a co-creation meeting to the admins, with the member's name", () => inApp(async (app) => {
-    const [ada, boss] = [await app.member({ first: "Ada" }), await app.admin()];
+    const [ada, boss] = [await app.member({ first: "Ada" }), await app.admin({ first: "Boss" })];
     const send = async (body: string) => (await app.as(ada).post("/members/co-creation", { body })).json();
     expect(await send("  ")).toMatchObject({ ok: false });
     expect(await send("x".repeat(5001))).toMatchObject({ ok: false });
@@ -97,8 +98,19 @@ describe("Members home", () => {
     const page = await app.as(boss).get("/admin/co-creation");
     expect(page.text).toContain("More dancing");
     expect(page.text).toContain("Ada Example");
-    const labels = ["Forms", "Co-Creation Submissions", "Incident reports", "Reported posts"].map((label) => page.html.indexOf(`>${label}<`));
+    const labels = ["Forms", "Co-Creation Suggestions", "Incident reports", "Reported posts"].map((label) => page.html.indexOf(`>${label}<`));
     expect(labels.every((at, i) => at > 0 && (i === 0 || at > labels[i - 1]!))).toBe(true);
+    // Checked off once talked about, and back again.
+    const [{ id }] = await app.db<[{ id: string }]>`select id from public.co_creation_submissions`;
+    const check = (as: typeof ada, discussed: string) => app.as(as).post("/admin/co-creation", { id, discussed });
+    expect(page.text).toContain("To bring up (1)");
+    await check(ada, "yes");
+    expect((await app.as(boss).get("/admin/co-creation")).text).toContain("To bring up (1)");
+    await check(boss, "yes");
+    const after = (await app.as(boss).get("/admin/co-creation")).text;
+    for (const text of ["Every suggestion has been talked about.", "Talked about (1)", "Checked off by Boss"]) expect(after).toContain(text);
+    await check(boss, "no");
+    expect((await app.as(boss).get("/admin/co-creation")).text).not.toContain("Checked off");
     // The suggestion outlives the account.
     await app.db`update public.co_creation_submissions set profile_id = null`;
     expect((await app.as(boss).get("/admin/co-creation")).text).toContain("Someone whose account was deleted");

@@ -5,7 +5,7 @@
 import type { Db } from "~/lib/db.server";
 import { isCurrentMember } from "~/lib/profiles.server";
 
-export type CoCreationSubmission = {
+export type CoCreationSuggestion = {
   id: string;
   body: string;
   createdAt: Date;
@@ -14,6 +14,9 @@ export type CoCreationSubmission = {
   name: string | null;
   /** Whether their page in the Members area opens. */
   hasProfile: boolean;
+  /** When an admin checked it off as talked about at a meeting, and who, until their account is deleted. */
+  discussedAt: Date | null;
+  discussedByName: string | null;
 };
 
 export async function addSuggestion(sql: Db, args: { editionId: number; userId: string; body: string }): Promise<void> {
@@ -23,14 +26,23 @@ export async function addSuggestion(sql: Db, args: { editionId: number; userId: 
   `;
 }
 
-/** Everything members sent for this edition's meetings, newest first. */
-export async function listSuggestions(sql: Db, editionId: number): Promise<CoCreationSubmission[]> {
-  return sql<CoCreationSubmission[]>`
+/** Everything members sent for this edition's meetings, newest first; the ones talked about by when they were checked off. */
+export async function listSuggestions(sql: Db, editionId: number): Promise<CoCreationSuggestion[]> {
+  return sql<CoCreationSuggestion[]>`
     select c.id, c.body, c.created_at as "createdAt", c.profile_id as "profileId",
            coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), case when p.id is not null then 'A member' end) as name,
-           p.id is not null and ${sql.unsafe(isCurrentMember("p"))} as "hasProfile"
+           p.id is not null and ${sql.unsafe(isCurrentMember("p"))} as "hasProfile",
+           c.discussed_at as "discussedAt", nullif(trim(concat_ws(' ', a.first_name, a.last_name)), '') as "discussedByName"
     from public.co_creation_submissions c left join public.profiles p on p.id = c.profile_id
+    left join public.profiles a on a.id = c.discussed_by
     where c.edition_id = ${editionId}
-    order by c.created_at desc, c.id
+    order by c.discussed_at desc nulls first, c.created_at desc, c.id
   `;
+}
+
+/** Checks a suggestion off, or takes the check back. One already checked off keeps who did it and when. */
+export async function setDiscussed(sql: Db, args: { id: string; adminId: string; discussed: boolean }): Promise<void> {
+  await (args.discussed
+    ? sql`update public.co_creation_submissions set discussed_at = now(), discussed_by = ${args.adminId} where id = ${args.id} and discussed_at is null`
+    : sql`update public.co_creation_submissions set discussed_at = null, discussed_by = null where id = ${args.id}`);
 }

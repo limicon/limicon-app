@@ -98,9 +98,9 @@ Members home is a stack of full-width boxes, straight on the sky rather than on 
 1. **Limicon Announcements:** the latest three, with how many are new. Always first.
 2. **What has happened since I last checked?** New sessions, new members and, for members at full AI integration, My matches, each headed by a link to its page. New members leads to the Members list by most recently joined.
 3. **What's happening at Limicon right now?** For someone with an hour free, such as a lunch break: sessions under way or starting within 60 minutes, or a line saying there are none. A card opens the session's page. Its button is **RSVP & Join**, **Join** for members already going, or **RSVP** until 15 minutes before the start, when joining opens, and for in-person sessions.
-4. **Help Shape Limicon:** the Choose Your Own Adventure form while admins show it, Host a session, and Co-Creation Meetings, which lists the next three. Those are ordinary sessions, known by "Co-Creation" in the title. **Submit suggestions** opens **Co-Creation Meeting Input**; what members send is in the console under Co-Creation Submissions, with their name.
+4. **Help Shape Limicon:** the Choose Your Own Adventure form while admins show it, Host a session, and Co-Creation Meetings, which lists the next three. Those are ordinary sessions, known by "Co-Creation" in the title. **Submit suggestions** opens **Co-Creation Meeting Input**; what members send is in the console under Co-Creation Suggestions, with their name.
 5. **Session Harvest:** Session Host Feedback, Session Participant Feedback and Submit Session Content, each with the sessions the member hasn't finished it for. A form admins hide leaves the box.
-6. **Stitchfest:** Coming Soon.
+6. **Stitchfest:** a link to the Stitchfest page ([`feature-stitchfest.md`](feature-stitchfest.md)).
 7. **Network map:** Coming Soon. Always last.
 
 Above everything, until the member has a bio, a box says "Share about yourself, connect with others, and take part in member matching." with a **Create your profile** button. It shows on every visit and can't be hidden; only the bio clears it, and nothing else on the profile is asked for.

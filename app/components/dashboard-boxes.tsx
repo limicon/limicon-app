@@ -8,6 +8,7 @@ import { RsvpButton, useRsvpAndJoin } from "~/components/rsvp-button";
 import { useNow } from "~/components/use-now";
 import { joinPath } from "~/lib/attendance";
 import { ANNOUNCEMENTS, happeningNow, namesText, NETWORK_MAP, onNowText, WIDGETS } from "~/lib/dashboard";
+import { STITCHFEST_PATH } from "~/lib/stitchfest";
 import type { SoonSession } from "~/lib/dashboard.server";
 import type { FeedbackKind } from "~/lib/feedback";
 import type { MatchChanges } from "~/lib/member-matching";
@@ -216,7 +217,12 @@ export function HarvestBox({ forms }: { forms: HarvestForm[] }) {
 }
 
 export function StitchfestBox() {
-  return <Widget {...WIDGETS.stitchfest} badge="Coming Soon" badgeSoft />;
+  return (
+    <Widget {...WIDGETS.stitchfest}>
+      <p className="mem-w-empty">Share your work and receive support.</p>
+      <Link to={STITCHFEST_PATH} className="mem-w-more">Go to Stitchfest</Link>
+    </Widget>
+  );
 }
 
 export function NetworkMapBox() {
