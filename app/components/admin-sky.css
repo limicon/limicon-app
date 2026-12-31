@@ -31,11 +31,22 @@
 .adm-current { background: rgba(214, 238, 250, 0.66); color: #3a1f06; text-shadow: none; box-shadow: 0 0 14px rgba(70, 170, 190, 0.3); }
 
 /*
- * The menu's items share the height the rest of the menu leaves: 30 is the top and bottom of all 15,
- * and 32.35rem is everything else, their words included. Very short screens scroll.
+ * The side menu shows whole, however many items it has: the items share the height its top and foot
+ * leave, shrinking together from 2.625rem to 1.5rem. Windows shorter than 37.5rem scroll instead.
+ * Forms' list opens beside the menu, over the page, so opening it moves nothing.
  */
-@media (min-width: 768px) {
-  .adm-menu-item { padding-block: clamp(0.25rem, (100vh - 32.35rem) / 30, 0.625rem); }
+@media (min-width: 768px) and (min-height: 37.5rem) {
+  .adm-side-fit { z-index: 20; }
+  .adm-side-fit > div { height: 100%; }
+  .adm-side-fit nav { display: flex; flex-direction: column; min-height: 0; }
+  .adm-side-fit .adm-menu { min-height: 0; }
+  .adm-side-fit .adm-menu > li { box-sizing: content-box; display: flex; flex-direction: column; flex: 0 1 2.625rem; min-height: 1.5rem; }
+  .adm-side-fit .adm-menu-row { flex: 1; min-height: 0; }
+  .adm-side-fit .adm-menu-item { display: flex; align-items: center; padding-block: 0; }
+  .adm-side-fit .adm-forms { position: relative; }
+  .adm-side-fit .adm-forms-list { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: max-content; max-height: 64vh; overflow-y: auto; margin: 0; padding: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 14px; background: linear-gradient(180deg, rgb(92, 32, 8), rgb(100, 38, 12)); box-shadow: 14px 10px 40px rgba(50, 16, 0, 0.45); }
+  .adm-side-fit .adm-forms-arrow { rotate: -90deg; }
+  .adm-side-fit [aria-expanded="true"] > .adm-forms-arrow { rotate: 90deg; }
 }
 
 /* A short, faint line between the menu's groups, starting where the items' words do. */

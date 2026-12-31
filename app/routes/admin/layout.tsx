@@ -1,10 +1,11 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Form, Link, Outlet, useFetcher, useLocation, useMatches } from "react-router";
 
 import "~/components/admin-sky.css";
 import { servicesContext } from "~/context";
 import { DropMenu } from "~/components/drop-menu";
 import { firstEmailTab } from "~/components/email-tabs";
+import { usePopover } from "~/components/use-popover";
 import { useKeepPhoneNotifications } from "~/components/phone-notifications";
 import { badgePageAt, badgeWords, countsByItem, URGENT_PATH } from "~/lib/admin-badges";
 import { countBadges, getShownBadges } from "~/lib/admin-badges.server";
@@ -99,7 +100,6 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   // The server never sees the hash, so the first render leaves it out, to match the server's.
   const [place, setPlace] = useState("");
   useEffect(() => setPlace(hash), [hash]);
-  const [formsOpen, setFormsOpen] = useState(false);
   const fullWidth = useMatches().some((match) => (match.handle as { fullWidth?: boolean } | undefined)?.fullWidth);
   const insights = useInsightsBadge(loaderData.insightsBadge, pathname);
   const badges: Record<string, number> = { ...loaderData.toAddress, "/admin/insights": insights };
@@ -109,56 +109,24 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
     if (item.to === URGENT_PATH) return urgent;
     return [item.to, ...(item.under ?? [])].some(at) && !(urgent && item.to === "/admin/tasks");
   };
-  // The items spread out as the screen gets taller (.adm-menu-item), so the menu shows whole, sign-out included, without scrolling.
+  // Beside the page, the items spread out or close up to fit the window (.adm-side-fit), so the menu shows whole, sign-out included.
   const menu = (
     <nav aria-label="Admin" className="w-full">
-      <ul className="flex flex-col">
+      <ul className="adm-menu flex flex-col">
         {groups
           .map((group) => group.filter((item) => !item.needs || item.needs.some((p) => loaderData.privileges.includes(p))))
           .filter((group) => group.length > 0)
           .flatMap((group, g) => group.map((section, i) => (
-          <li key={section.to} className={g > 0 && i === 0 ? "adm-menu-break" : undefined}>
-            <div className="flex items-stretch gap-1">
-              <Link
-                to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
-                aria-current={isCurrent(section) ? "page" : undefined}
-                className={`block min-w-0 flex-1 rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${isCurrent(section) ? "adm-current" : "hover:bg-white/15"}`}
-              >
-                {section.label}
-                <MenuBadge count={badges[section.to] ?? 0} words={badgeWords(section.to)} />
-              </Link>
-              {section.to === "/admin/forms" && loaderData.forms.length > 0 && (
-                <button
-                  type="button"
-                  aria-expanded={formsOpen}
-                  aria-label="Show each form"
-                  onClick={() => setFormsOpen(!formsOpen)}
-                  className="w-9 shrink-0 rounded-lg hover:bg-white/15"
-                >
-                  <span aria-hidden="true" className={`inline-block transition-transform motion-reduce:transition-none ${formsOpen ? "rotate-180" : ""}`}>▾</span>
-                </button>
-              )}
-            </div>
-            {section.to === "/admin/forms" && formsOpen && (
-              <ul aria-label="Each form" className="my-1 ml-3 border-l border-white/30 pl-1">
-                {loaderData.forms.map((form) => {
-                  const current = at(form.to);
-                  return (
-                    <li key={form.key}>
-                      <Link
-                        to={form.to}
-                        aria-current={current ? "page" : undefined}
-                        className={`block rounded-lg px-2 py-1 text-sm leading-snug ${current ? "adm-current" : "hover:bg-white/15"}`}
-                      >
-                        {form.title}
-                        <MenuBadge count={form.count} words={form.words} />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </li>
+          <MenuRow key={section.to} first={g > 0 && i === 0} forms={section.to === "/admin/forms" ? loaderData.forms : []} at={at}>
+            <Link
+              to={section.to === "/admin/emails" ? (loaderData.emailsTo ?? section.to) : section.to}
+              aria-current={isCurrent(section) ? "page" : undefined}
+              className={`block min-w-0 flex-1 rounded-lg px-2 py-1.5 adm-menu-item font-medium md:px-3 md:leading-snug ${isCurrent(section) ? "adm-current" : "hover:bg-white/15"}`}
+            >
+              {section.label}
+              <MenuBadge count={badges[section.to] ?? 0} words={badgeWords(section.to)} />
+            </Link>
+          </MenuRow>
         )))}
       </ul>
     </nav>
@@ -210,7 +178,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
           </div>
         </DropMenu>
       </header>
-      <aside className="adm-side hidden text-white md:sticky md:top-0 md:block md:h-screen md:overflow-y-auto">
+      <aside className="adm-side adm-side-fit hidden text-white md:sticky md:top-0 md:block md:h-screen [@media(max-height:37.49rem)]:overflow-y-auto">
         <div className="flex flex-col items-stretch gap-y-2 px-5 pt-2 pb-3">
           <Link to="/admin" title="Admin overview" className="px-3">
             <span className="block text-xs font-semibold tracking-widest uppercase">Admin</span>
@@ -235,6 +203,51 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         </div>
       </main>
     </div>
+  );
+}
+
+type FormLink = { key: string; title: string; to: string; count: number; words: string };
+
+/**
+ * One item of the menu, `first` in its group or not. With `forms`, an arrow beside it lists them:
+ * beside the side menu, or under the item on phones and very short windows.
+ */
+function MenuRow({ first, forms, at, children }: { first: boolean; forms: FormLink[]; at: (path: string) => boolean; children: ReactNode }) {
+  const { open, setOpen, box, button } = usePopover<HTMLLIElement>("click");
+  return (
+    <li ref={box} className={`${first ? "adm-menu-break" : ""} ${forms.length > 0 ? "adm-forms" : ""}`}>
+      <div className="adm-menu-row flex items-stretch gap-1">
+        {children}
+        {forms.length > 0 && (
+          <button
+            ref={button}
+            type="button"
+            aria-expanded={open}
+            aria-label="Show each form"
+            onClick={() => setOpen(!open)}
+            className="w-9 shrink-0 rounded-lg hover:bg-white/15"
+          >
+            <span aria-hidden="true" className={`adm-forms-arrow inline-block transition-[rotate] motion-reduce:transition-none ${open ? "rotate-180" : ""}`}>▾</span>
+          </button>
+        )}
+      </div>
+      {open && (
+        <ul aria-label="Each form" className="adm-forms-list my-1 ml-3 border-l border-white/30 pl-1">
+          {forms.map((form) => (
+            <li key={form.key}>
+              <Link
+                to={form.to}
+                aria-current={at(form.to) ? "page" : undefined}
+                className={`block rounded-lg px-2 py-1 text-sm leading-snug ${at(form.to) ? "adm-current" : "hover:bg-white/15"}`}
+              >
+                {form.title}
+                <MenuBadge count={form.count} words={form.words} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }
 
