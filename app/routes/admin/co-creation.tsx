@@ -12,7 +12,7 @@ import type { Route } from "./+types/co-creation";
 export const middleware: Route.MiddlewareFunction[] = [requirePrivilege("admin")];
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Co-Creation Suggestions · Admin · Limicon" }];
+  return [{ title: "Co-Creation Requests · Admin · Limicon" }];
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -38,7 +38,7 @@ export default function CoCreationSuggestions({ loaderData }: Route.ComponentPro
   const discussed = submissions.filter((item) => item.discussedAt);
   return (
     <>
-      <PageHeading title="Co-Creation Suggestions">
+      <PageHeading title="Co-Creation Requests">
         <p>
           Suggestions from members who can't make it to a co-creation meeting. Members are told you'll read them at the
           meeting, so check each one off once it's been talked about.

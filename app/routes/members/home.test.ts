@@ -98,10 +98,10 @@ describe("Members home", () => {
     const page = await app.as(boss).get("/admin/co-creation");
     expect(page.text).toContain("More dancing");
     expect(page.text).toContain("Ada Example");
-    const labels = ["Forms", "Co-Creation Suggestions", "Incident reports", "Reported posts"].map((label) => page.html.indexOf(`>${label}<`));
+    const labels = ["Forms", "Co-Creation Requests", "Incident reports", "Reported posts"].map((label) => page.html.indexOf(`>${label}<`));
     expect(labels.every((at, i) => at > 0 && (i === 0 || at > labels[i - 1]!))).toBe(true);
     // Checked off once talked about, and back again.
-    const [{ id }] = await app.db<[{ id: string }]>`select id from public.co_creation_submissions`;
+    const [{ id }] = await app.db<[{ id: string }]>`select id from public.co_creation_submissions where profile_id = ${ada.id}`;
     const check = (as: typeof ada, discussed: string) => app.as(as).post("/admin/co-creation", { id, discussed });
     expect(page.text).toContain("To bring up (1)");
     await check(ada, "yes");
