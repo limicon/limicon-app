@@ -4,6 +4,7 @@ import { data, Form, Link, useFetcher, useNavigation } from "react-router";
 
 import { dangerButton, inputClass, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { useRowLink } from "~/components/use-row-link";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { ADMIN_TOPIC, DELETED_DAYS, listDate, parseFolder, snippet, threadStatus, topicLabel, type ThreadStatus } from "~/lib/inbox";
@@ -361,10 +362,12 @@ function ThreadRowView({
   const href = `/admin/inbox/${thread.id}`;
   const name = folder === "sent" ? thread.correspondentEmail : thread.correspondentName ?? thread.correspondentEmail;
   const pill = statusPill[status];
+  const opens = useRowLink();
 
   return (
     <tr
-      className={`group relative border-b border-black/5 last:border-0 hover:z-10 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${status === "unread" ? "bg-white dark:bg-white/5" : "bg-[#F2F6FC] dark:bg-transparent"}`}
+      onClick={opens(href)}
+      className={`group relative cursor-pointer border-b border-black/5 last:border-0 hover:z-10 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${status === "unread" ? "bg-white dark:bg-white/5" : "bg-[#F2F6FC] dark:bg-transparent"}`}
       onContextMenu={(e) => {
         e.preventDefault();
         onMenu(e.clientX, e.clientY, document.activeElement as HTMLElement | null);
@@ -412,8 +415,7 @@ function ThreadRowView({
         </button>
       </td>
       <td className={`truncate py-2 pr-4 ${bold}`}>
-        {/* The row's link: covers the whole row, under the checkbox and star. */}
-        <Link to={href} prefetch="none" className="after:absolute after:inset-0">
+        <Link to={href} prefetch="none">
           {name}
         </Link>
       </td>

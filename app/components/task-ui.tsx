@@ -80,7 +80,7 @@ export function TaskStatusMenu({ taskId, title, people, status, disabled = false
           if (next === "completed") setConfirming(true);
           else void fetcher.submit({ intent: "status", taskId, status: next }, { method: "post", action: "/admin/tasks" });
         }}
-        className={`relative z-10 rounded-full border px-2 py-1 text-xs font-semibold ${statusStyle[shown].className}`}
+        className={`rounded-full border px-2 py-1 text-xs font-semibold ${statusStyle[shown].className}`}
       >
         {(Object.keys(statusStyle) as TaskStatus[]).map((key) => (
           <option key={key} value={key} className="bg-white text-brand-15383f">{statusStyle[key].label}</option>

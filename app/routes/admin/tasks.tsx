@@ -3,6 +3,7 @@ import { data, Link } from "react-router";
 import { formatWhen, secondaryButton } from "~/components/admin-ui";
 import { MentionText } from "~/components/mention-text";
 import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
+import { useRowLink } from "~/components/use-row-link";
 import { servicesContext } from "~/context";
 import { runTaskAction } from "~/lib/task-actions.server";
 import { topicLabel } from "~/lib/inbox";
@@ -51,6 +52,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
   const day = (d: Date | string) => formatWhen(d, { dateStyle: "medium", timeZone: zone });
   const everyone = people.map((p) => ({ id: p.id, teams: p.teams }));
   const { individual, team } = splitByOwner(open, everyone);
+  const opens = useRowLink();
 
   return (
     <>
@@ -106,7 +108,7 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
               </thead>
               <tbody>
                 {completed.map((t) => (
-                  <tr key={t.id} className={`relative border-b border-black/5 last:border-0 dark:border-white/5 ${subjectColor(t.topic)}`}>
+                  <tr key={t.id} onClick={opens(`/admin/tasks/${t.id}`)} className={`cursor-pointer border-b border-black/5 last:border-0 dark:border-white/5 ${subjectColor(t.topic)}`}>
                     <td className="py-2 pl-3 align-top">
                       <TaskStatusMenu taskId={t.id} title={t.title} people={people} status="completed" />
                     </td>
@@ -166,6 +168,7 @@ function OpenTasks({ heading, empty, tasks, viewerId, people, today, day }: {
   today: string;
   day: (d: Date | string) => string;
 }) {
+  const opens = useRowLink();
   return (
     <section className="mb-6">
       <h2 className="mb-2 text-xl font-semibold">{heading} <span className="text-base font-normal opacity-75">({tasks.length})</span></h2>
@@ -185,7 +188,7 @@ function OpenTasks({ heading, empty, tasks, viewerId, people, today, day }: {
           </thead>
           <tbody>
             {tasks.map((t) => (
-              <tr key={t.id} className={`relative border-b border-black/5 last:border-0 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${subjectColor(t.topic)} ${t.seen ? "" : NOT_SEEN}`}>
+              <tr key={t.id} onClick={opens(`/admin/tasks/${t.id}`)} className={`cursor-pointer border-b border-black/5 last:border-0 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${subjectColor(t.topic)} ${t.seen ? "" : NOT_SEEN}`}>
                 <td className="py-2 pl-3 align-top">
                   <TaskStatusMenu taskId={t.id} title={t.title} people={people} status={taskStatus(t)} />
                 </td>
@@ -215,11 +218,11 @@ function TaskTable({ children }: { children: React.ReactNode }) {
 function OpenCell({ task }: { task: { id: string; title: string; unread: number } }) {
   return (
     <td className="py-1.5 pr-3 align-top whitespace-nowrap">
-      <Link to={`/admin/tasks/${task.id}`} aria-label={`View and edit ${task.title}`} className={`relative z-10 inline-block ${secondaryButton}`}>
+      <Link to={`/admin/tasks/${task.id}`} aria-label={`View and edit ${task.title}`} className={`inline-block ${secondaryButton}`}>
         View and edit
       </Link>
       {task.unread > 0 && (
-        <span title={`${task.unread} unread ${task.unread === 1 ? "comment" : "comments"}`} className="relative z-10 ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold text-white">
+        <span title={`${task.unread} unread ${task.unread === 1 ? "comment" : "comments"}`} className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold text-white">
           {task.unread}
           <span className="sr-only"> unread {task.unread === 1 ? "comment" : "comments"}</span>
         </span>
@@ -228,7 +231,7 @@ function OpenCell({ task }: { task: { id: string; title: string; unread: number 
   );
 }
 
-/** The task's name, linking to its page over the whole row, with its subject and the comment count under it. */
+/** The task's name, linking to its page as a click anywhere on the row does, with its subject and the comment count under it. */
 function TaskCell({ task, done = false, isNew = false }: { task: { id: string; title: string; emailSubject: string | null; topic: string | null; comments: number }; done?: boolean; isNew?: boolean }) {
   const subject = task.topic && topicLabel(task.topic);
   // A contact form email's subject line only repeats the subject's name.
@@ -236,7 +239,7 @@ function TaskCell({ task, done = false, isNew = false }: { task: { id: string; t
   const details = [subject, line, task.comments > 0 && `${task.comments} ${task.comments === 1 ? "comment" : "comments"}`].filter(Boolean);
   return (
     <td className="py-2.5 pr-4 align-top">
-      <Link to={`/admin/tasks/${task.id}`} className={`font-semibold after:absolute after:inset-0 ${done ? "opacity-80" : ""}`}>
+      <Link to={`/admin/tasks/${task.id}`} className={`font-semibold ${done ? "opacity-80" : ""}`}>
         {isNew && <><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-[#0866FF] align-middle dark:bg-[#4D94FF]" /><span className="sr-only">New: </span></>}
         {task.title}
       </Link>
