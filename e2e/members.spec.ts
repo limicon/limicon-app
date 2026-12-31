@@ -196,7 +196,7 @@ test("the dashboard opens a session from its card, and takes suggestions for a c
   await expect(box).toBeHidden();
 });
 
-test("what's happening right now sits beside the announcements on a computer, and in the member's order on a phone", async ({ page, request }) => {
+test("what's happening right now sits beside the announcements on a computer, and right under them on a phone", async ({ page, request }) => {
   const email = newEmail();
   await signIn(page, request, email);
   await giveTicket(email);
@@ -218,7 +218,7 @@ test("what's happening right now sits beside the announcements on a computer, an
 
   await page.setViewportSize({ width: 375, height: 812 });
   const phone = await boxes();
-  expect(phone.since.y).toBeGreaterThan(phone.news.y + phone.news.height);
-  expect(phone.now.y).toBeGreaterThan(phone.since.y + phone.since.height);
+  expect(phone.now.y).toBeGreaterThan(phone.news.y + phone.news.height);
+  expect(phone.since.y).toBeGreaterThan(phone.now.y + phone.now.height);
   expect(phone.now.width).toBeCloseTo(phone.news.width, 0);
 });
