@@ -3,6 +3,7 @@ import { data, Form, redirect, useNavigation, useSubmit } from "react-router";
 import { servicesContext } from "~/context";
 import { canSetRole, MEMBER_FILTERS, MEMBER_SORTS, readMemberQuery, roleName, type LiminalAccess, type LiminalRole } from "~/lib/liminal";
 import { getLiminalRole, listLiminalMembers, requireLiminalAccount, setLiminalRole, type LiminalMember } from "~/lib/liminal.server";
+import { openSort } from "~/lib/list-sort.server";
 import type { Route } from "./+types/members";
 
 export function meta({}: Route.MetaArgs) {
@@ -22,7 +23,8 @@ const LIMIT = 1000;
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { services, access } = await requireManager(context, request);
   const params = new URL(request.url).searchParams;
-  const query = readMemberQuery(params);
+  const sort = await openSort(services.db(), access.userId, "liminal_members", MEMBER_SORTS.map(({ value }) => value), params.get("sort"));
+  const query = { ...readMemberQuery(params), sort };
   const members = await listLiminalMembers(services.db(), query, LIMIT);
   return { members, query, access, changed: params.get("changed"), full: members.length === LIMIT };
 }

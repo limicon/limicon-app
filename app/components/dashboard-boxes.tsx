@@ -12,7 +12,6 @@ import { STITCHFEST_PATH } from "~/lib/stitchfest";
 import type { SoonSession } from "~/lib/dashboard.server";
 import type { FeedbackKind } from "~/lib/feedback";
 import type { MatchChanges } from "~/lib/member-matching";
-import { peoplePath } from "~/lib/people-sort";
 import { canJoinNow } from "~/lib/rsvps";
 
 /** The dashboard's boxes (app/lib/dashboard.ts), one component each. */
@@ -57,11 +56,11 @@ export function SinceBox({ sessions, joined, matched, closed }: { sessions: Coun
             </>
           )}
         </Column>
-        <Column title="New members" to={peoplePath("joined")} count={newCount(joined.total)}>
+        <Column title="New members" to="/members/people" count={newCount(joined.total)}>
           {joined.total === 0 ? <p>No new members.</p> : (
             <>
               {joined.items.map((item) => <ItemLink key={item.id} to={item.href} when={item.when}><b>{item.text}</b></ItemLink>)}
-              <More total={joined.total} shown={joined.items.length} to={peoplePath("joined")}>See who’s new</More>
+              <More total={joined.total} shown={joined.items.length} to="/members/people">See who’s new</More>
             </>
           )}
         </Column>

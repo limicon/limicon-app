@@ -31,7 +31,7 @@ Posts, comments, replies and [chat messages](#chats) take reactions, as on Faceb
 
 ## Order
 
-Posts with the **most recent activity** come first: the latest of when they were posted and when anyone last commented or replied. Reactions and edits don't count. The button above the posts, on the right, switches to **newest post** first (`?sort=newest`) and back. Searches and **Older posts** keep the order; opening Community again starts from recent activity.
+Posts with the **most recent activity** come first: the latest of when they were posted and when anyone last commented or replied. Reactions and edits don't count. The button above the posts, on the right, switches to **newest post** first (`?sort=newest`) and back. Searches and **Older posts** keep the order, and Community opens in the order the member last used ([`feature-profiles.md`](feature-profiles.md#remembered-sorting)).
 
 ## Edits
 

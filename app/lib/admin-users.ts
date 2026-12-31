@@ -62,6 +62,27 @@ function pick<T extends readonly { value: string }[]>(options: T, value: string 
 /** Older addresses, from before Orders and Guests joined this page, still sort the same way. */
 const OLD_SORTS: Record<string, UserSort> = { name: "first", oldest: "newest", date: "ordered" };
 
+/**
+ * The sort an address asks for with its direction, as `list_sorts` remembers it (`ordered.desc`), or
+ * null when it names none or one that doesn't exist.
+ */
+export function askedUserSort(query: URLSearchParams): string | null {
+  const asked = query.get("sort") ?? "";
+  if (!Object.hasOwn(OLD_SORTS, asked) && !USER_SORTS.some((s) => s.value === asked)) return null;
+  const { sort, dir } = readUserFilters(query);
+  return `${sort}.${dir}`;
+}
+
+/** The address with the remembered sort filled in when it names none. */
+export function withSavedSort(query: URLSearchParams, saved: string | null): URLSearchParams {
+  const [sort, dir] = saved?.split(".") ?? [];
+  if (!sort || !dir || query.get("sort")) return query;
+  const next = new URLSearchParams(query);
+  next.set("sort", sort);
+  next.set("dir", dir);
+  return next;
+}
+
 /** Reads the Users page's filters from its address, falling back to defaults for anything unknown. */
 export function readUserFilters(query: URLSearchParams): UserFilters {
   const page = Number(query.get("page"));

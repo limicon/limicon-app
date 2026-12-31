@@ -105,10 +105,13 @@ export function startsText(at: Date, now: Date, zone: string): string {
 
 /** "New since your last visit, Tuesday evening", or the past week on a first visit. */
 export function sinceText(since: Date | null, now: Date, zone: string): string {
-  if (!since) return "New this past week";
+  return since ? `New since your last visit, ${visitText(since, now, zone)}` : "New this past week";
+}
+
+/** When an earlier visit was: "this morning", "yesterday evening", "Tuesday evening", "December 2". */
+export function visitText(since: Date, now: Date, zone: string): string {
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(since));
   const part = hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "night";
   const days = daysBetween(dayOf(since, zone), dayOf(now, zone));
-  const day = days === 0 ? (part === "night" ? "tonight" : `this ${part}`) : days === 1 ? (part === "night" ? "last night" : `yesterday ${part}`) : days < 7 ? `${weekday(since, zone)} ${part}` : date(since, zone);
-  return `New since your last visit, ${day}`;
+  return days === 0 ? (part === "night" ? "tonight" : `this ${part}`) : days === 1 ? (part === "night" ? "last night" : `yesterday ${part}`) : days < 7 ? `${weekday(since, zone)} ${part}` : date(since, zone);
 }

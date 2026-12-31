@@ -162,7 +162,7 @@ export function tabIcons(pathname: string) {
     : { ico: "/favicon.ico", png: "/favicon-32.png", apple: "/apple-touch-icon.png" };
 }
 
-/** How View members sorts its chart. */
+/** How View members sorts its chart. The first is the default. */
 export const MEMBER_SORTS = [
   { value: "name", label: "Name, A to Z" },
   { value: "name-desc", label: "Name, Z to A" },
@@ -185,7 +185,10 @@ export type MemberQuery = {
   role: (typeof MEMBER_FILTERS)[number]["value"];
 };
 
-/** View members' search, sort and filter, from its address; anything unknown falls back to the default. */
+/**
+ * View members' search, sort and filter, from its address; anything unknown falls back to the
+ * default. The page itself opens in the order last used (app/lib/list-sort.ts).
+ */
 export function readMemberQuery(params: URLSearchParams): MemberQuery {
   const sort = MEMBER_SORTS.find((option) => option.value === params.get("sort"))?.value ?? "name";
   const role = MEMBER_FILTERS.find((option) => option.value === params.get("role"))?.value ?? "all";

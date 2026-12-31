@@ -6,7 +6,7 @@ Each member has a profile that other members see (PRD PRO-1 to PRO-4). Profiles 
 
 | Address | What it is |
 | --- | --- |
-| `/members/people` | The Members page's **Members** tab: all members, A to Z by first name, or by `?sort=joined` (most recently joined) or `?sort=updated` (profiles most recently changed), also opened by Community Discussions' **View all members**, under the Filter bar |
+| `/members/people` | The Members page's **Members** tab: who has joined since the member last looked ([New members](#new-members)), then all members, A to Z by first name, or by `?sort=joined` (most recently joined) or `?sort=updated` (profiles most recently changed), opening in the order the member last used ([Remembered sorting](#remembered-sorting)); also opened by Community Discussions' **View all members**, under the Filter bar |
 | `/members/people?q=…` | The members who best fit a search, matched by AI, or by exact words for members who chose no AI ([Finding members](#finding-members)) |
 | `/members/people/matches` | The **My matches** tab: the signed-in member's most and least alike members ([My matches](#my-matches)), saved for the day. When nothing is saved yet, it runs matching through `/members/people/matches/data`. `/members/people/matches/changes` tells the dashboard whether the top or bottom matches differ from the ones last shown |
 | `/members/people/map` | The **Network map** tab ([`feature-network-map.md`](feature-network-map.md)) |
@@ -53,6 +53,18 @@ Without AI, the page lists, A to Z, members whose profile has every word of the 
 
 Members can search as often as they like. AI search needs the Worker secret `ANTHROPIC_API_KEY`. Without it, or when the Claude API fails or declines a search, the search uses exact words, and says why.
 
+### New members
+
+At the top of the Members page, above the Filter, a box of its own shows who has **joined since you last looked**, newest first: six, with a button for the rest. It's there every time, to encourage members to look through people, and says so when nobody is new. They're in All members below as well. Members who don't list themselves, and the member's own profile, are left out. A search or a keyword hides the box and doesn't count as looking.
+
+`members_page_looks` keeps when each member last looked and when the visit before ended (`app/lib/members-look.server.ts`). As on the dashboard, opening the page more than an hour after the last time starts a new visit, so opening a profile and coming back doesn't empty the box. A first look shows the past week, or everyone since the last visit to the dashboard if that was longer ago, so nobody the dashboard counted is missing.
+
+### Remembered sorting
+
+A list people can sort opens in the order each person last used, on any device: Members, Community Discussions, the console's Users (with its direction) and Liminal Calendar's View members. Someone who has never sorted it gets its default. An address that names an order (`?sort=`) wins and becomes the remembered one, so links from elsewhere, such as the dashboard's **See who's new**, leave it out. Searches, filters and page numbers aren't remembered.
+
+`list_sorts` holds one row per person and list. A new sortable list adds its name to `SortedList` (`app/lib/list-sort.ts`) and its loader calls `openSort` (`app/lib/list-sort.server.ts`). Its links must name every order, the default included, since the plain address means "as I left it".
+
 ## My matches
 
 The Members page has three tabs under its heading: Members, Network map and My matches. Each is a page of its own (`app/components/people-tabs.tsx`). The **My matches** tab shows the five members whose profiles are most like the member's own and the five least like it, each with a percentage match, a sentence from Claude on what they share or what the other brings, and roughly how far away they live. Each one's picture and name open their profile, and a chat icon opens a private chat with them when they allow messages. **Order by** switches between Best match and Closest to me (members whose distance is unknown go last). The least alike come with a few words on Limicon as a chance to break out of your comfort zone and get to know people different from you. Members below Full integration see why they aren't in it, with a button to the AI section of their Settings (`/members/settings#ai`), and aren't anyone's match.
@@ -96,7 +108,7 @@ Members choose on a slider, "How would you like to experience the site?" (`app/c
 Members home is a stack of full-width boxes, straight on the sky rather than on a page sheet (`app/routes/members/home.tsx`, `app/components/dashboard-boxes.tsx`). A box with several items sets them side by side with a line down between them, or stacks them with a line across where it's narrow. In order:
 
 1. **Limicon Announcements:** announcements the member hasn't read, newest first: three, with how many there are in all, or "No new announcements." They stay, visit after visit, until the member opens Announcements, from the box or the menu, which counts them all as read. A member's own posts aren't listed. Always first.
-2. **What has happened since I last checked?** New sessions, new members and, for members at full AI integration, My matches, each headed by a link to its page. New members leads to the Members list by most recently joined.
+2. **What has happened since I last checked?** New sessions, new members and, for members at full AI integration, My matches, each headed by a link to its page. New members leads to the Members page, which has them at the top.
 3. **What's happening at Limicon right now?** For someone with an hour free, such as a lunch break: sessions under way or starting within 60 minutes, or a line saying there are none. A card opens the session's page. Its button is **RSVP & Join**, **Join** for members already going, or **RSVP** until 15 minutes before the start, when joining opens, and for in-person sessions.
 4. **Help Shape Limicon:** the Choose Your Own Adventure form while admins show it, Host a session, and Co-Creation Meetings, which lists the next three. Those are ordinary sessions, known by "Co-Creation" in the title. **Submit suggestions** opens **Co-Creation Meeting Input**; what members send is in the console under Co-Creation Requests, with their name.
 5. **Session Harvest:** Session Host Feedback, Session Participant Feedback and Submit Session Content, each with the sessions the member hasn't finished it for. A form admins hide leaves the box.

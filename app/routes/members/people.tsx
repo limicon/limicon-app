@@ -1,14 +1,17 @@
+import { useState } from "react";
 import { Form, Link, useNavigation } from "react-router";
 
-import { card, inputClass, primaryButton } from "~/components/admin-ui";
+import { card, inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { matchBadge } from "~/components/member-match-ui";
 import { PeopleHeader } from "~/components/people-tabs";
 import { AdminTag, Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { searchesWithAi } from "~/lib/ai-integration";
 import { MATCH_QUERY_MAX } from "~/lib/member-match";
-import { agoText } from "~/lib/dashboard";
-import { PEOPLE_SORTS, peoplePath, peopleSort, type PeopleSort } from "~/lib/people-sort";
+import { agoText, visitText } from "~/lib/dashboard";
+import { openSort } from "~/lib/list-sort.server";
+import { PEOPLE_SORTS, peoplePath, type PeopleSort } from "~/lib/people-sort";
+import { startMembersLook } from "~/lib/members-look.server";
 import { matchMembers, MatchUnavailable, type MemberMatch } from "~/lib/member-match.server";
 import { aiLevelOf, listDirectory, listMatchCandidates, type DirectoryEntry } from "~/lib/profiles.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
@@ -25,8 +28,8 @@ type Search =
   | { kind: "words"; members: DirectoryEntry[]; why: "exact" | "unset" | "failed" };
 
 /**
- * Members who list themselves, A to Z, or by who joined or updated their profile most recently
- * (`?sort=`). The Filter (`?q=`) asks Claude which members fit it best
+ * Who has joined since the member last looked, newest first, then everyone who lists themselves, A to Z, or by who joined or updated their profile most recently
+ * (`?sort=`), opening in the order the member last used. The Filter (`?q=`) asks Claude which members fit it best
  * (app/lib/member-match.server.ts), or, for members whose AI setting is No integration, lists
  * members whose profiles have its exact words; a keyword from a profile (`?keyword=`) lists who
  * shares it. Only profiles at full AI integration are sent to Claude. Emails never appear here
@@ -71,12 +74,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       seconds: Math.round((Date.now() - started) / 100) / 10,
     });
   }
-  const sort = peopleSort(url.searchParams.get("sort"));
-  const [members, { zone }] = await Promise.all([
+  const sort = await openSort(db, userId, "members", PEOPLE_SORTS.map(({ key }) => key), url.searchParams.get("sort"));
+  // Only the full list has the section, so only opening that counts as looking.
+  const look = search || keyword ? null : await startMembersLook(db, userId);
+  const [members, joined, { zone }] = await Promise.all([
     search ? [] : listDirectory(db, { keyword, sort }),
+    look ? listDirectory(db, { sort: "joined", newTo: { id: userId, since: look.since } }) : [],
     getViewerZone(db, userId, request.headers.get("Cookie")),
   ]);
-  return { members: withWhen(members, sort, zone), search, keyword, query, noAi, userId, sort };
+  const newcomers = look && {
+    members: withWhen(joined, "joined", zone),
+    lastLooked: look.previous && visitText(look.previous, new Date(), zone),
+  };
+  return { members: withWhen(members, sort, zone), newcomers, search, keyword, query, noAi, userId, sort };
 }
 
 /** Each member with the date their list is ordered by, such as "Joined Tuesday". */
@@ -89,7 +99,7 @@ function withWhen(members: DirectoryEntry[], sort: PeopleSort, zone: string): (D
 }
 
 export default function People({ loaderData }: Route.ComponentProps) {
-  const { members, search, keyword, query, noAi, userId, sort } = loaderData;
+  const { members, newcomers, search, keyword, query, noAi, userId, sort } = loaderData;
   const navigation = useNavigation();
   const searching = navigation.state === "loading" && navigation.location.pathname === "/members/people" && new URLSearchParams(navigation.location.search).has("q");
   const searchingWithAi = searching && !noAi;
@@ -97,6 +107,8 @@ export default function People({ loaderData }: Route.ComponentProps) {
   return (
     <div>
       <PeopleHeader userId={userId} intro="Everyone in Limicon, or the people who best fit what you’re looking for." />
+
+      {newcomers && <Newcomers {...newcomers} />}
 
       <FilterBar key={query ?? ""} query={query} noAi={noAi} searching={searching} searchingWithAi={searchingWithAi} />
 
@@ -121,7 +133,7 @@ export default function People({ loaderData }: Route.ComponentProps) {
         ) : (
           <>
             <h2 id="members-heading" className="text-xl font-semibold" aria-live="polite">
-              {keyword ? <>Members with “{keyword}”</> : "Members"}
+              {keyword ? <>Members with “{keyword}”</> : "All members"}
               <span className="ml-2 text-base font-normal opacity-75">{members.length}</span>
             </h2>
             {keyword && <Link to={peoplePath(sort)} className="mt-1 inline-block underline">Show everyone</Link>}
@@ -134,7 +146,38 @@ export default function People({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Switches the list's order. Links, so each order has an address of its own. */
+/** How many newcomers show before Show all. */
+const NEWCOMERS_SHOWN = 6;
+
+/**
+ * Who has joined since the member last looked, or on their first look, in the past week. It stays
+ * when nobody has, saying so, so members know to look here each time.
+ */
+function Newcomers({ members, lastLooked }: { members: (DirectoryEntry & { when: string | null })[]; lastLooked: string | null }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? members : members.slice(0, NEWCOMERS_SHOWN);
+  return (
+    <section aria-labelledby="newcomers-heading" className="mb-8 rounded-lg border-2 border-brand-1f6f86 bg-brand-e3eef0 p-5 dark:border-brand-8cc7d3 dark:bg-brand-16262a">
+      <h2 id="newcomers-heading" className="text-xl font-semibold">
+        {lastLooked ? "Joined since you last looked" : "New members"}
+        <span className="ml-2 text-base font-normal opacity-75">{members.length}</span>
+      </h2>
+      <p className="mt-1">
+        {lastLooked && `You last looked ${lastLooked}. `}
+        {members.length > 0 ? "Say hello to the newest members." : "No one new yet. Everyone is below."}
+      </p>
+      {members.length > 0 && <MemberList members={shown} empty="" />}
+      {members.length > shown.length && (
+        <button type="button" onClick={() => setAll(true)} className={`${secondaryButton} mt-4`}>Show all {members.length} new members</button>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Switches the list's order. Links, so each order has an address of its own. They replace the
+ * page in the browser's history: Back to a plain address would only show the newest choice again.
+ */
 function SortLinks({ sort, keyword }: { sort: PeopleSort; keyword: string | null }) {
   return (
     <nav aria-label="Sort members" className="mt-3 flex flex-wrap items-center gap-2">
@@ -144,6 +187,7 @@ function SortLinks({ sort, keyword }: { sort: PeopleSort; keyword: string | null
           key={key}
           to={peoplePath(key, keyword)}
           preventScrollReset
+          replace
           aria-current={key === sort ? "true" : undefined}
           className={`rounded-lg border px-3 py-1.5 text-sm font-semibold ${
             key === sort

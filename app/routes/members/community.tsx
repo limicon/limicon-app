@@ -13,7 +13,7 @@ import { PostText, SocialText } from "~/components/social-text";
 import { useTrackChange } from "~/components/use-analytics";
 import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
-import { COMMUNITY_POST_MAX, FEED_PAGE, PHOTOS_PAGE, type FeedSort } from "~/lib/community";
+import { COMMUNITY_POST_MAX, FEED_PAGE, FEED_SORTS, PHOTOS_PAGE, type FeedSort } from "~/lib/community";
 import {
   addCommunityComment,
   createCommunityPost,
@@ -30,6 +30,7 @@ import {
   type CommunityPhoto,
   type CommunityPost,
 } from "~/lib/community.server";
+import { openSort } from "~/lib/list-sort.server";
 import { IMAGE_KEY, mediaUrl } from "~/lib/media";
 import { mentionsEveryone, type Mention } from "~/lib/mentions";
 import { LOGO_SRC } from "~/lib/photos";
@@ -48,7 +49,8 @@ export function meta({}: Route.MetaArgs) {
 }
 
 /**
- * The members' group: everyone's posts, by latest activity or newest first, searchable, 30 at a time;
+ * The members' group: everyone's posts, by latest activity or newest first, whichever the member
+ * last used, searchable, 30 at a time;
  * or with `?tab=photos`, every photo on them, newest first.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -61,7 +63,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const postId = isUuid(postParam) ? postParam : null;
   const beforeParam = new Date(url.searchParams.get("before") ?? "");
   const before = Number.isNaN(beforeParam.getTime()) ? null : beforeParam;
-  const sort: FeedSort = url.searchParams.get("sort") === "newest" ? "newest" : "activity";
+  const sort = await openSort(db, userId, "community", FEED_SORTS, url.searchParams.get("sort"));
   const tab: CommunityTab = url.searchParams.get("tab") === "photos" && !postId ? "photos" : "posts";
   const [posts, photos, me, viewerZone, privileges] = await Promise.all([
     tab === "posts" ? listCommunityPosts(db, userId, { query, before, postId, sort }) : [],
@@ -214,13 +216,14 @@ export default function Community({ loaderData }: Route.ComponentProps) {
   const viewer: Viewer = { userId, me, isAdmin, zone };
   useTrackChange(tab === "posts" && query && posts.length === 0 ? query : null, "search_empty", { where: "community" });
   const last = posts.at(-1);
-  // Keeps the search and order in every link through the feed.
+  // Keeps the search and order in every link through the feed. The order is always named, since an
+  // address without one opens the order the member last used.
   const feed = (next: FeedSort, before?: Date) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
-    if (next === "newest") params.set("sort", next);
+    params.set("sort", next);
     if (before) params.set("before", new Date(before).toISOString());
-    return `/members/community${params.size ? `?${params}` : ""}`;
+    return `/members/community?${params}`;
   };
 
   return (
@@ -251,7 +254,7 @@ export default function Community({ loaderData }: Route.ComponentProps) {
             <label htmlFor="community-search" className="sr-only">Search posts</label>
             <input id="community-search" name="q" type="search" defaultValue={query ?? ""} placeholder="Search posts and comments"
               className={`${inputClass} min-w-0 flex-1`} />
-            {sort === "newest" && <input type="hidden" name="sort" value="newest" />}
+            <input type="hidden" name="sort" value={sort} />
             <button type="submit" className={primaryButton}>Search</button>
           </Form>
 
@@ -267,7 +270,7 @@ export default function Community({ loaderData }: Route.ComponentProps) {
           {!postId && posts.length > 0 && (
             <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
               <p className="text-sm opacity-80">{sort === "newest" ? "Newest posts first" : "Recent activity first"}</p>
-              <Link to={feed(sort === "newest" ? "activity" : "newest")} preventScrollReset className={secondaryButton}>
+              <Link to={feed(sort === "newest" ? "activity" : "newest")} preventScrollReset replace className={secondaryButton}>
                 {sort === "newest" ? "Sort by recent activity" : "Sort by newest post"}
               </Link>
             </div>

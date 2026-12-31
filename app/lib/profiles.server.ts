@@ -332,11 +332,12 @@ export type DirectoryEntry = {
  * interest or project keyword. `words` keeps those whose profile has every word of the search as
  * a whole word, anywhere in their name, headline, titles, business, location, keywords, projects
  * or bio (app/lib/member-search.ts), with no AI. `readByAi` keeps only members who do, or don't,
- * let AI read their profile (full integration).
+ * let AI read their profile (full integration). `newTo` keeps those who joined after a time, other
+ * than the member looking.
  */
 export async function listDirectory(
   sql: Db,
-  filter: { keyword?: string | null; words?: string | null; readByAi?: boolean; sort?: PeopleSort } = {},
+  filter: { keyword?: string | null; words?: string | null; readByAi?: boolean; sort?: PeopleSort; newTo?: { id: string; since: Date } } = {},
 ): Promise<DirectoryEntry[]> {
   const key = filter.keyword?.trim().toLowerCase() || null;
   const patterns = filter.words ? wholeWordPatterns(filter.words) : [];
@@ -352,6 +353,7 @@ export async function listDirectory(
     from public.profiles p
     where p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
       and (${filter.readByAi ?? null}::boolean is null or (p.ai_integration = 'full') = ${filter.readByAi ?? null}::boolean)
+      and ${filter.newTo ? sql`p.id <> ${filter.newTo.id} and ${sql.unsafe(joinedAt("p"))} > ${filter.newTo.since}` : sql`true`}
       and (${key}::text is null
            or exists (select 1 from public.profile_keywords k where k.profile_id = p.id and k.key = ${key})
            or exists (select 1 from public.profile_projects pr, unnest(string_to_array(pr.keywords, ',')) w

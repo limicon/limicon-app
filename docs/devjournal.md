@@ -6,6 +6,14 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-31 | Lauren (with Opus 5.6) | The Members page opens with who's new
+
+A box at the top of Members shows who joined since the member last looked, to encourage browsing people on every visit; all members follow, A to Z by default. The dashboard's New members links lead there ([`feature-profiles.md`](feature-profiles.md#new-members)).
+
+## 2026-12-31 | Lauren (with Opus 5.6) | Sorted lists open the way each person left them
+
+Members, Community Discussions, the console's Users and Liminal's View members open in the order the person last used, on any device, and in their usual order until then. `list_sorts` keeps it. A new sortable list should use `openSort` ([`feature-profiles.md`](feature-profiles.md#remembered-sorting)).
+
 ## 2026-12-30 | Lauren (with Opus 5.6) | Tasks can be deleted, and their comments edited or deleted
 
 Anyone who can change a task can delete it, comments included, for everyone on it. It can't be brought back, since the archive doesn't keep tasks. Comments are changed only by whoever wrote them, as in Discussions ([`feature-admin-console.md`](feature-admin-console.md#tasks)).

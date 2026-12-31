@@ -11,15 +11,18 @@ import { listRoles, setUserRoles } from "~/lib/admin-roles.server";
 import { sortLink } from "~/lib/admin-tables";
 import {
   ACCOUNT_FILTERS,
+  askedUserSort,
   readUserFilters,
   ROLE_FILTERS,
   TICKET_FILTERS,
   USER_COLUMNS,
   USER_SORTS,
   USERS_PER_PAGE,
+  withSavedSort,
   type UserSort,
 } from "~/lib/admin-users";
 import { listTiers } from "~/lib/admin.server";
+import { getSavedSort, saveSort } from "~/lib/list-sort.server";
 import { isUuid } from "~/lib/uuid";
 import { listUsers, type TicketStatus } from "~/lib/admin-users.server";
 import { countGuests, getOrderSummary } from "~/lib/orders.server";
@@ -42,15 +45,21 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
   const { edition } = await services.membership();
   const query = new URL(request.url).searchParams;
-  const filters = readUserFilters(query);
   const db = services.db();
+  const viewerId = services.viewer!.userId;
+  // Opens in the order this person last used, and remembers a new one.
+  const saved = await getSavedSort(db, viewerId, "admin_users");
+  const sorted = withSavedSort(query, saved);
+  const filters = readUserFilters(sorted);
+  const asked = askedUserSort(sorted);
+  if (asked && asked !== saved) await saveSort(db, viewerId, "admin_users", asked);
   const [roles, privileges] = await Promise.all([listRoles(db), services.privileges()]);
   const shared = {
     filters,
     roles: roles.map(({ key, name }) => ({ key, name })),
     isAdmin: privileges.has("admin"),
     canResubscribe: privileges.has("admin") || privileges.has("email"),
-    viewerId: services.viewer!.userId,
+    viewerId,
     done: query.get("done"),
   };
   if (!edition) return { ...shared, year: null, users: [], total: 0, tiers: [], summary: null };
@@ -100,7 +109,7 @@ const statusLook: Record<TicketStatus, { label: string; className: string }> = {
 /**
  * Everyone with an account, searchable, filterable and sortable, and downloadable with a checkbox
  * per column. "Include ticket info" adds this edition's ticket and order; it lives in the address
- * (`tickets=1`), so sorting, filtering and paging keep it.
+ * (`tickets=1`), so sorting, filtering and paging keep it. It opens in the order last used.
  */
 export default function AdminUsers({ loaderData, actionData }: Route.ComponentProps) {
   const { users, total, filters, year, roles, isAdmin, canResubscribe, viewerId, done, tiers, summary } = loaderData;
@@ -170,7 +179,19 @@ export default function AdminUsers({ loaderData, actionData }: Route.ComponentPr
       {done === "role" && !actionData && <Notice>Roles saved. They apply the next time the person opens a page.</Notice>}
       {actionData?.problem && <Notice tone="problem">{actionData.problem}</Notice>}
 
-      <Form method="get" role="search" className="mb-5 flex flex-wrap items-end gap-3" key={filterParams.toString()}>
+      <Form
+        method="get"
+        role="search"
+        className="mb-5 flex flex-wrap items-end gap-3"
+        key={`${filterParams} ${filters.sort} ${filters.dir}`}
+        onChange={(event) => {
+          // Filtering keeps a reversed order; picking another sort starts in that sort's own direction.
+          const dir = event.currentTarget.elements.namedItem("dir") as HTMLInputElement;
+          const picked = event.target as unknown as HTMLSelectElement;
+          if (picked.name === "sort") dir.disabled = picked.value !== filters.sort;
+        }}
+      >
+        <input type="hidden" name="dir" value={filters.dir} />
         {showTickets && <input type="hidden" name="tickets" value="1" />}
         <div className="w-full sm:w-auto sm:min-w-64 sm:flex-1">
           <label htmlFor="q" className="block text-sm font-medium">Name or email</label>

@@ -58,6 +58,49 @@ describe("the directory", () => {
   }));
 });
 
+describe("who joined since the member last looked", () => {
+  /** Moves everyone's tickets, or someone's last look, back in time. */
+  const joinedAgo = (app: TestApp, who: Person, ago: string) => app.db`update public.tickets set created_at = now() - ${ago}::interval where profile_id = ${who.id}`;
+  const lookedAgo = (app: TestApp, who: Person, ago: string) => app.db`update public.members_page_looks set looked_at = now() - ${ago}::interval where profile_id = ${who.id}`;
+  const names = (data: { newcomers: { members: { id: string }[] } | null }, of: Person[]) =>
+    data.newcomers!.members.flatMap(({ id }) => of.filter((who) => who.id === id).map((who) => of.indexOf(who)));
+
+  test("lists them newest first, for the whole visit, and starts again at the next", () => inApp(async (app) => {
+    const ada = await app.member();
+    const people = [await app.member({ first: "Old" }), await app.member({ first: "Mid" }), await app.member({ first: "New" })];
+    for (const [i, ago] of ["10 days", "2 days", "1 hour"].entries()) await joinedAgo(app, people[i]!, ago);
+
+    const first = await open(app, ada);
+    expect(names(first.data, people)).toEqual([2, 1]);
+    expect(first.data.newcomers.members.map((m: { id: string }) => m.id)).not.toContain(ada.id);
+    expect(first.page.text).toMatch(/New members.*New Example.*All members/);
+    // Coming back from a profile, or sorting, within the hour is the same visit.
+    expect(names((await open(app, ada, "?sort=updated")).data, people)).toEqual([2, 1]);
+
+    await lookedAgo(app, ada, "1 day");
+    const second = await open(app, ada);
+    expect(names(second.data, people)).toEqual([2]);
+    expect(second.page.text).toMatch(/Joined since you last looked.*You last looked/);
+    expect(names((await open(app, ada)).data, people)).toEqual([2]);
+
+    await lookedAgo(app, ada, "61 minutes");
+    await joinedAgo(app, people[2]!, "2 hours");
+    const third = await open(app, ada);
+    expect(names(third.data, people)).toEqual([]);
+    // They're still in the full list.
+    expect(ids(third.data.members)).toEqual(expect.arrayContaining(people.map((who) => who.id)));
+  }));
+
+  test("leaves out people who don't list themselves, and a search or keyword neither shows it nor counts as looking", () => inApp(async (app) => {
+    const [ada, shy] = [await app.member(), await app.member()];
+    await set(app, shy, { show_in_directory: false });
+    await set(app, ada, { ai_integration: "none" });
+    for (const query of ["?q=zq", "?keyword=zq"]) expect((await open(app, ada, query)).data.newcomers).toBeNull();
+    expect(await app.db`select 1 from public.members_page_looks where profile_id = ${ada.id}`).toHaveLength(0);
+    expect(names((await open(app, ada)).data, [shy])).toEqual([]);
+  }));
+});
+
 describe("the Filter", () => {
   test("for a member who wants no AI, finds exact words and asks Claude nothing", () => inApp(async (app) => {
     const sent = fakeClaude(() => matched([]));

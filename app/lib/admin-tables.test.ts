@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { pickColumns, sortLink } from "./admin-tables";
-import { readUserFilters } from "./admin-users";
+import { askedUserSort, readUserFilters, withSavedSort } from "./admin-users";
 
 test("a download has the ticked columns in the table's order, and every column when none are ticked", () => {
   const columns = [{ key: "name" }, { key: "email" }, { key: "tier" }];
@@ -33,4 +33,25 @@ test("links from before Orders and Guests joined the Users page still sort the s
   expect(sortOf("oldest")).toEqual(["newest", "asc"]);
   expect(sortOf("date")).toEqual(sortOf("ordered"));
   expect(sortOf("name")).toEqual(sortOf("first"));
+});
+
+test("the Users page fills in the remembered sort only where the address leaves it out", () => {
+  const opened = (query: string, saved: string | null) => {
+    const { sort, dir } = readUserFilters(withSavedSort(new URLSearchParams(query), saved));
+    return `${sort}.${dir}`;
+  };
+  expect(opened("", null)).toBe("newest.desc");
+  expect(opened("ticket=paid", "ordered.asc")).toBe("ordered.asc");
+  expect(opened("sort=ordered", "ordered.asc")).toBe("ordered.desc");
+  expect(opened("sort=email", "ordered.asc")).toBe("email.asc");
+  expect(opened("sort=oldest", "newest.desc")).toBe("newest.asc");
+  expect(opened("", "shoe.asc")).toBe("newest.asc");
+});
+
+test("only a sort the Users page has is remembered", () => {
+  const asked = (query: string) => askedUserSort(new URLSearchParams(query));
+  expect(asked("q=ada&dir=asc")).toBeNull();
+  expect(asked("sort=shoe")).toBeNull();
+  expect(asked("sort=price")).toBe("price.desc");
+  expect(asked("sort=name&dir=desc")).toBe("first.desc");
 });

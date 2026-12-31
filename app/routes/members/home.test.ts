@@ -40,7 +40,7 @@ describe("Members home", () => {
     expect(titles(newSessions.items).sort()).toEqual(["Going", "On"]);
   }));
 
-  test("counts who joined, leaving out people who don't list themselves and the member, and leads to the newest first", () => inApp(async (app) => {
+  test("counts who joined, leaving out people who don't list themselves and the member, and leads to the Members page, which shows them at the top", () => inApp(async (app) => {
     const ada = await app.member();
     for (let i = 0; i < 5; i++) await app.member({ first: `New ${i}` });
     const [shy, refunded] = [await app.member({ first: "Shy" }), await app.person({ first: "Refunded" })];
@@ -51,7 +51,8 @@ describe("Members home", () => {
     expect(joined.total).toBe(5);
     expect(joined.items).toHaveLength(3);
     expect(page.text).toContain("and 2 more: See who’s new");
-    expect(page.html).toContain('href="/members/people?sort=joined"');
+    expect(page.html).not.toContain("/members/people?sort=");
+    expect(titles((await app.as(ada).get("/members/people")).data("routes/members/people").newcomers.members)).toHaveLength(5);
     expect(titles(joined.items).every((name) => name.startsWith("New"))).toBe(true);
     const list = await app.as(ada).get("/members/people?sort=joined");
     expect(list.data("routes/members/people")).toMatchObject({ sort: "joined" });

@@ -5,7 +5,8 @@ export const FEED_PAGE = 30;
 export const PHOTOS_PAGE = 48;
 
 /** Most recent activity (a new post or comment; not a like or an edit) first, or newest post first. */
-export type FeedSort = "activity" | "newest";
+export const FEED_SORTS = ["activity", "newest"] as const;
+export type FeedSort = (typeof FEED_SORTS)[number];
 
 /** The longest account an admin can give of how a report was addressed. */
 export const HOW_ADDRESSED_MAX = 1000;
