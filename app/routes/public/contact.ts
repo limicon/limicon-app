@@ -1,16 +1,17 @@
 import { data, redirect } from "react-router";
 
-import { servicesContext } from "~/context";
+import { servicesContext, type RequestServices } from "~/context";
+import { mayAttempt, visitorIp } from "~/lib/attempt-limits.server";
 import { CHECK_MEMBER, CONCERN_SUBJECT, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, contactEmail, parseContact, withAnswers } from "~/lib/contact";
 import type { Db } from "~/lib/db.server";
 import { readAddedAnswers } from "~/lib/form-builder";
 import { getMemberForm } from "~/lib/form-wording.server";
+import { NOT_HUMAN } from "~/lib/human-check";
+import { passesHumanCheck } from "~/lib/human-check.server";
 import { replyAddress } from "~/lib/inbox";
 import { createContactThread } from "~/lib/inbox.server";
 import { describeError } from "~/lib/log-error";
-import { isMemberEmail } from "~/lib/membership.server";
 import { sendEmail } from "~/lib/postmark.server";
-import { normalizeEmail } from "~/lib/validation";
 import type { Route } from "./+types/contact";
 
 const NOT_SENT = `We couldn't send your message. Please email us at ${TEAM_EMAIL} instead.`;
@@ -20,16 +21,18 @@ export function loader() {
   throw redirect("/#contact");
 }
 
-/** Whether the letter's sender could submit an Incident Report: a current member, while the form is shown. */
-async function couldReport(db: Db, email: string): Promise<boolean> {
+/**
+ * Whether to ask the letter's sender if they'd rather submit an Incident Report, while that form is
+ * shown: members, and everyone signed out. It never looks up the address they typed, so nobody can
+ * use it to find out who's a member.
+ */
+async function mayReport({ db, viewer, membership }: RequestServices): Promise<boolean> {
   try {
+    if (viewer && (await membership()).status !== "member") return false;
     // A savepoint, so a failure here leaves the letter still sendable.
-    return await db.begin(async (tx) => {
-      const sql = tx as unknown as Db;
-      return (await isMemberEmail(sql, email)) && (await getMemberForm(sql, "incident")).shown;
-    });
+    return await db().begin(async (tx) => (await getMemberForm(tx as unknown as Db, "incident")).shown);
   } catch (error) {
-    console.error({ message: "Contact form couldn't check for a member", error: describeError(error) });
+    console.error({ message: "Contact form couldn't check the Incident Report form", error: describeError(error) });
     return false;
   }
 }
@@ -37,8 +40,8 @@ async function couldReport(db: Db, email: string): Promise<boolean> {
 /**
  * The footer's Contact us form: files the message in the admin console's team inbox and emails the
  * team at team@ with "Contact Form: <subject>" as its subject, replying to the sender. Anyone can
- * send, signed in or not. It counts as sent when either worked. A member writing about a tension is
- * first asked whether they'd rather submit an Incident Report: the page checks as soon as they pick
+ * send, signed in or not. It counts as sent when either worked, and the human check and an hourly
+ * limit keep bots out. Someone writing about a tension is first asked whether they'd rather submit an Incident Report: the page checks as soon as they pick
  * that subject (`CHECK_MEMBER`), and Send checks again, sending nothing until they answer.
  */
 export async function action({ request, context }: Route.ActionArgs) {
@@ -50,8 +53,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (typeof honeypot === "string" && honeypot !== "") return { sent: true as const };
 
   if (form.get("intent") === CHECK_MEMBER) {
-    const email = normalizeEmail(String(form.get("email") ?? ""));
-    return { askIncident: email !== null && (await couldReport(services.db(), email)) };
+    return { askIncident: await mayReport(services) };
   }
 
   const parsed = parseContact(form);
@@ -59,8 +61,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   const added = readAddedAnswers("contact", additions, form);
   if (!parsed.ok || Object.keys(added.errors).length) return data({ errors: { ...(parsed.ok ? {} : parsed.errors), ...added.errors } }, { status: 400 });
   const letter = { ...parsed.value, message: withAnswers(parsed.value.message, added.answers) };
-  if (parsed.value.subject === CONCERN_SUBJECT && !form.has(INCIDENT_ASKED_FIELD) && (await couldReport(services.db(), parsed.value.email))) {
+  if (parsed.value.subject === CONCERN_SUBJECT && !form.has(INCIDENT_ASKED_FIELD) && (await mayReport(services))) {
     return { askIncident: true };
+  }
+  if (!(await passesHumanCheck(services.settings, request, form, "contact"))) return data({ error: NOT_HUMAN }, { status: 403 });
+  if (!(await mayAttempt(services.db(), "contact", { email: letter.email, ip: visitorIp(request) }))) {
+    return data({ error: `That's as many messages as we can take from here for now. Try again in an hour, or email us at ${TEAM_EMAIL}.` }, { status: 429 });
   }
   const signedInAs = services.viewer?.email ?? null;
 

@@ -1,4 +1,4 @@
-type Stored = { bytes: Uint8Array; httpMetadata?: unknown; customMetadata?: Record<string, string> };
+type Stored = { bytes: Uint8Array; httpMetadata?: unknown; customMetadata?: Record<string, string>; uploaded?: Date };
 
 const bytesOf = async (value: unknown) => new Uint8Array(await new Response(value as BodyInit).arrayBuffer());
 
@@ -6,8 +6,8 @@ const bytesOf = async (value: unknown) => new Uint8Array(await new Response(valu
 export function fakeBucket() {
   const files = new Map<string, Stored>();
   const uploads = new Map<string, { key: string; options: any; parts: Map<number, Uint8Array> }>();
-  const described = (key: string, { bytes, httpMetadata, customMetadata }: Stored) => ({
-    key, size: bytes.length, httpMetadata, customMetadata, httpEtag: `"${key}"`, etag: key,
+  const described = (key: string, { bytes, httpMetadata, customMetadata, uploaded = new Date() }: Stored) => ({
+    key, uploaded, size: bytes.length, httpMetadata, customMetadata, httpEtag: `"${key}"`, etag: key,
   });
   const upload = (uploadId: string) => {
     const at = uploads.get(uploadId);
@@ -61,6 +61,10 @@ export function fakeBucket() {
     async put(key: string, value: unknown, options: Omit<Stored, "bytes"> = {}) {
       files.set(key, { bytes: await bytesOf(value), ...options });
       return described(key, files.get(key)!);
+    },
+    async list({ prefix = "", delimiter }: { prefix?: string; delimiter?: string } = {}) {
+      const objects = [...files].filter(([key]) => key.startsWith(prefix) && !(delimiter && key.slice(prefix.length).includes(delimiter))).map(([key, file]) => described(key, file));
+      return { objects, truncated: false as const, delimitedPrefixes: [] };
     },
     async delete(keys: string | string[]) {
       for (const key of [keys].flat()) files.delete(key);

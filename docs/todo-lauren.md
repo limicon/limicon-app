@@ -2,6 +2,14 @@
 
 Decisions and follow-ups for Lauren. Tick an item when it's done. This repository is public, so keep private details out.
 
+## Security
+
+- [ ] **Protect `main` on GitHub and require two-factor sign-in** for the organization.
+- [x] **Set up the human check on the contact form and mailing list.** Steps: [`config-cloudflare.md`](config-cloudflare.md#human-check-on-public-forms).
+- [ ] **Give the app its own Supabase sign-in key,** so nobody can go around the sign-in limits. Steps: [`config-supabase.md`](config-supabase.md#sign-in-key).
+- [ ] **Make sign-in codes 8 digits:** paste [`sign-in.html`](../supabase/templates/sign-in.html) into Supabase again, then set **Email OTP Length** to 8. Do both after the new sign-in is live. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [ ] **Set a monthly spend limit in the Claude Console** before AI search is turned on.
+
 ## Statistics
 
 - [ ] **Have the team's Privacy Policy cover usage statistics before registration opens.** Recording is already on. There's draft wording to start from: [`feature-analytics.md`](feature-analytics.md#privacy).

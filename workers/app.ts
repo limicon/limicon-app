@@ -11,7 +11,10 @@ import { purgeGuestRegistrations } from "../app/lib/guest-registration.server";
 import { purgeDeletedThreads } from "../app/lib/inbox.server";
 import { liminalHostRedirect } from "../app/lib/liminal";
 import { sendDuePhoneAlerts } from "../app/lib/phone-alerts-send.server";
+import { httpsRedirect } from "../app/lib/security-headers";
+import { hideRemovedMedia } from "../app/lib/removed-media.server";
 import { extendOpenSeries } from "../app/lib/sessions.server";
+import { purgeAttempts } from "../app/lib/attempt-limits.server";
 import { describeError } from "../app/lib/log-error";
 
 const requestHandler = createRequestHandler(
@@ -21,6 +24,8 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env) {
+    const secure = httpsRedirect(request.url, env.APP_URL);
+    if (secure) return Response.redirect(secure, 308);
     // While a deploy spreads, a page can ask for a file only another version has.
     const buildFile = await serveBuildFile(request, env.MEDIA).catch((error) => {
       console.error({ message: "Serving a build file's copy failed", error: describeError(error) });
@@ -41,9 +46,10 @@ export default {
   // emails that are due, once Postmark's token is set. Phone alerts go first, so nothing slow holds
   // them up: those that couldn't be sent when they were posted. A step that fails is logged, and the
   // rest go ahead.
+  // Once an hour it also takes removed photos and files offline.
   //
-  // Once a day, a second trigger only counts Limicon's statistics and deletes events and unpaid
-  // registrations past their date.
+  // Once a day, a second trigger only counts Limicon's statistics and deletes events, unpaid
+  // registrations and counted attempts past their date.
   async scheduled(controller, env) {
     const config = googleCalendarConfig(env as unknown as Record<string, unknown>);
     const sql = createDb(env.HYPERDRIVE.connectionString);
@@ -53,6 +59,7 @@ export default {
       if (controller.cron && controller.cron !== "* * * * *") {
         await step("counting statistics", rollUpAnalytics(sql));
         await step("erasing unpaid registrations", purgeGuestRegistrations(sql));
+        await step("erasing limited attempts", purgeAttempts(sql));
         return;
       }
       const pushKey = (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim();
@@ -67,6 +74,7 @@ export default {
       await step("queueing Limicon's reminder", queueEventReminders(sql));
       await step("queueing scheduled updates", queueTimedAlerts(sql));
       if (token) await step("sending emails", sendDueEmails(sql, { token, origin: env.APP_URL }));
+      if (new Date(controller.scheduledTime).getUTCMinutes() === 40) await step("taking removed files offline", hideRemovedMedia(sql, env.MEDIA));
     } finally {
       await sql.end();
     }

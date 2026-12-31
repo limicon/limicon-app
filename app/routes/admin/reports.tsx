@@ -19,7 +19,7 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  return { reports: await listReports(services.db()), viewerId: services.viewer!.userId };
+  return { reports: await listReports(services.db(), services.viewer!.userId) };
 }
 
 /** Marks a report addressed by the signed-in admin, with how. Nobody addresses a report about themselves. */
@@ -31,7 +31,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const checked = checkAddressed(form);
   if (!checked.ok) return { ok: false as const, reportId, problem: checked.problem };
   const saved = await addressReport(services.db(), { reportId, adminId: services.viewer!.userId, how: checked.how });
-  if (!saved) return { ok: false as const, reportId: null, problem: "That report wasn't saved. Either another admin already addressed it, which the record below shows, or it's about you." };
+  if (!saved) return { ok: false as const, reportId: null, problem: "That report wasn't saved. Another admin may have already addressed it, which the record below shows." };
   return { ok: true as const };
 }
 
@@ -41,7 +41,7 @@ const stamp = (at: Date | string) =>
 
 /** Code of Conduct reports: the ones to address, then the lasting record of them all. */
 export default function AdminReports({ loaderData, actionData }: Route.ComponentProps) {
-  const { reports, viewerId } = loaderData;
+  const { reports } = loaderData;
   const busy = useNavigation().state !== "idle";
   const open = reports.filter((r) => !r.addressedAt);
   const problem = actionData && !actionData.ok ? actionData : null;
@@ -57,7 +57,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
           <a href="/conduct" target="_blank" rel="noopener" className="underline">
             Code of Conduct<span className="sr-only"> (opens in a new tab)</span>
           </a>
-          . Only admins can see this page. Nobody can address a report about themselves.
+          . Only admins can see this page, and nobody sees a report about themselves here.
         </p>
       </PageHeading>
       {actionData?.ok && <Notice>Marked as addressed, and added to the record.</Notice>}
@@ -79,9 +79,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
                   <Details report={report} />
                 </blockquote>
                 <p className="mt-1 text-sm opacity-80">{report.kind === "post" ? "Post" : "Comment"} written {stamp(report.writtenAt)}</p>
-                {report.subjectId === viewerId ? (
-                  <p className="mt-4 font-medium">This report is about you, so another admin needs to address it.</p>
-                ) : <Form method="post" className="mt-4 grid gap-3">
+                <Form method="post" className="mt-4 grid gap-3">
                   <input type="hidden" name="reportId" value={report.id} />
                   <div>
                     <label htmlFor={`how-${report.id}`} className="block text-sm font-medium">How was it addressed?</label>
@@ -97,7 +95,7 @@ export default function AdminReports({ loaderData, actionData }: Route.Component
                   <div>
                     <button type="submit" disabled={busy} className={primaryButton}>Save</button>
                   </div>
-                </Form>}
+                </Form>
               </li>
             ))}
           </ul>

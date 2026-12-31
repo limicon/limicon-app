@@ -208,6 +208,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.admin_badge_seen (profile_id, page) values (${user!.id}, 'users')`;
       await tx`insert into public.list_sorts (profile_id, list, sort) values (${user!.id}, 'members', 'joined')`;
       await tx`insert into public.members_page_looks (profile_id) values (${user!.id})`;
+      await tx`insert into public.limited_attempts (kind, address_hash) values ('contact', 'hash')`;
       const [talk] = await tx<{ id: string }[]>`insert into public.discussion_posts (author_id, body) values (${user!.id}, 'Hi') returning id`;
       const [talkComment] = await tx<{ id: string }[]>`
         insert into public.discussion_comments (post_id, author_id, body) values (${talk!.id}, ${user!.id}, 'Hi') returning id

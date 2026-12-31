@@ -11,6 +11,7 @@ import { CONTACT_EVENT, SiteFooter } from "~/components/site-footer";
 import { ShareLimicon } from "~/components/share-limicon";
 import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
+import { humanCheckKey } from "~/lib/human-check.server";
 import { isRegistrationOpen } from "~/lib/registration.server";
 import { wordingOf } from "~/lib/registration-wording";
 import { getMemberForm } from "~/lib/form-wording.server";
@@ -32,7 +33,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   ]);
   // Only the box that says registration hasn't opened needs it.
   const closedWording = registering ? null : wordingOf(await getRegistrationWording(services.db()), "start");
-  return { signedIn: services.viewer !== null, membership, canRegister: registering, closedWording, menuPages, policies, contact: { wording: contact.wording, additions: contact.additions }, nonce: services.nonce };
+  return { signedIn: services.viewer !== null, membership, canRegister: registering, closedWording, menuPages, policies, contact: { wording: contact.wording, additions: contact.additions }, humanCheckKey: humanCheckKey(services.settings), nonce: services.nonce };
 }
 
 export default function PublicLayout({ loaderData }: Route.ComponentProps) {

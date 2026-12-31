@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { applySecurityHeaders, contentSecurityPolicy, createNonce } from "./security-headers";
+import { applySecurityHeaders, contentSecurityPolicy, createNonce, httpsRedirect } from "./security-headers";
 
 describe("contentSecurityPolicy", () => {
   const policy = contentSecurityPolicy({ nonce: "abc123", supabaseUrl: "https://example.supabase.co" });
   const directive = (name: string) => policy.split("; ").find((d) => d.startsWith(`${name} `));
 
   test("lets scripts run only from the app or with the response's nonce", () => {
-    expect(directive("script-src")).toBe("script-src 'self' 'nonce-abc123'");
+    expect(directive("script-src")).toBe("script-src 'self' 'nonce-abc123' https://challenges.cloudflare.com");
   });
 
   test("plays media only from the app, or that it downloaded itself", () => {
@@ -60,4 +60,10 @@ describe("createNonce", () => {
     expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     expect(createNonce()).not.toBe(nonce);
   });
+});
+
+test("the hosted app moves http visits to the same page over https; a local run doesn't", () => {
+  expect(httpsRedirect("http://limicon.example/tickets?step=2", "https://limicon.example")).toBe("https://limicon.example/tickets?step=2");
+  expect(httpsRedirect("https://limicon.example/a?b=http://c", "https://limicon.example")).toBeNull();
+  expect(httpsRedirect("http://localhost:5173/", "http://localhost:5173")).toBeNull();
 });

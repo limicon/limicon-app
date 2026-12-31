@@ -3,6 +3,8 @@
  * set their own value, such as the sandboxing CSP on uploaded media, keep it.
  */
 
+import { HUMAN_CHECK_ORIGIN } from "./human-check";
+
 /** Headers that don't depend on the request. */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   // No other site may frame the app, so it can't hide the app under a decoy and steal clicks.
@@ -23,13 +25,14 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
  * page (app/entry.server.tsx). Images may come from any https address, since rich text can link
  * them. Form posts may go to the app and, through redirects, to Supabase and Google for sign-in
  * and to Stripe Checkout for paying: browsers apply `form-action` to every redirect a form post
- * follows. Without a Supabase address, form posts stay on the app.
+ * follows. The public forms' human check runs Cloudflare's script, in a frame of Cloudflare's. Without a Supabase address, form posts stay on the app.
  */
 export function contentSecurityPolicy({ nonce, supabaseUrl }: { nonce: string; supabaseUrl?: string }): string {
   const formTargets = supabaseUrl ? [new URL(supabaseUrl).origin, "https://accounts.google.com", "https://checkout.stripe.com"] : [];
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' 'nonce-${nonce}' ${HUMAN_CHECK_ORIGIN}`,
+    `frame-src ${HUMAN_CHECK_ORIGIN}`,
     // React writes style attributes, such as theme colors, into the server-rendered page.
     "style-src 'self' 'unsafe-inline'",
     // blob: shows a photo in the cropper before it uploads.
@@ -57,6 +60,15 @@ export function applySecurityHeaders(
   for (const [name, value] of Object.entries(values)) {
     if (!headers.has(name)) headers.set(name, value);
   }
+}
+
+/**
+ * Where a request over http:// goes instead, or null when it's already https. Browsers remember
+ * `Strict-Transport-Security` only once they've been here over https, so a first visit needs this.
+ * Only the hosted app has an https address of its own; local runs stay on http.
+ */
+export function httpsRedirect(url: string, appUrl: string): string | null {
+  return url.startsWith("http://") && appUrl.startsWith("https://") ? url.replace("http://", "https://") : null;
 }
 
 /** A fresh nonce for one response's inline scripts. */

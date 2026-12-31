@@ -256,7 +256,8 @@ const verb = { insert: "Added", update: "Updated", delete: "Deleted" } as const;
 export async function listArchive(sql: Db, f: ArchiveFilters, viewer: string): Promise<{ entries: ArchiveEntry[]; more: boolean }> {
   const shown = f.kind ? [f.kind] : Object.keys(KINDS).filter((t) => !QUIET.has(t));
   const deletable = shown.filter((t) => !REPLACED.has(t));
-  const visible = sql`not (table_name = 'incident_reports' and coalesce(new_row, old_row)->'hidden_from' @> jsonb_build_array(${viewer}::text))`;
+  const visible = sql`not (table_name = 'incident_reports' and coalesce(new_row, old_row)->'hidden_from' @> jsonb_build_array(${viewer}::text))
+    and not (table_name = 'community_reports' and coalesce(new_row->>'subject_id', old_row->>'subject_id', '') = ${viewer}::text)`;
   const txids = await sql<{ txid: string }[]>`
     select txid from public.change_log
     where table_name = any(${shown})

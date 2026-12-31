@@ -64,7 +64,18 @@ The pooler's clients are Hyperdrive, which may open 20 connections and briefly m
 
 Supabase sends sign-in links and email-change confirmations through Postmark's SMTP server, on the Sign-in stream, from team@limicon.org ([`config-postmark.md`](config-postmark.md#supabase-sign-in-email)). **Authentication → Rate Limits** caps these emails per hour. It's set to 200 an hour, which covers a registration rush and still limits abuse of the sign-in form. The app's other email doesn't count toward it.
 
-The sign-in email's link carries a token hash to `/auth/callback`, which verifies it only when the page posts it back, so mail scanners that open links can't use them up, and the link works in any browser (`app/routes/auth-callback.tsx`). The email also has a six-digit code, for the app on a phone ([`feature-phone-app.md`](feature-phone-app.md#the-app)), shown as two groups of three. **Email OTP Length**, under **Authentication → Sign In / Providers → Email**, must stay at 6, the only length the app accepts. The template is `supabase/templates/sign-in.html`, which the local Supabase uses through `supabase/config.toml`. The hosted copy is pasted in by hand, subject and body, under **Authentication → Emails → Templates**, into both **Magic link or OTP** and **Confirm sign up**: **Confirm email** is on, so a new address gets the confirmation email. Paste it only while the live app has the callback that reads token hashes, and put Supabase's defaults back before rolling the app back past it, or no emailed link works. The callback also accepts the default templates' PKCE links, which work only in the browser that asked.
+The sign-in email's link carries a token hash to `/auth/callback`, which verifies it only when the page posts it back, so mail scanners that open links can't use them up, and the link works in any browser, after a click in one that didn't ask for it (`app/routes/auth-callback.tsx`). The email also has a code, for the app on a phone ([`feature-phone-app.md`](feature-phone-app.md#the-app)), shown as two groups. **Email OTP Length**, under **Authentication → Sign In / Providers → Email**, sets its length; the app accepts 6 to 8 digits, and 8 makes guessing a hundred times harder than 6. The template is `supabase/templates/sign-in.html`, which the local Supabase uses through `supabase/config.toml`. The hosted copy is pasted in by hand, subject and body, under **Authentication → Emails → Templates**, into both **Magic link or OTP** and **Confirm sign up**: **Confirm email** is on, so a new address gets the confirmation email. Paste it only while the live app has the callback that reads token hashes, and put Supabase's defaults back before rolling the app back past it, or no emailed link works. The callback also accepts the default templates' PKCE links, which work only in the browser that asked.
+
+## Sign-in key
+
+The app calls Supabase Auth with a publishable key. The one in `cloudflare.config.ts` is public, so anyone can use it to ask for sign-in emails and try codes without going through the app's limits ([`strategy-security.md`](strategy-security.md#how-access-works)). To close that:
+
+1. In Supabase, under **Project Settings → API Keys**, create a second publishable key. Keep it out of the repository and chats.
+2. Save it with `npm run secret:put SUPABASE_SIGN_IN_KEY`. The app uses it in place of the public one.
+3. Sign in on the live site by email and with Google.
+4. Only then delete the public key in Supabase. Sign-in breaks if it's deleted while the app still uses it.
+
+Nothing sends this key to browsers: the app has no browser Supabase client.
 
 ## Changing the database password
 

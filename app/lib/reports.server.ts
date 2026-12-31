@@ -1,7 +1,7 @@
 /**
  * Reports that a Community post or comment breaks the Code of Conduct (docs/feature-community.md →
  * Reports). Any member reports; only admins read and address reports, which callers check. An admin
- * isn't told about a report of their own post or comment, and can't address it.
+ * never sees a report of their own post or comment, and can't address it.
  */
 import { queueAlert } from "~/lib/admin-alerts.server";
 import { notifyAdmins } from "~/lib/community.server";
@@ -87,8 +87,8 @@ export type Report = {
   howAddressed: string | null;
 };
 
-/** Every report ever made, newest first. */
-export async function listReports(sql: Db): Promise<Report[]> {
+/** Every report ever made but those about `viewer`, newest first. */
+export async function listReports(sql: Db, viewer: string): Promise<Report[]> {
   return sql<Report[]>`
     select id, kind, comment_id as "commentId", post_id as "postId", body, image_key as "imageKey",
            written_at as "writtenAt", earlier_versions as "earlierVersions",
@@ -96,6 +96,7 @@ export async function listReports(sql: Db): Promise<Report[]> {
            created_at as "createdAt", addressed_at as "addressedAt", addressed_by_name as "addressedByName",
            how_addressed as "howAddressed"
     from public.community_reports
+    where subject_id is distinct from ${viewer}::uuid
     order by created_at desc, id
   `;
 }

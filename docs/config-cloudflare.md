@@ -41,3 +41,13 @@ CI deploys with `CLOUDFLARE_API_TOKEN`, a secret in GitHub's `production` enviro
 - Read on Workers Tail, Hyperdrive and Account Settings
 
 To replace it, create a new token, update the secret, then delete the old token.
+
+## Human check on public forms
+
+The contact form and mailing-list box show Cloudflare Turnstile's "Verify you are human" checkbox, with no puzzles, once two Worker secrets are set (`app/lib/human-check.server.ts`). To set it up:
+
+1. In the Cloudflare dashboard, in the Limicon account, open **Turnstile** and add a widget in **Managed** mode, with the hostname people visit: `limicon-app.limicon.workers.dev`, and `limicon.org` once it points here.
+2. Save its two keys: `npm run secret:put TURNSTILE_SITE_KEY`, then `npm run secret:put TURNSTILE_SECRET`. The check appears once both are set.
+3. On the live site, join the mailing list and send a contact message.
+
+The site key is public; the secret isn't. Removing either secret turns the check off. If Cloudflare can't confirm an answer, the form refuses it and the contact form still offers team@'s address.

@@ -211,7 +211,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       const email = normalizeEmail(form.get("email"));
       if (finished && intent === "google") await startGuestGoogle(db, finished.id);
       if (finished && intent === "email" && email) await setGuestEmail(db, finished.id, email);
-      return startSignIn(request, form, services.supabase, services.track);
+      return startSignIn(request, form, services, { count: true });
     }
   }
   if (state.stage === "connect") {

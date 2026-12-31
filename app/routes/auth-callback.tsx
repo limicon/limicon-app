@@ -1,7 +1,7 @@
 import { redirect } from "react-router";
 
 import { servicesContext } from "~/context";
-import { afterSignIn } from "~/lib/sign-in.server";
+import { afterSignIn, confirmLink } from "~/lib/sign-in.server";
 import { allowedReturn } from "~/lib/sign-in-return";
 import type { Route } from "./+types/auth-callback";
 
@@ -17,7 +17,8 @@ import type { Route } from "./+types/auth-callback";
  * Microsoft Defender's Safe Links fetch every link in an email with a plain GET before the
  * recipient clicks it, and a GET that verified the token would leave the recipient an
  * `otp_expired` link. The GET renders a page whose script posts the token back at once; scanners
- * that only fetch the page don't run it.
+ * that only fetch the page don't run it. Opened in a browser that didn't ask for it, the page waits
+ * for a click instead, saying whose account the link opens (`confirmLink`).
  *
  * Email links also carry `next`, the page to go on to, since they may be opened in a browser
  * without the cookies that remember it. `allowedReturn` checks it where it's used.
@@ -28,7 +29,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const tokenHash = params.get("token_hash");
   if (tokenHash && params.get("type") === "email") {
-    return { tokenHash, next: allowedReturn(params.get("next")), nonce: services.nonce };
+    return { tokenHash, next: allowedReturn(params.get("next")), nonce: services.nonce, confirm: await confirmLink(request, services.db(), tokenHash) };
   }
 
   const code = params.get("code");
@@ -80,9 +81,16 @@ form.submit();
 `;
 
 export default function AuthCallback({ loaderData }: Route.ComponentProps) {
+  const { confirm } = loaderData;
   return (
     <main className="mx-auto max-w-md p-4 pt-16 text-center">
-      <h1 className="text-2xl font-semibold">Signing you in…</h1>
+      <h1 className="text-2xl font-semibold">{confirm ? "Is This You?" : "Signing you in…"}</h1>
+      {confirm && (
+        <p className="mt-4">
+          {confirm.email ? <>This link signs you in as <strong className="break-words">{confirm.email}</strong>.</> : "This link signs you in to an account."}{" "}
+          If you didn't ask for it, close this page.
+        </p>
+      )}
       {/* A plain form, so it posts before the app's scripts load. The button shows only if the
           script doesn't run. */}
       <form id="verify" method="post" action="/auth/callback" className="mt-6">
@@ -92,12 +100,12 @@ export default function AuthCallback({ loaderData }: Route.ComponentProps) {
           type="submit"
           // The script hides it before React takes over.
           suppressHydrationWarning
-          className="rounded bg-gray-900 px-4 py-2 text-white dark:bg-gray-100 dark:text-gray-900"
+          className="rounded-lg bg-gray-900 px-4 py-2 text-white dark:bg-gray-100 dark:text-gray-900"
         >
-          Continue
+          {confirm ? "Yes, sign me in" : "Continue"}
         </button>
       </form>
-      <script nonce={loaderData.nonce} dangerouslySetInnerHTML={{ __html: SUBMIT_SCRIPT }} />
+      {!confirm && <script nonce={loaderData.nonce} dangerouslySetInnerHTML={{ __html: SUBMIT_SCRIPT }} />}
     </main>
   );
 }

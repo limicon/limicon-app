@@ -43,7 +43,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
   if (form.get("intent") === "code") return signInWithCode(request, form, services);
-  return startSignIn(request, form, services.supabase, services.track);
+  return startSignIn(request, form, services, { count: true });
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {
@@ -59,7 +59,7 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
         <SignInCodeForm
           email={actionData.sentTo}
           error={actionData.error}
-          label="Type the 6-digit code from that email"
+          label="Type the code from that email"
           submitLabel="Sign in"
           className="hidden [@media(display-mode:standalone)]:block"
         />

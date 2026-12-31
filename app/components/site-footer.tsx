@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
+import { HumanCheck } from "~/components/human-check";
 import { AddedFormProvider, AddedQuestions, AddedSections } from "~/components/added-questions";
 import { openShare } from "~/components/share-limicon";
 import { CHECK_MEMBER, CONCERN_SUBJECT, CONTACT_LIMITS, CONTACT_SUBJECTS, HONEYPOT_FIELD, INCIDENT_ASKED_FIELD, TEAM_EMAIL, type ContactErrors } from "~/lib/contact";
@@ -178,12 +179,11 @@ function ContactButton({ wording: w, additions }: ContactForm) {
     }
   }, [fetcher.state, result]);
 
-  // A tension from a member is asked about before they write the letter, so they don't write it
+  // A tension is asked about before they write the letter, so they don't write it
   // twice. Send checks again, in case this answer hasn't come back.
   function checkMember(chosen: string) {
-    const email = form.current && String(new FormData(form.current).get("email") ?? "");
-    if (chosen !== CONCERN_SUBJECT || asked || !email) return;
-    void member.submit({ intent: CHECK_MEMBER, email }, { method: "post", action: "/contact" });
+    if (chosen !== CONCERN_SUBJECT || asked) return;
+    void member.submit({ intent: CHECK_MEMBER }, { method: "post", action: "/contact" });
   }
 
   function askAboutIncident() {
@@ -252,7 +252,7 @@ function ContactButton({ wording: w, additions }: ContactForm) {
                   {errorText(`${ids.name}-error`, errors.name)}
                   <div className="lc-letter-line">
                     <label htmlFor={ids.email}>{w.email}</label>
-                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder={w["email.hint"]} onBlur={() => checkMember(subject)}
+                    <input id={ids.email} name="email" type="email" required autoComplete="email" placeholder={w["email.hint"]}
                       aria-invalid={!!errors.email} aria-describedby={errors.email ? `${ids.email}-error` : undefined} />
                   </div>
                   {errorText(`${ids.email}-error`, errors.email)}
@@ -296,6 +296,7 @@ function ContactButton({ wording: w, additions }: ContactForm) {
                   </p>
                   </div>
 
+                  <HumanCheck action="contact" theme="light" spent={failed && result} />
                   {failed && <p role="alert" className="lc-letter-error">{failed}</p>}
 
                   <div className="lc-row">
@@ -332,7 +333,7 @@ function ContactButton({ wording: w, additions }: ContactForm) {
             <h2 id={ids.ask}>Would you like to submit an Incident Report instead?</h2>
             <p>
               It's the Members area's form for a tension or conflict that needs to be addressed, so the right people can
-              follow up. If not, you can carry on with your letter.
+              follow up. You'll need a Limicon ticket to open it. If not, you can carry on with your letter.
             </p>
             <div className="lc-row">
               <Link

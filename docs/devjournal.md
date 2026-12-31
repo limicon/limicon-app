@@ -6,9 +6,13 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-31 | Lauren (with Opus 5.6) | Sign-in, public forms and removed photos are locked down
+
+Sign-in emails, codes and public forms have hourly limits, links opened in another browser ask first, the session cookie is hidden from scripts, http goes to https, and removed photos open only for admins. The human check and private sign-in key wait for setup ([`strategy-security.md`](strategy-security.md#known-gaps)).
+
 ## 2026-12-31 | Lauren (with Opus 5.6) | Admins can't close reports about themselves
 
-An admin isn't notified when their own post or comment is reported, and can't mark that report addressed. The same goes for addressing an incident report they're tagged in, under any question. Another admin has to do it ([`feature-community.md`](feature-community.md#reports)).
+An admin isn't notified when their own post or comment is reported, can't see that report, and can't mark it addressed. Nor can they address an incident report they're tagged in, under any question. Another admin has to do it ([`feature-community.md`](feature-community.md#reports)).
 
 ## 2026-12-31 | Lauren (with Opus 5.6) | Urgent tasks, and every form in one list
 

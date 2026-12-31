@@ -66,7 +66,7 @@ export function SignInForm({
   );
 }
 
-/** Asks for the 6-digit code in the email just sent to `email`, instead of opening its link. */
+/** Asks for the code in the email just sent to `email`, instead of opening its link. */
 export function SignInCodeForm({ email, error, label, submitLabel, className = "" }: {
   email: string;
   error: string | null;

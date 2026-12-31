@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { connectTestApp, type TestApp } from "../../test/app";
+import { connectTestApp, ORIGIN, type TestApp } from "../../test/app";
 
 const { inApp } = connectTestApp();
 
@@ -153,14 +153,15 @@ describe("the Contact us form", () => {
     expect(await threads(app, email)).toHaveLength(2);
   }));
 
-  test("asks a member writing about a tension whether they'd rather submit an Incident Report, once", () => inApp(async (app) => {
+  test("asks anyone writing about a tension whether they'd rather submit an Incident Report, once, without telling who's a member", () => inApp(async (app) => {
     const { email } = await app.member();
-    const letter = { ...MESSAGE, subject: "concern", email: email!.toUpperCase() };
+    const letter = { ...MESSAGE, subject: "concern", email: email! };
     expect((await app.visitor.post("/contact", letter)).actionData).toEqual({ askIncident: true });
     // The page asks this as soon as they pick the subject, before they write anything.
-    const check = async (email: string) => (await app.visitor.post("/contact", { intent: "check-member", email })).actionData;
-    expect(await check(letter.email)).toEqual({ askIncident: true });
-    for (const other of [address(), "ada@", ""]) expect(await check(other)).toEqual({ askIncident: false });
+    for (const other of [email!, address(), ""]) {
+      expect((await app.visitor.post("/contact", { intent: "check-member", email: other })).actionData, other).toEqual({ askIncident: true });
+    }
+    expect((await app.visitor.post("/contact", { ...letter, email: address() })).actionData).toEqual({ askIncident: true });
     // Nothing goes out until they've answered.
     expect(await threads(app, email!)).toHaveLength(0);
     expect((await app.visitor.post("/contact", { ...letter, incident_asked: "1" })).actionData).toEqual({ sent: true });
@@ -170,14 +171,49 @@ describe("the Contact us form", () => {
   }));
 
   test("doesn't ask people who couldn't open the Incident Report form", () => inApp(async (app) => {
-    expect((await app.visitor.post("/contact", { ...MESSAGE, subject: "concern", email: address() })).actionData).toEqual({ sent: true });
-    const { email, id } = await app.member();
-    const letter = { ...MESSAGE, subject: "concern", email: email! };
+    const ada = await app.member();
+    const letter = { ...MESSAGE, subject: "concern", email: ada.email! };
     await app.db`insert into public.member_forms (id, shown) values ('incident', false) on conflict (id) do update set shown = false`;
     expect((await app.visitor.post("/contact", letter)).actionData).toEqual({ sent: true });
     await app.db`update public.member_forms set shown = true where id = 'incident'`;
-    await app.db`delete from public.tickets where profile_id = ${id}`;
-    expect((await app.visitor.post("/contact", letter)).actionData).toEqual({ sent: true });
+    await app.db`delete from public.tickets where profile_id = ${ada.id}`;
+    expect((await app.as(ada).post("/contact", letter)).actionData).toEqual({ sent: true });
+  }));
+
+  test("both public forms take three an hour from one connection", () => inApp(async (app) => {
+    const from = (ip: string) => ({ headers: { "CF-Connecting-IP": ip } });
+    const send = async (ip: string) => (await app.visitor.post("/contact", { ...MESSAGE, email: address() }, from(ip))).status;
+    const join = async (ip: string) => (await app.visitor.post("/mailing-list", { email: address() }, from(ip))).status;
+    for (const post of [send, join]) {
+      expect([await post("203.0.113.5"), await post("203.0.113.5"), await post("203.0.113.5"), await post("203.0.113.5")]).toEqual([200, 200, 200, 429]);
+      expect(await post("203.0.113.6")).toBe(200);
+    }
+  }));
+
+  test("with the human check set up, both public forms need its answer, for that form and this site", () => inApp(async (app) => {
+    expect((await app.visitor.get("/faq")).data("routes/public/layout").humanCheckKey).toBeNull();
+    app.env.TURNSTILE_SITE_KEY = "site";
+    app.env.TURNSTILE_SECRET = "secret";
+    expect((await app.visitor.get("/faq")).data("routes/public/layout").humanCheckKey).toBe("site");
+    const { logged } = app;
+    let answer: object | null = null;
+    vi.stubGlobal("fetch", async (url: string) => {
+      expect(url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
+      if (!answer) throw new Error("down");
+      return Response.json(answer);
+    });
+    const hostname = new URL(ORIGIN).hostname;
+    for (const [path, action] of [["/contact", "contact"], ["/mailing-list", "mailing-list"]] as const) {
+      const post = async (token?: string) => (await app.visitor.post(path, { ...MESSAGE, email: address(), ...(token ? { "cf-turnstile-response": token } : {}) })).status;
+      answer = { success: true, action, hostname };
+      expect([await post(), await post("t")], path).toEqual([403, 200]);
+      for (const bad of [{ success: false, action, hostname }, { success: true, action: "other", hostname }, { success: true, action, hostname: "evil.example" }, null]) {
+        answer = bad;
+        expect(await post("t"), path).toBe(403);
+      }
+    }
+    // The last of each couldn't reach Cloudflare, which is logged.
+    expect(logged).toHaveLength(2);
   }));
 
   test("asks for every field, and quietly drops a bot's", () => inApp(async (app) => {

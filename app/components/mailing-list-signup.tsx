@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { HumanCheck } from "~/components/human-check";
 import { HONEYPOT_FIELD } from "~/lib/contact";
 
 /**
@@ -53,11 +54,14 @@ export function MailingListSignup() {
 
 /** The box for an email address, white on dark, and its thanks. `intro` says what joining is for. */
 export function MailingListForm({ intro }: { intro: string }) {
-  const fetcher = useFetcher<{ joined: true } | { errors: { email?: string } }>();
+  const fetcher = useFetcher<{ joined: true } | { errors: { email?: string } } | { error: string }>();
   const inputId = useId();
+  // The human check waits until they start, so just opening the page loads nothing from it.
+  const [started, setStarted] = useState(false);
   const result = fetcher.data;
   const joined = fetcher.state === "idle" && result && "joined" in result;
   const error = result && "errors" in result ? result.errors.email : undefined;
+  const refused = result && "error" in result ? result : undefined;
 
   return joined ? (
       <p role="status" className="mt-1">Thanks! You're on the list.</p>
@@ -74,6 +78,7 @@ export function MailingListForm({ intro }: { intro: string }) {
               type="email"
               required
               autoComplete="email"
+              onFocus={() => setStarted(true)}
               placeholder="Enter your email"
               aria-invalid={!!error}
               aria-describedby={error ? `${inputId}-error` : undefined}
@@ -90,6 +95,8 @@ export function MailingListForm({ intro }: { intro: string }) {
               Join
             </button>
           </div>
+          {started && <div className="mt-2"><HumanCheck action="mailing-list" theme="dark" spent={refused} /></div>}
+          {refused && fetcher.state === "idle" && <p role="alert" className="font-medium text-[#F2B8B5]">{refused.error}</p>}
           {error && <p id={`${inputId}-error`} className="font-medium text-[#F2B8B5]">{error}</p>}
         </fetcher.Form>
       </>

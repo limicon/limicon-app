@@ -36,17 +36,20 @@ test("a visitor signs in with an emailed link and lands on registration", async 
 });
 
 test("an emailed link survives a mail scanner's fetch and works in another browser", async ({ page, request, browser }) => {
-  const link = await requestLink(page, request, "/sign-in", newEmail());
+  const email = newEmail();
+  const link = await requestLink(page, request, "/sign-in", email);
 
   // A scanner fetches the link without running its script.
   const scan = await request.get(link);
   expect(scan.status()).toBe(200);
   expect(scan.headers()["cache-control"]).toBe("no-store");
 
-  // A browser that never asked for the link, such as the phone the email was opened on.
+  // A browser that never asked for the link, such as the phone the email was opened on, checks first.
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await otherPage.goto(link);
+  await expect(otherPage.getByText(email)).toBeVisible();
+  await otherPage.getByRole("button", { name: "Yes, sign me in" }).click();
   await expect(otherPage).toHaveURL(/\/tickets$/);
   // Signed in, so the sign-in page sends it on.
   await otherPage.goto("/sign-in");
@@ -92,7 +95,7 @@ test("Continue signs in when the page's script doesn't run", async ({ page, requ
   const other = await browser.newContext({ javaScriptEnabled: false });
   const otherPage = await other.newPage();
   await otherPage.goto(link);
-  await otherPage.getByRole("button", { name: "Continue" }).click();
+  await otherPage.getByRole("button", { name: "Yes, sign me in" }).click();
   await expect(otherPage).toHaveURL(/\/tickets$/);
   await other.close();
 });
@@ -103,6 +106,7 @@ test("a link opened in another browser goes on to the page its request started f
   const liminal = await browser.newContext();
   const liminalPage = await liminal.newPage();
   await liminalPage.goto(liminalLink);
+  await liminalPage.getByRole("button", { name: "Yes, sign me in" }).click();
   await expect(liminalPage).toHaveURL(/\/liminal\/members$/);
   await liminal.close();
 
@@ -113,6 +117,7 @@ test("a link opened in another browser goes on to the page its request started f
   const joinPage = await join.newPage();
   const joining = joinPage.waitForRequest((r) => new URL(r.url()).pathname === `/members/schedule/${session}/join`);
   await joinPage.goto(joinLink);
+  await joinPage.getByRole("button", { name: "Yes, sign me in" }).click();
   await joining;
   await join.close();
 });
@@ -125,6 +130,7 @@ test("a link edited to go on to another page goes to the usual one", async ({ pa
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await otherPage.goto(link.href);
+  await otherPage.getByRole("button", { name: "Yes, sign me in" }).click();
   await expect(otherPage).toHaveURL("/tickets");
   await other.close();
 

@@ -48,6 +48,9 @@ export type RequestServices = {
     pushKey: string | null;
     /** The signing secret of the Stripe webhook endpoint at /stripe/webhook, once set. */
     stripeWebhookSecret: string | null;
+    /** The two keys of the human check on public forms (app/lib/human-check.server.ts), which shows once both are set. The first is public. */
+    turnstileSiteKey: string | null;
+    turnstileSecret: string | null;
     /** Liminal Calendar's address, for the links between it and Limicon (docs/feature-liminal-calendar.md). */
     liminalUrl: string;
     /** Limicon's own address (`APP_URL`), for links from Liminal Calendar back to Limicon. */

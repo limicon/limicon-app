@@ -46,7 +46,8 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
   const cookieHeaders = new Headers();
   const supabase = createSupabaseClient(request, cookieHeaders, {
     url: env.SUPABASE_URL,
-    publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
+    // A key of its own, once set, that isn't in the public code (docs/config-supabase.md → Sign-in key).
+    publishableKey: (env as unknown as Record<string, string | undefined>).SUPABASE_SIGN_IN_KEY?.trim() || env.SUPABASE_PUBLISHABLE_KEY,
   });
 
   // Verifies the session token, refreshing it when it has expired.
@@ -90,6 +91,8 @@ export const servicesMiddleware: MiddlewareFunction<Response> = async (
       postmarkWebhookSecret: (env as unknown as Record<string, string | undefined>).POSTMARK_WEBHOOK_SECRET?.trim() || null,
       pushKey: (env as unknown as Record<string, string | undefined>).PUSH_KEY?.trim() || null,
       stripeWebhookSecret: (env as unknown as Record<string, string | undefined>).STRIPE_WEBHOOK_SECRET?.trim() || null,
+      turnstileSiteKey: (env as unknown as Record<string, string | undefined>).TURNSTILE_SITE_KEY?.trim() || null,
+      turnstileSecret: (env as unknown as Record<string, string | undefined>).TURNSTILE_SECRET?.trim() || null,
       liminalUrl: liminalHome((env as unknown as Record<string, string | undefined>).LIMINAL_URL, env.APP_URL),
       appUrl: env.APP_URL,
       supabaseUrl: env.SUPABASE_URL,

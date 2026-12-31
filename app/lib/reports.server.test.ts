@@ -40,7 +40,9 @@ async function scene(tx: Db) {
   return { ada, grace, alan, lin, mae, postId, commentId };
 }
 
-const reportsOf = async (tx: Db, subjectId: string) => (await listReports(tx)).filter((r) => r.subjectId === subjectId);
+/** Reports about someone, as an admin with nothing to do with them sees the list. */
+const NOBODY = "00000000-0000-4000-8000-000000000000";
+const reportsOf = async (tx: Db, subjectId: string) => (await listReports(tx, NOBODY)).filter((r) => r.subjectId === subjectId);
 
 describe("reports", () => {
   test("a report copies the comment and notifies active admins only, once per version", async () => {
@@ -103,6 +105,8 @@ describe("reports", () => {
       expect(await sendReport(tx, { kind: "post", id: postId, reporterId: alan })).toBe("reported");
       const [report] = await reportsOf(tx, lin);
 
+      const sees = async (who: string) => (await listReports(tx, who)).some((r) => r.id === report!.id);
+      expect([await sees(lin), await sees(mae)]).toEqual([false, true]);
       const told = async (who: string) => (await listNotifications(tx, who)).filter((n) => n.kind === "report").length;
       expect([await told(lin), await told(mae)]).toEqual([0, 1]);
       expect([await countOpenReports(tx, lin), await countOpenReports(tx, mae)]).toEqual([before[0], before[1] + 1]);
@@ -147,7 +151,7 @@ describe("reports", () => {
       expect((await listNotifications(tx, lin)).map((n) => n.kind)).toEqual(["report"]);
       await tx`delete from auth.users where id in ${tx([grace, alan, mae])}`;
 
-      expect((await listReports(tx)).find((r) => r.id === id)).toMatchObject({
+      expect((await listReports(tx, NOBODY)).find((r) => r.id === id)).toMatchObject({
         commentId: null,
         postId: null,
         subjectId: null,
@@ -223,7 +227,7 @@ describe("reports", () => {
       await editCommunityComment(tx, { commentId, userId: grace, body: "", imageKey: second });
       expect(await sendReport(tx, { kind: "comment", id: commentId, reporterId: alan })).toBe("reported");
       await deleteCommunityPost(tx, { postId, userId: ada, moderator: false });
-      const [report] = (await listReports(tx)).filter((r) => r.subjectId === grace);
+      const [report] = (await listReports(tx, NOBODY)).filter((r) => r.subjectId === grace);
       expect(report).toMatchObject({ kind: "comment", body: "", imageKey: second, earlierVersions: [{ body: "", imageKey: first }] });
     });
   });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { connectTestApp } from "../test/app";
+import { hideRemovedMedia } from "../lib/removed-media.server";
 import { pngFile } from "../test/media";
 
 const { inApp } = connectTestApp();
@@ -47,6 +48,35 @@ describe("an uploaded file", () => {
     );
   }));
 });
+
+test("a photo taken off the site opens only for admins, and comes back if it's used again", () => inApp(async (app) => {
+  const [ada, admin] = [await app.member(), await app.admin()];
+  const [first, second, waiting, unsaved] = Array.from({ length: 4 }, () => `${crypto.randomUUID()}.png`) as [string, string, string, string];
+  const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  for (const [key, uploaded] of [[first, new Date()], [second, old], [waiting, new Date()], [unsaved, old]] as const) {
+    await app.media.put(key, "x", { uploaded, customMetadata: { filename: "me.png" } });
+  }
+  await app.media.put("voice/note.webm", "x", { uploaded: old });
+  const wear = (key: string) => app.db`update public.profiles set avatar_key = ${key} where id = ${ada.id}`;
+  const sweep = () => hideRemovedMedia(app.db, app.media as unknown as R2Bucket);
+  const opens = async (who: typeof ada | null, key: string) => (await app.as(who).get(`/media/${key}`)).status;
+
+  await wear(first);
+  await sweep();
+  expect([await opens(null, first), await opens(null, waiting), await opens(null, unsaved)]).toEqual([200, 200, 404]);
+
+  await wear(second);
+  await sweep();
+  expect([await opens(null, second), await opens(null, first), await opens(ada, first)]).toEqual([200, 404, 404]);
+  const seen = await app.as(admin).get(`/media/${first}`);
+  expect([seen.status, seen.headers.get("Cache-Control"), seen.headers.get("Content-Disposition")]).toEqual([200, "private, no-store", 'inline; filename="me.png"']);
+
+  // Rich text counts as using a picture too.
+  await app.db`insert into public.community_posts (author_id, body, body_doc) values (${ada.id}, 'Look', ${app.db.json({ type: "image", attrs: { src: `/media/${first}` } })})`;
+  await sweep();
+  expect(await opens(null, first)).toBe(200);
+  expect(app.media.files.has("voice/note.webm")).toBe(true);
+}));
 
 test("only members can add a photo, and only a real picture", () => inApp(async (app) => {
   const photo = () => ({ file: pngFile() });

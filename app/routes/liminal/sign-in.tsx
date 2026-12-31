@@ -33,7 +33,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  return startSignIn(request, await request.formData(), context.get(servicesContext).supabase);
+  return startSignIn(request, await request.formData(), context.get(servicesContext), { count: false });
 }
 
 export default function LiminalSignIn({ loaderData, actionData }: Route.ComponentProps) {

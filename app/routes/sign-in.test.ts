@@ -69,6 +69,20 @@ describe("signing in", () => {
     expect(page.text).toContain("Wait a minute and try again");
   }));
 
+  test("stops sending emails to an address, and taking its codes, after so many in an hour", () => inApp(async (app) => {
+    const ada = await app.member();
+    const statuses = async (fields: Record<string, string>, times: number) => {
+      const all: number[] = [];
+      for (let n = 0; n < times; n++) all.push((await app.visitor.post("/sign-in", fields)).status);
+      return all;
+    };
+    expect(await statuses({ email: ada.email! }, 7)).toEqual([...Array(6).fill(200), 429]);
+    expect(app.auth.signInWithOtp).toHaveBeenCalledTimes(6);
+    app.auth.verifyOtp.mockResolvedValue({ data: { user: null }, error: new Error("wrong") });
+    expect(await statuses({ intent: "code", email: ada.email!, code: "123456" }, 11)).toEqual([...Array(10).fill(400), 429]);
+    expect(app.auth.verifyOtp).toHaveBeenCalledTimes(10);
+  }));
+
   test("with Google goes to Google and back to the callback, or says it isn't available", () => inApp(async (app) => {
     expect((await app.visitor.post("/sign-in", { intent: "google" })).location).toBe("https://accounts.google.com/start");
     expect(app.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: "google", options: { redirectTo: `${ORIGIN}/auth/callback` } });
@@ -113,6 +127,21 @@ describe("an emailed link", () => {
     app.auth.verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: new Error("otp_expired") });
     expect((await app.visitor.post("/auth/callback", { token_hash: "abc", next: JOIN })).location).toBe("/sign-in?error=link");
     expect((await app.visitor.get("/sign-in?error=link")).text).toContain("That sign-in link didn't work");
+  }));
+
+  test("opened in a browser that didn't ask for it, waits for a click and says whose account it is", () => inApp(async (app) => {
+    const [ada, bo] = [await app.member(), await app.member()];
+    await app.db`insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to) values (gen_random_uuid(), ${ada.id}, 'recovery_token', 'adas-link', ${ada.email})`;
+    const asked = async (who: Person) => cookiesFrom(await app.visitor.post("/sign-in", { email: who.email! }));
+    const open = async (cookie?: string, token = "adas-link") => (await app.visitor.get(`/auth/callback?token_hash=${token}&type=email`, { cookie })).text;
+    expect(await open(await asked(ada))).toContain("Signing you in");
+    for (const cookie of [undefined, await asked(bo)]) {
+      const page = await open(cookie);
+      expect(page).toContain("Is This You?");
+      expect(page).toContain(ada.email);
+    }
+    // A spent link goes straight on to be refused.
+    expect(await open(undefined, "unknown")).toContain("Signing you in");
   }));
 
   test("lands each account where it belongs, and never on another site", () => inApp(async (app) => {
