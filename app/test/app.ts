@@ -68,7 +68,10 @@ let auth: FakeAuth;
 let captured: { loaderData: Record<string, unknown>; actionData: unknown; errors: unknown[] };
 
 // The routes load through `import()` below, after these, so they get the stand-ins.
-vi.doMock("../lib/db.server", async (original) => ({ ...(await original<object>()), createDb: () => database }));
+// The real module is loaded first: loaded inside the stand-in, while routes load alongside, it can
+// arrive before it has any exports.
+const realDb = await vi.importActual<object>("../lib/db.server");
+vi.doMock("../lib/db.server", () => ({ ...realDb, createDb: () => database }));
 vi.doMock("../lib/supabase.server", () => ({ createSupabaseClient: () => auth.client }));
 
 const unwrap = (value: any) => (value && typeof value === "object" && value.type === "DataWithResponseInit" ? value.data : value);
