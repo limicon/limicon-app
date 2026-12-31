@@ -11,7 +11,7 @@ import { Arrival } from "~/components/tunnel-scene";
 import { TourAsk, WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
 import { readsProfile } from "~/lib/ai-integration";
-import { customFormPath } from "~/lib/custom-forms";
+import { ADVENTURE_SLUG, customFormPath } from "~/lib/custom-forms";
 import { DEFAULT_EXPERIENCE, EXPERIENCE_LABELS } from "~/lib/experience";
 import { agoText, sinceText, startsText, type WidgetKey } from "~/lib/dashboard";
 import { getDashboard, getWidgetOrder, startHomeVisit, type DashboardItem } from "~/lib/dashboard.server";
@@ -36,9 +36,6 @@ export function meta({}: Route.MetaArgs) {
 
 /** Home's boxes sit straight on the sky, not on the page sheet. */
 export const handle = { bare: true };
-
-/** The address of the form in Help Shape Limicon, made by a migration and admins' to edit (docs/feature-admin-console.md). */
-const ADVENTURE_SLUG = "choose-your-own-adventure";
 
 /** What each form after a session is for, in the Session Harvest box. */
 const HARVEST_ABOUT: Record<FeedbackKind, string> = {

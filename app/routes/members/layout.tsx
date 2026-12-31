@@ -24,7 +24,7 @@ import { openChatWith } from "~/lib/chats";
 import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
 import { getOwnProfile } from "~/lib/profiles.server";
-import { STITCHFEST_PATH } from "~/lib/stitchfest";
+import { STITCHFEST_PATH, withStitchfest } from "~/lib/stitchfest";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
 import { PageImageLink, usePageImagePeek } from "~/components/page-image-peek";
 import { requireMembership } from "~/middleware/services.server";
@@ -145,7 +145,10 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   const photoOpacity = experience.shown === 1 ? 1 : 0;
   const place = placeFor(useLocation().pathname);
   // The Incident Report is in the profile menu, on every page, so the menu leaves it out.
-  const menuForms = loaderData.forms.filter((form) => form.to !== "/members/incident");
+  const menuForms = withStitchfest(
+    loaderData.forms.filter((form) => form.to !== "/members/incident"),
+    { to: STITCHFEST_PATH, label: "Stitchfest", pending: 0 },
+  );
   const menu = (
     <nav aria-label="Members" className="w-full md:mt-6">
       <ul className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:gap-1">
@@ -189,15 +192,6 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           <button type="button" aria-haspopup="dialog" onClick={openShare} className="block rounded-lg px-2 py-1.5 text-left font-medium hover:bg-white/15 md:w-full md:px-3">
             Share Limicon
           </button>
-        </li>
-        {/* The menu's last page. Only the admins' way to the console comes after it. */}
-        <li>
-          <NavLink
-            to={STITCHFEST_PATH}
-            className={({ isActive }) => `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${isActive ? "mem-current" : "hover:bg-white/15"}`}
-          >
-            Stitchfest
-          </NavLink>
         </li>
         {loaderData.isAdmin && (
           <li className="md:mt-3">

@@ -5,6 +5,7 @@
  * and the queries in stitchfest.server.ts. Shared by server and page code.
  */
 import { isRealDate, TIME } from "~/lib/admin-forms";
+import { ADVENTURE_SLUG, customFormPath } from "~/lib/custom-forms";
 import { IMAGE_KEY } from "~/lib/media";
 import { webAddress } from "~/lib/profile-links";
 import { isValidTimeZone, zonedToInstant } from "~/lib/zoned-time";
@@ -13,6 +14,13 @@ export const STITCHFEST_PATH = "/members/stitchfest";
 export const STITCHFEST_APPLY_PATH = `${STITCHFEST_PATH}/apply`;
 export const STITCHFEST_EVENT_PATH = "/admin/forms/stitchfest/event";
 export const STITCHFEST_APPLICATIONS_PATH = "/admin/forms/stitchfest/applications";
+
+/** The Members menu's forms with Stitchfest right under Choose Your Own Adventure, or last while admins hide that form. */
+export function withStitchfest<T extends { to: string }>(forms: T[], stitchfest: T): T[] {
+  const adventure = forms.findIndex((form) => form.to === customFormPath(ADVENTURE_SLUG));
+  const at = adventure < 0 ? forms.length : adventure + 1;
+  return [...forms.slice(0, at), stitchfest, ...forms.slice(at)];
+}
 
 export const STITCH_TITLE_MAX = 80;
 /** About five sentences of 20 words. The form asks for three, so this leaves some room. */

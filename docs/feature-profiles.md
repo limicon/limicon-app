@@ -111,7 +111,7 @@ Above everything, until the member has a bio, a box says "Share about yourself, 
 
 **Changed matches** are measured from the last time the member opened My matches, whatever day that was, and count only when different people are among the top or bottom ones. The check runs after the page opens, embeds only profiles that changed, writes no sentences and saves nothing. Once My matches has been opened, it shows the same people all day, so nothing counts as changed until the next.
 
-Members home has no boxes for each area: the menu holds them, with Members (All members) after Discussions (Community Discussions, shortened to fit on one line), and under a line each form the member can fill in (the feedback forms once one is open to them, under short names that fit on one line such as Host Feedback and Submit Content (`FEEDBACK_KINDS[kind].menu`), with their counts, and the forms admins added). **Share Limicon** comes after them. The Incident Report is in the picture menu instead.
+Members home has no boxes for each area: the menu holds them, with Members (All members) after Discussions (Community Discussions, shortened to fit on one line), and under a line each form the member can fill in (the feedback forms once one is open to them, under short names that fit on one line such as Host Feedback and Submit Content (`FEEDBACK_KINDS[kind].menu`), with their counts, and the forms admins added), with Stitchfest right under Choose Your Own Adventure. **Share Limicon** comes after them. The Incident Report is in the picture menu instead.
 
 ## Notifications
 

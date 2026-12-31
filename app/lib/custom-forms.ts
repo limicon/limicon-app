@@ -14,6 +14,9 @@ export const CUSTOM_FORM_INTRO_MAX = 2000;
 export const CUSTOM_FORM_WHEN_SHOWN =
   "It appears on every member's Home, and its shared link opens it. A new form starts hidden, so members don't see it while you're still writing it.";
 
+/** The address of Choose Your Own Adventure, the form a migration made and admins edit (docs/feature-admin-console.md). */
+export const ADVENTURE_SLUG = "choose-your-own-adventure";
+
 /** The members' page for the form, which a shared link opens. */
 export function customFormPath(slug: string) {
   return `/members/forms/${slug}`;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { checkApplication, checkStitchfestTimes, lookingForText, STITCH_DESCRIPTION_WORDS, STITCH_TITLE_MAX } from "./stitchfest";
+import { checkApplication, checkStitchfestTimes, lookingForText, STITCH_DESCRIPTION_WORDS, STITCH_TITLE_MAX, withStitchfest } from "./stitchfest";
 
 function formOf(values: Record<string, string | string[]>) {
   const form = new FormData();
@@ -10,6 +10,22 @@ function formOf(values: Record<string, string | string[]>) {
 
 const good = { title: " River quilt ", photo: "", description: "A quilt about the river.", lookingFor: ["funding", "other"], lookingForOther: " A venue ", link: "quilt.example.org" };
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
+
+describe("withStitchfest", () => {
+  const stitchfest = { to: "/members/stitchfest" };
+  const host = { to: "/members/feedback/host" };
+  const adventure = { to: "/members/forms/choose-your-own-adventure" };
+  const other = { to: "/members/forms/volunteer" };
+
+  test("goes right under Choose Your Own Adventure", () => {
+    expect(withStitchfest([host, adventure, other], stitchfest)).toEqual([host, adventure, stitchfest, other]);
+  });
+
+  test("goes last while that form is hidden", () => {
+    expect(withStitchfest([host, other], stitchfest)).toEqual([host, other, stitchfest]);
+    expect(withStitchfest([], stitchfest)).toEqual([stitchfest]);
+  });
+});
 
 describe("checkApplication", () => {
   test("tidies a good application, and needs no photo or link", () => {

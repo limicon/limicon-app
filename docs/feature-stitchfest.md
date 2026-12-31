@@ -6,7 +6,7 @@ Stitchfest is an event at Limicon where members present their work, each piece a
 
 ## The members' page
 
-**Stitchfest** is the last page in the Members area's menu, after Share Limicon; only admins' **Admin** button comes below it. In Immersive, which has no side menu on Home, it's also in the profile picture menu. The page (`/members/stitchfest`) has:
+**Stitchfest** is in the Members area's menu with the forms, right under Choose Your Own Adventure and above the line before Share Limicon. While admins hide that form, it's the last of the group. In Immersive, which has no side menu on Home, it's also in the profile picture menu. The page (`/members/stitchfest`) has:
 
 - When it is, in the member's own time zone, and its description. Until admins set a date it says the date and time are still to come.
 - **Submit my application**, which opens the form. It goes while the form is hidden.
