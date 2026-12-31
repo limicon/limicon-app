@@ -108,7 +108,7 @@ describe("the pages", () => {
     expect(page.text).toMatch(/Week by week.*New ticket holders.*This week/s);
     expect(page.html).toContain('<input type="hidden" name="range" value="7"/>');
     const csv = await app.as(reader).get("/admin/insights.csv?page=summary");
-    expect(csv.html).toContain("Week of,Active members,New ticket holders,Sessions published,RSVPs,Session Harvests");
+    expect(csv.html).toContain("Week of,Active members,New ticket holders,Sessions published,RSVPs,Session Participant Feedback");
     expect(csv.html.trim().split("\n").at(-1)).toMatch(/^\d{4}-\d\d-\d\d,12,12,0,0,0\s*$/);
   }));
 
@@ -176,7 +176,7 @@ describe("the pages", () => {
     expect(page.text).toMatch(/How soon after the session: in 1 to 3 days, 1\./);
     expect(page.html).not.toContain("A secret worry");
     for (const who of [host, guest]) expect(page.html).not.toContain(who.id);
-    expect((await app.as(reader).get("/admin/insights.csv?page=forms")).html).toContain("Session Harvest,Sent,1,1,");
+    expect((await app.as(reader).get("/admin/insights.csv?page=forms")).html).toContain("Session Participant Feedback,Sent,1,1,");
   }));
 
   test("show the funnels, with steps that aren't recorded grayed out, and link to unfinished checkouts only for roles that see orders", () => inApp(async (app) => {

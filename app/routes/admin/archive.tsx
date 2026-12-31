@@ -77,7 +77,7 @@ export default function AdminArchive({ loaderData }: Route.ComponentProps) {
         <p>
           Every change to the event, tickets, sessions, the website, roles and accounts, with when and who made it.
           Deleting keeps a full copy here, and <strong>Restore</strong> puts it back with whatever went with it, such as
-          a session's hosts. Each change to an Updates template keeps the version before it, under{" "}
+          a session's hosts. Each change to an Announcements template keeps the version before it, under{" "}
           <strong>See the earlier version</strong>, where you can bring it back.
         </p>
         <p className="mt-2">

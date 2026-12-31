@@ -5,7 +5,7 @@ import { canResubscribe, describeStopped } from "./email-suppressions";
 describe("stopped emails", () => {
   test("read as what stopped and why", () => {
     expect(describeStopped([{ stream: "updates", reason: "unsubscribe" }, { stream: "account-and-sessions", reason: "bounce" }])).toEqual([
-      "New posts on Updates: unsubscribed",
+      "New posts in Announcements: unsubscribed",
       "Tickets, hosting and emails from the team: their address bounced",
     ]);
   });

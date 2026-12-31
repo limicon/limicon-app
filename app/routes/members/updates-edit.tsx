@@ -8,7 +8,7 @@ import { getPost, updatePost } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-edit";
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: `Edit ${loaderData?.post.title ?? "post"} · Updates · Limicon` }];
+  return [{ title: `Edit ${loaderData?.post.title ?? "post"} · Announcements · Limicon` }];
 }
 
 /** A post's author edits it while their role can post updates; admins edit any post. */
@@ -39,7 +39,7 @@ export default function EditUpdate({ loaderData, actionData }: Route.ComponentPr
   return (
     <section>
       <p>
-        <Link to="/members/updates" className="underline">Back to Updates</Link>
+        <Link to="/members/updates" className="underline">Back to Announcements</Link>
       </p>
       <h1 className="mt-4 mb-6 text-3xl font-semibold">Edit post</h1>
       <UpdatePostForm initial={loaderData.post} errors={actionData?.errors} submitLabel="Save" />

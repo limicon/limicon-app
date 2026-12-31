@@ -170,6 +170,7 @@ describe("row-level security backstop", () => {
       await tx`insert into public.member_forms (id, texts) values ('harvest', '{"takeaway": "What stays with you?"}') on conflict (id) do nothing`;
       const [customForm] = await tx<{ id: string }[]>`insert into public.custom_forms (slug, title) values ('rls-test-form', 'RLS test form') returning id`;
       await tx`insert into public.custom_form_responses (form_id, profile_id) values (${customForm!.id}, ${user!.id})`;
+      await tx`insert into public.co_creation_submissions (edition_id, profile_id, body) values (${edition!.id}, ${user!.id}, 'An idea')`;
       await tx`insert into public.site_page_drafts (page_id, draft) select id, '{}' from public.site_pages where slug = 'home'`;
       const [thread] = await tx<{ id: string }[]>`
         insert into public.inbox_threads (subject, correspondent_email) values ('Hello', 'rls-inbox@example.org') returning id

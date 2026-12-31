@@ -8,7 +8,7 @@ import type { AddedAnswer, FormAdditions } from "~/lib/form-builder";
 import { relabel, type Wording } from "~/lib/form-wording";
 
 /**
- * The Host Feedback and Session Harvest questions, in the wording admins set (app/lib/form-wording.ts),
+ * The Host Feedback and Session Participant Feedback questions, in the wording admins set (app/lib/form-wording.ts),
  * without the optional ones they hid, and with the questions and sections they added
  * (app/lib/form-builder.ts).
  * The members' form shows them, and so does the console's preview, where `preview` swaps the

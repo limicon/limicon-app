@@ -5,6 +5,7 @@ import { holdsAdminRole } from "~/lib/community.server";
 import type { Db } from "~/lib/db.server";
 import type { EmailChoice } from "~/lib/email-choices";
 import { wholeWordPatterns } from "~/lib/member-search";
+import type { PeopleSort } from "~/lib/people-sort";
 import { IMAGE_KEY } from "~/lib/media";
 import { backgroundColumns, backgroundFromColumns, type ProfileBackground } from "~/lib/profile-background";
 import type { Experience } from "~/lib/experience";
@@ -44,7 +45,7 @@ export async function setOwnExperience(sql: Db, userId: string, experience: Expe
  */
 export async function setOwnAvatar(sql: Db, userId: string, avatarKey: string | null): Promise<boolean> {
   if (avatarKey !== null && !IMAGE_KEY.test(avatarKey)) return false;
-  await sql`update public.profiles set avatar_key = ${avatarKey}, updated_at = now() where id = ${userId}`;
+  await sql`update public.profiles set avatar_key = ${avatarKey}, updated_at = now(), profile_edited_at = now() where id = ${userId}`;
   return true;
 }
 
@@ -61,6 +62,16 @@ export const isCurrentMember = (alias: string) => `
         and t.edition_id = (select id from public.editions where live order by year desc limit 1)
     )
   )`;
+
+/**
+ * When profile `p` joined this Limicon: their first ticket for the live edition that still counts.
+ * Null for an admin without one.
+ */
+export const joinedAt = (alias: string) => `(
+  select min(t.created_at) from public.tickets t
+  where t.profile_id = ${alias}.id and t.status in ('paid', 'comp')
+    and t.edition_id = (select id from public.editions where live order by year desc limit 1)
+)`;
 
 export type ProfileKeyword = { keyword: string; key: string };
 
@@ -163,7 +174,7 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
         titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps},
         show_activity = ${edit.showActivity}, music_key = ${edit.musicKey},
         background_photo_key = ${background.photoKey}, background_photo_x = ${background.photoX}, background_photo_y = ${background.photoY},
-        background_colors = ${background.colors}, updated_at = now()
+        background_colors = ${background.colors}, updated_at = now(), profile_edited_at = now()
       where id = ${userId}
     `;
     if (newLinks) await tx`delete from public.profile_links where profile_id = ${userId}`;
@@ -254,18 +265,18 @@ export async function listProfileRsvps(sql: Db, profileId: string): Promise<Prof
 }
 
 export type Activity = {
-  /** Community, the members' group, or Updates, the Organizing Team's news. */
+  /** Community, the members' group, or Announcements, the Organizing Team's news. */
   place: "community" | "updates";
   kind: "post" | "comment";
   postId: string;
-  /** An Updates post's title, or the start of a Community post. */
+  /** An Announcements post's title, or the start of a Community post. */
   postTitle: string;
   /** A comment's text; for a post, null. */
   excerpt: string | null;
   at: Date;
 };
 
-/** The member's latest posts and comments in Community and on Updates, newest first, or none when they hide them. */
+/** The member's latest posts and comments in Community and in Announcements, newest first, or none when they hide them. */
 export async function listRecentActivity(sql: Db, profileId: string, limit = 10): Promise<Activity[]> {
   return sql<Activity[]>`
     select * from (
@@ -303,10 +314,15 @@ export type DirectoryEntry = {
   location: string | null;
   /** Their keywords that match the filter, or all of them without one. */
   keywords: string[];
+  /** When they joined this Limicon; null for an admin without a ticket. */
+  joinedAt: Date | null;
+  /** When they last changed what their profile says. */
+  editedAt: Date | null;
 };
 
 /**
- * Current members who show in the directory, by name. `keyword` keeps those with that skill,
+ * Current members who show in the directory, in the order of `sort` (app/lib/people-sort.ts), by
+ * name unless it says otherwise. `keyword` keeps those with that skill,
  * interest or project keyword. `words` keeps those whose profile has every word of the search as
  * a whole word, anywhere in their name, headline, titles, business, location, keywords, projects
  * or bio (app/lib/member-search.ts), with no AI. `readByAi` keeps only members who do, or don't,
@@ -314,14 +330,19 @@ export type DirectoryEntry = {
  */
 export async function listDirectory(
   sql: Db,
-  filter: { keyword?: string | null; words?: string | null; readByAi?: boolean } = {},
+  filter: { keyword?: string | null; words?: string | null; readByAi?: boolean; sort?: PeopleSort } = {},
 ): Promise<DirectoryEntry[]> {
   const key = filter.keyword?.trim().toLowerCase() || null;
   const patterns = filter.words ? wholeWordPatterns(filter.words) : [];
+  const newestFirst =
+    filter.sort === "joined" ? sql`${sql.unsafe(joinedAt("p"))} desc nulls last,`
+    : filter.sort === "updated" ? sql`p.profile_edited_at desc nulls last,`
+    : sql``;
   return sql<DirectoryEntry[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
            p.headline, p.location,
-           coalesce((select array_agg(k.keyword order by k.kind desc, k.position) from public.profile_keywords k where k.profile_id = p.id), '{}') as keywords
+           coalesce((select array_agg(k.keyword order by k.kind desc, k.position) from public.profile_keywords k where k.profile_id = p.id), '{}') as keywords,
+           ${sql.unsafe(joinedAt("p"))} as "joinedAt", p.profile_edited_at as "editedAt"
     from public.profiles p
     where p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
       and (${filter.readByAi ?? null}::boolean is null or (p.ai_integration = 'full') = ${filter.readByAi ?? null}::boolean)
@@ -334,8 +355,8 @@ export async function listDirectory(
                     (select string_agg(k.keyword, ' ') from public.profile_keywords k where k.profile_id = p.id),
                     (select string_agg(concat_ws(' ', pr.keywords, pr.description), ' ') from public.profile_projects pr where pr.profile_id = p.id))
           ~* all(${patterns}::text[])
-    -- A to Z by first name, with members who haven't given a name last.
-    order by ${sql.unsafe(fullName("p"))} is null, lower(coalesce(p.first_name, '')), lower(coalesce(p.last_name, ''))
+    -- A to Z by first name, with members who haven't given a name last, after any newest-first order.
+    order by ${newestFirst} ${sql.unsafe(fullName("p"))} is null, lower(coalesce(p.first_name, '')), lower(coalesce(p.last_name, ''))
   `;
 }
 

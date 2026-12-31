@@ -29,15 +29,15 @@ const LABELS: Record<Act, { label: string; chart: string; counts: string }> = {
   posted: { label: "Posted", chart: "Posted", counts: "Wrote a post that's still there." },
 };
 
-const PLACES = { community: "Community Discussions", updates: "Updates" };
+const PLACES = { community: "Community Discussions", updates: "Announcements" };
 
-/** Whether Community is a conversation, and whether Updates and notifications reach people (docs/feature-analytics.md → Community). */
+/** Whether Community is a conversation, and whether Announcements and notifications reach people (docs/feature-analytics.md → Community). */
 export default function InsightsCommunity({ loaderData }: Route.ComponentProps) {
   const { year, filters, recording, part, conversation, updates, notifications, countedAt } = loaderData;
   return (
     <>
       <p className="mb-4 max-w-[68ch]">
-        Whether Limicon {year}'s Community Discussions is a conversation, and whether Updates and notifications reach people. Nobody is named, and private chats are never counted.
+        Whether Limicon {year}'s Community Discussions is a conversation, and whether Announcements and notifications reach people. Nobody is named, and private chats are never counted.
       </p>
       <InsightFilterBar key={JSON.stringify(filters)} filters={filters} download="community" />
       <CountedNote recording={recording} countedAt={countedAt} />
@@ -133,18 +133,18 @@ function ConversationCard({ conversation: c }: { conversation: Conversation }) {
 function UpdatesCard({ updates, counted }: { updates: UpdateReach[]; counted: number | null }) {
   return (
     <section aria-labelledby="updates-heading" className="mb-6">
-      <h2 id="updates-heading" className="text-xl font-semibold">Do Updates reach people?</h2>
+      <h2 id="updates-heading" className="text-xl font-semibold">Do Announcements reach people?</h2>
       <p className="mt-1 max-w-[68ch] text-sm">
-        How many ticket holders opened the Updates page in the 7 days after each post{counted !== null && `, of the ${counted} whose visits are counted now`}. The latest 10. Opening the page isn't proof they read that post, and reading it on the Members home isn't counted.
+        How many ticket holders opened the Announcements page in the 7 days after each post{counted !== null && `, of the ${counted} whose visits are counted now`}. The latest 10. Opening the page isn't proof they read that post, and reading it on the Members home isn't counted.
       </p>
-      {updates.length === 0 ? <p className={`${card} mt-3`}>No Updates were posted.</p> : (
+      {updates.length === 0 ? <p className={`${card} mt-3`}>No announcements were posted.</p> : (
         <div role="region" aria-labelledby="updates-heading" tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-brand-c9dadc bg-white dark:border-brand-24363b dark:bg-brand-12201f">
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-eef3f3 dark:bg-brand-16262a">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">Update</th>
                 <th scope="col" className="px-3 py-2 font-semibold">Posted</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Opened Updates</th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">Opened Announcements</th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">Reactions</th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">Comments</th>
               </tr>

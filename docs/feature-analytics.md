@@ -23,8 +23,8 @@ Each page and event exists to answer one of these. A new event needs a question 
 | Q4 | How do members get from the schedule to a session: browse, filter, RSVP, join? | Layouts, filters, default view |
 | Q5 | Which session types and times are wanted, and which are oversubscribed? | Advice to hosts, scheduling gaps |
 | Q6 | Is Community a conversation, or a few people posting? | Prompts, notifications, hosting the space |
-| Q7 | Do Updates and notifications reach people? | Posting rhythm, email |
-| Q8 | Do people finish Host Feedback and Session Harvest? | Questions, timing, reminders |
+| Q7 | Do Announcements and notifications reach people? | Posting rhythm, email |
+| Q8 | Do people finish Host Feedback and Session Participant Feedback? | Questions, timing, reminders |
 | Q9 | Which features does nobody use? | Simplify, explain or remove them |
 | Q10 | Which view of the Members area do people use, on phones and on computers? | Which views get the work, and the one people start with |
 
@@ -105,17 +105,17 @@ Alongside: drafts untouched for 14 days; publish attempts refused, by field (`fo
 | Opened a session's page | `page_viewed` with that session | Event |
 | RSVPed (beside the funnel, not a step) | `session_rsvps`, plus cancelled ones from `change_log` | Now |
 | Followed the Join link | `session_attendance.joined_at`, where `marked_by` is null | Now |
-| Sent a Session Harvest | `session_harvests.submitted_at` | Now |
+| Sent Session Participant Feedback | `session_harvests.submitted_at` | Now |
 
 Alongside, by type, weekday and hour: sessions offered, RSVPs per session, cancellations and how long before the start, and the hosts' own count in `host_feedback.participant_count`. Filters and layouts used come from `schedule_filtered`.
 
 **Following the Join link is the nearest measure of attending.** Members only ever get the app's own Join link, calendar invites included, so every way in is counted. It records people with a place who follow it from 15 minutes before the start until the end, once each; hosts and in-person sessions aren't in it. People a host ticks off have `marked_by` set, so the two can be told apart ([`feature-sessions.md`](feature-sessions.md#attendance)).
 
-### Community, Updates and notifications (Q6, Q7)
+### Community, Announcements and notifications (Q6, Q7)
 
 Now: posts, comments, replies and likes over time; members who have ever posted, commented or liked; the share of posts from the five most active members, as a figure without names; posts without a reply after 48 hours; time to first reply; notifications read and time to read.
 
-Event: members who read without posting, and how many opened Updates after each post.
+Event: members who read without posting, and how many opened Announcements after each post.
 
 Two limits. Opening Notifications marks everything read, so "read" means seen in the list; a visit to the post is a `page_viewed`. And `update_last_seen` keeps only each member's latest visit, so it can't show who saw a past post.
 
@@ -228,7 +228,7 @@ Names are `thing_happened` in the past tense. **Browser** events come from the p
 | `sign_in_requested` | Server | The email or Google button is used, no identity | `method`, `ok` | Q1 |
 | `sign_in_failed` | Server | The callback rejects a link, no identity | `reason`: no code or rejected | Q1 |
 | `signed_in` | Server | The callback succeeds | | Q1, Q2 |
-| `form_rejected` | Server | A registration, session, profile, Host Feedback, Session Harvest or session content form is refused by its checks | `form`, `fields`: the field keys, never what was typed; questions admins added count together as `added` | Q1, Q3, Q8 |
+| `form_rejected` | Server | A registration, session, profile, Host Feedback, Session Participant Feedback or session content form is refused by its checks | `form`, `fields`: the field keys, never what was typed; questions admins added count together as `added` | Q1, Q3, Q8 |
 | `checkout_cancelled` | Browser | Someone returns from Stripe without paying | | Q1 |
 | `checkout_failed` | Server | Stripe doesn't open a checkout | `tier` id | Q1 |
 | `schedule_filtered` | Browser | A view, layout or filter is chosen on the schedule | `view`, `layout`, `filters`: which kinds, and the `type` chosen | Q4, Q5 |
@@ -299,7 +299,7 @@ How the built pages settle what the plan leaves open:
 - **Weekly active members are kept** by the daily job as `active_members`, since they can't be worked out once events are deleted. After that, Summary's charts end with the edition's last week.
 - **Community's posts don't say which edition they're from,** so an edition's are those since the one before it ended. What was deleted or taken back isn't counted. Private chats are never counted, not even as totals.
 - **An answer** is a comment from anyone but the post's author, the team included. Unanswered posts are at least 48 hours old. The share from the five people who post most shows once 10 people have posted, since with fewer it could point at someone.
-- **An Update's reach** is the ticket holders who opened the Updates page in the 7 days after it. Posts from before recording began have none. The page can't say they read that post, and reading on the Members home isn't counted, in Community either.
+- **An Update's reach** is the ticket holders who opened the Announcements page in the 7 days after it. Posts from before recording began have none. The page can't say they read that post, and reading on the Members home isn't counted, in Community either.
 - **Notifications seen** means the bell was opened. Notifications about reports are left out.
 - **Kept for Community** by the daily job: `community_read_only`, and `update_opened` for each Update. The rest comes from the posts themselves or the ordinary totals.
 - **Coming back goes by each person's own first week.** They count toward a later week only once that whole week is over, so a week isn't lowered by people who haven't had it yet, and weeks that begin after the edition's last day aren't followed. Members who turned off being counted aren't followed. Someone hasn't come in once they've had a ticket for 7 days, as in the registration funnel. Dates chosen are when they got their ticket.
@@ -332,7 +332,7 @@ How the built pages settle what the plan leaves open:
 | **Summary** | Weekly active members, ticket conversion, sessions published, RSVPs per member, harvest rate, each with its change; the largest drop-off in each funnel, with a link; what needs attention now | All |
 | **Registration** | The registration funnel with in-progress people; time between steps; fields that refuse the form; sign-in failures; tiers; where visitors come from and how people say they heard; ticket holders who haven't come in, how soon the rest did, and whether they return | Q1, Q2 |
 | **Sessions** | The hosting and attending funnels; sessions offered against RSVPs by type, day and time; cancellations and who came; sessions without a link in the next 48 hours | Q3–Q5 |
-| **Community** | Readers, likers, commenters and posters each week; replies and time to first reply; Updates reach by post; notifications read | Q6, Q7 |
+| **Community** | Readers, likers, commenters and posters each week; replies and time to first reply; Announcements reach by post; notifications read | Q6, Q7 |
 | **Forms** | Owed, opened, refused and sent for both forms, by day since the session | Q8 |
 | **Features** | The adoption table; use by screen width | Q9 |
 

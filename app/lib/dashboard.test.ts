@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { agoText, columns, DEFAULT_WIDGETS, hiddenWidgets, moveWidget, sinceText, startsText, widgetOrder } from "./dashboard";
+import { agoText, DEFAULT_WIDGETS, happeningNow, hiddenWidgets, moveWidget, namesText, onNowText, sinceText, startsText, widgetOrder } from "./dashboard";
 
 describe("widgetOrder", () => {
-  it("starts with every widget in the default order", () => {
+  it("starts with every box in the default order", () => {
     expect(widgetOrder(null)).toEqual([...DEFAULT_WIDGETS]);
   });
 
-  it("keeps a saved order, dropping unknown and repeated widgets", () => {
-    expect(widgetOrder(["posts", "gone", "upcoming", "posts"])).toEqual(["posts", "upcoming"]);
+  it("keeps a saved order, dropping unknown and repeated boxes", () => {
+    expect(widgetOrder(["shape", "gone", "now", "shape"])).toEqual(["shape", "now"]);
+  });
+
+  it("shows every box to a member whose saved ones are all gone", () => {
+    expect(widgetOrder(["posts", "upcoming"])).toEqual([...DEFAULT_WIDGETS]);
   });
 
   it("keeps an empty dashboard empty", () => {
@@ -17,25 +21,45 @@ describe("widgetOrder", () => {
 });
 
 describe("hiddenWidgets", () => {
-  it("lists the widgets left out, A to Z", () => {
-    expect(hiddenWidgets(["upcoming", "posts", "content"])).toEqual(["newSessions", "mentions", "joined"]);
+  it("lists the boxes left out, A to Z", () => {
+    expect(hiddenWidgets(["now", "since"])).toEqual(["shape", "harvest", "stitchfest"]);
   });
 });
 
 describe("moveWidget", () => {
-  const order = ["upcoming", "newSessions", "content"] as const;
+  const order = ["since", "now", "shape"] as const;
 
-  it("moves a widget by places, and stops at the ends", () => {
-    expect(moveWidget(order, "content", -2)).toEqual(["content", "upcoming", "newSessions"]);
-    expect(moveWidget(order, "upcoming", 5)).toEqual(["newSessions", "content", "upcoming"]);
-    expect(moveWidget(order, "upcoming", -1)).toEqual([...order]);
+  it("moves a box by places, and stops at the ends", () => {
+    expect(moveWidget(order, "shape", -2)).toEqual(["shape", "since", "now"]);
+    expect(moveWidget(order, "since", 5)).toEqual(["now", "shape", "since"]);
+    expect(moveWidget(order, "since", -1)).toEqual([...order]);
   });
 });
 
-describe("columns", () => {
-  it("reads across: left, right, left, right", () => {
-    expect(columns([1, 2, 3, 4, 5])).toEqual([[1, 3, 5], [2, 4]]);
+describe("what's happening right now", () => {
+  const at = (minutes: number) => new Date(Date.parse("2027-03-20T18:00:00Z") + minutes * 60_000);
+  const now = at(0).getTime();
+  const session = (id: string, from: number, to: number) => ({ id, startsAt: at(from), endsAt: at(to) });
+  const ids = (sessions: { id: string }[]) => sessions.map((s) => s.id);
+
+  it("lists what's under way or starts within the hour", () => {
+    expect(ids(happeningNow([session("over", -90, 0), session("on", -30, 30), session("soon", 60, 120), session("later", 61, 120)], now))).toEqual(["on", "soon"]);
   });
+
+  it("lists nothing when the next session is further off", () => {
+    expect(happeningNow([session("over", -90, -1), session("later", 61, 120)], now)).toEqual([]);
+  });
+
+  it("says until when, or when it starts", () => {
+    expect(onNowText(session("on", -30, 30), now, "UTC")).toBe("On now, until 6:30 PM");
+    expect(onNowText(session("soon", 10, 60), now, "UTC")).toBe("Starts at 6:10 PM");
+  });
+});
+
+it("names a few people and counts the rest", () => {
+  expect(namesText(["Ada"], 1)).toBe("Ada");
+  expect(namesText(["Ada", "Grace"], 2)).toBe("Ada and Grace");
+  expect(namesText(["Ada", "Grace"], 5)).toBe("Ada, Grace and 3 more");
 });
 
 describe("times on the dashboard", () => {

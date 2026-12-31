@@ -9,7 +9,7 @@ export type StoppedEmail = { stream: EmailStream; reason: "unsubscribe" | "spam"
 /** What each stream sends, as admins and members know it. */
 export const STREAM_LABELS: Record<EmailStream, string> = {
   newsletters: "Newsletters and announcements",
-  updates: "New posts on Updates",
+  updates: "New posts in Announcements",
   notifications: "Notifications",
   "account-and-sessions": "Tickets, hosting and emails from the team",
 };
@@ -20,7 +20,7 @@ const REASONS: Record<StoppedEmail["reason"], string> = {
   bounce: "their address bounced",
 };
 
-/** One line per stopped stream, such as "New posts on Updates: unsubscribed". */
+/** One line per stopped stream, such as "New posts in Announcements: unsubscribed". */
 export function describeStopped(stopped: StoppedEmail[]): string[] {
   return stopped.map((s) => `${STREAM_LABELS[s.stream]}: ${REASONS[s.reason]}`);
 }

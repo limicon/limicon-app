@@ -58,7 +58,7 @@ export async function resetAutomationText(db: Db, key: string): Promise<void> {
 
 /**
  * Sends one automated email in its current wording, with `values` filled into its fields, and
- * keeps a record for its tracking. `stream` replaces the automation's own, for an Updates post sent
+ * keeps a record for its tracking. `stream` replaces the automation's own, for an Announcements post sent
  * to every member. Throws Postmark's error after recording it.
  */
 export async function sendAutomation(

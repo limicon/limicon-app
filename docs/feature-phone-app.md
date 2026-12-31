@@ -13,7 +13,7 @@ Members and admins can put LIMICON on their phone's Home Screen, where it opens 
 
 **Notifications** in each Settings page lists what someone can hear about, with a checkbox for **Email** and one for **Phone** (`components/notification-choices.tsx`). Above the list, **Turn on notifications on this device** is pressed once on each phone or computer, since every browser asks for its own permission. iPhones allow notifications only in the app on the Home Screen, from iOS 16.4.
 
-- **Members' choices:** a new post on Updates, a mention, a reply to their comment, a comment on their post, and an admin's @everyone. `profiles.phone_notify` holds them. All start ticked, since nothing is sent until a device is turned on. A new Updates post goes to phones even when its author chooses not to email it.
+- **Members' choices:** a new post in Announcements, a mention, a reply to their comment, a comment on their post, and an admin's @everyone. `profiles.phone_notify` holds them. All start ticked, since nothing is sent until a device is turned on. A new Announcements post goes to phones even when its author chooses not to email it.
 - **Admins' choices:** the same list as the console's emails, as far as their roles cover it ([`feature-admin-console.md`](feature-admin-console.md#settings)). `admin_email_settings.phone_alerts` holds them. Discussions' three start ticked. Scheduled updates are emails only, so phones hear as things happen either way.
 - **Not covered:** private chats, which have no email either.
 - **When.** At once, while emails about the same thing wait a few minutes, so reading it on the phone means no email.
@@ -25,6 +25,6 @@ Members and admins can put LIMICON on their phone's Home Screen, where it opens 
 Web Push: the browser gives an address at its maker's push service (Apple, Google, Mozilla or Microsoft), and `app/lib/web-push.server.ts` sends that address a message only that browser can decrypt. `public/phone-alerts-worker.js` shows it.
 
 - `phone_alert_devices` holds the devices, and `phone_alerts` what's waiting to go to them, once per device and event (`dedupe`).
-- Members' notifications queue through the trigger on `notifications` that also queues their email; new Updates posts through `queueUpdatePostPhones`; the console's through `queueAlert` and `queueTimedAlerts`, with the emails; ticket sales through the trigger on `tickets`.
+- Members' notifications queue through the trigger on `notifications` that also queues their email; new Announcements posts through `queueUpdatePostPhones`; the console's through `queueAlert` and `queueTimedAlerts`, with the emails; ticket sales through the trigger on `tickets`.
 - `app/lib/phone-alerts-send.server.ts` words and sends them: right after the form post that queued them, and again every minute from the cron, up to five tries within a day. A sent one is deleted, except for a task due today, which the cron would otherwise find again.
 - **Turning it on.** The Worker secret `PUSH_KEY` signs the messages; until it's set, Settings shows only the email choices. Set it with `node scripts/make-push-key.mjs | npm run secret:put PUSH_KEY`. Replacing it stops notifications on every device until each person turns them on again.

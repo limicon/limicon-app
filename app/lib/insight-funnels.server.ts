@@ -33,7 +33,7 @@ export const FUNNELS = {
     { key: "schedule", label: "Opened the schedule", days: 7, event: true, counts: "Ticket holders who opened the schedule." },
     { key: "session", label: "Opened a session's page", days: 7, event: true, counts: "Opened the page of at least one session." },
     { key: "joined", label: "Followed a Join link", days: 7, counts: "Followed at least one session's Join link. People their host ticked off, hosts, and in-person sessions aren't in this." },
-    { key: "harvest", label: "Sent a Session Harvest", days: 7, counts: "Sent the form for at least one session." },
+    { key: "harvest", label: "Sent Session Participant Feedback", days: 7, counts: "Sent the form for at least one session." },
   ],
 } as const satisfies Record<string, readonly FunnelStep[]>;
 export type FunnelKey = keyof typeof FUNNELS;

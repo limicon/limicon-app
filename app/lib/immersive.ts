@@ -45,7 +45,7 @@ export type DoorKey = "updates" | "content" | "host" | "community" | "schedule" 
 
 /** Each doorway is an archway in the photo: its centre and size in photo pixels, and its light. */
 export const DOORS: readonly { key: DoorKey; label: string; x: number; y: number; w: number; h: number; tone: "warm" | "cool" }[] = [
-  { key: "updates", label: "Updates", x: 253, y: 202, w: 132, h: 190, tone: "warm" },
+  { key: "updates", label: "Announcements", x: 253, y: 202, w: 132, h: 190, tone: "warm" },
   { key: "content", label: "Content", x: 525, y: 228, w: 108, h: 180, tone: "cool" },
   { key: "host", label: "Host a session", x: 743, y: 274, w: 100, h: 172, tone: "warm" },
   { key: "community", label: "Community Discussions", x: 243, y: 455, w: 128, h: 186, tone: "cool" },

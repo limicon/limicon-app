@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { giveTicket, newEmail, openHostForm, setName, signIn, withDb } from "./support";
+import { giveTicket, newEmail, openHostForm, publishSession, setName, signIn, withDb } from "./support";
 
 const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
@@ -50,7 +50,7 @@ test("an account opens the Members area once it has a ticket", async ({ page, re
   await expect(page).toHaveURL("/members");
   await expect(page.getByRole("heading", { level: 1, name: /^Welcome to Limicon \d{4}$/ })).toBeVisible();
   const membersMenu = page.getByRole("navigation", { name: "Members" });
-  for (const section of ["Updates", "Schedule", "Host a session", "Discussions"]) {
+  for (const section of ["Announcements", "Schedule", "Host a session", "Discussions"]) {
     await expect(membersMenu.getByRole("link", { name: section })).toBeVisible();
   }
 });
@@ -63,9 +63,9 @@ test("a member who chooses Immersive walks through doorways, and finds every pag
 
   await page.goto("/members");
   const doorways = page.getByRole("navigation", { name: "Doorways" });
-  await expect(page.getByRole("region", { name: "Your dashboard" }).getByRole("heading", { name: "Limicon Updates" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your dashboard" }).getByRole("heading", { name: "Limicon Announcements" })).toBeVisible();
   // Its fonts are Dreamy's: Kalnia headings over DM Sans.
-  await expect(page.getByRole("heading", { name: "Limicon Updates" })).toHaveCSS("font-family", /^"Kalnia Variable"/);
+  await expect(page.getByRole("heading", { name: "Limicon Announcements" })).toHaveCSS("font-family", /^"Kalnia Variable"/);
   await expect(page.getByRole("region", { name: "Your dashboard" })).toHaveCSS("font-family", /^"DM Sans Variable"/);
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
   await doorways.getByRole("link", { name: /^Schedule/ }).click();
@@ -168,4 +168,30 @@ test("on phones, the console's menu is behind ☰, in the same order as on a com
   await expect(menu).toBeHidden();
   await page.getByRole("banner").getByRole("link", { name: "Members area" }).click();
   await expect(page).toHaveURL("/members");
+});
+
+test("the dashboard opens a session from its card, and takes suggestions for a co-creation meeting", async ({ page, request }) => {
+  const [email, host] = [newEmail(), newEmail()];
+  await signIn(page, request, host);
+  await giveTicket(host);
+  await signIn(page, request, email);
+  await giveTicket(email);
+  const title = `On now ${crypto.randomUUID().slice(0, 8)}`;
+  // Longest under way, so it's listed first whatever other tests have on.
+  const id = await publishSession({ hostEmail: host, title, startsAt: new Date(Date.now() - 50 * 60_000).toISOString(), minutes: 90, timeZone: "UTC" });
+
+  await page.goto("/members");
+  const now = page.getByRole("region", { name: "What’s happening at Limicon right now?" });
+  await now.getByRole("link", { name: title }).click();
+  await expect(page).toHaveURL(`/members/schedule/${id}`);
+
+  await page.goto("/members");
+  await page.getByRole("button", { name: "Submit suggestions" }).click();
+  const box = page.getByRole("dialog", { name: "Co-Creation Meeting Input" });
+  await expect(box).toContainText("The Organizing Team will see your name");
+  await box.getByLabel("Your suggestions").fill("More dancing");
+  await box.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(box).toContainText("Thank you.");
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toBeHidden();
 });

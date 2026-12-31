@@ -31,7 +31,7 @@ import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/updates";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "Updates · Members · Limicon" }];
+  return [{ title: "Limicon Announcements · Members · Limicon" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -130,19 +130,19 @@ export default function Updates({ loaderData }: Route.ComponentProps) {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">Updates</h1>
+        <h1 className="text-3xl font-semibold">Limicon Announcements</h1>
         {canPost && (
           <Link to="/members/updates/new" className={primary}>
             + Add new post
           </Link>
         )}
       </div>
-      <p className="mt-2">News and announcements from the Organizing Team.</p>
+      <p className="mt-2">News from the Organizing Team.</p>
 
       {canPost && edits.length > 0 && <EditedComments edits={edits} zone={zone} />}
 
       {posts.length === 0 ? (
-        <p className="mt-8">No updates yet. Check back soon.</p>
+        <p className="mt-8">No announcements yet. Check back soon.</p>
       ) : (
         <div className="mt-8 grid gap-6">
           {posts.map((post) => (

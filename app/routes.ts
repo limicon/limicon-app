@@ -43,6 +43,8 @@ export default [
       route("tour", "routes/members/tour.ts"),
       route("experience", "routes/members/experience.ts"),
       route("dashboard", "routes/members/dashboard.ts"),
+      // The dashboard's Co-Creation Meeting Input pop-up posts here.
+      route("co-creation", "routes/members/co-creation.ts"),
       route("chats", "routes/members/chats.tsx"),
       route("chats/people", "routes/members/chat-people.ts"),
       route("chats/reactions", "routes/members/chat-reactions.ts"),
@@ -53,6 +55,7 @@ export default [
       // The Members page's three tabs: Members (people), Network map and My matches.
       route("people/matches", "routes/members/people-matches.tsx"),
       route("people/matches/data", "routes/members/people-matches-data.ts"),
+      route("people/matches/changes", "routes/members/people-matches-changes.ts"),
       route("people/map", "routes/members/people-map.tsx"),
       route("people/:profileId", "routes/members/profile.tsx"),
       route("profile", "routes/members/profile-edit.tsx"),
@@ -170,6 +173,7 @@ export default [
       route("team", "routes/admin/team.tsx"),
       route("reports", "routes/admin/reports.tsx"),
       route("incidents", "routes/admin/incidents.tsx"),
+      route("co-creation", "routes/admin/co-creation.tsx"),
       route("archive", "routes/admin/archive.tsx"),
       route("mailing-list", "routes/admin/mailing-list.tsx"),
       // Emails: the Inbox, Campaigns and Automations tabs (components/email-tabs.tsx).

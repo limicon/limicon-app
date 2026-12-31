@@ -131,12 +131,12 @@ const what: Record<Notification["kind"], string> = {
 function where(n: Notification) {
   if (n.incident) return "";
   if (n.report) return ` by ${n.report.subjectName}`;
-  const place = n.place === "updates" ? " on Updates" : "";
+  const place = n.place === "updates" ? " in Announcements" : "";
   if (n.kind === "comment" || n.kind === "reply") return place;
   return (n.commentId ? " in a comment" : " in a post") + place;
 }
 
-/** Community notifications open the post alone, Updates ones the Updates page at the comment, and reports the console. */
+/** Community notifications open the post alone, Announcements ones the Announcements page at the comment, and reports the console. */
 function href(n: Notification) {
   if (n.incident) return `/admin/incidents#incident-${n.incident.id}`;
   if (n.report) return `/admin/reports#report-${n.report.id}`;

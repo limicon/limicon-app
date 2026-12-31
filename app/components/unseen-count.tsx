@@ -1,19 +1,17 @@
-/**
- * "3 New Updates" in red beside a heading: things the member hasn't seen or done yet, or nothing
- * when there are none. The noun is singular and plural, such as ["Form", "Forms"].
- */
-export function UnseenCount({ count, noun = ["Update", "Updates"] }: { count: number; noun?: [string, string] }) {
+/** A number in red beside Announcements in the menu ("3 new" to screen readers): posts the member hasn't seen yet. */
+export function UnseenCount({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
     <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
-      {count} New {count === 1 ? noun[0] : noun[1]}
+      {count}
+      <span className="sr-only"> new</span>
     </span>
   );
 }
 
 /**
  * A number in soft gold beside a form's name ("1 to share" to screen readers), kept short so the menu item stays on one line: forms the member is invited to fill in after a
- * session. Gold, like Members home's Help Shape Limicon box, so it reads as an invitation, not a chore.
+ * session. Gold, like Members home's Session Harvest count, so it reads as an invitation, not a chore.
  */
 export function ToShareCount({ count }: { count: number }) {
   if (count <= 0) return null;

@@ -1,6 +1,6 @@
 /**
  * The forms members fill in after a session ends: Session Host Feedback and Submit your session
- * content for its hosts and co-hosts, and Session Harvest for the members registered for it. The
+ * content for its hosts and co-hosts, and Session Participant Feedback for the members registered for it. The
  * feedback questions are the Organizing Team's Google Forms from the last edition; the app already
  * knows each person's email and session, so those questions are left out. The content form's
  * questions are in app/lib/session-content.ts. Shared by server and page code.
@@ -25,10 +25,10 @@ export const FEEDBACK_KINDS: Record<FeedbackKind, { title: string; menu: string;
     empty: "Once a session you host has ended, its feedback form appears here.",
   },
   harvest: {
-    title: "Session Harvest",
-    menu: "Session Harvest",
+    title: "Session Participant Feedback",
+    menu: "Participant Feedback",
     intro: "Share what you're taking away from each session you joined.",
-    empty: "Once a session you RSVP'd to has ended, its harvest form appears here.",
+    empty: "Once a session you RSVP'd to has ended, its feedback form appears here.",
   },
   content: {
     title: "Submit your session content",

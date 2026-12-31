@@ -176,7 +176,7 @@ test("a member reports a comment and a post, and an admin is notified and record
   await adminPage.goto("/members");
   await adminPage.locator("html[data-hydrated]").waitFor();
   await adminPage.getByRole("button", { name: /^Notifications, \d+ new$/ }).click();
-  // Home's New posts widget links to the same post, so pick the bell's notification by what it says.
+  // Pick the bell's notification by what it says.
   await expect(adminPage.getByRole("link", { name: new RegExp(postBody) }).filter({ hasText: "reported" })).toContainText("Ada Reporter reported a post by Grace Author");
   const notification = adminPage.getByRole("link", { name: new RegExp(body) }).filter({ hasText: "reported" });
   await expect(notification).toContainText("Ada Reporter reported a comment by Grace Author");

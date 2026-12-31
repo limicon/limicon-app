@@ -107,6 +107,32 @@ export function orderMatches(matches: MyMatch[], order: MatchOrder, least = fals
 
 export type SavedMatches = Extract<MyMatches, { status: "ok" }>;
 
+export type MatchChanges =
+  /** Different people are in the top or bottom matches; `topNew` and `bottomNew` name who's new in each. */
+  | { status: "changed"; top: boolean; bottom: boolean; topNew: string[]; bottomNew: string[] }
+  | { status: "same" }
+  /** They haven't opened My matches, so there's nothing to compare. */
+  | { status: "never-opened" }
+  | { status: "opted-out" }
+  | { status: "empty-profile" };
+
+/** Compares who the member last saw as their top and bottom matches with who they'd see now, whatever the order. */
+export function changedMatches(
+  last: { most: { id: string }[]; least: { id: string }[] },
+  now: { most: { id: string }[]; least: { id: string }[] },
+  nameOf: (id: string) => string,
+): MatchChanges {
+  const compare = (before: { id: string }[], after: { id: string }[]) => {
+    const seen = new Set(before.map((m) => m.id));
+    const fresh = after.filter((m) => !seen.has(m.id));
+    return { changed: fresh.length > 0 || after.length !== seen.size, fresh: fresh.map((m) => nameOf(m.id)) };
+  };
+  const top = compare(last.most, now.most);
+  const bottom = compare(last.least, now.least);
+  if (!top.changed && !bottom.changed) return { status: "same" };
+  return { status: "changed", top: top.changed, bottom: bottom.changed, topNew: top.fresh, bottomNew: bottom.fresh };
+}
+
 /**
  * A result saved earlier in the day, as it stands now: members who have since left, stopped being
  * listed or turned AI matching down are dropped, and the rest show their current name, picture,

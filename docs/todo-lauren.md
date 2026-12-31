@@ -16,7 +16,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 - [x] **Raise Supabase's sign-in email limit to 200 an hour,** under **Authentication → Rate Limits**. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
 - [ ] **Have the team's Privacy Policy say that emails track opens and link clicks.** Details: [`config-postmark.md`](config-postmark.md#tracking).
-- [ ] **Ask Postmark support again for the Bulk API on or after 2027-02-08.** They declined the 2026-12-08 request until the account has 60 days of sending history. Nothing waits on it: the app can send Updates emails and newsletters through the batch API meanwhile. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
+- [ ] **Ask Postmark support again for the Bulk API on or after 2027-02-08.** They declined the 2026-12-08 request until the account has 60 days of sending history. Nothing waits on it: the app can send Announcements emails and newsletters through the batch API meanwhile. Details: [`config-postmark.md`](config-postmark.md#setting-it-up).
 
 ## Supabase
 
@@ -49,7 +49,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 ## Session forms
 
-- [ ] **Say how people's information is used on the Session Host Feedback and Session Harvest forms.** First the team decides how it will use, share and keep answers and voice notes, including reports of tensions. Then both forms say so, where members see it before they submit. The decisions should cover:
+- [ ] **Say how people's information is used on the Session Host Feedback and Session Participant Feedback forms.** First the team decides how it will use, share and keep answers and voice notes, including reports of tensions. Then both forms say so, where members see it before they submit. The decisions should cover:
   - who can read the answers and play the voice notes
   - whether anything is shared beyond the Organizing Team, and whether names go with it
   - how long answers and voice notes are kept. The admins' Archive keeps earlier versions of submitted forms, and voice notes submitted with them, with no end date

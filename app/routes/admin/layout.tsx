@@ -67,8 +67,9 @@ const groups: MenuItem[][] = [
     { to: "/admin/website", label: "Website", needs: ["website"], under: ["/admin/faq"] },
     { to: "/admin/policies", label: "Policies", needs: ["website"] },
     { to: "/admin/forms", label: "Forms", needs: ["settings"] },
-    { to: "/admin/reports", label: "Reported posts", needs: ["admin"] },
+    { to: "/admin/co-creation", label: "Co-Creation Submissions", needs: ["admin"] },
     { to: "/admin/incidents", label: "Incident reports", needs: ["admin"] },
+    { to: "/admin/reports", label: "Reported posts", needs: ["admin"] },
   ],
   [
     { to: "/admin/limicon", label: "Limicon Events", needs: ["settings", "orders"] },

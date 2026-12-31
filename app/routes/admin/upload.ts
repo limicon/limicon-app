@@ -9,7 +9,7 @@ export const middleware: Route.MiddlewareFunction[] = [requireAdmin];
 
 /**
  * Uploads serve the event image (settings), the website's pages and policies (website) and posts
- * on Updates (updates).
+ * in Announcements (updates).
  */
 async function mayUpload(context: Route.ActionArgs["context"]) {
   const privileges = await context.get(servicesContext).privileges();

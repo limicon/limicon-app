@@ -85,7 +85,7 @@ test("says how many posts go unanswered, how soon answers come, and whether a fe
   expect((await getConversation(app.db, id, ALL, now)).topFive).toBe(62);
 }));
 
-test("counts who opened Updates in the week after each post, and which notifications were seen", () => inApp(async (app) => {
+test("counts who opened Announcements in the week after each post, and which notifications were seen", () => inApp(async (app) => {
   const { id, year } = await app.edition();
   const { now, ago } = wednesday(year);
   const [ada, grace] = await members(app, 2) as [Person, Person];

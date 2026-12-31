@@ -32,8 +32,8 @@ const personName = (alias: string) =>
   `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), 'A member')`;
 
 /**
- * Emails a new Updates post to the members who can open Updates, that is this Limicon's ticket
- * holders and role holders, but its author: those who chose "A new post on Updates" in Settings, or
+ * Emails a new Announcements post to the members who can open Announcements, that is this Limicon's ticket
+ * holders and role holders, but its author: those who chose "A new post in Announcements" in Settings, or
  * with `everyone`, all of them, for notices everyone needs (docs/feature-updates.md#emailing-a-post).
  * The lock skips anyone whose account is being deleted, as in `notifyAdmins` (community.server.ts).
  */
@@ -331,7 +331,7 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
         values: {
           "first name": firstName,
           person: n.person,
-          where: n.place === "updates" ? "Updates" : "Community Discussions",
+          where: n.place === "updates" ? "Announcements" : "Community Discussions",
           excerpt: n.excerpt,
           link: origin + notificationPath(n),
         },

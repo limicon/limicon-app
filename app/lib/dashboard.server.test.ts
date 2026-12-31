@@ -53,20 +53,23 @@ describe("the dashboard", () => {
   test("saves the member's widgets, hiding the ones left out", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await member(tx, "Ada");
-      expect(await getWidgetOrder(tx, ada)).toHaveLength(6);
-      await saveWidgetOrder(tx, ada, ["posts", "nonsense", "upcoming"]);
-      expect(await getWidgetOrder(tx, ada)).toEqual(["posts", "upcoming"]);
+      expect(await getWidgetOrder(tx, ada)).toHaveLength(5);
+      await saveWidgetOrder(tx, ada, ["shape", "nonsense", "now"]);
+      expect(await getWidgetOrder(tx, ada)).toEqual(["shape", "now"]);
     });
   });
 
-  test("shows new posts and members from others, not the member's own", async () => {
+  test("counts new posts and lists new members from others, not the member's own", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await member(tx, "Ada");
       const grace = await member(tx, "Grace");
       await tx`insert into public.community_posts (author_id, body) values (${grace}, 'Hello all'), (${ada}, 'Mine')`;
+      const before = (await getDashboard(tx, grace, await editionId(tx), null)).counts.posts;
       const dashboard = await getDashboard(tx, ada, await editionId(tx), null);
-      expect(dashboard.posts.map((p) => p.text)).toContain("Hello all");
-      expect(dashboard.posts.map((p) => p.text)).not.toContain("Mine");
+      expect(before).toBeGreaterThan(0);
+      await tx`insert into public.community_posts (author_id, body) values (${ada}, 'Mine too')`;
+      expect((await getDashboard(tx, ada, await editionId(tx), null)).counts.posts).toBe(dashboard.counts.posts);
+      expect((await getDashboard(tx, grace, await editionId(tx), null)).counts.posts).toBe(before + 1);
       expect(dashboard.joined.items.map((p) => p.id)).toContain(grace);
       expect(dashboard.joined.items.map((p) => p.id)).not.toContain(ada);
     });

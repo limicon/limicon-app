@@ -15,7 +15,7 @@ export async function stoppedEmails(db: Db, email: string): Promise<StoppedEmail
 
 /**
  * Lifts every stop on an address that can be lifted, at Postmark and here, and turns back on the
- * Settings choices that Postmark stopping Updates or notifications turned off. Says which streams
+ * Settings choices that Postmark stopping Announcements or notifications turned off. Says which streams
  * stay stopped: those marked as spam, and any Postmark wouldn't lift.
  */
 export async function resubscribe(db: Db, token: string, email: string): Promise<{ lifted: StoppedEmail[]; left: StoppedEmail[] }> {

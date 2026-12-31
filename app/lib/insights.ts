@@ -415,7 +415,7 @@ export const ATTENTION_DAYS = 14;
 /** How long after a session its harvests are given before too few is a warning. */
 export const HARVEST_DAYS = 3;
 
-const FORM_NAMES = { registration: "registration", session: "Host a Session", profile: "profile", host: "Host Feedback", harvest: "Session Harvest", content: "session content" };
+const FORM_NAMES = { registration: "registration", session: "Host a Session", profile: "profile", host: "Host Feedback", harvest: "Session Participant Feedback", content: "session content" };
 const FORM_PAGES: Partial<Record<keyof typeof FORM_NAMES, string>> = { registration: "registration", session: "sessions" };
 
 export type AttentionFacts = {
@@ -457,7 +457,7 @@ export function needsAttention({ withoutLink, quiet, refused, links, unpaid, nev
     quiet.length > 0 && {
       key: "quiet", names: quiet, to: page("sessions"), text: `${quiet.length} ${quiet.length === 1 ? "session" : "sessions"} in the next 7 days ${quiet.length === 1 ? "has" : "have"} no RSVPs.`,
     },
-    harvests.of >= RATE_MIN && harvests.sent / harvests.of < 0.3 && { key: "harvests", to: page("forms"), text: `${countOf(harvests.sent, harvests.of)} Session Harvests were sent, for sessions that ended at least ${HARVEST_DAYS} days ago.` },
+    harvests.of >= RATE_MIN && harvests.sent / harvests.of < 0.3 && { key: "harvests", to: page("forms"), text: `${countOf(harvests.sent, harvests.of)} Session Participant Feedback forms were sent, for sessions that ended at least ${HARVEST_DAYS} days ago.` },
   ];
   return found.filter((item) => item !== false);
 }

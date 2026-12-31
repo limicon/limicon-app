@@ -138,7 +138,7 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
               <Link to={`/members/feedback/host/${session.id}`} className="font-semibold underline">Fill in Session Host Feedback</Link>
             )}
             {feedbackForm === "harvest" && (
-              <Link to={`/members/feedback/harvest/${session.id}`} className="font-semibold underline">Share your Session Harvest</Link>
+              <Link to={`/members/feedback/harvest/${session.id}`} className="font-semibold underline">Share your Session Participant Feedback</Link>
             )}
           </p>
         ) : (

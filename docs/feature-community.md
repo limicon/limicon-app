@@ -13,7 +13,7 @@ The page checks each of these in its action; `app/lib/community.server.ts` touch
 
 ## Posts
 
-Posts are up to 5,000 characters, written in the same kind of editor as Updates, with headings, bold, italic, underline, strikethrough, lists, quotes, alignment, links and emoji, but no images inside the text.
+Posts are up to 5,000 characters, written in the same kind of editor as Announcements, with headings, bold, italic, underline, strikethrough, lists, quotes, alignment, links and emoji, but no images inside the text.
 
 Under the editor, **Background color** opens to a choice of backgrounds, and names the one chosen: one of twelve colors, gradients and patterns, with the text large and centered on it, as on Facebook. The editor previews it. Backgrounds are for posts of up to 250 characters and 8 lines; a longer post goes up without one, and the composer says so. A post has a background or a photo (uploaded through `/upload/photo`), not both. `app/lib/post-backgrounds.ts` draws the backgrounds in CSS, and its test checks that the text is readable on each.
 
@@ -27,7 +27,7 @@ A comment, reply or chat message can also have one **picture or GIF**, with or w
 
 Posts, comments, replies and [chat messages](#chats) take reactions, as on Facebook. Each member has one on each, which they can change or take back. On posts, comments and replies, pressing **Like** gives 👍, and the button then says **Liked** (or names the quick reaction they gave, or **Reacted** for any other emoji). Pressing it again takes their reaction back. Resting the mouse on it, or pressing the arrow beside it (the way on phones and keyboards), offers five reactions. Chat messages have no Like button: their 🙂+ button opens the same five: 👍 Like, ❤️ Love, 😮 Wow, 👏 Clap and ✋ High five. The **+** beside those opens every emoji, with a search and skin tones; the browser remembers the skin tone. The most common reactions and the total show beside the button. Resting the mouse on one names up to three people who gave it, or on the total, up to three who reacted at all, then "+4 more"; clicking opens the list of who gave each (`/members/community/reactions`, or for chat messages `/members/chats/reactions`). Reactions don't notify anyone. `app/components/reaction-bar.tsx` draws them everywhere. In chats it places its pop-up in the window (`placeBeside`), as the scrolling message list would cut it off; on phones, every reaction pop-up goes along the bottom of the screen.
 
-`app/lib/reactions.ts` has the five, and `isEmoji`, which the server uses to refuse anything but a single emoji. The full list, from the `unicode-emoji-json` and `emojilib` packages, loads only when someone opens it. Reactions are the `reaction` column of `community_post_likes`, `community_comment_likes` and `chat_message_reactions`. Updates posts and comments take reactions too ([`feature-updates.md`](feature-updates.md#reactions-and-comments)).
+`app/lib/reactions.ts` has the five, and `isEmoji`, which the server uses to refuse anything but a single emoji. The full list, from the `unicode-emoji-json` and `emojilib` packages, loads only when someone opens it. Reactions are the `reaction` column of `community_post_likes`, `community_comment_likes` and `chat_message_reactions`. Announcements posts and comments take reactions too ([`feature-updates.md`](feature-updates.md#reactions-and-comments)).
 
 ## Order
 
@@ -49,11 +49,11 @@ Admins also get **@everyone**, which tags every current member. When anyone else
 
 ## Notifications
 
-A bell at the top right of every Members page, with the chat icon and the member's picture, shows in red how many notifications have arrived since they last opened it. Choosing it opens a pop-up of their latest 50, over whatever page they're on. Opening the pop-up clears the number (`seen_at`). Each new notification keeps a red dot until the member opens it or chooses **Mark all as read** (`read_at`). It covers Community and Updates comments alike: `notifications` points at a Community post and comment, or at an Updates post and comment. Members are told when someone:
+A bell at the top right of every Members page, with the chat icon and the member's picture, shows in red how many notifications have arrived since they last opened it. Choosing it opens a pop-up of their latest 50, over whatever page they're on. Opening the pop-up clears the number (`seen_at`). Each new notification keeps a red dot until the member opens it or chooses **Mark all as read** (`read_at`). It covers Community and Announcements comments alike: `notifications` points at a Community post and comment, or at an Announcements post and comment. Members are told when someone:
 
 - mentions them in a post or comment,
 - tags @everyone,
-- comments on their post, in Community or on Updates (the post's author is notified automatically, without being typed in; replies to other people's comments don't notify them, as on Facebook), or
+- comments on their post, in Community or in Announcements (the post's author is notified automatically, without being typed in; replies to other people's comments don't notify them, as on Facebook), or
 - replies to their comment.
 
 Admins are also notified of each [report](#reports) and [incident report](feature-incident-reports.md), except one they made. That notification says who addressed the report and when, or that nobody has yet. It points only at the report, so it stays when the comment is deleted, and people who stop being admins stop seeing it.

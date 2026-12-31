@@ -35,8 +35,8 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   admin_user_notes: { one: "note", many: "notes", label: (r, p) => person(r.profile_id, p) && `about ${person(r.profile_id, p)}` },
   sessions: { one: "session", many: "sessions", label: (r) => text(r.title) },
   session_hosts: { one: "session host", many: "session hosts", label: (r, p) => person(r.profile_id, p) },
-  update_posts: { one: "Updates post", many: "Updates posts", label: (r) => text(r.title) },
-  update_templates: { one: "Updates template", many: "Updates templates", label: (r) => text(r.name) },
+  update_posts: { one: "Announcements post", many: "Announcements posts", label: (r) => text(r.title) },
+  update_templates: { one: "Announcements template", many: "Announcements templates", label: (r) => text(r.name) },
   campaign_templates: { one: "email campaign template", many: "email campaign templates", label: (r) => text(r.name) },
   email_automation_texts: { one: "automated email's wording", many: "automated emails' wording", label: (r) => (typeof r.id === "string" ? (findAutomation(r.id)?.name ?? r.id) : null) },
   community_reports: { one: "Code of Conduct report", many: "Code of Conduct reports", label: (r) => text(r.subject_name) && `about ${text(r.subject_name)}` },
@@ -56,19 +56,19 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
     many: "Community comment reactions",
     label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
   },
-  update_comments: { one: "Updates comment", many: "Updates comments", label: (r, p) => person(r.author_id, p) },
+  update_comments: { one: "Announcements comment", many: "Announcements comments", label: (r, p) => person(r.author_id, p) },
   update_post_likes: {
-    one: "Updates post reaction",
-    many: "Updates post reactions",
+    one: "Announcements post reaction",
+    many: "Announcements post reactions",
     label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
   },
   update_comment_likes: {
-    one: "Updates comment reaction",
-    many: "Updates comment reactions",
+    one: "Announcements comment reaction",
+    many: "Announcements comment reactions",
     label: (r, p) => joined(text(r.reaction), person(r.profile_id, p)),
   },
   host_feedback: { one: "host feedback form", many: "host feedback forms", label: (r, p) => person(r.profile_id, p) },
-  session_harvests: { one: "session harvest", many: "session harvests", label: (r, p) => person(r.profile_id, p) },
+  session_harvests: { one: "session participant feedback", many: "session participant feedback forms", label: (r, p) => person(r.profile_id, p) },
   session_content: { one: "session content form", many: "session content forms", label: (r, p) => person(r.profile_id, p) },
   stitchfest_events: { one: "Stitchfest details", many: "Stitchfest details", label: () => "Stitchfest" },
   stitchfest_applications: {
@@ -106,7 +106,7 @@ const LISTS = new Set(["profile_links", "profile_keywords", "profile_projects"])
 
 /**
  * What members write. A delete shows the writing in full and can't be restored, so nobody's
- * deleted words go back in front of members; they come back only with a restored Updates post or
+ * deleted words go back in front of members; they come back only with a restored Announcements post or
  * session they were deleted with.
  */
 const WRITING = new Set([

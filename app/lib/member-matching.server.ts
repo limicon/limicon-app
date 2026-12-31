@@ -15,8 +15,8 @@ import { readsProfile } from "~/lib/ai-integration";
 import type { Db } from "~/lib/db.server";
 import { describeCandidate } from "~/lib/member-match.server";
 import {
-  freshenSaved, isWorthSaving, matchingText, milesBetween, pickMatches, similarityPercent, textHash,
-  type MyMatch, type MyMatches, type SavedMatches,
+  changedMatches, freshenSaved, isWorthSaving, matchingText, milesBetween, pickMatches, similarityPercent, textHash,
+  type MatchChanges, type MyMatch, type MyMatches, type SavedMatches,
 } from "~/lib/member-matching";
 import { aiLevelOf, listMatchingProfiles, type MatchCandidate } from "~/lib/profiles.server";
 import { instantToZoned } from "~/lib/zoned-time";
@@ -86,23 +86,16 @@ export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys, 
   }
   if (keys.anthropicApiKey) await refreshPlaces(sql, profiles, keys.anthropicApiKey);
 
-  const others = profiles.filter((p) => p.id !== viewerId).map((p) => p.id);
-  const rows = await sql<{ id: string; similarity: number; latitude: number | null; longitude: number | null }[]>`
-    select o.profile_id as id, 1 - (o.embedding operator(extensions.<=>) v.embedding) as similarity, o.latitude, o.longitude
-    from public.profile_matching v
-    join public.profile_matching o on o.profile_id = any(${others}::uuid[])
-    where v.profile_id = ${viewerId}
-  `;
   const [here] = await sql<{ latitude: number | null; longitude: number | null }[]>`
     select latitude, longitude from public.profile_matching where profile_id = ${viewerId}
   `;
   const byId = new Map(profiles.map((p) => [p.id, p]));
-  const { most, least } = pickMatches(rows.map((r) => ({ ...r, similarity: Number(r.similarity) })));
-  const toMatch = (r: (typeof rows)[number]): MyMatch => {
+  const { most, least } = await pickFor(sql, viewerId, profiles);
+  const toMatch = (r: Scored): MyMatch => {
     const p = byId.get(r.id)!;
     return {
       id: p.id, name: p.name, avatarKey: p.avatarKey, isAdmin: p.isAdmin, headline: p.headline, location: p.location,
-      percent: similarityPercent(Number(r.similarity)), miles: here ? milesBetween(here, r) : null, reason: null, allowMessages: p.allowMessages,
+      percent: similarityPercent(r.similarity), miles: here ? milesBetween(here, r) : null, reason: null, allowMessages: p.allowMessages,
     };
   };
   const result = { most: most.map(toMatch), least: least.map(toMatch) };
@@ -116,6 +109,44 @@ export async function findMyMatches(sql: Db, viewerId: string, keys: MatchKeys, 
     `;
   }
   return matches;
+}
+
+type Scored = { id: string; similarity: number; latitude: number | null; longitude: number | null };
+
+/** The viewer's most and least alike members, from the vectors stored now. */
+async function pickFor(sql: Db, viewerId: string, profiles: MatchCandidate[]): Promise<{ most: Scored[]; least: Scored[] }> {
+  const others = profiles.filter((p) => p.id !== viewerId).map((p) => p.id);
+  const rows = await sql<Scored[]>`
+    select o.profile_id as id, 1 - (o.embedding operator(extensions.<=>) v.embedding) as similarity, o.latitude, o.longitude
+    from public.profile_matching v
+    join public.profile_matching o on o.profile_id = any(${others}::uuid[])
+    where v.profile_id = ${viewerId}
+  `;
+  return pickMatches(rows.map((r) => ({ ...r, similarity: Number(r.similarity) })));
+}
+
+/**
+ * Whether opening My matches now would show different people from the last time the member opened
+ * it, among their top or bottom matches. Other members' percentages moving doesn't count. Writes no
+ * sentences and saves no result, so the only AI it uses is embedding profiles that changed. A result
+ * saved today is shown again all day, so there's nothing new to open until tomorrow.
+ */
+export async function matchChanges(sql: Db, viewerId: string, workersAiToken: string | null, zone: string): Promise<MatchChanges> {
+  const t = await today(sql, viewerId, zone);
+  if (t.status !== "ready") return { status: t.status };
+  if (t.saved) return { status: "same" };
+  const [last] = await sql<{ result: SavedMatches }[]>`select result from public.member_match_results where profile_id = ${viewerId}`;
+  if (!last) return { status: "never-opened" };
+  if (!workersAiToken) return { status: "same" };
+  try {
+    await refreshVectors(sql, t.profiles, workersAiToken);
+  } catch (error) {
+    if (!(error instanceof EmbeddingFailed)) throw error;
+    console.error("Embedding profiles failed", error.message);
+    return { status: "same" };
+  }
+  const names = new Map(t.profiles.map((p) => [p.id, p.name]));
+  return changedMatches(last.result, await pickFor(sql, viewerId, t.profiles), (id) => names.get(id) ?? "A member");
 }
 
 /**

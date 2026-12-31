@@ -12,7 +12,7 @@ for (const experience of ["simple", "dreamy", "immersive"]) {
 
     await page.request.post("/members/experience", { form: { experience } });
     await page.goto("/members");
-    await expect(page.getByRole("heading", { name: "New sessions added" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What has happened since I last checked?" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     for (const width of [1920, 1440, 1300, 1000, 375]) {
       await page.setViewportSize({ width, height: 900 });

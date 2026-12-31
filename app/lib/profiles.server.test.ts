@@ -190,6 +190,26 @@ describe("profiles", () => {
     });
   });
 
+  test("the directory sorts by who joined last, and by whose profile changed last, not their settings", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const [ada, grace] = [await account(tx), await account(tx)];
+      await saveProfile(tx, ada.id, edit({ firstName: "Ada" }));
+      await saveProfile(tx, grace.id, edit({ firstName: "Grace" }));
+      await tx`update public.tickets set created_at = now() + interval '1 hour' where profile_id = ${grace.id}`;
+      await tx`update public.profiles set profile_edited_at = now() + interval '1 hour' where id = ${ada.id}`;
+      const order = async (sort: "name" | "joined" | "updated") =>
+        (await listDirectory(tx, { sort })).map((m) => m.id).filter((id) => id === ada.id || id === grace.id);
+      expect(await order("name")).toEqual([ada.id, grace.id]);
+      expect(await order("joined")).toEqual([grace.id, ada.id]);
+      expect(await order("updated")).toEqual([ada.id, grace.id]);
+
+      const editedAt = async () => (await tx<{ at: Date }[]>`select profile_edited_at as at from public.profiles where id = ${ada.id}`)[0]!.at;
+      const before = await editedAt();
+      await saveOwnSettings(tx, ada.id, { ...(await getOwnSettings(tx, ada.id))!, showRsvps: true });
+      expect(await editedAt()).toEqual(before);
+    });
+  });
+
   test("a song plays for members only while it's on a current member's profile", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await account(tx);

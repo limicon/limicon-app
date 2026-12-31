@@ -71,7 +71,7 @@ async function clean(tx: Db) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** Drops queued emails to anyone else: every role holder in the database gets Updates posts, other tests' included. */
+/** Drops queued emails to anyone else: every role holder in the database gets Announcements posts, other tests' included. */
 async function keepOnly(tx: Db, people: { id: string }[]) {
   await tx`delete from public.email_outbox where profile_id <> all(${people.map((p) => p.id)}::uuid[])`;
 }
@@ -129,7 +129,7 @@ describe("automated emails", () => {
     });
   });
 
-  test("a new Updates post emails this Limicon's members who chose it, not its author", async () => {
+  test("a new Announcements post emails this Limicon's members who chose it, not its author", async () => {
     await inRolledBackTransaction(async (tx) => {
       const edition = await newEdition(tx, 2094);
       const [author, holder, optedOut, noTicket] = await Promise.all(["Ada", "Bo", "Cy", "Di"].map((n) => newAccount(tx, n)));
@@ -153,7 +153,7 @@ describe("automated emails", () => {
     });
   });
 
-  test("an Updates post for everyone reaches members who turned Updates emails off, without an unsubscribe stream", async () => {
+  test("an Announcements post for everyone reaches members who turned Announcements emails off, without an unsubscribe stream", async () => {
     await inRolledBackTransaction(async (tx) => {
       const edition = await newEdition(tx, 2097);
       const [author, optedOut] = await Promise.all(["Ada", "Cy"].map((n) => newAccount(tx, n)));
@@ -210,7 +210,7 @@ describe("automated emails", () => {
     });
   });
 
-  test("unsubscribing from Updates emails through Postmark turns the choice off in Settings, and only that", async () => {
+  test("unsubscribing from Announcements emails through Postmark turns the choice off in Settings, and only that", async () => {
     await inRolledBackTransaction(async (tx) => {
       const member = await newAccount(tx, "Ada");
       await tx`update public.profiles set email_notify = '{update_post,mention}' where id = ${member.id}`;

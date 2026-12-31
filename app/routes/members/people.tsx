@@ -7,8 +7,11 @@ import { AdminTag, Avatar } from "~/components/profile-ui";
 import { servicesContext } from "~/context";
 import { searchesWithAi } from "~/lib/ai-integration";
 import { MATCH_QUERY_MAX } from "~/lib/member-match";
+import { agoText } from "~/lib/dashboard";
+import { PEOPLE_SORTS, peoplePath, peopleSort, type PeopleSort } from "~/lib/people-sort";
 import { matchMembers, MatchUnavailable, type MemberMatch } from "~/lib/member-match.server";
 import { aiLevelOf, listDirectory, listMatchCandidates, type DirectoryEntry } from "~/lib/profiles.server";
+import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/people";
 
 export function meta({}: Route.MetaArgs) {
@@ -22,7 +25,8 @@ type Search =
   | { kind: "words"; members: DirectoryEntry[]; why: "exact" | "unset" | "failed" };
 
 /**
- * Members who list themselves, A to Z. The Filter (`?q=`) asks Claude which members fit it best
+ * Members who list themselves, A to Z, or by who joined or updated their profile most recently
+ * (`?sort=`). The Filter (`?q=`) asks Claude which members fit it best
  * (app/lib/member-match.server.ts), or, for members whose AI setting is No integration, lists
  * members whose profiles have its exact words; a keyword from a profile (`?keyword=`) lists who
  * shares it. Only profiles at full AI integration are sent to Claude. Emails never appear here
@@ -67,19 +71,32 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       seconds: Math.round((Date.now() - started) / 100) / 10,
     });
   }
-  const members = search ? [] : await listDirectory(db, { keyword });
-  return { members, search, keyword, query, noAi, userId };
+  const sort = peopleSort(url.searchParams.get("sort"));
+  const [members, { zone }] = await Promise.all([
+    search ? [] : listDirectory(db, { keyword, sort }),
+    getViewerZone(db, userId, request.headers.get("Cookie")),
+  ]);
+  return { members: withWhen(members, sort, zone), search, keyword, query, noAi, userId, sort };
+}
+
+/** Each member with the date their list is ordered by, such as "Joined Tuesday". */
+function withWhen(members: DirectoryEntry[], sort: PeopleSort, zone: string): (DirectoryEntry & { when: string | null })[] {
+  const now = new Date();
+  return members.map((member) => {
+    const at = sort === "joined" ? member.joinedAt : sort === "updated" ? member.editedAt : null;
+    return { ...member, when: at && `${sort === "joined" ? "Joined" : "Updated"} ${agoText(new Date(at), now, zone).replace(/^(Just|Yesterday)/, (word) => word.toLowerCase())}` };
+  });
 }
 
 export default function People({ loaderData }: Route.ComponentProps) {
-  const { members, search, keyword, query, noAi, userId } = loaderData;
+  const { members, search, keyword, query, noAi, userId, sort } = loaderData;
   const navigation = useNavigation();
   const searching = navigation.state === "loading" && navigation.location.pathname === "/members/people" && new URLSearchParams(navigation.location.search).has("q");
   const searchingWithAi = searching && !noAi;
 
   return (
     <div>
-      <PeopleHeader userId={userId} intro="Everyone in Limicon, A to Z, or the people who best fit what you’re looking for." />
+      <PeopleHeader userId={userId} intro="Everyone in Limicon, or the people who best fit what you’re looking for." />
 
       <FilterBar key={query ?? ""} query={query} noAi={noAi} searching={searching} searchingWithAi={searchingWithAi} />
 
@@ -107,12 +124,37 @@ export default function People({ loaderData }: Route.ComponentProps) {
               {keyword ? <>Members with “{keyword}”</> : "Members"}
               <span className="ml-2 text-base font-normal opacity-75">{members.length}</span>
             </h2>
-            {keyword && <Link to="/members/people" className="mt-1 inline-block underline">Show everyone</Link>}
+            {keyword && <Link to={peoplePath(sort)} className="mt-1 inline-block underline">Show everyone</Link>}
+            <SortLinks sort={sort} keyword={keyword} />
             <MemberList members={members} empty={keyword ? "No members match yet." : "No members have listed themselves yet."} />
           </>
         )}
       </section>
     </div>
+  );
+}
+
+/** Switches the list's order. Links, so each order has an address of its own. */
+function SortLinks({ sort, keyword }: { sort: PeopleSort; keyword: string | null }) {
+  return (
+    <nav aria-label="Sort members" className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="font-medium" aria-hidden="true">Sort by</span>
+      {PEOPLE_SORTS.map(({ key, label }) => (
+        <Link
+          key={key}
+          to={peoplePath(key, keyword)}
+          preventScrollReset
+          aria-current={key === sort ? "true" : undefined}
+          className={`rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+            key === sort
+              ? "border-brand-15383f bg-brand-15383f text-warm-f3e6d7 dark:border-warm-f3e6d7 dark:bg-warm-f3e6d7 dark:text-brand-15383f"
+              : "border-brand-c9dadc bg-white hover:bg-brand-e3eef0 dark:border-brand-24363b dark:bg-brand-12201f dark:hover:bg-brand-24363b"
+          }`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -196,7 +238,7 @@ function Matches({ matches, withoutAi, query }: { matches: MemberMatch[]; withou
   );
 }
 
-function MemberList({ members, empty }: { members: DirectoryEntry[]; empty: string }) {
+function MemberList({ members, empty }: { members: (DirectoryEntry & { when?: string | null })[]; empty: string }) {
   if (members.length === 0) return <p className="mt-4">{empty}</p>;
   return (
     <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -210,6 +252,7 @@ function MemberList({ members, empty }: { members: DirectoryEntry[]; empty: stri
               {member.isAdmin && <AdminTag />}
             {member.headline && <p className="line-clamp-2">{member.headline}</p>}
             {member.location && <p className="text-sm opacity-75">{member.location}</p>}
+            {member.when && <p className="text-sm opacity-75">{member.when}</p>}
             {member.keywords.length > 0 && (
               <p className="mt-1 line-clamp-1 text-sm opacity-80">{member.keywords.slice(0, 6).join(" · ")}</p>
             )}

@@ -1,34 +1,40 @@
 /**
- * The widgets on Members home. Limicon Updates always sits at the top and Help Shape Limicon under
- * it, both full width; members can't move or hide them. The rest are the member's to arrange or
- * hide, two columns read across (left, right, left, right). The network map is always last.
+ * The boxes on Members home, each the full width of the page. Limicon Announcements is always first
+ * and the network map always last; the ones between are the member's to reorder or hide.
  */
-export const WIDGET_KEYS = ["upcoming", "newSessions", "content", "mentions", "posts", "joined"] as const;
+export const WIDGET_KEYS = ["since", "now", "shape", "harvest", "stitchfest"] as const;
 export type WidgetKey = (typeof WIDGET_KEYS)[number];
 
+export type WidgetIcon = "clock" | "calendar" | "people" | "scroll" | "feedback" | "globe" | "notes" | "stitch";
+
 export const WIDGETS: Record<WidgetKey, { title: string; icon: WidgetIcon; color: string }> = {
-  upcoming: { title: "Upcoming sessions", icon: "clock", color: "#1f9fb5" },
-  newSessions: { title: "New sessions added", icon: "calendar", color: "#2a8a92" },
-  content: { title: "New content", icon: "play", color: "#2d5f96" },
-  mentions: { title: "Replies & mentions", icon: "at", color: "#a9452f" },
-  posts: { title: "New posts", icon: "houses", color: "#c0623a" },
-  joined: { title: "Who joined", icon: "people", color: "#2f5f7f" },
+  since: { title: "What has happened since I last checked?", icon: "clock", color: "#2f5f7f" },
+  now: { title: "What’s happening at Limicon right now?", icon: "calendar", color: "#2a8a92" },
+  shape: { title: "Help Shape Limicon", icon: "feedback", color: "#c06a3a" },
+  harvest: { title: "Session Harvest", icon: "notes", color: "#a9452f" },
+  stitchfest: { title: "Stitchfest", icon: "stitch", color: "#6d4b8f" },
 };
 
-export type WidgetIcon = "clock" | "calendar" | "play" | "at" | "houses" | "people" | "scroll" | "feedback" | "globe";
+/** The two boxes that stay put. */
+export const ANNOUNCEMENTS = { title: "Limicon Announcements", icon: "scroll", color: "#c7862c" } as const;
+export const NETWORK_MAP = { title: "Network map", icon: "globe", color: "#3d7a8a" } as const;
 
 /** The order a member starts with: everything, in Lauren's order. */
 export const DEFAULT_WIDGETS: readonly WidgetKey[] = WIDGET_KEYS;
 
 export const isWidgetKey = (value: unknown): value is WidgetKey => WIDGET_KEYS.includes(value as WidgetKey);
 
-/** A member's saved widgets, keeping only known ones once each; the default when nothing's saved. */
+/**
+ * A member's saved boxes, keeping only known ones once each. The default when nothing's saved, or
+ * when none of what's saved is a box now, so a member who arranged others still sees these. An empty
+ * list is a member who hid them all.
+ */
 export function widgetOrder(saved: readonly string[] | null | undefined): WidgetKey[] {
-  if (!saved) return [...DEFAULT_WIDGETS];
-  return [...new Set(saved.filter(isWidgetKey))];
+  const known = [...new Set((saved ?? []).filter(isWidgetKey))];
+  return known.length === 0 && saved?.length !== 0 ? [...DEFAULT_WIDGETS] : known;
 }
 
-/** The widgets a member has hidden, A to Z, for the "add a widget" list. */
+/** The boxes a member has hidden, A to Z, for the list to add back from. */
 export function hiddenWidgets(order: readonly WidgetKey[]): WidgetKey[] {
   return WIDGET_KEYS.filter((key) => !order.includes(key)).sort((a, b) => WIDGETS[a].title.localeCompare(WIDGETS[b].title));
 }
@@ -43,15 +49,33 @@ export function moveWidget(order: readonly WidgetKey[], key: WidgetKey, by: numb
   return next;
 }
 
-/** Splits widgets into two columns read across: the first, third and so on left, the rest right. */
-export function columns<T>(items: readonly T[]): [T[], T[]] {
-  return [items.filter((_, i) => i % 2 === 0), items.filter((_, i) => i % 2 === 1)];
+/** How soon a session starts to count as happening now: people drop in with a free hour, such as a lunch break. */
+export const STARTING_SOON_MINUTES = 60;
+
+/** What someone with an hour free could catch: sessions under way or starting within the hour. */
+export function happeningNow<T extends { startsAt: Date; endsAt: Date }>(sessions: readonly T[], now: number): T[] {
+  return sessions.filter((session) =>
+    new Date(session.endsAt).getTime() > now && new Date(session.startsAt).getTime() <= now + STARTING_SOON_MINUTES * 60_000);
+}
+
+/** "On now, until 3:00 PM", or "Starts at 2:10 PM" before then. */
+export function onNowText(session: { startsAt: Date; endsAt: Date }, now: number, zone: string): string {
+  return new Date(session.startsAt).getTime() > now
+    ? `Starts at ${clock(new Date(session.startsAt), zone)}`
+    : `On now, until ${clock(new Date(session.endsAt), zone)}`;
+}
+
+/** "Ada, Grace and 3 more", from the first few names and how many there are. */
+export function namesText(names: readonly string[], total: number): string {
+  const more = total - names.length;
+  if (more > 0) return `${names.join(", ")} and ${more} more`;
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 /** How long a gap between page loads starts a new visit, for "new since your last visit". */
 export const VISIT_GAP_MINUTES = 60;
 
-/** With no earlier visit, the widgets show the past week. */
+/** With no earlier visit, the dashboard shows the past week. */
 export const FIRST_VISIT_DAYS = 7;
 
 const dayOf = (at: Date, zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);

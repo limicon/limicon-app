@@ -63,7 +63,7 @@ test.each<[string, { notifies: boolean; prepare: (tx: Db, reporterId: string, ta
       return () => notify(tx, { actorId, postId, commentId: null, mentions: [{ id: EVERYONE, name: EVERYONE }] });
     },
   }],
-  ["an Updates post's email", {
+  ["an Announcements post's email", {
     notifies: false,
     prepare: async (tx, authorId) => {
       const [post] = await tx<{ id: string }[]>`insert into public.update_posts (author_id, title, body) values (${authorId}, 'News', '[]') returning id`;

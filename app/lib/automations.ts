@@ -43,7 +43,7 @@ const SESSION_TITLE: AutomationField = { name: "session title", help: "The sessi
 const SESSION_TIME: AutomationField = { name: "session time", help: "When the session is, in their time zone", sample: "Friday, March 5, 10:00–11:30 AM CST" };
 const SESSION_LINK: AutomationField = { name: "session link", help: "Where hosts edit the session", sample: "https://limicon.org/members/host/…" };
 const PERSON: AutomationField = { name: "person", help: "Who did it", sample: "Grace Hopper" };
-const WHERE: AutomationField = { name: "where", help: "The post it's on: Community Discussions or Updates", sample: "Community Discussions" };
+const WHERE: AutomationField = { name: "where", help: "The post it's on: Community Discussions or Announcements", sample: "Community Discussions" };
 const EXCERPT: AutomationField = { name: "excerpt", help: "The start of what they wrote", sample: "Loved this session, thank you…" };
 const GUIDELINES_LINK: AutomationField = { name: "guidelines link", help: "The host guidelines", sample: "https://limicon.org/members/host/guidelines" };
 const SETTINGS_LINK: AutomationField = { name: "settings link", help: "Their console Settings, to change what they're emailed", sample: "https://limicon.org/admin/settings" };
@@ -166,7 +166,7 @@ export const AUTOMATIONS: Automation[] = [
       "",
       "2. Adjust your settings to your liking: {settings link}",
     ]).content, bullets([
-      "Email notifications: what we email you about, such as mentions, replies and new Updates.",
+      "Email notifications: what we email you about, such as mentions, replies and new announcements.",
       "AI: how much AI is part of your experience, including whether it can read your profile to suggest matches.",
       "Privacy: whether you're listed under All members, who sees your email address and RSVPs, and whether members can message you privately.",
       "Time zone: so session times show correctly for you.",
@@ -251,13 +251,13 @@ export const AUTOMATIONS: Automation[] = [
   {
     key: "notify_update_post",
     category: "Notifications",
-    name: "A new post on Updates",
-    when: "When the Organizing Team posts on Updates and chooses to email it: to members who chose this in Settings, or to all members for a notice everyone needs.",
+    name: "A new post in Announcements",
+    when: "When the Organizing Team posts in Announcements and chooses to email it: to members who chose this in Settings, or to all members for a notice everyone needs.",
     stream: "updates",
     sending: true,
     fields: [FIRST_NAME, { name: "title", help: "The post's title", sample: "Opening night" }, LINK],
     subject: "Limicon update: {title}",
-    body: text(["Hi {first name},", "", "The Organizing Team posted a new update: {title}", "", "Read it: {link}"]),
+    body: text(["Hi {first name},", "", "The Organizing Team posted a new announcement: {title}", "", "Read it: {link}"]),
   },
   {
     key: "admin_alert",

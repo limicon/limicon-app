@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { distanceLabel, freshenSaved, isWorthSaving, matchingText, milesBetween, orderMatches, pickMatches, similarityPercent, textHash, type MyMatch } from "./member-matching";
+import { changedMatches, distanceLabel, freshenSaved, isWorthSaving, matchingText, milesBetween, orderMatches, pickMatches, similarityPercent, textHash, type MyMatch } from "./member-matching";
 import type { MatchCandidate } from "./profiles.server";
 
 const candidate = (overrides: Partial<MatchCandidate> = {}): MatchCandidate => ({
@@ -68,5 +68,20 @@ describe("My matches", () => {
     expect(isWorthSaving(result([written]), true)).toBe(true);
     expect(isWorthSaving(result([written, match("b", 80, null)]), true)).toBe(false);
     expect(isWorthSaving(result([match("b", 80, null)]), false)).toBe(true);
+  });
+});
+
+describe("changes to the matches last seen", () => {
+  const people = (...ids: string[]) => ids.map((id) => ({ id }));
+  const changes = (most: string[], least: string[]) =>
+    changedMatches({ most: people("a", "b"), least: people("y", "z") }, { most: people(...most), least: people(...least) }, (id) => id.toUpperCase());
+
+  test("the same people in another order is no change", () => {
+    expect(changes(["b", "a"], ["z", "y"])).toEqual({ status: "same" });
+  });
+
+  test("names who is new in each list, and notices someone who left", () => {
+    expect(changes(["a", "c"], ["y", "z"])).toEqual({ status: "changed", top: true, bottom: false, topNew: ["C"], bottomNew: [] });
+    expect(changes(["a", "b"], ["y"])).toEqual({ status: "changed", top: false, bottom: true, topNew: [], bottomNew: [] });
   });
 });

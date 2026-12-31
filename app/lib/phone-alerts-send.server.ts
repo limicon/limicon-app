@@ -27,7 +27,7 @@ const DID: Record<string, (place: string) => string> = {
   comment: () => "commented on your post",
 };
 
-/** What members' own notifications and new Updates posts say, by alert id, for those still unread and still wanted. */
+/** What members' own notifications and new Announcements posts say, by alert id, for those still unread and still wanted. */
 async function memberWords(db: Db, ids: number[]): Promise<Map<number, Words>> {
   const words = new Map<number, Words>();
   if (!ids.length) return words;
@@ -48,7 +48,7 @@ async function memberWords(db: Db, ids: number[]): Promise<Map<number, Words>> {
     where q.id = any (${ids}::bigint[]) and n.read_at is null and n.kind = any (r.phone_notify)
   `;
   for (const n of told) {
-    const did = DID[n.kind]?.(n.place === "updates" ? "Updates" : "Community Discussions");
+    const did = DID[n.kind]?.(n.place === "updates" ? "Announcements" : "Community Discussions");
     if (did) words.set(n.id, { title: `${n.person} ${did}`, body: excerpt(n.body) || "A picture", path: notificationPath(n) });
   }
   const posts = await db<{ id: number; postId: string; title: string }[]>`
@@ -59,7 +59,7 @@ async function memberWords(db: Db, ids: number[]): Promise<Map<number, Words>> {
     join public.update_posts u on u.id = q.update_post_id
     where q.id = any (${ids}::bigint[]) and 'update_post' = any (r.phone_notify)
   `;
-  for (const p of posts) words.set(p.id, { title: "New post on Updates", body: p.title, path: notificationPath({ place: "updates", postId: p.postId, commentId: null }) });
+  for (const p of posts) words.set(p.id, { title: "New post in Announcements", body: p.title, path: notificationPath({ place: "updates", postId: p.postId, commentId: null }) });
   return words;
 }
 

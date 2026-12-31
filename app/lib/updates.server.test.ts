@@ -121,7 +121,7 @@ describe("updates", () => {
     });
   });
 
-  test("counts others' posts since the member last opened Updates", async () => {
+  test("counts others' posts since the member last opened Announcements", async () => {
     await inRolledBackTransaction(async (tx) => {
       await holdSnapshot(tx);
       const author = await account(tx);
@@ -181,7 +181,7 @@ describe("updates", () => {
     });
   });
 
-  test("new members get email for new Updates posts only, until they choose more", async () => {
+  test("new members get email for new Announcements posts only, until they choose more", async () => {
     await inRolledBackTransaction(async (tx) => {
       const member = await account(tx);
       expect(await getOwnSettings(tx, member)).toMatchObject({ emailNotifications: true, emailNotify: ["update_post"] });

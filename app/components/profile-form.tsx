@@ -324,7 +324,7 @@ export function ProfileForm({ profile, email, userId, setup, wording, errors = {
             <input type="checkbox" name="showActivity" defaultChecked={profile.showActivity} className="mt-1 size-4" />
             <span>
               <span className={label}>Show my recent activity on my profile</span>
-              <span className={`block ${help}`}>Members will see your latest posts and comments in Community Discussions and on Updates. When this is off, they can
+              <span className={`block ${help}`}>Members will see your latest posts and comments in Community Discussions and in Announcements. When this is off, they can
                 still see them where you posted them. You can also change this in Settings.</span>
             </span>
           </label>

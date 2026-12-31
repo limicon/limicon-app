@@ -47,7 +47,7 @@ describe("Postmark's tracking posts", () => {
     });
   });
 
-  test("Postmark stopping Updates or notification emails turns off that Settings choice", () => {
+  test("Postmark stopping Announcements or notification emails turns off that Settings choice", () => {
     expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "A@b.c", MessageStream: "updates", SuppressSending: true, SuppressionReason: "ManualSuppression" })?.turnOff)
       .toEqual({ email: "a@b.c", choice: "update_post" });
     expect(readTracking({ RecordType: "SubscriptionChange", Recipient: "a@b.c", MessageStream: "notifications", SuppressSending: true, SuppressionReason: "SpamComplaint" })?.turnOff)

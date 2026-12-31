@@ -126,12 +126,12 @@ export function UpdatePostForm(props: {
           <div>
             <label htmlFor="email" className="block font-semibold">Email</label>
             <select id="email" name="email" defaultValue="chose" aria-describedby="email-help" className={`${inputClass} mt-1 max-w-md`}>
-              <option value="chose">Email members who chose Updates emails</option>
+              <option value="chose">Email members who chose Announcements emails</option>
               <option value="all">Email all members, regardless of their settings</option>
               <option value="none">Don't email it</option>
             </select>
             <p id="email-help" className="mt-1 text-sm opacity-80">
-              “All members” is for notices everyone needs, never promotion: it reaches members who turned Updates emails off.
+              “All members” is for notices everyone needs, never promotion: it reaches members who turned Announcements emails off.
             </p>
           </div>
         )}

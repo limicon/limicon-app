@@ -262,7 +262,7 @@ const RANK: Record<Kind, number> = { mention: 4, reply: 3, comment: 2, everyone:
  * Tells each person once about a post or comment, with the most specific reason: named them,
  * replied to them, commented on their post, then @everyone. Never tells the actor, and skips anyone
  * whose account is being deleted, as `notifyAdmins` does. `place` says whether the post is in
- * Community or on Updates.
+ * Community or in Announcements.
  */
 export async function notify(
   sql: Db,
@@ -500,7 +500,7 @@ export type Notification = {
   id: number;
   /** `report` and `incident` are for admins: a member reported a post or comment, or sent an incident report. */
   kind: Kind | "report" | "incident";
-  /** Community, the members' group, or Updates, the Organizing Team's news. */
+  /** Community, the members' group, or Announcements, the Organizing Team's news. */
   place: "community" | "updates";
   actorId: string | null;
   actorName: string;

@@ -89,7 +89,7 @@ test("members react to posts and comments with any emoji, and comment with a GIF
   expect(refused.status()).toBe(400);
 });
 
-test("members react to Updates posts and comments, and comment with a GIF", async ({ page, request }) => {
+test("members react to Announcements posts and comments, and comment with a GIF", async ({ page, request }) => {
   const ada = newEmail();
   await signIn(page, request, ada);
   await giveTicket(ada);

@@ -6,7 +6,7 @@ import { listReactors } from "~/lib/community.server";
 import { isReactionTarget } from "~/lib/reactions";
 import type { Route } from "./+types/community-reactions";
 
-/** Who reacted to a Community or Updates post or comment, and how, for the pop-up that lists them. */
+/** Who reacted to a Community or Announcements post or comment, and how, for the pop-up that lists them. */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const query = new URL(request.url).searchParams;
   const target = query.get("target");

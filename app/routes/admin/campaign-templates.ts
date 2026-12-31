@@ -19,7 +19,7 @@ const GONE = "That template isn't there any more. Reload the page to see the cur
 
 /**
  * Saves the campaign being written as a new template, or over one, without sending it, or deletes
- * a template, as Updates templates work: anyone who can send campaigns saves new ones and updates
+ * a template, as Announcements templates work: anyone who can send campaigns saves new ones and updates
  * their own; admins update and delete anyone's.
  */
 export async function action({ request, context }: Route.ActionArgs): Promise<CampaignTemplateOutcome> {

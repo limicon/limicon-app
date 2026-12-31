@@ -1,23 +1,29 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useRouteLoaderData, useSearchParams } from "react-router";
 
-import { DashboardEditor, Widget, WidgetColumns, type WidgetItem } from "~/components/dashboard";
+import { DashboardEditor } from "~/components/dashboard";
+import { AnnouncementsBox, HarvestBox, NetworkMapBox, NowBox, ShapeBox, SinceBox, StitchfestBox, type HarvestForm } from "~/components/dashboard-boxes";
 import { Doorways, type Door } from "~/components/doorways";
 import { ExperiencePicker, useExperience } from "~/components/experience-picker";
 import { HOST_FORM_CLOSED, LIMICON_ENDED } from "~/components/host-closed";
+import { useScheduleRefresh } from "~/components/schedule-refresh";
 import { Arrival } from "~/components/tunnel-scene";
 import { TourAsk, WelcomeTour } from "~/components/welcome-tour";
 import { servicesContext } from "~/context";
+import { readsProfile } from "~/lib/ai-integration";
+import { customFormPath } from "~/lib/custom-forms";
 import { DEFAULT_EXPERIENCE, EXPERIENCE_LABELS } from "~/lib/experience";
-import { agoText, sinceText, startsText, WIDGETS, type WidgetKey } from "~/lib/dashboard";
+import { agoText, sinceText, startsText, type WidgetKey } from "~/lib/dashboard";
 import { getDashboard, getWidgetOrder, startHomeVisit, type DashboardItem } from "~/lib/dashboard.server";
 import { listCustomForms } from "~/lib/custom-forms.server";
-import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS } from "~/lib/feedback";
+import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
 import { countFeedback, listFeedback } from "~/lib/feedback.server";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { hiddenForms } from "~/lib/form-wording.server";
+import { aiLevelOf } from "~/lib/profiles.server";
 import { wordingOf } from "~/lib/registration-wording";
 import { getRegistrationWording } from "~/lib/registration-wording.server";
+import { scheduleVersion } from "~/lib/schedule.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import { getWelcome } from "~/lib/welcome.server";
 import type { DoorKey } from "~/lib/immersive";
@@ -28,14 +34,17 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Members · Limicon" }];
 }
 
-/** Home's widgets sit straight on the sky, not on the page sheet. */
+/** Home's boxes sit straight on the sky, not on the page sheet. */
 export const handle = { bare: true };
 
-const MENTION_TEXT: Record<string, string> = {
-  mention: "mentioned you",
-  everyone: "tagged @everyone",
-  comment: "commented on your post",
-  reply: "replied to your comment",
+/** The address of the form in Help Shape Limicon, made by a migration and admins' to edit (docs/feature-admin-console.md). */
+const ADVENTURE_SLUG = "choose-your-own-adventure";
+
+/** What each form after a session is for, in the Session Harvest box. */
+const HARVEST_ABOUT: Record<FeedbackKind, string> = {
+  host: "How a session you hosted went.",
+  harvest: "What you’re taking away from a session you joined.",
+  content: "Files and recordings from a session you hosted.",
 };
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -44,7 +53,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const db = services.db();
   const userId = services.viewer!.userId;
   const now = new Date();
-  const [previous, order, welcome, zone, hidden, custom, feedback] = await Promise.all([
+  const [previous, order, welcome, zone, hidden, custom, feedback, aiLevel] = await Promise.all([
     startHomeVisit(db, userId),
     getWidgetOrder(db, userId),
     edition ? getWelcome(db, userId, edition.id) : null,
@@ -52,26 +61,33 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     hiddenForms(db),
     listCustomForms(db),
     edition ? countFeedback(db, userId, edition.id) : null,
+    aiLevelOf(db, userId),
   ]);
-  const dashboard = await getDashboard(db, userId, edition?.id ?? null, previous, now);
+  const [dashboard, version] = await Promise.all([
+    getDashboard(db, userId, edition?.id ?? null, previous, now),
+    edition ? scheduleVersion(db, edition.id) : "",
+  ]);
   const ago = (item: DashboardItem) => agoText(new Date(item.at), now, zone.zone);
+  const starts = (item: DashboardItem) => startsText(new Date(item.at), now, zone.zone);
 
-  // Help Shape Limicon: the forms only this member can finish, each opening its own form.
+  // Session Harvest: each form with the sessions this member hasn't finished it for.
   const wording = await getRegistrationWording(db);
-  const owed = await Promise.all(
-    FEEDBACK_KIND_LIST.filter((kind) => (feedback?.[kind].pending ?? 0) > 0 && !hidden.includes(FEEDBACK_FORM_IDS[kind]))
-      .map(async (kind) => (await listFeedback(db, kind, userId, edition!.id))
+  const harvest: HarvestForm[] = await Promise.all(
+    FEEDBACK_KIND_LIST.filter((kind) => !hidden.includes(FEEDBACK_FORM_IDS[kind])).map(async (kind) => ({
+      kind,
+      title: kind === "content" ? "Submit Session Content" : FEEDBACK_KINDS[kind].title,
+      about: HARVEST_ABOUT[kind],
+      waiting: (feedback?.[kind].pending ?? 0) === 0 ? [] : (await listFeedback(db, kind, userId, edition!.id))
         .filter((row) => row.submittedAt === null)
-        .map((row) => ({ kind, sessionId: row.sessionId, title: row.title, draft: row.draft, endedAt: row.endsAt }))),
+        .map((row) => ({
+          id: row.sessionId,
+          text: row.title,
+          when: row.draft ? "Draft saved" : `Session ended ${agoText(new Date(row.endsAt), now, zone.zone).toLowerCase()}`,
+          href: `/members/feedback/${kind}/${row.sessionId}`,
+        })),
+    })),
   );
-  const waiting = owed.flat().map((form) => ({
-    id: `${form.kind}:${form.sessionId}`,
-    text: `${FEEDBACK_KINDS[form.kind].title} for ${form.title}`,
-    when: form.draft ? "Draft saved" : `Session ended ${agoText(new Date(form.endedAt), now, zone.zone).toLowerCase()}`,
-    href: `/members/feedback/${form.kind}/${form.sessionId}`,
-    /** The form's page, listing the member's open forms of its kind and then the ones they've submitted. */
-    list: `/members/feedback/${form.kind}`,
-  }));
+  const adventure = custom.find((form) => form.slug === ADVENTURE_SLUG && form.shown);
 
   // A hidden form's address sends members here, to say so.
   const closed = new URL(request.url).searchParams.get("closed");
@@ -84,19 +100,21 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tourStop: welcome?.step === "tour" ? welcome.tourStop : null,
     since: sinceText(dashboard.since, now, zone.zone),
     order,
-    waiting,
+    harvest,
+    adventure: adventure ? { title: adventure.title, to: customFormPath(adventure.slug) } : null,
     // Always here, since the tour can be taken again from any page.
     wording: wordingOf(wording, "tour"),
-    widgets: {
-      updates: dashboard.updates.map((item) => ({ ...item, when: ago(item) })),
-      upcoming: dashboard.upcoming.map((item) => ({ ...item, when: startsText(new Date(item.at), now, zone.zone) })),
-      newSessions: dashboard.newSessions.map((item) => ({ ...item, when: `${startsText(new Date(item.at), now, zone.zone)}` })),
-      content: dashboard.content.map((item) => ({ ...item, when: ago(item) })),
-      mentions: dashboard.mentions.map((item) => ({ ...item, text: MENTION_TEXT[item.text] ?? item.text, when: ago(item) })),
-      posts: dashboard.posts.map((item) => ({ ...item, when: ago(item) })),
-      joined: dashboard.joined.items.map((item) => ({ ...item, when: ago(item) })),
-    },
-    joinedTotal: dashboard.joined.total,
+    zone: zone.zone,
+    now,
+    version,
+    announcements: dashboard.announcements.map((item) => ({ ...item, when: ago(item) })),
+    newSessions: { ...dashboard.newSessions, items: dashboard.newSessions.items.map((item) => ({ ...item, when: starts(item) })) },
+    joined: { ...dashboard.joined, items: dashboard.joined.items.map((item) => ({ ...item, when: `Joined ${ago(item).replace(/^(Just|Yesterday)/, (word) => word.toLowerCase())}` })) },
+    /** Whether AI may match them, so whether they have matches to change. */
+    matched: readsProfile(aiLevel),
+    soon: dashboard.soon,
+    meetings: dashboard.meetings.map((item) => ({ ...item, when: starts(item) })),
+    counts: dashboard.counts,
   };
 }
 
@@ -111,26 +129,12 @@ function saveTour(intent: "tour-stop" | "tour-end", stop = 0) {
   return fetch("/members/tour", { method: "POST", body, keepalive: true }).catch(() => null);
 }
 
-/** Saves the member's widgets in order, without reloading the page's data. */
+/** Saves the member's boxes in order, without reloading the page's data. */
 function saveWidgets(order: WidgetKey[]) {
   const body = new FormData();
   for (const key of order) body.append("widget", key);
   return fetch("/members/dashboard", { method: "POST", body, keepalive: true }).catch(() => null);
 }
-
-type Raw = { id: string; text: string; who?: string; when: string; href: string; going?: boolean };
-
-const bold = (text: string) => <b>{text}</b>;
-
-/** Each widget's lines, worded for what it lists. */
-const LINES: Record<WidgetKey, (item: Raw) => React.ReactNode> = {
-  upcoming: (item) => <>{bold(item.text)}{item.who && ` ${item.who}`}{item.going && <> · <b>you’re going</b></>}</>,
-  newSessions: (item) => <>{bold(item.text)}{item.who && ` ${item.who}`}</>,
-  content: (item) => <>Shared from {bold(item.text)}</>,
-  mentions: (item) => <>{bold(item.who ?? "A member")} {item.text}</>,
-  posts: (item) => <>{bold(item.who ?? "A member")}: {item.text.length > 90 ? `${item.text.slice(0, 90)}…` : item.text}</>,
-  joined: (item) => bold(item.text),
-};
 
 export default function MembersHome({ loaderData }: Route.ComponentProps) {
   const name = loaderData.editionYear ? `Limicon ${loaderData.editionYear}` : "Limicon";
@@ -165,8 +169,19 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
     setOrder(next);
     void saveWidgets(next);
   };
-  const { widgets, wording } = loaderData;
-  const items = (key: WidgetKey): WidgetItem[] => widgets[key].map((item) => ({ id: item.id, text: LINES[key](item), when: item.when, href: item.href }));
+  const { wording } = loaderData;
+  // New and changed sessions show without a reload.
+  useScheduleRefresh(loaderData.version);
+  // For everyone but admins, the schedule and hosting close when Limicon ends.
+  const scheduleClosed = shell?.scheduleClosed ?? false;
+  const hostClosed = shell?.canHost ? null : scheduleClosed ? LIMICON_ENDED : HOST_FORM_CLOSED;
+  const boxes: Record<WidgetKey, () => ReactNode> = {
+    since: () => <SinceBox sessions={loaderData.newSessions} joined={loaderData.joined} matched={loaderData.matched} closed={scheduleClosed ? LIMICON_ENDED : null} />,
+    now: () => <NowBox sessions={loaderData.soon} serverNow={loaderData.now} zone={loaderData.zone} closed={scheduleClosed ? LIMICON_ENDED : null} />,
+    shape: () => <ShapeBox adventure={loaderData.adventure} hostClosed={hostClosed} scheduleClosed={scheduleClosed} meetings={loaderData.meetings} />,
+    harvest: () => <HarvestBox forms={loaderData.harvest} />,
+    stitchfest: () => <StitchfestBox />,
+  };
 
   const home = (
     <div className={editing ? "mem-home mem-home-editing" : "mem-home"}>
@@ -177,9 +192,9 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
           {editing ? "Done" : "Edit dashboard"}
         </button>
       </div>
-      <p className="mem-lead">{editing ? "Drag a widget to move it. Hide takes it off your dashboard; add it back from the list on the right." : loaderData.since}</p>
+      <p className="mem-lead">{editing ? "Drag a box to move it. Hide takes it off your dashboard; add it back from the list on the right." : loaderData.since}</p>
       {loaderData.ended && !editing && (
-        <section className="mem-w mem-w-wide mt-5">
+        <section className="mem-w mt-5">
           <h2>For year-round events, visit Liminal Calendar</h2>
           <p className="mt-2 max-w-[68ch]">
             {name} has ended. Community Discussions, Content and your chats stay open here, and sessions carry on all year at{" "}
@@ -188,7 +203,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         </section>
       )}
       {loaderData.closedTitle && (
-        <p role="status" className="mem-w mem-w-wide mt-5 font-medium">
+        <p role="status" className="mem-w mt-5 font-medium">
           The {loaderData.closedTitle} form isn't open right now.
         </p>
       )}
@@ -218,55 +233,24 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         <DashboardEditor order={order} onChange={change} />
       ) : (
         <div className="mem-dash" data-tour="dashboard">
-          <Widget
-            wide
-            title="Limicon Updates"
-            icon="scroll"
-            color="#c7862c"
-            items={widgets.updates.map((item) => ({ id: item.id, text: bold(item.text), when: item.when, href: item.href }))}
-          />
-          {loaderData.waiting.length > 0 && (
-            <Widget
-              wide
-              invite
-              title="Help Shape Limicon"
-              icon="feedback"
-              color="#c06a3a"
-              badge={`${loaderData.waiting.length} to share`}
-              items={loaderData.waiting.map((item) => ({ ...item, text: bold(item.text) }))}
-            />
-          )}
-          <WidgetColumns
-            order={order}
-            render={(key) => (
-              <Widget
-                title={WIDGETS[key].title}
-                icon={WIDGETS[key].icon}
-                color={WIDGETS[key].color}
-                items={items(key)}
-                badge={key === "upcoming" ? "Next 24 hours" : key === "joined" && loaderData.joinedTotal > 0 ? `${loaderData.joinedTotal} new` : undefined}
-                empty={key === "upcoming" ? "No sessions start in the next 24 hours." : undefined}
-                more={key === "joined" && loaderData.joinedTotal > widgets.joined.length
-                  ? { text: `and ${loaderData.joinedTotal - widgets.joined.length} more: see who’s new`, href: "/members/people" }
-                  : undefined}
-              />
-            )}
-          />
-          <Widget wide title="Network map" icon="globe" color="#3d7a8a" badge="Coming soon" items={[]} empty="How members connect: who you’ve met, the sessions you share and the people they know." />
+          <AnnouncementsBox items={loaderData.announcements} />
+          {order.map((key) => <Fragment key={key}>{boxes[key]()}</Fragment>)}
+          <NetworkMapBox />
         </div>
       )}
     </div>
   );
   if (!immersive || !shell) return home;
   // Immersive: the doorways, glowing with what's new behind each, and the dashboard beside them.
-  const formsTo = loaderData.waiting[0]?.list ?? shell.forms.find((form) => form.to !== "/members/incident")?.to;
+  const waiting = loaderData.harvest.filter((form) => form.waiting.length > 0);
+  const formsTo = waiting[0] ? `/members/feedback/${waiting[0].kind}` : shell.forms.find((form) => form.to !== "/members/incident")?.to;
   const doors: Record<DoorKey, Door> = {
     updates: { to: "/members/updates", news: shell.unseenUpdates },
-    content: { to: "/members/content", news: widgets.content.length },
+    content: { to: "/members/content", news: loaderData.counts.content },
     host: { to: "/members/host", news: 0, closed: shell.canHost ? undefined : shell.scheduleClosed ? LIMICON_ENDED : HOST_FORM_CLOSED },
-    community: { to: "/members/community", news: widgets.posts.length },
-    schedule: { to: "/members/schedule", news: widgets.newSessions.length, closed: shell.scheduleClosed ? LIMICON_ENDED : undefined },
-    forms: formsTo ? { to: formsTo, news: loaderData.waiting.length } : { to: "", news: 0, closed: "No session forms are open right now." },
+    community: { to: "/members/community", news: loaderData.counts.posts },
+    schedule: { to: "/members/schedule", news: loaderData.newSessions.total, closed: shell.scheduleClosed ? LIMICON_ENDED : undefined },
+    forms: formsTo ? { to: formsTo, news: waiting.reduce((sum, form) => sum + form.waiting.length, 0) } : { to: "", news: 0, closed: "No session forms are open right now." },
   };
   return (
     <>

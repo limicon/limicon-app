@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { inputClass, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { TEMPLATE_NAME_MAX } from "~/lib/updates";
 
-/** The pop-ups for saving, updating and deleting templates, shared by Updates posts and email campaigns. */
+/** The pop-ups for saving, updating and deleting templates, shared by Announcements posts and email campaigns. */
 
 /** Answers an "are you sure" pop-up, which starts on No. */
 export function YesNo({ working, problem, onYes, onNo }: { working: string | null; problem: string | null; onYes: () => void; onNo: () => void }) {

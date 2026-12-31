@@ -91,7 +91,7 @@ const STORED: (FeatureText & { of: "members" | "hosts" | "harvesters" })[] = [
   { key: "repeating", label: "Repeating sessions", of: "hosts", counts: "Has a session on more than one date." },
   { key: "co_hosts", label: "Co-hosts", of: "hosts", counts: "Has a co-host on a session." },
   { key: "photo", label: "Session photo", of: "hosts", counts: "Has a photo on a session." },
-  { key: "voice", label: "Voice note", of: "harvesters", counts: "Sent a voice note with a Session Harvest." },
+  { key: "voice", label: "Voice note", of: "harvesters", counts: "Sent a voice note with their Session Participant Feedback." },
 ];
 const WHO = { members: "ticket holders", hosts: "people who saved a session", harvesters: "people who sent a harvest" };
 
@@ -102,7 +102,7 @@ const RECORDED: (FeatureText & { event: string; route?: string; view?: string; a
   { key: "hosting_view", label: "Hosting view of the schedule", event: "schedule_filtered", view: "hosting", dimension: "view:hosting", counts: "Chose Hosting on the schedule." },
   { key: "filters", label: "Schedule search and filters", event: "schedule_filtered", anyFilter: true, dimension: null, counts: "Searched the schedule or chose a filter." },
   { key: "subscribe", label: "Calendar subscription", event: "calendar_subscribe_chosen", counts: "Chose a way to subscribe. The app can't see whether they finished." },
-  { key: "updates", label: "Updates", event: "page_viewed", route: "/members/updates", counts: "Opened the page." },
+  { key: "updates", label: "Announcements", event: "page_viewed", route: "/members/updates", counts: "Opened the page." },
   { key: "community", label: "Community Discussions", event: "page_viewed", route: "/members/community", counts: "Opened the page." },
   { key: "chats", label: "Private chats", event: "page_viewed", route: "/members/chats", counts: "Opened the list of chats." },
   { key: "content", label: "Content", event: "page_viewed", route: "/members/content", counts: "Opened the page." },

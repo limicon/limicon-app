@@ -12,55 +12,96 @@ const home = async (app: TestApp, who: Person, query = "") => (await app.as(who)
 const titles = (items: { text: string }[]) => items.map((item) => item.text);
 
 describe("Members home", () => {
-  test("lists published sessions in the next 24 hours, with who hosts and whether the member is going", () => inApp(async (app) => {
+  test("lists published sessions under way or starting within the hour, with who hosts and the member's place", () => inApp(async (app) => {
     const [ada, grace, lin] = [await app.member(), await app.member({ first: "Grace" }), await app.member({ first: "Lin" })];
-    const going = await app.session({ host: grace, coHosts: [lin], title: "Going", startsAt: fromNow(2) });
-    await app.session({ host: grace, title: "Not going", startsAt: fromNow(3) });
-    await app.session({ host: ada, title: "Mine", startsAt: fromNow(4) });
+    await app.session({ host: grace, title: "Over", startsAt: fromNow(-3) });
+    await app.session({ host: grace, coHosts: [lin], title: "On", startsAt: fromNow(-0.5) });
+    const going = await app.session({ host: grace, title: "Going", startsAt: fromNow(2) });
+    await app.session({ host: ada, title: "Mine", startsAt: fromNow(4), types: ["in_person"] });
     await app.session({ host: grace, title: "Draft", startsAt: fromNow(5), published: false });
-    await app.session({ host: grace, title: "Later", startsAt: fromNow(30) });
-    await app.session({ host: grace, title: "Started", startsAt: fromNow(-0.5) });
     await app.rsvp(ada, going);
-    const { widgets } = await home(app, ada);
-    expect(widgets.upcoming.map((s: { text: string; who: string; going: boolean }) => [s.text, s.who, s.going])).toEqual([
-      ["Going", "with Grace Example, Lin Example", true], ["Not going", "with Grace Example", false], ["Mine", "with Pat Example", true],
+    const page = await app.as(ada).get("/members");
+    const { soon, newSessions } = page.data(HOME);
+    expect(soon.map((s: { title: string; hosts: string[]; mine: string | null; hasMeetingLink: boolean }) => [s.title, s.hosts, s.mine, s.hasMeetingLink])).toEqual([
+      ["On", ["Grace Example", "Lin Example"], null, true], ["Going", ["Grace Example"], "registered", true], ["Mine", ["Pat Example"], "hosting", false],
     ]);
-    expect(titles(widgets.newSessions)).toContain("Later");
-    expect(titles(widgets.newSessions)).not.toContain("Draft");
+    expect(page.text).toContain("RSVP & Join");
+    const box = (html: string) => html.slice(html.indexOf('aria-label="What’s happening at Limicon right now?"')).split("</section>")[0]!;
+    expect(box(page.html)).toContain(">On<");
+    expect(box(page.html)).not.toContain(">Going<");
+    await app.db`delete from public.sessions where title = 'On'`;
+    expect(box((await app.as(ada).get("/members")).html)).toContain("Nothing is on right now or starting in the next hour.");
+    await app.session({ host: grace, title: "Within the hour", startsAt: fromNow(0.75) });
+    expect(box((await app.as(ada).get("/members")).html)).toContain(">Within the hour<");
+    // The meeting's own address stays off the page.
+    expect(page.html).not.toContain("meet.example.org");
+    // New to the member: not their own, a draft or one that's over.
+    expect(newSessions.total).toBe(2);
+    expect(titles(newSessions.items).sort()).toEqual(["Going", "On"]);
   }));
 
-  test("counts who joined, leaving out people who don't list themselves and the member", () => inApp(async (app) => {
+  test("counts who joined, leaving out people who don't list themselves and the member, and leads to the newest first", () => inApp(async (app) => {
     const ada = await app.member();
-    for (let i = 0; i < 7; i++) await app.member({ first: `New ${i}` });
+    for (let i = 0; i < 5; i++) await app.member({ first: `New ${i}` });
     const [shy, refunded] = [await app.member({ first: "Shy" }), await app.person({ first: "Refunded" })];
     await app.db`update public.profiles set show_in_directory = false where id = ${shy.id}`;
     await app.ticket(refunded, "refunded");
     const page = await app.as(ada).get("/members");
-    const { widgets, joinedTotal } = page.data(HOME);
-    expect(joinedTotal).toBe(7);
-    expect(widgets.joined).toHaveLength(6);
-    expect(page.text).toContain("and 1 more: see who’s new");
-    expect(titles(widgets.joined).every((name) => name.startsWith("New"))).toBe(true);
+    const { joined } = page.data(HOME);
+    expect(joined.total).toBe(5);
+    expect(joined.items).toHaveLength(3);
+    expect(page.text).toContain("and 2 more: See who’s new");
+    expect(page.html).toContain('href="/members/people?sort=joined"');
+    expect(titles(joined.items).every((name) => name.startsWith("New"))).toBe(true);
+    const list = await app.as(ada).get("/members/people?sort=joined");
+    expect(list.data("routes/members/people")).toMatchObject({ sort: "joined" });
+    expect(list.text).toContain("Joined just now");
+    expect((await app.as(ada).get("/members/people?sort=nonsense")).data("routes/members/people").sort).toBe("name");
   }));
 
-  test("says what others did about the member's posts, and only to them", () => inApp(async (app) => {
-    const [ada, grace] = [await app.member(), await app.member({ first: "Grace" })];
-    const words = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
-    await app.as(ada).post("/members/community", { intent: "post", doc: words("A post") });
-    const [post] = await app.db`select id from public.community_posts where author_id = ${ada.id}`;
-    await app.as(grace).post("/members/community", { intent: "comment", id: post!.id, doc: words("Nice") });
-    expect((await home(app, ada)).widgets.mentions).toMatchObject([{ who: "Grace Example", text: "commented on your post", href: `/members/community?post=${post!.id}` }]);
-    expect((await home(app, grace)).widgets.mentions).toEqual([]);
+  test("shows matches only to members AI may match", () => inApp(async (app) => {
+    const [ada, grace] = [await app.member(), await app.member()];
+    await app.db`update public.profiles set ai_integration = 'full' where id = ${ada.id}`;
+    await app.db`update public.profiles set ai_integration = 'none' where id = ${grace.id}`;
+    expect((await app.as(ada).get("/members")).text).toContain("My matches");
+    expect((await app.as(grace).get("/members")).text).not.toContain("My matches");
+    expect((await app.as(grace).get("/members/people/matches/changes")).json()).toEqual({ status: "opted-out" });
   }));
 
-  test("asks a host for their feedback once their session has ended, noting a draft", () => inApp(async (app) => {
+  test("asks a host for their feedback once their session has ended, and lists all three forms to everyone", () => inApp(async (app) => {
     const [ada, grace] = [await app.member(), await app.member()];
     const ended = await app.session({ host: ada, title: "Fireside", startsAt: fromNow(-5) });
     await app.session({ host: ada, title: "Tomorrow", startsAt: fromNow(20) });
-    const { waiting } = await home(app, ada);
-    expect(waiting.length).toBeGreaterThan(0);
-    for (const form of waiting) expect(form).toMatchObject({ text: expect.stringContaining("for Fireside"), href: expect.stringMatching(new RegExp(`^/members/feedback/\\w+/${ended}$`)) });
-    expect((await home(app, grace)).waiting).toEqual([]);
+    type Form = { kind: string; waiting: { text: string; href: string }[] };
+    const { harvest } = (await home(app, ada)) as { harvest: Form[] };
+    expect(harvest.map((form) => [form.kind, form.waiting.map((w) => [w.text, w.href])])).toEqual([
+      ["host", [["Fireside", `/members/feedback/host/${ended}`]]], ["harvest", []], ["content", [["Fireside", `/members/feedback/content/${ended}`]]],
+    ]);
+    const other = await app.as(grace).get("/members");
+    expect((other.data(HOME).harvest as Form[]).map((form) => form.waiting.length)).toEqual([0, 0, 0]);
+    for (const title of ["Session Host Feedback", "Session Participant Feedback", "Submit Session Content", "Stitchfest", "Coming Soon", "Choose Your Own Adventure"]) expect(other.text).toContain(title);
+  }));
+
+  test("finds co-creation meetings by their titles", () => inApp(async (app) => {
+    const ada = await app.member();
+    for (const title of ["Co-Creation Meeting: food", "Weekly cocreation call", "Recreation hour"]) await app.session({ title });
+    expect(titles((await home(app, ada)).meetings).sort()).toEqual(["Co-Creation Meeting: food", "Weekly cocreation call"]);
+  }));
+
+  test("sends suggestions for a co-creation meeting to the admins, with the member's name", () => inApp(async (app) => {
+    const [ada, boss] = [await app.member({ first: "Ada" }), await app.admin()];
+    const send = async (body: string) => (await app.as(ada).post("/members/co-creation", { body })).json();
+    expect(await send("  ")).toMatchObject({ ok: false });
+    expect(await send("x".repeat(5001))).toMatchObject({ ok: false });
+    expect(await send("More dancing\nand soup")).toEqual({ ok: true });
+    const page = await app.as(boss).get("/admin/co-creation");
+    expect(page.text).toContain("More dancing");
+    expect(page.text).toContain("Ada Example");
+    const labels = ["Forms", "Co-Creation Submissions", "Incident reports", "Reported posts"].map((label) => page.html.indexOf(`>${label}<`));
+    expect(labels.every((at, i) => at > 0 && (i === 0 || at > labels[i - 1]!))).toBe(true);
+    // The suggestion outlives the account.
+    await app.db`update public.co_creation_submissions set profile_id = null`;
+    expect((await app.as(boss).get("/admin/co-creation")).text).toContain("Someone whose account was deleted");
   }));
 
   test("points to Liminal Calendar once Limicon has ended", () => inApp(async (app) => {
@@ -68,7 +109,9 @@ describe("Members home", () => {
     expect((await app.as(ada).get("/members")).text).not.toContain("has ended");
     const { id } = await app.edition();
     await app.db`update public.editions set starts_at = now() - interval '9 days', ends_at = now() - interval '1 day' where id = ${id}`;
-    expect((await app.as(ada).get("/members")).text).toContain("For year-round events, visit Liminal Calendar");
+    const page = await app.as(ada).get("/members");
+    expect(page.text).toContain("For year-round events, visit Liminal Calendar");
+    expect(page.text).toContain("Limicon has ended, so the schedule and hosting are closed.");
   }));
 
   test("says which form is closed when its address sent the member here, and nothing for an unknown one", () => inApp(async (app) => {
@@ -81,9 +124,9 @@ describe("Members home", () => {
 test("the dashboard keeps the member's widgets in order, dropping any it doesn't know", () => inApp(async (app) => {
   const [ada, grace] = [await app.member(), await app.member()];
   const usual = (await home(app, grace)).order;
-  const saved = await app.as(ada).post("/members/dashboard", { widget: ["posts", "upcoming", "posts", "weather"] });
-  expect(saved.json()).toEqual({ ok: true, widgets: ["posts", "upcoming"] });
-  expect((await home(app, ada)).order).toEqual(["posts", "upcoming"]);
+  const saved = await app.as(ada).post("/members/dashboard", { widget: ["shape", "now", "shape", "weather"] });
+  expect(saved.json()).toEqual({ ok: true, widgets: ["shape", "now"] });
+  expect((await home(app, ada)).order).toEqual(["shape", "now"]);
   expect((await app.as(ada).post("/members/dashboard", {})).json()).toEqual({ ok: true, widgets: [] });
   expect((await home(app, ada)).order).toEqual([]);
   expect((await home(app, grace)).order).toEqual(usual);

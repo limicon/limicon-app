@@ -1,5 +1,5 @@
 /**
- * A submitted Session Host Feedback or Session Harvest as questions and answers, worded as admins
+ * A submitted Session Host Feedback or Session Participant Feedback as questions and answers, worded as admins
  * word the form now. The member's own view of a form they sent and Admin → Forms → Submissions
  * both show answers this way.
  */

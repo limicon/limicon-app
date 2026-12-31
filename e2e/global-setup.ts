@@ -80,6 +80,7 @@ async function removeAccounts(sql: postgres.Sql, made: postgres.PendingQuery<pos
     `;
     await tx`delete from public.sessions where id in (select session_id from public.session_hosts where profile_id in (select id from gone))`;
     await tx`delete from public.update_posts where author_id in (select id from gone)`;
+    await tx`delete from public.co_creation_submissions where profile_id in (select id from gone)`;
     await tx`delete from public.incident_reports where reporter_id in (select id from gone)`;
     await tx`delete from public.community_reports where reporter_id in (select id from gone) or subject_id in (select id from gone)`;
     await tx`

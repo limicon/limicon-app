@@ -88,7 +88,7 @@ export default function FeedbackList({ loaderData }: Route.ComponentProps) {
       {kind === "harvest" && (
         <p className="mt-8 text-sm">
           Joined a session without RSVPing? Open it on the <Link to="/members/schedule" className="underline">Schedule</Link> and choose
-          Share your Session Harvest.
+          Share your Session Participant Feedback.
         </p>
       )}
     </div>

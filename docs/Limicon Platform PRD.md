@@ -84,7 +84,7 @@ This PRD covers Phases 0 to 2 in detail. Phases 3 and 4 appear as a roadmap.
 | 1A. Registration | Public pages, admin site editing, accounts, ticketing with discount codes, mailing list, contact migration, contribution log | When registration opens (expected January 2027) |
 | 1B. Sessions | Host a Session, sessions calendar, My Schedule, notifications, session forms (harvest, content, host feedback), Members area | Before the calendar opens |
 | 2. Personalization | Profiles, directory, messaging, surveys, Content tab, Stitchfest portal, contribution report | Before the event |
-| 3. Wish list | Built-in video rooms with automatic recording, AI harvesting and summaries, Updates tab, participant matching, recognition and bounty system, Liminal Calendar import, network map | After launch, by consensus |
+| 3. Wish list | Built-in video rooms with automatic recording, AI harvesting and summaries, Announcements tab, participant matching, recognition and bounty system, Liminal Calendar import, network map | After launch, by consensus |
 | 4. Fine-tuning | Finalize the session form after the AI consensus. End-to-end test of the ticket, host, edit, attend, content and feedback flows | Before the event |
 
 A January prototype covers sign-in, Stripe checkout in test mode, hosting a session, and the calendar with RSVP. Testing runs throughout the build: weekly in the tech group, every two weeks with the Organizing Team, and ad hoc in between.
@@ -227,7 +227,7 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 
 These in-app forms replace the Google Forms. Admins can edit their questions.
 
-- **FRM-1 Session Harvest.** Members registered for a session get it when the session ends, by email and on the Members home page. Any other member can also fill it in, from the page of any session that has ended, since some join without RSVPing. The session is filled in automatically. Members can answer in writing, with a voice note, or both. It asks:
+- **FRM-1 Session Participant Feedback.** Members registered for a session get it when the session ends, by email and on the Members home page. Any other member can also fill it in, from the page of any session that has ended, since some join without RSVPing. The session is filled in automatically. Members can answer in writing, with a voice note, or both. It asks:
   - one takeaway
   - what they would like to feed back into the system
   - what they felt attracted towards or repelled by
@@ -256,7 +256,7 @@ These in-app forms replace the Google Forms. Admins can edit their questions.
 - **MEM-1** The Members home links to the calendar, My Schedule, Host a Session, the session forms, the Content tab (Phase 2), the directory and messages (Phase 2), and Accessibility.
 - **MEM-2** Miro, Castalia and any other external links appear for members. Admins add, name, order and remove the links for each edition.
 - **MEM-3** Host guidance, tips, session attributes and the session boilerplate from today's Host a Session page live in the Members area.
-- **MEM-4** The Members area is a site within the site, with its own look and its own menu: Home, Updates, Schedule, Host a session and Community. None of its sections appear on the public website, whose menu has only a Members link.
+- **MEM-4** The Members area is a site within the site, with its own look and its own menu: Home, Announcements, Schedule, Host a session and Community. None of its sections appear on the public website, whose menu has only a Members link.
 
 ### Admin console
 
@@ -343,7 +343,7 @@ Stitchfest gives members with outside projects a set time to present, after whic
 - **Built-in video rooms.** Hosts run sessions inside Limicon instead of on their own Zoom. Hosts would no longer need a paid account, organizers could set accessibility options, and recordings and transcripts would flow straight to the Content tab. Cost against the budget needs a check first.
 - **AI harvesting and summaries,** within each session's consent:
   - transcripts, speaker insights and key takeaways on the Content tab
-  - an Updates tab with Today at Limicon, daily themes, tensions, proposed action items and open questions
+  - an Announcements tab with Today at Limicon, daily themes, tensions, proposed action items and open questions
 - **Participant matching and session recommendations.**
 - **Recognition and bounty system** that builds on the contribution log.
 - **Liminal Calendar import** and a network map.
@@ -386,8 +386,8 @@ The model separates an account (a person, permanent) from a ticket (a person's p
 | site\_pages | The public website's pages, built from sections | slug, title, menu label, in menu, menu position, published, sections (text, image, image and text, columns, buttons, event) |
 | site\_documents | The policies, added and edited in the console | slug, title, body (rich text), updated\_by |
 | faq\_entries | The public FAQ, edited in the console | question, answer, published, sort order, updated\_by |
-| update\_posts, update\_post\_likes, update\_comment\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Updates page | post title, body (rich text), template, author; emoji reactions; comments, with an optional picture; each comment edit's text and picture before and after, reviewed\_at; when each member last opened Updates |
-| update\_templates | Templates for Updates posts; the Archive keeps earlier versions | author, name, post title, body (rich text), updated\_at |
+| update\_posts, update\_post\_likes, update\_comment\_likes, update\_comments, update\_comment\_edits, update\_last\_seen | The Members area's Announcements page | post title, body (rich text), template, author; emoji reactions; comments, with an optional picture; each comment edit's text and picture before and after, reviewed\_at; when each member last opened Announcements |
+| update\_templates | Templates for Announcements posts; the Archive keeps earlier versions | author, name, post title, body (rich text), updated\_at |
 | mailing\_list | Public sign-ups | email, source, subscribed\_at |
 
 **Rules**

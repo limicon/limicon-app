@@ -34,7 +34,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   let rows: unknown[][];
   if (page === "summary") {
     const { measures } = await getSummary(db, edition.id, filters, recording);
-    header = ["Week of", "Active members", "New ticket holders", "Sessions published", "RSVPs", "Session Harvests"];
+    header = ["Week of", "Active members", "New ticket holders", "Sessions published", "RSVPs", "Session Participant Feedback"];
     rows = measures.active.weekly.map(({ weekOf }, i) => [weekOf, ...MEASURES.map((key) => measures[key].weekly[i]!.count ?? "Not recorded")]);
   } else if (page === "community") {
     const [part, talk, updates, notifications] = await Promise.all([
@@ -47,8 +47,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       row("People", "Only read it", part.readOnly, part.people.read),
       row("Conversation", "Posts", talk.posts), row("Conversation", "Comments", talk.comments), row("Conversation", "Replies to comments", talk.replies), row("Conversation", "Reactions", talk.reactions),
       row("Conversation", "Posts at least two days old with no comment from anyone else", talk.unanswered, talk.settled),
-      ...updates.map((u) => row("Opened Updates within 7 days", u.title, u.opened, recording.over ? null : part.counted)),
-      ...notifications.map((n) => row("Notifications seen", n.place === "updates" ? "Updates" : "Community", n.seen, n.sent)),
+      ...updates.map((u) => row("Opened Announcements within 7 days", u.title, u.opened, recording.over ? null : part.counted)),
+      ...notifications.map((n) => row("Notifications seen", n.place === "updates" ? "Announcements" : "Community", n.seen, n.sent)),
       ...part.weekly.read.flatMap(({ weekOf }, i) => ACTS.map((act) => row(`Week of ${weekOf}`, ACT_NAMES[act], part.weekly[act][i]!.count))),
     ];
   } else if (page === "demand") {

@@ -51,7 +51,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (settingUp && !onProfileEditor(request.url)) throw redirect("/members/profile");
   const canEditStep = settingUp && mayEditRegistration(await services.privileges());
   const comp = settingUp && edition ? await holdsComp(db, userId, edition.id) : false;
-  // Opening Updates counts as seeing every post on it; elsewhere the menu counts posts since then.
+  // Opening Announcements counts as seeing every post on it; elsewhere the menu counts posts since then.
   const unseen = onUpdates(request.url) ? markUpdatesSeen(db, userId).then(() => 0) : countUnseenPosts(db, userId);
   // Members see their own roles beside their name, so everyone knows who holds which.
   const [roleNames, unseenUpdates, profile, notifications, messages] = await Promise.all([
@@ -87,7 +87,7 @@ export function shouldRevalidate({ currentUrl, nextUrl, defaultShouldRevalidate 
 }
 const sections = [
   { to: "/members", label: "Home", end: true },
-  { to: "/members/updates", label: "Updates" },
+  { to: "/members/updates", label: "Announcements" },
   { to: "/members/schedule", label: "Schedule" },
   { to: "/members/host", label: "Host a session" },
   { to: "/members/community", label: "Discussions" },

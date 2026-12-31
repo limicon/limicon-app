@@ -1,5 +1,5 @@
 /**
- * Voice notes on Session Host Feedback and Session Harvests: recorded in the browser or uploaded from a phone's voice memos.
+ * Voice notes on Session Host Feedback and Session Participant Feedback: recorded in the browser or uploaded from a phone's voice memos.
  * They're kept under `voice/` in the media bucket and served only to their author and admins, never
  * at the public /media/ address. Shared by the upload route, the playback route and the form.
  */

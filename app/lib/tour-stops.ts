@@ -19,13 +19,13 @@ export const TOUR_STOPS: TourStop[] = [
   {
     id: "dashboard",
     title: "Your dashboard",
-    text: "Everything new since your last visit: updates, upcoming sessions, new posts, who joined and more. Choose anything to go straight to it, and use Edit dashboard to choose and arrange what shows here. After a session, Help Shape Limicon asks for your thoughts on it at the top.",
+    text: "Announcements, what's happened since you last checked, what's on right now and ways to help shape Limicon. Choose anything to go straight to it, and use Edit dashboard to choose and arrange what shows here. After a session, Session Harvest is where you share your thoughts on it.",
     at: ["dashboard"],
   },
   {
     id: "updates",
-    title: "Updates",
-    text: "News and announcements from the Organizing Team. You can like and comment on them.",
+    title: "Announcements",
+    text: "News from the Organizing Team. You can like and comment on them.",
     at: ["updates", "menu"],
   },
   {

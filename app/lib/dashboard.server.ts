@@ -1,17 +1,19 @@
 import type { Db } from "~/lib/db.server";
+import { CO_CREATION_TITLE } from "~/lib/co-creation";
 import { FIRST_VISIT_DAYS, VISIT_GAP_MINUTES, widgetOrder, type WidgetKey } from "~/lib/dashboard";
-import { isCurrentMember } from "~/lib/profiles.server";
+import { isCurrentMember, joinedAt } from "~/lib/profiles.server";
 
 const name = (alias: string) => `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), 'A member')`;
 
-/** How many items a widget lists, and how many new members Who joined shows before "and more". */
-const SHOWN = 5;
-const PEOPLE_SHOWN = 6;
+/** How many announcements, new sessions, new members and co-creation meetings a box lists. */
+const SHOWN = 3;
+/** The most sessions looked at for what's on now. */
+const SOON = 24;
 
 /**
  * Records that the member has opened Members home and returns when their last visit ended, or
  * null on their first. A load more than an hour after the one before starts a new visit, so
- * moving around the Members area doesn't empty the widgets.
+ * moving around the Members area doesn't empty the dashboard.
  */
 export async function startHomeVisit(sql: Db, userId: string): Promise<Date | null> {
   const [row] = await sql<{ previous: Date | null }[]>`
@@ -24,112 +26,113 @@ export async function startHomeVisit(sql: Db, userId: string): Promise<Date | nu
   return row?.previous ?? null;
 }
 
-/** The member's widgets in their order. */
+/** The member's boxes in their order. */
 export async function getWidgetOrder(sql: Db, userId: string): Promise<WidgetKey[]> {
   const [row] = await sql<{ widgets: string[] | null }[]>`select dashboard_widgets as widgets from public.profiles where id = ${userId}`;
   return widgetOrder(row?.widgets);
 }
 
-/** Saves the member's widgets in their order; the ones left out are hidden. */
+/** Saves the member's boxes in their order; the ones left out are hidden. */
 export async function saveWidgetOrder(sql: Db, userId: string, order: readonly string[]): Promise<WidgetKey[]> {
   const widgets = widgetOrder(order);
   await sql`update public.profiles set dashboard_widgets = ${widgets} where id = ${userId}`;
   return widgets;
 }
 
-export type DashboardItem = { id: string; text: string; who?: string; at: Date; href: string; going?: boolean };
+export type DashboardItem = { id: string; text: string; who?: string; at: Date; href: string };
+
+/** A session on now or coming up, with what its card's button needs. */
+export type SoonSession = {
+  id: string;
+  title: string;
+  startsAt: Date;
+  endsAt: Date;
+  hosts: string[];
+  mine: "registered" | "hosting" | null;
+  /** Whether it has a meeting to join online. The address itself never reaches the page. */
+  hasMeetingLink: boolean;
+};
 
 export type Dashboard = {
-  /** When the visit before this one ended; null on the first, when the widgets show the past week. */
+  /** When the visit before this one ended; null on the first, when "since" is the past week. */
   since: Date | null;
-  updates: DashboardItem[];
-  upcoming: DashboardItem[];
-  newSessions: DashboardItem[];
-  content: DashboardItem[];
-  mentions: DashboardItem[];
-  posts: DashboardItem[];
+  /** The latest announcements, seen or not; `fresh` ones are new since then, by someone else. */
+  announcements: (DashboardItem & { fresh: boolean })[];
+  newSessions: { items: DashboardItem[]; total: number };
   joined: { items: DashboardItem[]; total: number };
+  soon: SoonSession[];
+  /** Co-creation meetings coming up, known by their titles (app/lib/co-creation.ts). */
+  meetings: DashboardItem[];
+  /** How much is new behind Immersive's doorways that no box lists. */
+  counts: { content: number; posts: number };
 };
 
 /**
- * What's new for the member since `since`, for each widget. Everything here is open to every
- * member: published sessions, Updates and Community posts, current members listed under All
- * members, notifications addressed to them, and content from sessions that have ended. A
- * recording for its session's participants only is named but stays shut on the Content page.
+ * What the dashboard shows the member, with what's new since `since`. Everything here is open to
+ * every member: published sessions, announcements and Community posts, and current members listed on
+ * the Members page.
  */
 export async function getDashboard(sql: Db, userId: string, editionId: number | null, previous: Date | null, now = new Date()): Promise<Dashboard> {
   const since = previous ?? new Date(now.getTime() - FIRST_VISIT_DAYS * 864e5);
-  const dayAhead = new Date(now.getTime() + 864e5);
-  const sessions = (where: ReturnType<typeof sql>) => editionId === null
-    ? Promise.resolve([])
-    : sql<(DashboardItem & { hosts: string[] })[]>`
-        select s.id, s.title as text, s.starts_at as at, '/members/schedule/' || s.id as href,
-          (mine.profile_id is not null or hosting.profile_id is not null) as going,
-          coalesce((select array_agg(${sql.unsafe(name("p"))} order by h.role = 'co-host', p.first_name)
-            from public.session_hosts h join public.profiles p on p.id = h.profile_id where h.session_id = s.id), '{}') as hosts
-        from public.sessions s
-        left join public.session_rsvps mine on mine.session_id = s.id and mine.profile_id = ${userId}
-        left join public.session_hosts hosting on hosting.session_id = s.id and hosting.profile_id = ${userId}
-        where s.edition_id = ${editionId} and s.published and ${where}
-        order by s.starts_at
-        limit ${SHOWN}
-      `;
-  const withHosts = (rows: (DashboardItem & { hosts: string[] })[]) =>
-    rows.map(({ hosts, ...item }) => ({ ...item, who: hosts.length ? `with ${hosts.join(", ")}` : undefined }));
+  const hosts = sql`
+    coalesce((select array_agg(${sql.unsafe(name("p"))} order by h.role = 'co-host', p.first_name)
+      from public.session_hosts h join public.profiles p on p.id = h.profile_id where h.session_id = s.id), '{}')
+  `;
+  const newMember = sql`p.id <> ${userId} and p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))} and ${sql.unsafe(joinedAt("p"))} > ${since}`;
+  type Counted<T> = T & { total: number };
+  const counted = <T extends { total: number }>(rows: T[]) => ({ items: rows.map(({ total: _, ...item }) => item), total: rows[0]?.total ?? 0 });
 
-  const [updates, upcoming, newSessions, content, mentions, posts, joined, joinedCount] = await Promise.all([
-    sql<DashboardItem[]>`
-      select p.id, p.title as text, p.created_at as at, '/members/updates#post-' || p.id as href
+  const [announcements, newSessions, joined, soon, meetings, [counts]] = await Promise.all([
+    sql<(DashboardItem & { fresh: boolean })[]>`
+      select p.id, p.title as text, p.created_at as at, '/members/updates#post-' || p.id as href,
+        p.created_at > ${since} and p.author_id is distinct from ${userId} as fresh
       from public.update_posts p
-      where p.created_at > ${since} and p.author_id is distinct from ${userId}
       order by p.created_at desc limit ${SHOWN}
     `,
-    sessions(sql`s.starts_at >= ${now} and s.starts_at < ${dayAhead}`),
-    sessions(sql`s.created_at > ${since} and s.ends_at > ${now}`),
-    editionId === null ? Promise.resolve([]) : sql<DashboardItem[]>`
-      select c.session_id || ':' || c.profile_id as id, s.title as text, c.submitted_at as at,
-        '/members/content#content-' || s.id as href
-      from public.session_content c join public.sessions s on s.id = c.session_id
-      where s.edition_id = ${editionId} and s.published and s.ends_at <= ${now} and c.submitted_at > ${since}
-      order by c.submitted_at desc limit ${SHOWN}
+    editionId === null ? [] : sql<Counted<DashboardItem & { hosts: string[] }>[]>`
+      select s.id, s.title as text, s.starts_at as at, '/members/schedule/' || s.id as href, ${hosts} as hosts, count(*) over ()::int as total
+      from public.sessions s
+      where s.edition_id = ${editionId} and s.published and s.created_at > ${since} and s.ends_at > ${now}
+        and not exists (select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${userId})
+      order by s.created_at desc, s.starts_at limit ${SHOWN}
     `,
-    sql<DashboardItem[]>`
-      select n.id::text as id, ${sql.unsafe(name("a"))} as who, n.kind as text, n.created_at as at,
-        case when n.update_post_id is not null then '/members/updates#post-' || n.update_post_id
-             else '/members/community?post=' || n.post_id end as href
-      from public.notifications n left join public.profiles a on a.id = n.actor_id
-      where n.recipient_id = ${userId} and n.kind in ('mention', 'everyone', 'comment', 'reply') and n.created_at > ${since}
-        and (n.post_id is not null or n.update_post_id is not null)
-      order by n.created_at desc limit ${SHOWN}
-    `,
-    sql<DashboardItem[]>`
-      select p.id, ${sql.unsafe(name("a"))} as who, left(p.body, 140) as text, p.created_at as at, '/members/community?post=' || p.id as href
-      from public.community_posts p join public.profiles a on a.id = p.author_id
-      where p.created_at > ${since} and p.author_id <> ${userId}
-      order by p.created_at desc limit ${SHOWN}
-    `,
-    sql<DashboardItem[]>`
-      select p.id, ${sql.unsafe(name("p"))} as text, j.at, '/members/people/' || p.id as href
+    sql<Counted<DashboardItem>[]>`
+      select p.id, ${sql.unsafe(name("p"))} as text, ${sql.unsafe(joinedAt("p"))} as at, '/members/people/' || p.id as href, count(*) over ()::int as total
       from public.profiles p
-      join lateral (select min(t.created_at) as at from public.tickets t where t.profile_id = p.id and t.edition_id = ${editionId}) j on true
-      where j.at > ${since} and p.id <> ${userId} and p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
-      order by j.at desc limit ${PEOPLE_SHOWN}
+      where ${newMember}
+      order by at desc, p.id limit ${SHOWN}
     `,
-    sql<{ count: number }[]>`
-      select count(*)::int as count
-      from public.profiles p
-      where p.id <> ${userId} and p.show_in_directory and ${sql.unsafe(isCurrentMember("p"))}
-        and (select min(t.created_at) from public.tickets t where t.profile_id = p.id and t.edition_id = ${editionId}) > ${since}
+    editionId === null ? [] : sql<SoonSession[]>`
+      select s.id, s.title, s.starts_at as "startsAt", s.ends_at as "endsAt", ${hosts} as hosts,
+        case when exists (select 1 from public.session_hosts h where h.session_id = s.id and h.profile_id = ${userId}) then 'hosting'
+             when exists (select 1 from public.session_rsvps r where r.session_id = s.id and r.profile_id = ${userId} and r.status = 'registered') then 'registered'
+        end as mine,
+        s.meeting_link is not null and not ('in_person' = any(s.session_types)) as "hasMeetingLink"
+      from public.sessions s
+      where s.edition_id = ${editionId} and s.published and s.ends_at > ${now}
+      order by s.starts_at, s.id limit ${SOON}
+    `,
+    editionId === null ? [] : sql<DashboardItem[]>`
+      select s.id, s.title as text, s.starts_at as at, '/members/schedule/' || s.id as href
+      from public.sessions s
+      where s.edition_id = ${editionId} and s.published and s.ends_at > ${now} and s.title ~* ${CO_CREATION_TITLE}
+      order by s.starts_at, s.id limit ${SHOWN}
+    `,
+    sql<{ content: number; posts: number }[]>`
+      select
+        (select count(*)::int from public.session_content c join public.sessions s on s.id = c.session_id
+          where s.edition_id = ${editionId} and s.published and s.ends_at <= ${now} and c.submitted_at > ${since}) as content,
+        (select count(*)::int from public.community_posts p where p.created_at > ${since} and p.author_id <> ${userId}) as posts
     `,
   ]);
+  const sessions = counted(newSessions);
   return {
     since: previous,
-    updates,
-    upcoming: withHosts(upcoming),
-    newSessions: withHosts(newSessions),
-    content,
-    mentions,
-    posts,
-    joined: { items: joined, total: joinedCount[0]?.count ?? 0 },
+    announcements,
+    newSessions: { ...sessions, items: sessions.items.map(({ hosts: with_, ...item }) => ({ ...item, who: with_.length ? `with ${with_.join(", ")}` : undefined })) },
+    joined: counted(joined),
+    soon,
+    meetings,
+    counts: counts ?? { content: 0, posts: 0 },
   };
 }

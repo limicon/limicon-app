@@ -1,5 +1,5 @@
 /**
- * Data access for the Updates page (docs/feature-updates.md). Callers check the viewer may post
+ * Data access for the Announcements page (docs/feature-updates.md). Callers check the viewer may post
  * (the `updates` privilege) or moderate (`admin`); functions that act on a member's own comments
  * take that member's id and touch only their rows.
  */
@@ -227,7 +227,7 @@ export async function deleteComment(sql: Db, args: { commentId: string; userId: 
 }
 
 /**
- * How many posts the member hasn't seen: those others posted since they last opened Updates, or
+ * How many posts the member hasn't seen: those others posted since they last opened Announcements, or
  * every post by others if they never have.
  */
 export async function countUnseenPosts(sql: Db, userId: string): Promise<number> {
@@ -240,7 +240,7 @@ export async function countUnseenPosts(sql: Db, userId: string): Promise<number>
   return row!.count;
 }
 
-/** Records that the member has just opened Updates. */
+/** Records that the member has just opened Announcements. */
 export async function markUpdatesSeen(sql: Db, userId: string) {
   await sql`
     insert into public.update_last_seen (profile_id, seen_at) values (${userId}, now())

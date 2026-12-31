@@ -1,6 +1,6 @@
 /**
  * The members' forms that admins change in the console's Forms pages (docs/feature-admin-console.md
- * → Forms): Host a Session, Host Feedback, Session Harvest, Submit your session content, the
+ * → Forms): Host a Session, Host Feedback, Session Participant Feedback, Submit your session content, the
  * Incident Report and the Stitchfest Application. Each form lists
  * the text of its built-in questions, by a key that never changes, with the wording that ships with
  * the app. Admins reword them and hide the optional ones, or in the Incident Report delete them;
@@ -271,7 +271,7 @@ export const FORMS: Record<FormId, FormInfo> = {
         items: [optional(item("voiceNote", "Question", HARVEST_QUESTIONS.voiceNote)), item("voiceNoteHelp", "Hint", HARVEST_QUESTIONS.voiceNoteHelp, true)],
       },
       {
-        heading: "Harvest",
+        heading: "Feedback",
         slot: "harvest",
         memberHeading: true,
         items: [

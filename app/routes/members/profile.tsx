@@ -234,7 +234,7 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
                     <>
                       {item.kind === "post" ? "Posted " : "Commented on "}
                       <Link to={`/members/updates#post-${item.postId}`} className="font-medium underline">{item.postTitle}</Link>
-                      {" on Updates"}
+                      {" in Announcements"}
                     </>
                   )}
                   <span className="text-sm opacity-70"> · {formatWhen(item.at, { dateStyle: "medium", timeZone: zone })}</span>

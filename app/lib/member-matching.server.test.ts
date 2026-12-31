@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { Db } from "./db.server";
-import { findMyMatches, savedMatchesForToday } from "./member-matching.server";
+import { findMyMatches, matchChanges, savedMatchesForToday } from "./member-matching.server";
 import { saveOwnSettings, saveProfile, getOwnSettings } from "./profiles.server";
 import type { ProfileEdit } from "./profile-form";
 import { connectTestDb } from "./test-db";
@@ -151,6 +151,35 @@ describe("My matches", () => {
       const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
       expect(await findMyMatches(tx, me, keys, ZONE)).toEqual({ status: "unavailable" });
       quiet.mockRestore();
+    });
+  });
+});
+
+describe("the dashboard's check for changed matches", () => {
+  test("says who is new since My matches was last opened, but not on a day it has been, and saves nothing", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      fakeWorkersAi();
+      const me = await member(tx, { headline: "Regenerative zqfarming" });
+      await member(tx, { headline: "Zqsoil health and zqfarming" });
+      const check = () => matchChanges(tx, me, "token", ZONE);
+      expect(await check()).toEqual({ status: "never-opened" });
+      await findMyMatches(tx, me, keys, ZONE);
+      await newDay(tx, me);
+      expect(await check()).toEqual({ status: "same" });
+
+      await member(tx, { firstName: "Nova", headline: "Zqfarming with neighbors" });
+      const changed = await check();
+      if (changed.status !== "changed") throw new Error(changed.status);
+      expect(changed.topNew).toContain("Nova Member");
+      expect(await savedMatchesForToday(tx, me, ZONE)).toBeNull();
+
+      // Once My matches has been opened today, it shows the same people until tomorrow.
+      await findMyMatches(tx, me, keys, ZONE);
+      await member(tx, { firstName: "Late", headline: "Zqfarming too" });
+      expect(await check()).toEqual({ status: "same" });
+
+      await saveOwnSettings(tx, me, { ...(await getOwnSettings(tx, me))!, aiIntegration: "none" });
+      expect(await check()).toEqual({ status: "opted-out" });
     });
   });
 });

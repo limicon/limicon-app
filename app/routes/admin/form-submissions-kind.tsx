@@ -54,7 +54,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Every Session Host Feedback, Session Harvest or session content sent this edition, newest first (FRM-5). */
+/** Every Session Host Feedback, Session Participant Feedback or session content sent this edition, newest first (FRM-5). */
 export default function FormSubmissionsKind({ loaderData }: Route.ComponentProps) {
   const { kind, wording, submissions } = loaderData;
   return (

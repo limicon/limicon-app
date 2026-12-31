@@ -23,7 +23,7 @@ const access: Record<string, Access> = {
   ...every("admin", ["admin", "email"], ["automation-edit", "automation-tracking", "automations", "campaign-templates", "campaign", "campaigns", "mailing-list", "mailing-list-csv"]),
   ...every("admin", ["admin", "inbox"], ["inbox-layout", "inbox", "inbox-compose", "inbox-settings", "inbox-groups", "inbox-group", "inbox-recipients", "inbox-thread"]),
   "routes/admin/emails": ["admin", "inbox", "email"],
-  ...every("admin", ["admin"], ["archive", "form-submissions-kind", "incidents", "reports", "role", "session-edit", "sessions", "team", "user"]),
+  ...every("admin", ["admin"], ["archive", "co-creation", "form-submissions-kind", "incidents", "reports", "role", "session-edit", "sessions", "team", "user"]),
   "routes/admin/users": ["admin", "orders"],
   ...every("admin", ["insights"], ["insights-layout", "insights", "insights-summary", "insights-features", "insights-registration", "insights-sessions", "insights-community", "insights-forms", "insights-csv"]),
   // Old addresses, which only lead to the pages that replaced them.

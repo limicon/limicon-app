@@ -36,14 +36,14 @@ test("a poster adds an update, and a member likes it and comments", async ({ bro
   await signIn(member, request, memberEmail);
   await setName(memberEmail, "Mo", "Member");
   await giveTicket(memberEmail);
-  // The menu flags posts the member hasn't seen, until they open Updates.
+  // The menu flags posts the member hasn't seen, until they open Announcements.
   await member.goto("/members");
-  const updatesCard = member.getByRole("navigation", { name: "Members" }).getByRole("link", { name: /^Updates/ });
-  await expect(updatesCard).toContainText(/\d+ New Updates?/);
+  const updatesCard = member.getByRole("navigation", { name: "Members" }).getByRole("link", { name: /^Announcements/ });
+  await expect(updatesCard).toContainText(/\d+ new/);
   await updatesCard.click();
-  await expect(member.getByRole("heading", { name: "Updates", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Limicon Announcements", level: 1 })).toBeVisible();
   await member.getByRole("link", { name: "Home" }).click();
-  await expect(updatesCard).not.toContainText("New Update");
+  await expect(updatesCard).not.toContainText("new");
   await member.goto("/members/updates");
   await expect(member.getByRole("link", { name: "+ Add new post" })).toHaveCount(0);
   const post = member.getByRole("article", { name: title });
@@ -148,7 +148,7 @@ test("an admin saves a template, updates it, and brings its first version back f
   // The Archive shows the version it replaced, and brings it back.
   await page.goto("/admin/archive?kind=update_templates");
   await page.locator("html[data-hydrated]").waitFor();
-  const entry = page.getByRole("main").locator("ol > li").filter({ hasText: name }).filter({ hasText: "Updated Updates template" });
+  const entry = page.getByRole("main").locator("ol > li").filter({ hasText: name }).filter({ hasText: "Updated Announcements template" });
   await entry.getByText("See the earlier version").click();
   await expect(entry.getByText("First version")).toBeVisible();
   page.on("dialog", (dialog) => dialog.accept());

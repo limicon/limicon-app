@@ -98,7 +98,7 @@ describe("the archive", () => {
   });
 });
 
-describe("Updates templates", () => {
+describe("Announcements templates", () => {
   test("every version stays in the archive, and any of them can be brought back", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await person(tx, "Ada");
@@ -152,8 +152,8 @@ describe("Updates templates", () => {
       const lines = entries.flatMap((e) => e.lines);
       // Everything in this test is one transaction, so its new account is in the same entry.
       const line = (what: string) => lines.find((l) => l.what === what);
-      expect(line("Added Updates template")).toMatchObject({ label: name, earlierVersion: null });
-      expect(line("Updated Updates template")).toMatchObject({
+      expect(line("Added Announcements template")).toMatchObject({ label: name, earlierVersion: null });
+      expect(line("Updated Announcements template")).toMatchObject({
         label: name, earlierVersion: { title: "One", body: plainToRichText("First") },
       });
     });
@@ -218,7 +218,7 @@ describe("what members write", () => {
     });
   });
 
-  test("restoring an Updates post brings back its reactions, pictures and likes logged before likes had an emoji", async () => {
+  test("restoring an Announcements post brings back its reactions, pictures and likes logged before likes had an emoji", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await person(tx, "Ada");
       const bo = await person(tx, "Bo");
@@ -239,8 +239,8 @@ describe("what members write", () => {
         where table_name = 'update_post_likes' and old_row ->> 'post_id' = ${post!.id} and old_row ->> 'profile_id' = ${bo}
       `;
 
-      const deleted = (await archive(tx, { show: "deleted", actor: ada })).find((l) => l.what === "Deleted Updates post")!;
-      expect(deleted.alongWith).toBe("2 Updates post reactions, 1 Updates comment reaction");
+      const deleted = (await archive(tx, { show: "deleted", actor: ada })).find((l) => l.what === "Deleted Announcements post")!;
+      expect(deleted.alongWith).toBe("2 Announcements post reactions, 1 Announcements comment reaction");
       expect(await restoreDeleted(tx, deleted.id, ada)).toBe(5);
       expect(await tx`select reaction from public.update_post_likes where post_id = ${post!.id} and profile_id = ${ada}`).toEqual([{ reaction: "🎉" }]);
       expect(await tx`select reaction from public.update_post_likes where post_id = ${post!.id} and profile_id = ${bo}`).toEqual([{ reaction: "👍" }]);
@@ -249,7 +249,7 @@ describe("what members write", () => {
     });
   });
 
-  test("a member deleting only their Updates comment is on the page, with its earlier text", async () => {
+  test("a member deleting only their Announcements comment is on the page, with its earlier text", async () => {
     await inRolledBackTransaction(async (tx) => {
       const ada = await person(tx, "Ada");
       await tx`select set_config('app.actor', ${ada}, true)`;
@@ -262,7 +262,7 @@ describe("what members write", () => {
       expect(await editComment(tx, { commentId: comment!.id, userId: ada, body: "Final thought" })).toBe("saved");
       expect(await deleteComment(tx, { commentId: comment!.id, userId: ada, moderator: false })).toBe(true);
 
-      const line = (await archive(tx, { show: "deleted", actor: ada })).find((l) => l.what === "Deleted Updates comment")!;
+      const line = (await archive(tx, { show: "deleted", actor: ada })).find((l) => l.what === "Deleted Announcements comment")!;
       expect(line).toMatchObject({ restorable: false, records: [{ by: "Ada", on: "News", text: "Final thought", earlier: [{ text: "Draft thought" }] }] });
     });
   });
@@ -295,7 +295,7 @@ describe("what members write", () => {
       expect(feedback).toMatchObject({ label: "Ada", on: "Soil" });
       expect(feedback.changes).toContainEqual({ field: "tensions description", from: "Two people argued", to: "(empty)" });
       expect(feedback.changes).toContainEqual({ field: "had tensions", from: "yes", to: "no" });
-      expect(lines.find((l) => l.what === "Updated session harvest")!.changes).toEqual([{ field: "one word", from: "Uneasy", to: "Fine" }]);
+      expect(lines.find((l) => l.what === "Updated session participant feedback")!.changes).toEqual([{ field: "one word", from: "Uneasy", to: "Fine" }]);
       expect(lines.filter((l) => l.what === "Updated registration answer").map((l) => l.label).sort()).toEqual(["Ada, address", "Ada, topic"]);
       expect(lines.find((l) => l.what === "Deleted registration answer")!.records[0]!.text).toContain("answer: New");
     });

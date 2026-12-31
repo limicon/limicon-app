@@ -1,6 +1,6 @@
 /**
- * What the Community page counts (docs/feature-analytics.md → Community, Updates and notifications):
- * who reads and who takes part, whether posts are answered, and whether Updates and notifications
+ * What the Community page counts (docs/feature-analytics.md → Community, Announcements and notifications):
+ * who reads and who takes part, whether posts are answered, and whether Announcements and notifications
  * reach people. Private chats are never counted here. Nobody is named, and callers get counts.
  */
 import type { Db } from "~/lib/db.server";
@@ -21,7 +21,7 @@ export type TakingPart = {
   weekly: Record<Act, WeekCount[]>;
 };
 
-/** When this edition's part of Community and Updates begins, since their posts don't say which edition they're from. */
+/** When this edition's part of Community and Announcements begins, since their posts don't say which edition they're from. */
 const opens = (sql: Db, editionId: number) => sql`
   coalesce((select (max(b.ends_on) + 1)::timestamp at time zone 'America/Toronto' from public.editions b join public.editions e on b.year < e.year where e.id = ${editionId}), '-infinity')
 `;
@@ -122,14 +122,14 @@ export async function getConversation(sql: Db, editionId: number, filters: Dates
 
 export type UpdateReach = {
   id: string; title: string; postedAt: Date;
-  /** Ticket holders who opened Updates in the 7 days after it, or null when that wasn't recorded all along. */
+  /** Ticket holders who opened Announcements in the 7 days after it, or null when that wasn't recorded all along. */
   opened: number | null;
   /** Those 7 days aren't over. */
   open: boolean;
   reactions: number; comments: number;
 };
 
-/** The latest Updates posted on the filters' dates, and how many people each reached. */
+/** The latest Announcements posted on the filters' dates, and how many people each reached. */
 export async function getUpdatesReach(sql: Db, editionId: number, filters: Dates, recording: Recording, now = new Date(), limit: number | null = 10): Promise<UpdateReach[]> {
   const rows = await sql<(UpdateReach & { kept: number | null })[]>`
     with members as materialized (select m.id, m.count_visits from (${ticketHolders(sql, editionId, filters.team)}) m),
@@ -166,7 +166,7 @@ export async function getNotificationReach(sql: Db, editionId: number, filters: 
 
 /**
  * Keeps what can't be worked out once events are deleted: how many people only read Community, and
- * how many each Updates post reached. Replaces what was kept before. The team is counted apart.
+ * how many each Announcements post reached. Replaces what was kept before. The team is counted apart.
  */
 export async function storeCommunityTotals(sql: Db, edition: { id: number; year: number }, recording: Recording, now: Date) {
   const count = async (team: boolean) => {

@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-30 | Lauren (with Opus 5.6) | The dashboard is seven full-width boxes
+
+Members home shows announcements, what's new, what's on now with **RSVP & Join**, ways to help shape Limicon, the after-session forms, Stitchfest and the network map. Updates is now Limicon Announcements, and the Session Harvest form Session Participant Feedback; addresses and code names stay ([`feature-profiles.md`](feature-profiles.md#dashboard)).
+
 ## 2026-12-30 | Lauren (with Opus 5.6) | Members apply to Stitchfest, and admins approve them
 
 Stitchfest is the last page in the Members area's menu: the event, an application form and the approved applications. The form is a built-in one under Forms, and a red number beside Forms in the console's menu counts its applications to approve; no other form adds to it ([`feature-stitchfest.md`](feature-stitchfest.md)).

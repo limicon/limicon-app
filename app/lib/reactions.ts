@@ -1,5 +1,5 @@
 /**
- * Emoji reactions on Community and Updates posts and comments, and on chat messages
+ * Emoji reactions on Community and Announcements posts and comments, and on chat messages
  * (docs/feature-community.md → Reactions). Each member has one on each: one of these five, or any other emoji.
  */
 export const QUICK_REACTIONS = [
@@ -21,7 +21,7 @@ export type ReactionCount = { emoji: string; count: number };
 /** A post's or comment's reactions, the most common first, and the viewer's own. */
 export type Reactions = { counts: ReactionCount[]; mine: string | null };
 
-/** What a reaction is to: a Community post or comment, or an Updates one. Chat messages have their own code. */
+/** What a reaction is to: a Community post or comment, or an Announcements one. Chat messages have their own code. */
 export type ReactionTarget = "post" | "comment" | "update-post" | "update-comment";
 
 export function isReactionTarget(value: unknown): value is ReactionTarget {

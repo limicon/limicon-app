@@ -1,13 +1,13 @@
-# Updates
+# Announcements
 
-The Members area's Updates page (`/members/updates`) works like a blog: the Organizing Team posts news, and members read, react and comment. Posts run newest first.
+The Members area's Announcements page (`/members/updates`) works like a blog: the Organizing Team posts news, and members read, react and comment. Posts run newest first.
 
 ## Who can do what
 
 | Who | Can |
 | --- | --- |
 | Every member (ticket holders and admins) | Read posts, react to posts and comments, comment with an optional picture or GIF, edit and delete their own comments |
-| Roles with the `updates` privilege ("Post updates to the website") | Also add posts, edit their own posts, save templates and update those they made, upload images and files into posts, and see edited comments |
+| Roles with the `updates` privilege ("Post announcements to the website") | Also add posts, edit their own posts, save templates and update those they made, upload images and files into posts, and see edited comments |
 | Admin | Also edit and delete any post, delete any comment, and update and delete any template |
 
 Posters can't delete posts or templates, matching the privilege's "add content but not remove it". The page checks each of these in its loader and action; nothing else reads the tables.
@@ -18,13 +18,13 @@ People who can post see **+ Add new post** at the top of the page. A post has a 
 
 ### Emailing a post
 
-Every post shows on the website and in members' notifications. An **Email** dropdown on the new post page chooses who also gets it by email, among the members who can open Updates (this Limicon's ticket holders and role holders), never its author:
+Every post shows on the website and in members' notifications. An **Email** dropdown on the new post page chooses who also gets it by email, among the members who can open Announcements (this Limicon's ticket holders and role holders), never its author:
 
-- **Email members who chose Updates emails** (the default): members whose Settings choice "A new post on Updates" is on, through Postmark's Updates stream.
-- **Email all members, regardless of their settings**: for notices everyone needs. It goes through the Account and sessions stream, which has no unsubscribe link, and reaches members who turned the choice off or unsubscribed from Updates emails. It shouldn't carry anything promotional.
+- **Email members who chose Announcements emails** (the default): members whose Settings choice "A new post in Announcements" is on, through Postmark's Updates stream.
+- **Email all members, regardless of their settings**: for notices everyone needs. It goes through the Account and sessions stream, which has no unsubscribe link, and reaches members who turned the choice off or unsubscribed from Announcements emails. It shouldn't carry anything promotional.
 - **Don't email it.**
 
-The email is the "A new post on Updates" automation ([`feature-admin-console.md`](feature-admin-console.md#emails-campaigns-and-automations)), whose wording admins edit there: its title and a link to it on Updates. Editing a post afterwards sends nothing.
+The email is the "A new post in Announcements" automation ([`feature-admin-console.md`](feature-admin-console.md#emails-campaigns-and-automations)), whose wording admins edit there: its title and a link to it in Announcements. Editing a post afterwards sends nothing.
 
 ## Templates
 
@@ -36,23 +36,23 @@ Everyone who can post shares one list of templates, starts from any of them and 
 
 Saving and updating keep the post title and body as they are now, without posting them or losing what's written. A template needs some writing in its body, but its post title can be empty.
 
-Every version is kept in the admins' [Archive](feature-admin-console.md#the-archive): choose **Updates templates** under **What**. Under each update, **See the earlier version** shows the version it replaced, and **Bring back this version** makes that the current one. The version it replaces is kept too, so this can be undone the same way. Deleted templates are there too, with **Restore**. One can't be restored while another template has its name, and has to be restored before its earlier versions can be brought back. Templates can't be renamed in the app.
+Every version is kept in the admins' [Archive](feature-admin-console.md#the-archive): choose **Announcements templates** under **What**. Under each update, **See the earlier version** shows the version it replaced, and **Bring back this version** makes that the current one. The version it replaces is kept too, so this can be undone the same way. Deleted templates are there too, with **Restore**. One can't be restored while another template has its name, and has to be restored before its earlier versions can be brought back. Templates can't be renamed in the app.
 
 Templates are in `update_templates`. `update_posts.template` has the id of the one a post started from; changing or deleting a template never changes posts. Newsletter is a placeholder until its layout is written: an admin can open it, write the layout and choose **Update template**.
 
 ## New updates
 
-Until a member opens Updates, the Updates card on the Members home page and the Updates link in the Members menu say, in red, how many posts others have added since their last visit, such as "3 New Updates". `update_last_seen` keeps when each member last opened the page; the Members layout records the visit and counts.
+Until a member opens Announcements, the Announcements link in the Members menu shows, in red, how many posts others have added since their last visit. The dashboard's Limicon Announcements box counts from the last dashboard visit instead ([`feature-profiles.md`](feature-profiles.md#dashboard)). `update_last_seen` keeps when each member last opened the page; the Members layout records the visit and counts.
 
 ## Reactions and comments
 
 Posts, comments and replies take the same emoji reactions as Community ([`feature-community.md`](feature-community.md#reactions)), kept in `update_post_likes` and `update_comment_likes`. Each post has a small comment box underneath: type and press Enter or **Comment**. Comments stay folded away behind **View comments (n)**, which is hidden while a post has none. Comments are plain text, up to 2,000 characters, and can have one picture or GIF, with or without words, as in Community (`WithPicture` in `app/components/message-field.tsx`).
 
-Every comment has **Reply**. Replies sit under the comment they answer, one level deep, and the reply box starts with "@Name" of the person answered, who is notified. A comment notifies the post's author; a reply notifies only the person answered, not the post's author, as on Facebook. Comments take @mentions with name suggestions, and admins may tag @everyone, as in Community (docs/feature-community.md, which also covers the bell). People who hold the Admin role show "(admin)" beside their name on comments. A notification about an Updates comment opens Updates with that post's comments showing.
+Every comment has **Reply**. Replies sit under the comment they answer, one level deep, and the reply box starts with "@Name" of the person answered, who is notified. A comment notifies the post's author; a reply notifies only the person answered, not the post's author, as on Facebook. Comments take @mentions with name suggestions, and admins may tag @everyone, as in Community (docs/feature-community.md, which also covers the bell). People who hold the Admin role show "(admin)" beside their name on comments. A notification about an Announcements comment opens Announcements with that post's comments showing.
 
 ## Edited comments
 
-Members can edit their own comments, which then show "edited". Each edit is kept in `update_comment_edits` with the text and picture before and after. Everyone who can post sees a notice at the top of Updates listing unreviewed edits, until one of them presses **Mark as seen**. Email notices can follow once the app sends email (`selection-email.md`).
+Members can edit their own comments, which then show "edited". Each edit is kept in `update_comment_edits` with the text and picture before and after. Everyone who can post sees a notice at the top of Announcements listing unreviewed edits, until one of them presses **Mark as seen**. Email notices can follow once the app sends email (`selection-email.md`).
 
 ## Code
 

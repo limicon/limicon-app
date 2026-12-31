@@ -1,7 +1,7 @@
 /**
  * Postmark's tracking webhooks (docs/config-postmark.md → Tracking), read into what the app keeps:
  * an event on one sent email; for each stream, a change to whether Postmark sends to an address,
- * which for Newsletters decides who campaigns leave out; and for the Updates and Notifications
+ * which for Newsletters decides who campaigns leave out; and for the Announcements and Notifications
  * streams, the Settings choice that Postmark stopping them turns off.
  */
 
@@ -34,7 +34,7 @@ export type TrackingUpdate = {
     | { action: "restore"; email: string; stream: EmailStream }
     | null;
   /**
-   * The member's Settings choice to turn off, now Postmark won't send them that stream: new Updates
+   * The member's Settings choice to turn off, now Postmark won't send them that stream: new Announcements
    * posts, or every notification. Postmark sending again turns nothing back on; the member does.
    */
   turnOff: { email: string; choice: "update_post" | "notifications" } | null;

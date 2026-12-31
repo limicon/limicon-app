@@ -10,7 +10,7 @@ import { createPost, listTemplates } from "~/lib/updates.server";
 import type { Route } from "./+types/updates-new";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "New post · Updates · Limicon" }];
+  return [{ title: "New post · Announcements · Limicon" }];
 }
 
 /** Only people whose role has the `updates` privilege post. */
@@ -48,10 +48,10 @@ export default function NewUpdate({ loaderData, actionData }: Route.ComponentPro
   return (
     <section>
       <p>
-        <Link to="/members/updates" className="underline">Back to Updates</Link>
+        <Link to="/members/updates" className="underline">Back to Announcements</Link>
       </p>
       <h1 className="mt-4 text-3xl font-semibold">New post</h1>
-      <p className="mt-2 mb-6 max-w-[68ch]">Write a post from scratch, or start from a template. Every member sees it on Updates once you post it.</p>
+      <p className="mt-2 mb-6 max-w-[68ch]">Write a post from scratch, or start from a template. Every member sees it in Announcements once you post it.</p>
       <UpdatePostForm initial={{ title: "", body: null }} errors={actionData?.errors} submitLabel="Post" offerEmail
         templates={loaderData.templates} canDeleteTemplates={loaderData.isAdmin} />
     </section>

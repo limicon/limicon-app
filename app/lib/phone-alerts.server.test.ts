@@ -167,11 +167,11 @@ test("members hear of what they ticked for their phone, at once, whatever they c
     await tx`update public.notifications set read_at = now() where recipient_id = ${bo}`;
     expect(await send(tx)).toEqual([]);
 
-    // Everyone with a role can open Updates; the author isn't told.
+    // Everyone with a role can open Announcements; the author isn't told.
     const news = await createPost(tx, { authorId: ada, title: "Doors open", body: { type: "doc", content: [] } as never, template: null });
     await device(tx, ada, "ada");
     await queueUpdatePostPhones(tx, { postId: news, editionId: null, authorId: ada });
-    expect(await send(tx)).toEqual(["bo: New post on Updates"]);
+    expect(await send(tx)).toEqual(["bo: New post in Announcements"]);
     expect(sent[0]).toMatchObject({ body: "Doors open", path: `/members/updates#post-${news}` });
   });
 });

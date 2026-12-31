@@ -48,7 +48,7 @@ test("a member sends an incident report, and an admin is notified and records ho
   await page.getByLabel("Time of the incident").fill("15:30");
   // Nobody is a host in Community, so that role is offered only elsewhere.
   const host = page.getByLabel("Host or co-host of that session or gathering");
-  await group("Where did it happen?").getByLabel("In Community Discussions or Updates").check();
+  await group("Where did it happen?").getByLabel("In Community Discussions or Announcements").check();
   await expect(host).toHaveCount(0);
   await group("Where did it happen?").getByRole("textbox").fill("On Miro");
   await expect(host).toHaveCount(2);

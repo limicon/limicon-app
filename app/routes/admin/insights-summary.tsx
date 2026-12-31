@@ -43,7 +43,7 @@ const COUNTS: { key: Measure; label: string; chart: string; unit: string; counts
   { key: "tickets", label: "Ticket holders", chart: "New ticket holders", unit: "People", counts: "People with a paid or comp ticket now, by the week they got it. Refunded tickets aren't in it. The share who bought leaves out comped people, who don't go through checkout, and includes people refunded later." },
   { key: "sessions", label: "Sessions on the calendar", chart: "Sessions published", unit: "Sessions", counts: "Published sessions, by the week each was first published. Each date of a repeating session counts. A session taken off the calendar leaves its week too." },
   { key: "rsvps", label: "RSVPs per ticket holder", chart: "RSVPs", unit: "RSVPs", counts: "RSVPs ticket holders have now, by the week they were made. Cancelled ones aren't in it, so earlier weeks can go down." },
-  { key: "harvests", label: "Session Harvests sent", chart: "Session Harvests", unit: "Forms", counts: "Forms sent for sessions that have ended, out of one for each RSVP with a place. By week, it counts every form sent, including from people who came without an RSVP." },
+  { key: "harvests", label: "Session Participant Feedback sent", chart: "Session Participant Feedback", unit: "Forms", counts: "Forms sent for sessions that have ended, out of one for each RSVP with a place. By week, it counts every form sent, including from people who came without an RSVP." },
 ];
 
 /** How Limicon is going at a glance, and week by week (docs/feature-analytics.md → Summary). */
@@ -142,7 +142,7 @@ function AttentionSection({ items, team }: { items: Attention[]; team: boolean }
           <li>One question that at least 10 people had to fix, and over a third of those whose form was sent back, in the last 14 days.</li>
           <li>Over 20% of people who saved their registration answers stopping before they pay.</li>
           <li>Over 15% of ticket holders not coming in within a week of getting their ticket.</li>
-          <li>Under 30% of Session Harvests sent, 3 days or more after the session.</li>
+          <li>Under 30% of Session Participant Feedback sent, 3 days or more after the session.</li>
         </ul>
         <p className="mt-2">Percentages need at least 10 people, so one or two never raise a warning.</p>
       </details>

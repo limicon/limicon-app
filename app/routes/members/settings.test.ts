@@ -106,7 +106,7 @@ describe("emails that stopped", () => {
     const [ada, grace] = [await app.member(), await app.member()];
     for (const who of [ada, grace]) await stop(app, who, "updates", "unsubscribe");
     await app.db`update public.profiles set email_notify = '{}' where id = ${ada.id}`;
-    expect((await app.as(ada).get(PAGE)).text).toContain("New posts on Updates: unsubscribed");
+    expect((await app.as(ada).get(PAGE)).text).toContain("New posts in Announcements: unsubscribed");
 
     app.env.POSTMARK_SERVER_TOKEN = "test-token";
     const asked = fakePostmark();

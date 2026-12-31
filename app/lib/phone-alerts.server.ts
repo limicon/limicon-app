@@ -1,6 +1,6 @@
 /**
  * The phones and computers people turned notifications on for (docs/feature-phone-app.md), and
- * queuing a new Updates post to them. Members' other notifications queue themselves through a
+ * queuing a new Announcements post to them. Members' other notifications queue themselves through a
  * database trigger, and the console's in admin-alerts.server.ts; phone-alerts-send.server.ts sends
  * them all.
  */
@@ -32,7 +32,7 @@ export async function removeDevice(db: Db, userId: string, endpoint: string): Pr
 }
 
 /**
- * Queues a new Updates post to the devices of everyone who can open Updates and wants to hear of
+ * Queues a new Announcements post to the devices of everyone who can open Announcements and wants to hear of
  * one, except its author. The lock skips a device being turned off at that moment.
  */
 export async function queueUpdatePostPhones(db: Db, args: { postId: string; editionId: number | null; authorId: string }): Promise<void> {

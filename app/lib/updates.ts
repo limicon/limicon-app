@@ -1,5 +1,5 @@
 /**
- * The Members area's Updates page: posts by the Organizing Team, which members like and comment
+ * The Members area's Announcements page: posts by the Organizing Team, which members like and comment
  * on. docs/feature-updates.md covers who may do what.
  */
 import { readRichText, type RichDoc } from "~/lib/rich-text";

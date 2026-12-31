@@ -22,7 +22,7 @@ function registered(sql: Db, userId: string) {
 
 /**
  * Who owes which form, which the menu's gold "to share" count shows: a host or co-host owes Session Host
- * Feedback and Submit your session content, and a member with an RSVP owes a Session Harvest. Hosts never hold RSVPs to their own sessions, so nobody owes both a
+ * Feedback and Submit your session content, and a member with an RSVP owes Session Participant Feedback. Hosts never hold RSVPs to their own sessions, so nobody owes both a
  * host's form and a harvest for one session.
  */
 function owes(sql: Db, kind: FeedbackKind, userId: string) {

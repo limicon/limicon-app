@@ -209,7 +209,7 @@ type FormProps = Route.ComponentProps["loaderData"] & { actionData: ActionData |
 /**
  * Who it goes to, the template it starts from, its subject and its words, with Preview, Send me a
  * test, and Send, which first asks "You are about to email N people…". Templates save, update and
- * delete from here, as on Updates.
+ * delete from here, as in Announcements.
  */
 function CampaignForm(props: FormProps) {
   const formId = useId();
@@ -270,7 +270,7 @@ function CampaignForm(props: FormProps) {
     if (!problem) setConfirming(true);
   }
 
-  // Templates, as on Updates. The pop-ups sit outside the form, as forms can't hold others.
+  // Templates, as in Announcements. The pop-ups sit outside the form, as forms can't hold others.
   const saver = useFetcher<CampaignTemplateOutcome>();
   const [asking, setAsking] = useState<"save" | "update" | "delete" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

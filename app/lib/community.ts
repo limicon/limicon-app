@@ -22,7 +22,7 @@ export function checkAddressed(form: { get(name: string): unknown }): { ok: true
 
 /**
  * Where a member's notification about a post or comment opens: a Community post alone, or the
- * Updates page at the comment or post. The bell and notification emails both link here.
+ * Announcements page at the comment or post. The bell and notification emails both link here.
  */
 export function notificationPath(n: { place: "community" | "updates"; postId: string | null; commentId: string | null }): string {
   const anchor = n.commentId ? `#comment-${n.commentId}` : "";
