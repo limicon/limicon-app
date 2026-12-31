@@ -67,6 +67,17 @@ test("an email's menu works from the keyboard", async ({ page, request }) => {
     await page.goto(`/admin/inbox?all=1&q=${encodeURIComponent(subject)}`);
     await page.locator("html[data-hydrated]").waitFor();
     const more = page.getByRole("button", { name: `More actions for ${subject}` });
+    // Too narrow for the list, so reaching the button scrolls it. The browser reports that scroll
+    // after the menu opens, which mustn't close it, though scrolling the list from then on does.
+    await page.setViewportSize({ width: 1000, height: 720 });
+    const list = more.locator("xpath=ancestor::div[contains(@class, 'overflow-x-auto')]");
+    const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await more.evaluate((button: HTMLElement) => { button.focus(); button.click(); });
+    await frames();
+    expect(await list.evaluate((box) => box.scrollLeft)).toBeGreaterThan(0);
+    await expect(page.getByRole("menuitem", { name: "Assign to me" })).toBeFocused();
+    await list.evaluate((box) => { box.scrollLeft = 0; });
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await more.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitem", { name: "Assign to me" })).toBeFocused();
@@ -79,7 +90,9 @@ test("an email's menu works from the keyboard", async ({ page, request }) => {
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(more).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Assign to me" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Add star" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: `Remove star from ${subject}` })).toBeVisible();
     await expect(more).toBeFocused();

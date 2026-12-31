@@ -134,7 +134,7 @@ const statusPill: Record<ThreadStatus, { label: string; className: string }> = {
 /** The folder's emails, like Gmail's list: Replied, star, sender, subject, then its status, who has it, and when. */
 export default function InboxPage({ loaderData }: Route.ComponentProps) {
   const { viewer, folder, all, search, myTopics, threads, drafts } = loaderData;
-  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement | null; thread: (typeof threads)[number] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement | null; from: HTMLElement; thread: (typeof threads)[number] } | null>(null);
   const menuList = useRef<HTMLUListElement>(null);
   const menuFetcher = useFetcher();
   const busy = useNavigation().state !== "idle";
@@ -145,6 +145,14 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
     // Scrolling closes the menu, so focusing its first item mustn't scroll.
     items[0]?.focus({ preventScroll: true });
     const close = () => setMenu(null);
+    // Reaching the menu's button can scroll the list to show it, and the browser reports that scroll
+    // only once the menu is open. So only a scroll that has moved what the menu opened from closes it.
+    const { from } = menu;
+    const opened = from.getBoundingClientRect();
+    const onScroll = () => {
+      const now = from.getBoundingClientRect();
+      if (now.x !== opened.x || now.y !== opened.y) close();
+    };
     const onKey = (e: KeyboardEvent) => {
       const at = items.indexOf(document.activeElement as HTMLElement);
       const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 } as Record<string, number>)[e.key];
@@ -158,11 +166,11 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
       }
     };
     window.addEventListener("click", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("click", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("keydown", onKey);
     };
   }, [menu]);
@@ -278,7 +286,7 @@ export default function InboxPage({ loaderData }: Route.ComponentProps) {
                     thread={t}
                     folder={folder}
                     menuOpen={menu?.thread.id === t.id}
-                    onMenu={(x, y, opener) => setMenu({ x: Math.min(x, window.innerWidth - 200), y: Math.max(0, Math.min(y, window.innerHeight - 240)), opener, thread: t })}
+                    onMenu={(x, y, opener, from) => setMenu({ x: Math.min(x, window.innerWidth - 200), y: Math.max(0, Math.min(y, window.innerHeight - 240)), opener, from, thread: t })}
                   />
                 ))}
               </tbody>
@@ -345,7 +353,7 @@ function ThreadRowView({
   folder: string;
   menuOpen: boolean;
   /** Opens the row's menu there; `opener` gets focus back when it closes. */
-  onMenu: (x: number, y: number, opener: HTMLElement | null) => void;
+  onMenu: (x: number, y: number, opener: HTMLElement | null, from: HTMLElement) => void;
 }) {
   const fetcher = useFetcher();
   // Shows a click on Replied or the star at once, before the server answers.
@@ -370,7 +378,7 @@ function ThreadRowView({
       className={`group relative cursor-pointer border-b border-black/5 last:border-0 hover:z-10 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)] dark:border-white/5 ${status === "unread" ? "bg-white dark:bg-white/5" : "bg-[#F2F6FC] dark:bg-transparent"}`}
       onContextMenu={(e) => {
         e.preventDefault();
-        onMenu(e.clientX, e.clientY, document.activeElement as HTMLElement | null);
+        onMenu(e.clientX, e.clientY, document.activeElement as HTMLElement | null, e.currentTarget);
       }}
     >
       <td className="py-2 pl-3 align-middle">
@@ -446,7 +454,7 @@ function ThreadRowView({
               // The window's click listener would close the menu this opens.
               e.stopPropagation();
               const at = e.currentTarget.getBoundingClientRect();
-              onMenu(at.left, at.bottom, e.currentTarget);
+              onMenu(at.left, at.bottom, e.currentTarget, e.currentTarget);
             }}
             className="absolute top-1/2 right-2 z-10 grid size-7 -translate-y-1/2 place-items-center rounded-lg bg-white text-lg leading-none text-brand-15383f opacity-0 shadow group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
           >
