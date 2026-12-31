@@ -17,7 +17,7 @@ const withKeys = <T,>(items: T[]) => items.map((item) => ({ ...item, key: nextRo
 
 const label = "font-medium";
 const help = "text-sm opacity-80";
-const fieldset = `${card} grid gap-5`;
+const fieldset = `${card} grid grid-cols-1 gap-5`;
 const legend = `${boxLegend} text-xl`;
 
 /** The bio box, with a word count that turns into a warning past the limit. */
@@ -231,11 +231,11 @@ export function ProfileForm({ profile, email, userId, errors = {} }: { profile: 
         <fieldset className={fieldset}>
           <legend className={legend}>Projects</legend>
           <p className={help}>What you're working on now. Up to {LIMITS.projects}.{projects.length > 1 && " Drag them into the order you'd like."}</p>
-          {projects.length > 0 && <ol ref={reorder.list} className="grid gap-5">
+          {projects.length > 0 && <ol ref={reorder.list} className="grid grid-cols-1 gap-5">
           {projects.map((project, i) => {
             const error = errors[`project-${i}`];
             return (
-              <li key={project.key} {...reorder.item(i)} className={`grid gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b ${reorder.dragging === i ? "opacity-70 ring-2 ring-brand-1f6f86" : ""}`}>
+              <li key={project.key} {...reorder.item(i)} className={`grid grid-cols-1 gap-3 rounded-lg border border-brand-c9dadc p-4 dark:border-brand-24363b ${reorder.dragging === i ? "opacity-70 ring-2 ring-brand-1f6f86" : ""}`}>
                 {projects.length > 1 && (
                   <button {...reorder.handle(i, `project ${i + 1}`)} className="inline-flex cursor-grab touch-none items-center gap-1 justify-self-start rounded-lg px-2 py-1 text-sm font-medium opacity-80 hover:bg-black/5 dark:hover:bg-white/10">
                     <GripDots /> Drag to move

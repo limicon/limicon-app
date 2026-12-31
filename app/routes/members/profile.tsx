@@ -173,13 +173,13 @@ export default function ProfilePage({ loaderData }: Route.ComponentProps) {
       {profile.projects.length > 0 && (
         <section aria-labelledby="projects-heading" className="mt-10 border-t border-brand-c9dadc pt-6 dark:border-brand-24363b">
           <h2 id="projects-heading" className={sectionHeading}>Projects</h2>
-          <ul className="mt-4 grid gap-6">
+          <ul className="mt-4 grid grid-cols-1 gap-6">
             {profile.projects.map((project, i) => (
               <li key={i}>
                 <ul aria-label="Project keywords" className="flex flex-wrap gap-2">
                   {projectKeywords(project.keywords).map((k) => <li key={k}><KeywordChip keyword={k} /></li>)}
                 </ul>
-                {project.description && <p className="mt-2 max-w-[68ch] whitespace-pre-line"><LinkedText text={project.description} /></p>}
+                {project.description && <p className="mt-2 max-w-[68ch] break-words whitespace-pre-line"><LinkedText text={project.description} /></p>}
                 {project.link && webAddress(project.link) && (
                   <a href={webAddress(project.link)!} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex max-w-full items-center gap-1.5 font-medium underline">
                     <Icon name="website" className="size-4 shrink-0" />
