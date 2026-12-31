@@ -226,7 +226,7 @@ function FilterBar({ query, noAi, searching, searchingWithAi }: { query: string 
           {searchingWithAi ? "Matching…" : searching ? "Filtering…" : "Filter"}
         </button>
       </div>
-      <p id="q-help" className="max-w-[75ch] text-sm opacity-80">
+      <p id="q-help" className="text-sm opacity-80">
         Search members by name, company, skills, interests, projects or anything else on their profiles.{" "}
         {noAi
           ? "Your AI setting is No integration, so this finds just the words you type."
