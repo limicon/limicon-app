@@ -3,15 +3,15 @@
  * daylight at its end closer, and the last goes out through it. The photo is taken from the water's
  * surface, so the swimmer's head stays above it. Only the dive from the dock goes under, for a moment,
  * before coming up in the cave. Everything here is in the photo's
- * own pixels unless it says screen.
+ * own coordinates (its `w` and `h`) unless it says screen.
  */
 import type { Camera } from "~/lib/dock";
 
-/** A photo, and where its light is in it. */
+/** A photo, the size its coordinates are measured in, and where its light is. The file can hold more pixels than that, to stay sharp up close. */
 export type TunnelView = { src: string; w: number; h: number; light: readonly [number, number] };
 
-/** The cave, swum toward its opening. Upright screens show its middle, around the light. */
-export const CAVE_VIEW: TunnelView = { src: "/images/dock/cave-swim.jpg", w: 1536, h: 1024, light: [787, 480] };
+/** The cave, swum toward its opening. The file is 2800 pixels wide, since the last steps zoom in past twice its size. Upright screens show its middle, around the light. */
+export const CAVE_VIEW: TunnelView = { src: "/images/dock/sea-cave.webp", w: 1536, h: 1024, light: [787, 480] };
 /** Under the water after the dive, looking up at the daylight. */
 export const UNDER_VIEW: TunnelView = { src: "/images/dock/cave-exit.jpg", w: 1200, h: 1800, light: [595, 400] };
 /** The water's color, which the dive ends in and the view from under it clears from. */
