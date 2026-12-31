@@ -33,9 +33,11 @@ const GONE = "That task has changed or isn't yours to change. Reload the page to
 
 const COMMENT_GONE = "That comment has been deleted or isn't yours to change. Reload the page to see the task now.";
 
+const REPLY_GONE = "That comment isn't here any more, so your reply wasn't posted.";
+
 /**
  * Runs one task post: `complete`, `status`, `comment`, `update` or `delete`, each naming its
- * `taskId`, or `edit-comment` or `delete-comment`, naming a `commentId` too.
+ * `taskId` (a `comment` with a `parentId` is a reply), or `edit-comment` or `delete-comment`, naming a `commentId` too.
  */
 export async function runTaskAction(db: Db, viewer: TaskViewer, form: FormData): Promise<TaskActionResult> {
   const intent = words(form, "intent");
@@ -54,10 +56,12 @@ export async function runTaskAction(db: Db, viewer: TaskViewer, form: FormData):
       return (await setTaskStatus(db, taskId, viewer, status)) ? { ok: true, intent } : { ok: false, intent, problem: GONE };
     }
     case "comment": {
+      const parentId = form.get("parentId");
+      if (parentId !== null && !isUuid(parentId)) return { ok: false, intent, problem: "Unknown comment." };
       const comment = checkComment(words(form, "body"));
       if (!comment.ok) return { ok: false, intent, problem: comment.error };
       const mentions = resolveTaskMentions(comment.body, postedIds(form, "mention"), await listTaskPeople(db));
-      return (await addComment(db, taskId, viewer, comment.body, mentions)) ? { ok: true, intent } : { ok: false, intent, problem: GONE };
+      return (await addComment(db, taskId, viewer, comment.body, mentions, parentId)) ? { ok: true, intent } : { ok: false, intent, problem: parentId ? REPLY_GONE : GONE };
     }
     case "update": {
       const people = await listTaskPeople(db);

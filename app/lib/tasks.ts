@@ -96,6 +96,13 @@ export function formatDay(day: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" }).format(new Date(`${day}T00:00:00Z`));
 }
 
+export type Threaded<C> = C & { replies: C[] };
+
+/** Comments, oldest first, as threads: each one that isn't a reply, with the replies to it. */
+export function threadsOf<C extends { id: string; parentId: string | null }>(comments: readonly C[]): Threaded<C>[] {
+  return comments.filter((c) => !c.parentId).map((c) => ({ ...c, replies: comments.filter((r) => r.parentId === c.id) }));
+}
+
 type Named = { id: string; name: string };
 
 /**

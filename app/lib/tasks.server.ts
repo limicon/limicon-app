@@ -11,7 +11,7 @@ import { inTransaction, type Db } from "./db.server";
 import { ADMIN_TOPIC } from "./inbox";
 import { isTeam, mentionsIn, teamMentions, type Mention } from "./mentions";
 import { isResponsible, isTagged } from "./task-people.server";
-import type { TaskInput } from "./tasks";
+import { threadsOf, type TaskInput, type Threaded } from "./tasks";
 
 export type TaskPerson = { id: string; name: string };
 
@@ -50,6 +50,8 @@ export type TaskRow = {
 
 export type TaskComment = {
   id: string;
+  /** The comment that starts its thread, for a reply. */
+  parentId: string | null;
   /** Null once the writer's account is deleted. */
   authorId: string | null;
   authorName: string;
@@ -61,7 +63,11 @@ export type TaskComment = {
   editedAt: Date | null;
 };
 
-export type TaggedComment = TaskComment & { taskId: string; taskTitle: string; taskCompleted: boolean };
+type OnTask = { taskId: string; taskTitle: string; taskCompleted: boolean };
+
+export type TaggedComment = TaskComment & OnTask;
+
+export type TaggedThread = Threaded<TaskComment> & OnTask;
 
 const personName = (alias: string, users: string) =>
   `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), ${users}.email, 'Someone')`;
@@ -174,7 +180,7 @@ export async function getTask(db: Db, taskId: string, viewer: TaskViewer): Promi
 }
 
 const commentColumns = (db: Db) => db`
-  c.id, c.author_id as "authorId", ${db.unsafe(personName("ap", "au"))} as "authorName", c.body, c.mentions, c.on_completing as "onCompleting",
+  c.id, c.parent_id as "parentId", c.author_id as "authorId", ${db.unsafe(personName("ap", "au"))} as "authorName", c.body, c.mentions, c.on_completing as "onCompleting",
   c.created_at as "createdAt", c.edited_at as "editedAt"
 `;
 
@@ -202,7 +208,7 @@ export async function markTaskSeen(db: Db, taskId: string, viewerId: string): Pr
   `;
 }
 
-/** The comments that tag someone, newest first: their Tagged in comments list. */
+/** The comments that tag someone, newest first. */
 export async function listTaggedComments(db: Db, viewerId: string, limit = 50): Promise<TaggedComment[]> {
   return db<TaggedComment[]>`
     select ${commentColumns(db)}, t.id as "taskId", t.title as "taskTitle", t.completed_at is not null as "taskCompleted"
@@ -213,6 +219,30 @@ export async function listTaggedComments(db: Db, viewerId: string, limit = 50): 
     order by c.created_at desc
     limit ${limit}
   `;
+}
+
+/**
+ * The threads with a comment that tags someone, whole, so they can follow and answer the
+ * conversation: their Tagged in comments list. The one that tagged them last comes first.
+ */
+export async function listTaggedThreads(db: Db, viewerId: string, limit = 50): Promise<TaggedThread[]> {
+  const rows = await db<TaggedComment[]>`
+    with threads as (
+      select coalesce(c.parent_id, c.id) as id, max(c.created_at) as tagged_at
+      from public.admin_task_comments c
+      where ${isTagged(db, db`${viewerId}::uuid`)}
+      group by 1
+      order by tagged_at desc
+      limit ${limit}
+    )
+    select ${commentColumns(db)}, t.id as "taskId", t.title as "taskTitle", t.completed_at is not null as "taskCompleted"
+    from threads
+    join public.admin_task_comments c on threads.id in (c.id, c.parent_id)
+    join public.admin_tasks t on t.id = c.task_id
+    left join public.profiles ap on ap.id = c.author_id left join auth.users au on au.id = ap.id
+    order by threads.tagged_at desc, c.created_at
+  `;
+  return threadsOf(rows);
 }
 
 /**
@@ -249,10 +279,10 @@ async function listTagged(db: Db, commentId: string): Promise<string[]> {
   return rows.map((p) => p.id);
 }
 
-async function insertComment(db: Db, taskId: string, authorId: string, body: string, mentions: Mention[], onCompleting: boolean) {
+async function insertComment(db: Db, taskId: string, authorId: string, body: string, mentions: Mention[], onCompleting: boolean, parentId: string | null = null) {
   const [comment] = await db<{ id: string }[]>`
-    insert into public.admin_task_comments (task_id, author_id, body, mentions, on_completing)
-    values (${taskId}, ${authorId}, ${body}, ${db.json(mentions)}, ${onCompleting})
+    insert into public.admin_task_comments (task_id, parent_id, author_id, body, mentions, on_completing)
+    values (${taskId}, ${parentId}, ${authorId}, ${body}, ${db.json(mentions)}, ${onCompleting})
     returning id
   `;
   await saveNamedTags(db, comment!.id, authorId, mentions);
@@ -306,12 +336,27 @@ export async function updateTask(db: Db, taskId: string, viewer: TaskViewer, tas
   return true;
 }
 
-/** Adds a comment to a task the viewer can open. Answers whether they could. */
-export async function addComment(db: Db, taskId: string, viewer: TaskViewer, body: string, mentions: Mention[]): Promise<boolean> {
-  const [task] = await db`select t.id from public.admin_tasks t where t.id = ${taskId} and ${canOpen(db, viewer)}`;
-  if (!task) return false;
-  await insertComment(db, taskId, viewer.id, body, mentions, false);
-  return true;
+/**
+ * Adds a comment to a task the viewer can open, or with `replyTo` a reply to one of its comments;
+ * a reply to a reply joins its thread. Answers whether they could, and that comment is still there.
+ */
+export async function addComment(db: Db, taskId: string, viewer: TaskViewer, body: string, mentions: Mention[], replyTo: string | null = null): Promise<boolean> {
+  return inTransaction(db, async (tx) => {
+    const [task] = await tx`select t.id from public.admin_tasks t where t.id = ${taskId} and ${canOpen(tx, viewer)}`;
+    if (!task) return false;
+    let thread: string | null = null;
+    if (replyTo) {
+      const [answered] = await tx<{ thread: string }[]>`
+        select coalesce(parent_id, id) as thread from public.admin_task_comments where id = ${replyTo} and task_id = ${taskId}
+      `;
+      // Held until the reply is in, so the thread can't be deleted in between.
+      const [held] = answered ? await tx`select id from public.admin_task_comments where id = ${answered.thread} for key share` : [];
+      if (!held) return false;
+      thread = answered!.thread;
+    }
+    await insertComment(tx, taskId, viewer.id, body, mentions, false, thread);
+    return true;
+  });
 }
 
 /**
@@ -338,7 +383,7 @@ export async function editComment(db: Db, taskId: string, commentId: string, vie
   });
 }
 
-/** Deletes the viewer's own comment on a task they can open. Answers whether it was theirs and still there. */
+/** Deletes the viewer's own comment on a task they can open, with any replies to it. Answers whether it was theirs and still there. */
 export async function deleteComment(db: Db, taskId: string, commentId: string, viewer: TaskViewer): Promise<boolean> {
   const rows = await db`
     delete from public.admin_task_comments cm using public.admin_tasks t

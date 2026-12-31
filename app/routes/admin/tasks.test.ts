@@ -85,7 +85,7 @@ describe("who can see and change a task", () => {
     await post(owner, { intent: "comment", body: "@Tia Example thoughts?", mention: tagged.id });
 
     const theirs = await list(app, tagged);
-    expect([titles(theirs.open), theirs.tagged.map((c: { taskId: string }) => c.taskId)]).toEqual([[], [task.id]]);
+    expect([titles(theirs.open), theirs.taggedThreads.map((c: { taskId: string }) => c.taskId)]).toEqual([[], [task.id]]);
     expect((await page(app, tagged, task.path)).task.canWork).toBe(false);
     expect((await post(tagged, { intent: "comment", body: "Looks good" })).actionData).toEqual({ ok: true, intent: "comment" });
     expect((await post(tagged, { intent: "complete" })).actionData.ok).toBe(false);
@@ -172,6 +172,42 @@ describe("changing a task", () => {
   }));
 });
 
+describe("replying to a comment", () => {
+  test("joins its thread, tags its writer, and works from the list, where the conversation shows whole", () => inApp(async (app) => {
+    const [ada, tia] = [await app.helper(["website"], { first: "Ada" }), await app.helper(["website"], { first: "Tia" })];
+    const task = await add(app, ada, { comment: "@Tia Example look", mention: tia.id });
+    const reply = async (who: Person, parentId: string, body: string, mention: string) =>
+      (await app.as(who).post("/admin/tasks", { intent: "comment", taskId: task.id, parentId, body, mention })).actionData;
+    const [first] = (await page(app, ada, task.path)).comments;
+
+    expect(await reply(tia, first.id, "@Ada Example done", ada.id)).toEqual({ ok: true, intent: "comment" });
+    const [thread] = (await list(app, ada)).taggedThreads;
+    expect(thread).toMatchObject({ id: first.id, taskId: task.id, taskTitle: task.title, replies: [{ body: "@Ada Example done", mentions: [{ id: ada.id }] }] });
+
+    // An answer to the reply sits beside it, under the first comment.
+    await reply(ada, thread.replies[0].id, "@Tia Example thanks", tia.id);
+    const [theirs, ...more] = (await list(app, tia)).taggedThreads;
+    expect(more).toEqual([]);
+    expect(theirs.replies.map((r: { body: string; parentId: string }) => [r.body, r.parentId])).toEqual([["@Ada Example done", first.id], ["@Tia Example thanks", first.id]]);
+
+    await app.as(ada).post(task.path, { intent: "delete-comment", taskId: task.id, commentId: first.id });
+    expect((await page(app, ada, task.path)).comments).toEqual([]);
+    expect(await reply(tia, first.id, "Still there?", ada.id)).toMatchObject({ ok: false, problem: expect.stringContaining("your reply wasn't posted") });
+  }));
+
+  test("is refused on another task's comment, or for someone who can't open the task", () => inApp(async (app) => {
+    const [ada, other] = [await app.helper(["website"]), await app.helper(["website"])];
+    const [task, elsewhere] = [await add(app, ada, { comment: "Here" }), await add(app, other, {})];
+    const [comment] = (await page(app, ada, task.path)).comments;
+    const reply = async (taskId: string, parentId: string) => (await app.as(other).post("/admin/tasks", { intent: "comment", taskId, parentId, body: "Hi" })).actionData;
+    expect((await reply(elsewhere.id, comment.id)).ok).toBe(false);
+    expect((await reply(task.id, comment.id)).ok).toBe(false);
+    expect((await reply(elsewhere.id, "3")).problem).toBe("Unknown comment.");
+    expect((await page(app, ada, task.path)).comments).toHaveLength(1);
+    expect((await page(app, other, elsewhere.path)).comments).toEqual([]);
+  }));
+});
+
 describe("changing a comment", () => {
   test("its writer can edit it, which marks it edited and changes whom it tags, and delete it", () => inApp(async (app) => {
     const [ada, tia, uma] = [await app.helper(["website"]), await app.helper(["website"], { first: "Tia" }), await app.helper(["website"], { first: "Uma" })];
@@ -191,7 +227,7 @@ describe("changing a comment", () => {
     const [after] = (await page(app, ada, task.path)).comments;
     expect(after).toMatchObject({ id: before.id, body: "@Uma Example look", mentions: [{ id: uma.id }] });
     expect(after.editedAt).not.toBeNull();
-    expect([(await list(app, tia)).tagged, (await list(app, uma)).tagged.length]).toEqual([[], 1]);
+    expect([(await list(app, tia)).taggedThreads, (await list(app, uma)).taggedThreads.length]).toEqual([[], 1]);
     expect((await told()).sort()).toEqual([tia.id, uma.id].sort());
     // Fixing a word tells nobody again.
     await post({ intent: "edit-comment", commentId: before.id, body: "@Uma Example look!", mention: uma.id });

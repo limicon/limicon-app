@@ -1,7 +1,7 @@
 import { data, Link } from "react-router";
 
 import { formatWhen, secondaryButton } from "~/components/admin-ui";
-import { MentionText } from "~/components/mention-text";
+import { TaskThread } from "~/components/task-comments";
 import { DueDate, Responsible, taskStatus, TaskStatusMenu } from "~/components/task-ui";
 import { UrgentTasks } from "~/components/urgent-tasks";
 import { useRowLink } from "~/components/use-row-link";
@@ -10,7 +10,7 @@ import { runTaskAction } from "~/lib/task-actions.server";
 import { topicLabel } from "~/lib/inbox";
 import { subjectColor } from "~/lib/task-colors";
 import { splitByOwner, taskAccess, todayIn } from "~/lib/tasks";
-import { listTaggedComments, listTaskPeople, listTasks, type TaskPerson, type TaskRow } from "~/lib/tasks.server";
+import { listTaggedThreads, listTaskPeople, listTasks, type TaskPerson, type TaskRow } from "~/lib/tasks.server";
 import { listUrgent } from "~/lib/urgent.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
 import type { Route } from "./+types/tasks";
@@ -28,17 +28,17 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, viewer } = await viewerOf(context);
   const all = viewer.isAdmin && new URL(request.url).searchParams.get("all") === "1";
   const { edition } = await context.get(servicesContext).membership();
-  const [{ zone }, tasks, people, tagged, urgent] = await Promise.all([
+  const [{ zone }, tasks, people, taggedThreads, urgent] = await Promise.all([
     getViewerZone(db, viewer.id, request.headers.get("Cookie")),
     listTasks(db, viewer, all),
     listTaskPeople(db),
-    all ? [] : listTaggedComments(db, viewer.id),
+    all ? [] : listTaggedThreads(db, viewer.id),
     viewer.isAdmin ? listUrgent(db, viewer.id, edition?.id ?? null) : null,
   ]);
-  return { viewerId: viewer.id, isAdmin: viewer.isAdmin, all, zone, today: todayIn(zone), people, ...tasks, tagged, urgent };
+  return { viewerId: viewer.id, isAdmin: viewer.isAdmin, all, zone, today: todayIn(zone), people, ...tasks, taggedThreads, urgent };
 }
 
-/** Status changes from the list; each task's own page posts its status changes here too. */
+/** Status changes and comments from the list; each task's own page posts most of its own here too. */
 export async function action({ context, request }: Route.ActionArgs) {
   const { db, viewer } = await viewerOf(context);
   const result = await runTaskAction(db, viewer, await request.formData());
@@ -48,12 +48,13 @@ export async function action({ context, request }: Route.ActionArgs) {
 /**
  * Each person's to-do list (docs/feature-admin-console.md → Tasks): the open tasks they're
  * responsible for, newest first, under the admins' Urgent tasks, in two parts, those given to them by name and those a team of
- * theirs has, then completed ones folded away underneath, and the comments that tag them. Admins
+ * theirs has, then completed ones folded away underneath, and the conversations that tag them, to answer there. Admins
  * can switch to every task.
  */
 export default function TasksPage({ loaderData }: Route.ComponentProps) {
-  const { viewerId, isAdmin, all, zone, today, people, open, completed, tagged, urgent } = loaderData;
+  const { viewerId, isAdmin, all, zone, today, people, open, completed, taggedThreads, urgent } = loaderData;
   const day = (d: Date | string) => formatWhen(d, { dateStyle: "medium", timeZone: zone });
+  const when = (d: Date | string) => formatWhen(d, { dateStyle: "medium", timeStyle: "short", timeZone: zone });
   const everyone = people.map((p) => ({ id: p.id, teams: p.teams }));
   const { individual, team } = splitByOwner(open, everyone);
   const opens = useRowLink();
@@ -137,20 +138,18 @@ export default function TasksPage({ loaderData }: Route.ComponentProps) {
       {!all && (
         <section aria-labelledby="tagged-heading" className="mt-10">
           <h2 id="tagged-heading" className="text-xl font-semibold">Tagged in comments</h2>
-          <p className="mb-3 text-sm opacity-80">Comments that tag you. These aren't on your list unless you're responsible for the task too.</p>
-          {tagged.length === 0 ? (
+          <p className="mb-3 text-sm opacity-80">Conversations that tag you, which you can reply to here. The tasks aren't on your list unless you're responsible for them too.</p>
+          {taggedThreads.length === 0 ? (
             <p className="opacity-75">Nobody has tagged you in a comment.</p>
           ) : (
             <ul className="grid gap-3">
-              {tagged.map((c) => (
-                <li key={c.id} className="rounded-lg border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-transparent">
-                  <p className="text-sm">
-                    <span className="font-semibold">{c.authorName}</span> on{" "}
-                    <Link to={`/admin/tasks/${c.taskId}`} className="font-semibold underline">{c.taskTitle}</Link>
-                    {c.taskCompleted && <span className="opacity-75"> (completed)</span>}
-                    <span className="opacity-75"> · {day(c.createdAt)}</span>
+              {taggedThreads.map((t) => (
+                <li key={t.id} className="rounded-lg border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-transparent">
+                  <p className="mb-2 text-sm">
+                    On <Link to={`/admin/tasks/${t.taskId}`} className="font-semibold underline">{t.taskTitle}</Link>
+                    {t.taskCompleted && <span className="opacity-75"> (completed)</span>}
                   </p>
-                  <MentionText body={c.body} mentions={c.mentions} className="mt-1 whitespace-pre-wrap" />
+                  <TaskThread thread={t} taskId={t.taskId} {...{ viewerId, people, when }} />
                 </li>
               ))}
             </ul>
