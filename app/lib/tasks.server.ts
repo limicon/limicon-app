@@ -7,7 +7,7 @@
  */
 import { queueAlert } from "./admin-alerts.server";
 import { ADMIN_ROLE, type AdminTeam } from "./admin-roles";
-import type { Db } from "./db.server";
+import { inTransaction, type Db } from "./db.server";
 import { ADMIN_TOPIC } from "./inbox";
 import { isTeam, mentionsIn, teamMentions, type Mention } from "./mentions";
 import { isResponsible, isTagged } from "./task-people.server";
@@ -50,11 +50,15 @@ export type TaskRow = {
 
 export type TaskComment = {
   id: string;
+  /** Null once the writer's account is deleted. */
+  authorId: string | null;
   authorName: string;
   body: string;
   mentions: Mention[];
   onCompleting: boolean;
   createdAt: Date;
+  /** When its writer last changed it, if they have. */
+  editedAt: Date | null;
 };
 
 export type TaggedComment = TaskComment & { taskId: string; taskTitle: string; taskCompleted: boolean };
@@ -170,7 +174,8 @@ export async function getTask(db: Db, taskId: string, viewer: TaskViewer): Promi
 }
 
 const commentColumns = (db: Db) => db`
-  c.id, ${db.unsafe(personName("ap", "au"))} as "authorName", c.body, c.mentions, c.on_completing as "onCompleting", c.created_at as "createdAt"
+  c.id, c.author_id as "authorId", ${db.unsafe(personName("ap", "au"))} as "authorName", c.body, c.mentions, c.on_completing as "onCompleting",
+  c.created_at as "createdAt", c.edited_at as "editedAt"
 `;
 
 /** A task's comments, oldest first. The caller has checked the viewer can open the task. */
@@ -228,20 +233,30 @@ async function listResponsible(db: Db, taskId: string): Promise<string[]> {
   return rows.map((p) => p.id);
 }
 
+/** Keeps who a comment tags by name. Teams are kept only in `mentions`, since who is on them changes. */
+async function saveNamedTags(db: Db, commentId: string, authorId: string, mentions: Mention[]) {
+  const named = mentions.filter((m) => !isTeam(m.id) && m.id !== authorId);
+  if (named.length) {
+    await db`insert into public.admin_task_comment_tags ${db(named.map((m) => ({ comment_id: commentId, profile_id: m.id })))} on conflict do nothing`;
+  }
+}
+
+/** Everyone a comment tags now, by name or through a team. */
+async function listTagged(db: Db, commentId: string): Promise<string[]> {
+  const rows = await db<{ id: string }[]>`
+    select p.id from public.profiles p, public.admin_task_comments c where c.id = ${commentId} and ${isTagged(db, db`p.id`)}
+  `;
+  return rows.map((p) => p.id);
+}
+
 async function insertComment(db: Db, taskId: string, authorId: string, body: string, mentions: Mention[], onCompleting: boolean) {
   const [comment] = await db<{ id: string }[]>`
     insert into public.admin_task_comments (task_id, author_id, body, mentions, on_completing)
     values (${taskId}, ${authorId}, ${body}, ${db.json(mentions)}, ${onCompleting})
     returning id
   `;
-  // Teams are kept only in `mentions`, since who is on them changes.
-  const named = mentions.filter((m) => !isTeam(m.id) && m.id !== authorId);
-  if (named.length) {
-    await db`insert into public.admin_task_comment_tags ${db(named.map((m) => ({ comment_id: comment!.id, profile_id: m.id })))} on conflict do nothing`;
-  }
-  const taggedIds = (await db<{ id: string }[]>`
-    select p.id from public.profiles p, public.admin_task_comments c where c.id = ${comment!.id} and ${isTagged(db, db`p.id`)}
-  `).map((p) => p.id);
+  await saveNamedTags(db, comment!.id, authorId, mentions);
+  const taggedIds = await listTagged(db, comment!.id);
   const about = { event: comment!.id, actor: authorId, taskCommentId: comment!.id };
   await queueAlert(db, "task_tagged", { ...about, to: taggedIds });
   // Completing with a note is told as completing. Someone tagged hears of the tag, not both.
@@ -297,6 +312,49 @@ export async function addComment(db: Db, taskId: string, viewer: TaskViewer, bod
   if (!task) return false;
   await insertComment(db, taskId, viewer.id, body, mentions, false);
   return true;
+}
+
+/**
+ * Changes the viewer's own comment on a task they can open, and whom it tags. Tells only those it
+ * newly tags. Answers whether it was theirs and still there.
+ */
+export async function editComment(db: Db, taskId: string, commentId: string, viewer: TaskViewer, body: string, mentions: Mention[]): Promise<boolean> {
+  return inTransaction(db, async (tx) => {
+    const [mine] = await tx`
+      select cm.id from public.admin_task_comments cm join public.admin_tasks t on t.id = cm.task_id
+      where cm.id = ${commentId} and cm.task_id = ${taskId} and cm.author_id = ${viewer.id} and ${canOpen(tx, viewer)}
+      for update of cm
+    `;
+    if (!mine) return false;
+    const before = await listTagged(tx, commentId);
+    await tx`
+      update public.admin_task_comments set body = ${body}, mentions = ${tx.json(mentions)}, edited_at = clock_timestamp() where id = ${commentId}
+    `;
+    await tx`delete from public.admin_task_comment_tags where comment_id = ${commentId}`;
+    await saveNamedTags(tx, commentId, viewer.id, mentions);
+    const added = (await listTagged(tx, commentId)).filter((id) => !before.includes(id));
+    await queueAlert(tx, "task_tagged", { event: commentId, actor: viewer.id, taskCommentId: commentId, to: added });
+    return true;
+  });
+}
+
+/** Deletes the viewer's own comment on a task they can open. Answers whether it was theirs and still there. */
+export async function deleteComment(db: Db, taskId: string, commentId: string, viewer: TaskViewer): Promise<boolean> {
+  const rows = await db`
+    delete from public.admin_task_comments cm using public.admin_tasks t
+    where t.id = cm.task_id and cm.id = ${commentId} and cm.task_id = ${taskId} and cm.author_id = ${viewer.id} and ${canOpen(db, viewer)}
+    returning cm.id
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Deletes a task, open or completed, with its comments, for everyone on it. A flagged email stays
+ * in the inbox without its flag. Answers whether the viewer could.
+ */
+export async function deleteTask(db: Db, taskId: string, viewer: TaskViewer): Promise<boolean> {
+  const rows = await db`delete from public.admin_tasks t where t.id = ${taskId} and ${canWork(db, viewer)} returning t.id`;
+  return rows.length > 0;
 }
 
 /**

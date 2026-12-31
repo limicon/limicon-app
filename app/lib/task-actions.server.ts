@@ -8,6 +8,9 @@ import { checkComment, checkTaskForm, type TaskErrors } from "./tasks";
 import {
   addComment,
   completeTask,
+  deleteComment,
+  deleteTask,
+  editComment,
   listTaskPeople,
   resolveTaskMentions,
   setTaskStatus,
@@ -28,7 +31,12 @@ const postedIds = (form: FormData, name: string) => form.getAll(name).filter((v)
 
 const GONE = "That task has changed or isn't yours to change. Reload the page to see it now.";
 
-/** Runs one task post: `complete`, `status`, `comment` or `update`, each naming its `taskId`. */
+const COMMENT_GONE = "That comment has been deleted or isn't yours to change. Reload the page to see the task now.";
+
+/**
+ * Runs one task post: `complete`, `status`, `comment`, `update` or `delete`, each naming its
+ * `taskId`, or `edit-comment` or `delete-comment`, naming a `commentId` too.
+ */
 export async function runTaskAction(db: Db, viewer: TaskViewer, form: FormData): Promise<TaskActionResult> {
   const intent = words(form, "intent");
   const taskId = form.get("taskId");
@@ -56,6 +64,21 @@ export async function runTaskAction(db: Db, viewer: TaskViewer, form: FormData):
       const checked = checkTaskForm(form, new Set(people.map((p) => p.id)), viewer.id);
       if (!checked.ok) return { ok: false, intent, errors: checked.errors };
       return (await updateTask(db, taskId, viewer, checked.task)) ? { ok: true, intent } : { ok: false, intent, problem: GONE };
+    }
+    case "delete":
+      return (await deleteTask(db, taskId, viewer)) ? { ok: true, intent } : { ok: false, intent, problem: GONE };
+    case "edit-comment": {
+      const commentId = form.get("commentId");
+      if (!isUuid(commentId)) return { ok: false, intent, problem: "Unknown comment." };
+      const comment = checkComment(words(form, "body"));
+      if (!comment.ok) return { ok: false, intent, problem: comment.error };
+      const mentions = resolveTaskMentions(comment.body, postedIds(form, "mention"), await listTaskPeople(db));
+      return (await editComment(db, taskId, commentId, viewer, comment.body, mentions)) ? { ok: true, intent } : { ok: false, intent, problem: COMMENT_GONE };
+    }
+    case "delete-comment": {
+      const commentId = form.get("commentId");
+      if (!isUuid(commentId)) return { ok: false, intent, problem: "Unknown comment." };
+      return (await deleteComment(db, taskId, commentId, viewer)) ? { ok: true, intent } : { ok: false, intent, problem: COMMENT_GONE };
     }
     default:
       return { ok: false, intent, problem: "Unknown action." };

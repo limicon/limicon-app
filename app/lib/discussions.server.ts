@@ -7,7 +7,7 @@ import type { Fragment } from "postgres";
 import { queueAlert } from "./admin-alerts.server";
 import { ADMIN_ROLE } from "./admin-roles";
 import { docJson, LIKES, reactionsTo } from "./community.server";
-import type { Db } from "./db.server";
+import { inTransaction, type Db } from "./db.server";
 import { DISCUSSION_PAGE } from "./discussions";
 import { EVERYONE, mentionsEveryone, mentionsIn, type Mention } from "./mentions";
 import type { Reactions } from "./reactions";
@@ -235,8 +235,6 @@ async function tell(db: Db, args: { actor: string; postId: string; commentId: st
   if (answered) await queueAlert(db, "discussion_reply", { ...about, to: [answered] });
   await queueAlert(db, "discussion_any", { ...about, to: listening });
 }
-
-const inTransaction = <T>(db: Db, work: (tx: Db) => Promise<T>) => db.begin((tx) => work(tx as unknown as Db)) as Promise<T>;
 
 export async function createDiscussion(db: Db, authorId: string, c: Content): Promise<string> {
   return inTransaction(db, async (tx) => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { createComposedThread } from "../../lib/inbox.server";
-import { flagEmail } from "../../lib/tasks.server";
+import { flagEmail, listEmailFlags } from "../../lib/tasks.server";
 import { connectTestApp, type TestApp } from "../../test/app";
 import type { Person } from "../../test/factories";
 
@@ -68,7 +68,7 @@ describe("who can see and change a task", () => {
     const task = await add(app, owner, {});
     expect((await app.as(other).get(task.path)).status).toBe(404);
     expect((await app.as(owner).get("/admin/tasks/nope")).status).toBe(404);
-    for (const fields of [{ intent: "complete" }, { intent: "status", status: "in_progress" }, { intent: "comment", body: "Hi" }, { intent: "update", title: "Theirs" }]) {
+    for (const fields of [{ intent: "complete" }, { intent: "status", status: "in_progress" }, { intent: "comment", body: "Hi" }, { intent: "update", title: "Theirs" }, { intent: "delete" }]) {
       for (const path of ["/admin/tasks", task.path]) {
         const refused = await app.as(other).post(path, { taskId: task.id, ...fields });
         expect(refused.status).toBe(400);
@@ -89,6 +89,7 @@ describe("who can see and change a task", () => {
     expect((await page(app, tagged, task.path)).task.canWork).toBe(false);
     expect((await post(tagged, { intent: "comment", body: "Looks good" })).actionData).toEqual({ ok: true, intent: "comment" });
     expect((await post(tagged, { intent: "complete" })).actionData.ok).toBe(false);
+    expect((await post(tagged, { intent: "delete" })).actionData.ok).toBe(false);
   }));
 
   test("an admin sees and changes every task; for anyone else View all shows only their own", () => inApp(async (app) => {
@@ -141,6 +142,23 @@ describe("changing a task", () => {
     expect((await list(app, bo)).open).toEqual([expect.objectContaining({ title: "Handed over", dueOn: null })]);
   }));
 
+  test("deleting it takes it, its comments and an email's flag away for everyone on it", () => inApp(async (app) => {
+    const [ada, bo, admin] = [await app.helper(["inbox"]), await app.helper(["website"]), await app.admin()];
+    const task = await add(app, ada, { person: [ada.id, bo.id], comment: "Soon" });
+    const gone = await app.as(bo).post(task.path, { intent: "delete", taskId: task.id });
+    expect(gone.location).toBe("/admin/tasks");
+    expect((await app.as(ada).get(task.path)).status).toBe(404);
+    expect(titles((await list(app, ada)).open)).toEqual([]);
+    expect(await app.db`select 1 from public.admin_task_comments where task_id = ${task.id}`).toHaveLength(0);
+
+    const { id: threadId } = await createComposedThread(app.db, ada.id, { to: "a@example.org", subject: "Hello", topic: "tech", body: "x", bodyRich: null });
+    const flagged = (await flagEmail(app.db, threadId, ada.id))!;
+    await app.as(ada).post("/admin/tasks", { intent: "complete", taskId: flagged });
+    expect((await app.as(admin).post(`/admin/tasks/${flagged}`, { intent: "delete", taskId: flagged })).location).toBe("/admin/tasks");
+    expect(await listEmailFlags(app.db, [threadId])).toEqual({});
+    expect(await app.db`select 1 from public.inbox_threads where id = ${threadId}`).toHaveLength(1);
+  }));
+
   test("a post that names no task, status or known action says so", () => inApp(async (app) => {
     const ada = await app.helper(["website"]);
     const { id: taskId } = await add(app, ada, {});
@@ -148,6 +166,56 @@ describe("changing a task", () => {
     expect(await problem({ intent: "complete", taskId: "3" })).toBe("Unknown task.");
     expect(await problem({ intent: "status", taskId, status: "done" })).toBe("Unknown status.");
     expect(await problem({ intent: "comment", taskId, body: "  " })).toBe("Write a comment first.");
+    expect(await problem({ intent: "edit-comment", taskId, commentId: "3", body: "Hi" })).toBe("Unknown comment.");
+    expect(await problem({ intent: "delete-comment", taskId })).toBe("Unknown comment.");
     expect(await problem({ intent: "burn", taskId })).toBe("Unknown action.");
+  }));
+});
+
+describe("changing a comment", () => {
+  test("its writer can edit it, which marks it edited and changes whom it tags, and delete it", () => inApp(async (app) => {
+    const [ada, tia, uma] = [await app.helper(["website"]), await app.helper(["website"], { first: "Tia" }), await app.helper(["website"], { first: "Uma" })];
+    for (const { id } of [tia, uma]) {
+      await app.db`insert into public.admin_email_settings (profile_id, scheduled, alerts, time_zone) values (${id}, false, '{task_tagged}', 'UTC')
+        on conflict (profile_id) do update set scheduled = false, alerts = '{task_tagged}'`;
+    }
+    const task = await add(app, ada, { comment: "@Tia Example look", mention: tia.id });
+    const post = (fields: Record<string, string>) => app.as(ada).post(task.path, { taskId: task.id, ...fields });
+    const [before] = (await page(app, ada, task.path)).comments;
+    expect(before.editedAt).toBeNull();
+    const told = async () => (await app.db<{ id: string }[]>`select profile_id as id from public.email_outbox where task_comment_id = ${before.id}`).map((r) => r.id);
+    expect(await told()).toEqual([tia.id]);
+
+    expect((await post({ intent: "edit-comment", commentId: before.id, body: " " })).actionData.problem).toBe("Write a comment first.");
+    expect((await post({ intent: "edit-comment", commentId: before.id, body: "@Uma Example look", mention: uma.id })).actionData).toEqual({ ok: true, intent: "edit-comment" });
+    const [after] = (await page(app, ada, task.path)).comments;
+    expect(after).toMatchObject({ id: before.id, body: "@Uma Example look", mentions: [{ id: uma.id }] });
+    expect(after.editedAt).not.toBeNull();
+    expect([(await list(app, tia)).tagged, (await list(app, uma)).tagged.length]).toEqual([[], 1]);
+    expect((await told()).sort()).toEqual([tia.id, uma.id].sort());
+    // Fixing a word tells nobody again.
+    await post({ intent: "edit-comment", commentId: before.id, body: "@Uma Example look!", mention: uma.id });
+    expect(await told()).toHaveLength(2);
+
+    expect((await post({ intent: "delete-comment", commentId: before.id })).actionData).toEqual({ ok: true, intent: "delete-comment" });
+    expect((await page(app, ada, task.path)).comments).toEqual([]);
+    expect((await post({ intent: "delete-comment", commentId: before.id })).actionData.ok).toBe(false);
+  }));
+
+  test("nobody else can, not even an admin or the person whose task it is", () => inApp(async (app) => {
+    const [ada, bo, admin] = [await app.helper(["website"]), await app.helper(["website"]), await app.admin()];
+    const task = await add(app, ada, { person: [ada.id, bo.id], comment: "Mine" });
+    const [comment] = (await page(app, ada, task.path)).comments;
+    for (const who of [bo, admin]) {
+      for (const fields of [{ intent: "edit-comment", body: "Theirs" }, { intent: "delete-comment" }]) {
+        const refused = await app.as(who).post(task.path, { taskId: task.id, commentId: comment.id, ...fields });
+        expect(refused.status).toBe(400);
+        expect(refused.actionData.problem).toContain("isn't yours to change");
+      }
+    }
+    // Nor its writer, once the task is no longer theirs to open.
+    await app.db`delete from public.admin_task_people where task_id = ${task.id} and profile_id = ${ada.id}`;
+    expect((await app.as(ada).post("/admin/tasks", { intent: "delete-comment", taskId: task.id, commentId: comment.id })).actionData.ok).toBe(false);
+    expect((await page(app, bo, task.path)).comments).toMatchObject([{ body: "Mine", editedAt: null }]);
   }));
 });

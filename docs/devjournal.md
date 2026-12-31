@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-30 | Lauren (with Opus 5.6) | Tasks can be deleted, and their comments edited or deleted
+
+Anyone who can change a task can delete it, comments included, for everyone on it. It can't be brought back, since the archive doesn't keep tasks. Comments are changed only by whoever wrote them, as in Discussions ([`feature-admin-console.md`](feature-admin-console.md#tasks)).
+
 ## 2026-12-30 | Lauren (with Opus 5.6) | People register and pay before giving an email
 
 Registration asks for no email until after payment, by the owner's choice, so a mistyped address stops nobody from paying. Until one is verified, a registration belongs to the browser (`guest_registrations`) and its order has no buyer. The profile is no longer part of registering. From 2028, visitors are asked whether they're returning ([`feature-tickets.md`](feature-tickets.md)).

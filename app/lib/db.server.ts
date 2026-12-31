@@ -16,6 +16,9 @@ export function createDb(connectionString: string) {
 
 export type Db = ReturnType<typeof createDb>;
 
+/** Runs `work` in one transaction, given to it as a `Db`. */
+export const inTransaction = <T>(db: Db, work: (tx: Db) => Promise<T>) => db.begin((tx) => work(tx as unknown as Db)) as Promise<T>;
+
 const rollback = Symbol("rollback");
 
 /**
