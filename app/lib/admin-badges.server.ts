@@ -70,7 +70,7 @@ export async function countBadges(db: Db, viewer: Viewer, shown: ReadonlySet<Bad
     discussions: () => countNewDiscussions(db, viewer.id),
     emails: () => countUnread(db, viewer.id),
     incidents: () => countOpenIncidents(db, viewer.id),
-    reports: () => countOpenReports(db),
+    reports: () => countOpenReports(db, viewer.id),
     users: () => (seen.users ? countNewUsers(db, viewer.id, seen.users) : Promise.resolve(0)),
     ...(editionId !== null && {
       co_creation: () => countWaitingSuggestions(db, editionId),

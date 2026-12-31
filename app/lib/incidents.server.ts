@@ -149,8 +149,8 @@ export async function countOpenIncidents(sql: Db, viewer: string, since: Date | 
 }
 
 /**
- * Checks a report off. Returns false when it isn't there, is hidden from the admin, or another
- * admin already addressed it.
+ * Checks a report off. Returns false when it isn't there, is hidden from the admin, tags them
+ * (`isTaggedIn`), or another admin already addressed it.
  */
 export async function addressIncident(sql: Db, args: { incidentId: string; adminId: string; how: string }): Promise<boolean> {
   const rows = await sql`
@@ -159,6 +159,7 @@ export async function addressIncident(sql: Db, args: { incidentId: string; admin
     from public.profiles a join auth.users au on au.id = a.id
     where i.id = ${args.incidentId} and i.addressed_at is null and a.id = ${args.adminId}
       and not (a.id = any(i.hidden_from))
+      and not ((i.affected_mentions || i.others_mentions || i.witness_mentions) @> jsonb_build_array(jsonb_build_object('id', a.id::text)))
     returning i.id
   `;
   return rows.length > 0;

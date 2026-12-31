@@ -89,7 +89,7 @@ export async function alertWords(db: Db, row: AlertRow, channel: AlertChannel = 
       return open ? { what: "A member filed an incident report", details: "Read it, and say how it was addressed, in the console.", path: "/admin/incidents" } : null;
     }
     case "report_new": {
-      const [open] = await db`select 1 from public.community_reports where id = ${row.reportId} and addressed_at is null`;
+      const [open] = await db`select 1 from public.community_reports where id = ${row.reportId} and addressed_at is null and subject_id is distinct from ${row.profileId}::uuid`;
       return open ? { what: "A member reported something in Community Discussions", details: "Read it, and say how it was addressed, in the console.", path: "/admin/reports" } : null;
     }
     case "host_support": {
@@ -152,8 +152,8 @@ export async function readUpdate(db: Db, profileId: string): Promise<Update | nu
     viewer.canInbox ? listNewThreadIds(db, profileId, since) : new Set<string>(),
     isAdmin ? countOpenIncidents(db, profileId) : 0,
     isAdmin ? countOpenIncidents(db, profileId, since) : 0,
-    isAdmin ? countOpenReports(db) : 0,
-    isAdmin ? countOpenReports(db, since) : 0,
+    isAdmin ? countOpenReports(db, profileId) : 0,
+    isAdmin ? countOpenReports(db, profileId, since) : 0,
     db<{ count: number; recent: number }[]>`
       select count(*)::int as count, (count(*) filter (where created_at > ${since}))::int as recent from public.notifications
       where recipient_id = ${profileId} and read_at is null and kind in ('mention', 'everyone', 'comment', 'reply')

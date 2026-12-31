@@ -174,6 +174,13 @@ export const TAG_FIELDS = [
 export type IncidentTags = Pick<IncidentAnswers, "affectedMentions" | "othersMentions" | "witnessMentions">;
 
 /**
+ * Whether a report tags someone, under any question. An admin it tags can't address it: the form
+ * doesn't say who a report is against, so every tag counts.
+ */
+export const isTaggedIn = (tags: IncidentTags, profileId: string) =>
+  [...tags.affectedMentions, ...tags.othersMentions, ...tags.witnessMentions].some((m) => m.id === profileId);
+
+/**
  * Adds the members the answers tag, and whom the report is hidden from: the `admins` tagged in a
  * Tag admins question always, and everyone tagged when it's private. A private report needs
  * someone tagged, or it would be hidden from nobody while the reporter thinks otherwise. For the

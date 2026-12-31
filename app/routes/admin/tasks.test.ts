@@ -262,6 +262,23 @@ describe("urgent tasks", () => {
     expect(await task()).toMatchObject({ to: `/admin/reports#report-${report.id}` });
   }));
 
+  test("an admin's own reported post isn't among their urgent tasks, and only another admin can address it", () => inApp(async (app) => {
+    const [boss, other] = [await app.admin({ first: "Boss" }), await app.admin()];
+    const before = await count(app, boss);
+    const [report] = await app.db<[{ id: string }]>`
+      insert into public.community_reports (kind, body, written_at, subject_id, subject_name, reporter_name)
+      values ('post', 'Rude', now(), ${boss.id}, 'Boss Example', 'Rae Porter') returning id`;
+    const key = `report-${report.id}`;
+    const listed = async (who: typeof boss) => (await urgent(app, who)).open.some((task) => task.key === key);
+    expect([await listed(boss), await listed(other), await count(app, boss)]).toEqual([false, true, before]);
+    const addressed = async () => (await app.db`select addressed_at from public.community_reports where id = ${report.id}`)[0]!.addressed_at !== null;
+    const answer = { reportId: report.id, how: "Talked", addressed: true };
+    await app.as(boss).post("/admin/reports", answer);
+    expect(await addressed()).toBe(false);
+    await app.as(other).post("/admin/reports", answer);
+    expect(await addressed()).toBe(true);
+  }));
+
   test("an admin an incident report is hidden from is never told there is one, open or addressed", () => inApp(async (app) => {
     const [ada, tagged] = [await app.admin(), await app.admin()];
     const [before, counted] = [await urgent(app, tagged), await count(app, tagged)];

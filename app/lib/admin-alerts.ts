@@ -26,7 +26,7 @@ export const ADMIN_ALERTS = [
   { key: "inbox_new", group: "Inbox", label: "A new email comes into my inbox", help: "Contact form messages and replies, on the subjects you watch and the emails you own.", needs: ["admin", "inbox"] },
   { key: "inbox_handed", group: "Inbox", label: "Someone assigns or forwards me an email", help: "", needs: ["admin", "inbox"] },
   { key: "incident_new", group: "Members", label: "A member files an incident report", help: "Never one that's hidden from you.", needs: ["admin"] },
-  { key: "report_new", group: "Members", label: "A member reports a post or comment", help: "", needs: ["admin"] },
+  { key: "report_new", group: "Members", label: "A member reports a post or comment", help: "Never one of yours.", needs: ["admin"] },
   { key: "host_support", group: "Members", label: "A host reports tension or asks for support", help: "", needs: ["admin"] },
   { key: "ticket_sold", group: "Tickets", label: "Someone buys a ticket", help: "", needs: ["admin", "orders"] },
 ] as const satisfies readonly AdminAlert[];

@@ -56,7 +56,7 @@ A bell at the top right of every Members page, with the chat icon and the member
 - comments on their post, in Community or in Announcements (the post's author is notified automatically, without being typed in; replies to other people's comments don't notify them, as on Facebook), or
 - replies to their comment.
 
-Admins are also notified of each [report](#reports) and [incident report](feature-incident-reports.md), except one they made. That notification says who addressed the report and when, or that nobody has yet. It points only at the report, so it stays when the comment is deleted, and people who stop being admins stop seeing it.
+Admins are also notified of each [report](#reports) and [incident report](feature-incident-reports.md), except one they made or one about their own post or comment. That notification says who addressed the report and when, or that nobody has yet. It points only at the report, so it stays when the comment is deleted, and people who stop being admins stop seeing it.
 
 Each person gets one notification per post or comment, for the most specific reason (a mention, then a reply, then a comment on their post, then @everyone), and never for their own. Editing a post or comment notifies only people newly mentioned. Each links to its post, scrolled to the comment. Deleting a post or comment removes its notifications.
 
@@ -95,7 +95,7 @@ Group changes lock the group's row first (`inGroup` in `app/lib/chats.server.ts`
 
 Admins see reports at `/admin/reports` ([`feature-admin-console.md`](feature-admin-console.md)), from **Urgent tasks**, which opens the post itself, or from Forms; both say how many are left to address. An admin writes how it was addressed, ticks "This has been addressed" and saves. The first to do so is recorded with the date; nobody can change it in the app. The **Record** table keeps every report: who it's about, the date of the violation (when the reported text was written), who reported it and when, who addressed it, how, the date, and the post or comment itself.
 
-`community_reports` copies the names, the text, the picture and its earlier versions when it's reported, so the record stays whole if the post or comment is edited or deleted, or an account is deleted. A comment's earlier versions come from `community_comment_versions`, and a post's from its edits in `change_log`. Pictures are kept by their keys, as deleting a post or comment leaves its picture in storage. Every admin sees every report, including an admin it's about.
+`community_reports` copies the names, the text, the picture and its earlier versions when it's reported, so the record stays whole if the post or comment is edited or deleted, or an account is deleted. A comment's earlier versions come from `community_comment_versions`, and a post's from its edits in `change_log`. Pictures are kept by their keys, as deleting a post or comment leaves its picture in storage. Every admin can read every report at `/admin/reports`, including an admin it's about, but that admin isn't notified of it: the bell, alerts, Urgent tasks and the badges leave it out. Nobody can address a report about themselves, so another admin has to (`addressReport` checks).
 
 ## Search
 

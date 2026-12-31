@@ -1,6 +1,7 @@
 /**
  * Reports that a Community post or comment breaks the Code of Conduct (docs/feature-community.md →
- * Reports). Any member reports; only admins read and address reports, which callers check.
+ * Reports). Any member reports; only admins read and address reports, which callers check. An admin
+ * isn't told about a report of their own post or comment, and can't address it.
  */
 import { queueAlert } from "~/lib/admin-alerts.server";
 import { notifyAdmins } from "~/lib/community.server";
@@ -14,7 +15,7 @@ export type ReportKind = "comment" | "post";
 
 /**
  * Records a member's report of someone else's post or comment, with a copy of it, and notifies
- * every other admin. `already` means they've reported this version of it; `missing` means it's
+ * every other admin but the one it's about. `already` means they've reported this version of it; `missing` means it's
  * gone or is their own.
  */
 export async function sendReport(
@@ -44,7 +45,7 @@ export async function sendReport(
                  (select jsonb_agg(jsonb_build_object('body', v.body, 'imageKey', v.image_key, 'writtenAt', v.written_at) order by v.written_at desc, v.id desc)
                   from public.community_comment_versions v where v.comment_id = c.id) as earlier
           from public.community_comments c where c.id = ${args.id}`;
-    const [report] = await tx<{ id: string }[]>`
+    const [report] = await tx<{ id: string; subjectId: string }[]>`
       insert into public.community_reports
         (kind, comment_id, post_id, body, image_key, written_at, earlier_versions, subject_id, subject_name, reporter_id, reporter_name)
       select ${args.kind}, item.comment_id, item.post_id, item.body, item.image_key, item.written_at, coalesce(item.earlier, '[]'),
@@ -55,10 +56,11 @@ export async function sendReport(
       join public.profiles r on r.id = ${args.reporterId}
       join auth.users ru on ru.id = r.id
       on conflict do nothing
-      returning id
+      returning id, subject_id as "subjectId"
     `;
     if (!report) return "already";
-    await notifyAdmins(tx as unknown as Db, { actorId: args.reporterId, kind: "report", id: report.id });
+    await notifyAdmins(tx as unknown as Db, { actorId: args.reporterId, kind: "report", id: report.id, except: [report.subjectId] });
+    // Sending it checks again that the report isn't about them.
     await queueAlert(tx as unknown as Db, "report_new", { event: report.id, actor: args.reporterId, reportId: report.id });
     return "reported";
   }) as Promise<"reported" | "already" | "missing">;
@@ -98,22 +100,23 @@ export async function listReports(sql: Db): Promise<Report[]> {
   `;
 }
 
-/** How many reports nobody has addressed yet. */
-export async function countOpenReports(sql: Db, since: Date | null = null): Promise<number> {
+/** How many reports nobody has addressed yet, leaving out any about `viewer`. */
+export async function countOpenReports(sql: Db, viewer: string, since: Date | null = null): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
     select count(*)::int as count from public.community_reports
-    where addressed_at is null and (${since}::timestamptz is null or created_at > ${since})
+    where addressed_at is null and subject_id is distinct from ${viewer}::uuid and (${since}::timestamptz is null or created_at > ${since})
   `;
   return row!.count;
 }
 
-/** Checks a report off. Returns false when it isn't there or another admin already addressed it. */
+/** Checks a report off. Returns false when it isn't there, is about the admin, or another admin already addressed it. */
 export async function addressReport(sql: Db, args: { reportId: string; adminId: string; how: string }): Promise<boolean> {
   const rows = await sql`
     update public.community_reports r
     set addressed_at = now(), addressed_by = a.id, addressed_by_name = ${sql.unsafe(recordName("a", "au"))}, how_addressed = ${args.how}
     from public.profiles a join auth.users au on au.id = a.id
     where r.id = ${args.reportId} and r.addressed_at is null and a.id = ${args.adminId}
+      and r.subject_id is distinct from a.id
     returning r.id
   `;
   return rows.length > 0;

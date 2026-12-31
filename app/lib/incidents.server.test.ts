@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { listArchive, readArchiveFilters } from "./change-log.server";
 import { countUnseenNotifications, listNotifications } from "./community.server";
 import type { Db } from "./db.server";
-import { withTags, type IncidentAnswers } from "./incidents";
+import { isTaggedIn, withTags, type IncidentAnswers } from "./incidents";
 import { addressIncident, countOpenIncidents, listIncidents, readIncidentTags, submitIncident } from "./incidents.server";
 import { connectTestDb, holdSnapshot } from "./test-db";
 
@@ -173,6 +173,24 @@ describe("incident reports", () => {
       expect(await counts()).toEqual([forLin, forMae + 1]);
       expect(await addressIncident(tx, { incidentId: report!.id, adminId: mae.id, how: "Spoke with Alan" })).toBe(true);
       expect(await counts()).toEqual([forLin, forMae]);
+    });
+  });
+
+  test("an admin tagged under any question can't address the report, though it isn't hidden from them", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      await holdSnapshot(tx);
+      const mae = await account(tx, "Mae", true);
+      for (const column of ["affected_mentions", "others_mentions", "witness_mentions"]) {
+        const lin = await account(tx, "Lin", true);
+        const [report] = await tx<{ id: string }[]>`
+          insert into public.incident_reports (reporter_name, occurred_zone, types, affected_roles, others_roles, description, preferences, ${tx(column)})
+          values ('Alan', 'UTC', '{}', '{}', '{}', 'What happened', '{}', ${tx.json([{ id: lin.id, name: "Lin" }])}) returning id
+        `;
+        const seen = (await listIncidents(tx, lin.id)).find((i) => i.id === report!.id)!;
+        expect([isTaggedIn(seen, lin.id), isTaggedIn(seen, mae.id)]).toEqual([true, false]);
+        expect(await addressIncident(tx, { incidentId: report!.id, adminId: lin.id, how: "Myself" })).toBe(false);
+        expect(await addressIncident(tx, { incidentId: report!.id, adminId: mae.id, how: "Spoke with Lin" })).toBe(true);
+      }
     });
   });
 

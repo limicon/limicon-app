@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-31 | Lauren (with Opus 5.6) | Admins can't close reports about themselves
+
+An admin isn't notified when their own post or comment is reported, and can't mark that report addressed. The same goes for addressing an incident report they're tagged in, under any question. Another admin has to do it ([`feature-community.md`](feature-community.md#reports)).
+
 ## 2026-12-31 | Lauren (with Opus 5.6) | Urgent tasks, and every form in one list
 
 Incident reports, reported posts and co-creation requests are Urgent tasks, read from their own tables, so dealing with one completes it. An admin a report is hidden from sees no sign of it. The Urgent badge can't be turned off. Those pages moved from the menu into Forms ([`feature-admin-console.md`](feature-admin-console.md#tasks)).

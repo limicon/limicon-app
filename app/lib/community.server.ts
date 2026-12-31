@@ -520,12 +520,15 @@ export type Notification = {
 
 /**
  * Both kinds of report are for current admins only, so someone who has left the role stops seeing
- * them. A private incident report is never for anyone it's hidden from.
+ * them. A private incident report is never for anyone it's hidden from, nor a report of a post or
+ * comment for whoever wrote it.
  */
 const maySeeNotification = `(n.kind not in ('report', 'incident') or exists (
   select 1 from public.admin_permissions ap where ap.profile_id = n.recipient_id and ap.permission = 'full'
 )) and not exists (
   select 1 from public.incident_reports hi where hi.id = n.incident_id and n.recipient_id = any(hi.hidden_from)
+) and not exists (
+  select 1 from public.community_reports own where own.id = n.report_id and own.subject_id = n.recipient_id
 )`;
 
 /** The member's latest notifications, newest first. */

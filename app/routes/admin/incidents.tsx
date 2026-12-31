@@ -7,6 +7,7 @@ import { servicesContext } from "~/context";
 import { isUuid } from "~/lib/uuid";
 import { checkAddressed, HOW_ADDRESSED_MAX } from "~/lib/community";
 import { incidentRows } from "~/lib/incident-answers";
+import { isTaggedIn } from "~/lib/incidents";
 import { addressIncident, listIncidents, type Incident } from "~/lib/incidents.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/incidents";
@@ -20,10 +21,11 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  return { incidents: await listIncidents(services.db(), services.viewer!.userId) };
+  const viewerId = services.viewer!.userId;
+  return { incidents: await listIncidents(services.db(), viewerId), viewerId };
 }
 
-/** Marks an incident report addressed by the signed-in admin, with how. */
+/** Marks an incident report addressed by the signed-in admin, with how. Nobody addresses a report they're tagged in. */
 export async function action({ request, context }: Route.ActionArgs) {
   const services = context.get(servicesContext);
   const form = await request.formData();
@@ -32,7 +34,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const checked = checkAddressed(form);
   if (!checked.ok) return { ok: false as const, incidentId, problem: checked.problem };
   const saved = await addressIncident(services.db(), { incidentId, adminId: services.viewer!.userId, how: checked.how });
-  if (!saved) return { ok: false as const, incidentId: null, problem: "Another admin already addressed that report. The record below shows who and how." };
+  if (!saved) return { ok: false as const, incidentId: null, problem: "That report wasn't saved. Either another admin already addressed it, which the record below shows, or you're tagged in it." };
   return { ok: true as const };
 }
 
@@ -42,7 +44,7 @@ const stamp = (at: Date | string) =>
 
 /** Incident reports: the ones to address, then the lasting record of them all. */
 export default function AdminIncidents({ loaderData, actionData }: Route.ComponentProps) {
-  const { incidents } = loaderData;
+  const { incidents, viewerId } = loaderData;
   const busy = useNavigation().state !== "idle";
   const open = incidents.filter((incident) => !incident.addressedAt);
   const addressed = incidents.filter((incident) => incident.addressedAt);
@@ -60,7 +62,8 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
             Code of Conduct<span className="sr-only"> (opens in a new tab)</span>
           </a>
           . Only admins can see this page. A reporter can hide a report from the people they tagged, so an admin tagged in
-          it won't see it here, on the bell in Urgent tasks or in the Archive. Before contacting anyone, check what the reporter would like
+          it won't see it here, on the bell in Urgent tasks or in the Archive. An admin tagged in a
+          report can't address it. Before contacting anyone, check what the reporter would like
           to happen next.
         </p>
       </PageHeading>
@@ -81,7 +84,9 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
                 </p>
                 <Hidden incident={incident} />
                 <Answers incident={incident} />
-                <Form method="post" className="mt-6 grid gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
+                {isTaggedIn(incident, viewerId) ? (
+                  <p className="mt-6 border-t border-brand-e2e8e9 pt-4 font-medium dark:border-brand-24363b">You're tagged in this report, so another admin needs to address it.</p>
+                ) : <Form method="post" className="mt-6 grid gap-3 border-t border-brand-e2e8e9 pt-4 dark:border-brand-24363b">
                   <input type="hidden" name="incidentId" value={incident.id} />
                   <div>
                     <label htmlFor={`how-${incident.id}`} className="block text-sm font-medium">How was it addressed?</label>
@@ -97,7 +102,7 @@ export default function AdminIncidents({ loaderData, actionData }: Route.Compone
                   <div>
                     <button type="submit" disabled={busy} className={primaryButton}>Save</button>
                   </div>
-                </Form>
+                </Form>}
               </li>
             ))}
           </ul>

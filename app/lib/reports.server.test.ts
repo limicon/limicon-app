@@ -84,14 +84,35 @@ describe("reports", () => {
     await inRolledBackTransaction(async (tx) => {
       await holdSnapshot(tx);
       const mae = await account(tx, "Mae", true);
-      const before = await countOpenReports(tx);
+      const before = await countOpenReports(tx, mae);
       const [report] = await tx<{ id: string }[]>`
         insert into public.community_reports (kind, body, written_at, subject_name, reporter_name)
         values ('comment', 'Something unkind', now(), 'Grace', 'Alan') returning id
       `;
-      expect(await countOpenReports(tx)).toBe(before + 1);
+      expect(await countOpenReports(tx, mae)).toBe(before + 1);
       expect(await addressReport(tx, { reportId: report!.id, adminId: mae, how: "Spoke with Grace" })).toBe(true);
-      expect(await countOpenReports(tx)).toBe(before);
+      expect(await countOpenReports(tx, mae)).toBe(before);
+    });
+  });
+
+  test("an admin isn't told about a report of their own post, and can't address it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { alan, lin, mae } = await scene(tx);
+      const postId = await createCommunityPost(tx, { authorId: lin, body: "Unkind", imageKey: null });
+      const before = [await countOpenReports(tx, lin), await countOpenReports(tx, mae)] as const;
+      expect(await sendReport(tx, { kind: "post", id: postId, reporterId: alan })).toBe("reported");
+      const [report] = await reportsOf(tx, lin);
+
+      const told = async (who: string) => (await listNotifications(tx, who)).filter((n) => n.kind === "report").length;
+      expect([await told(lin), await told(mae)]).toEqual([0, 1]);
+      expect([await countOpenReports(tx, lin), await countOpenReports(tx, mae)]).toEqual([before[0], before[1] + 1]);
+      // One sent before admins were left out of their own doesn't show either.
+      await tx`insert into public.notifications (recipient_id, actor_id, kind, report_id) values (${lin}, ${alan}, 'report', ${report!.id})`;
+      expect([await told(lin), await countUnseenNotifications(tx, lin)]).toEqual([0, 0]);
+
+      expect(await addressReport(tx, { reportId: report!.id, adminId: lin, how: "It was fine" })).toBe(false);
+      expect((await reportsOf(tx, lin))[0]!.addressedAt).toBeNull();
+      expect(await addressReport(tx, { reportId: report!.id, adminId: mae, how: "Spoke with Lin" })).toBe(true);
     });
   });
 

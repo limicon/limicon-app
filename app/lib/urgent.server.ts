@@ -22,7 +22,7 @@ export type UrgentTask = {
 
 /**
  * The urgent tasks, open ones newest first, and done ones by when they were done. Nothing here says
- * there's an incident report hidden from the viewer.
+ * there's an incident report hidden from the viewer, or a report of their own post or comment.
  */
 export async function listUrgent(db: Db, viewer: string, editionId: number | null): Promise<{ open: UrgentTask[]; done: UrgentTask[] }> {
   const [incidents, reports, requests] = await Promise.all([
@@ -33,7 +33,7 @@ export async function listUrgent(db: Db, viewer: string, editionId: number | nul
     db<{ id: string; kind: string; subject: string; reporter: string; postId: string | null; commentId: string | null; at: Date; doneAt: Date | null; doneBy: string | null }[]>`
       select id, kind, subject_name as subject, reporter_name as reporter, post_id as "postId", comment_id as "commentId",
              created_at as at, addressed_at as "doneAt", addressed_by_name as "doneBy"
-      from public.community_reports
+      from public.community_reports where subject_id is distinct from ${viewer}::uuid
     `,
     db<{ id: string; name: string | null; body: string; at: Date; doneAt: Date | null; doneBy: string | null }[]>`
       select c.id, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as name, left(c.body, 200) as body, c.created_at as at,
@@ -89,7 +89,7 @@ export async function listUrgent(db: Db, viewer: string, editionId: number | nul
 export async function countUrgent(db: Db, viewer: string, editionId: number | null): Promise<number> {
   const counts = await Promise.all([
     countOpenIncidents(db, viewer),
-    countOpenReports(db),
+    countOpenReports(db, viewer),
     editionId === null ? 0 : countWaitingSuggestions(db, editionId),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
