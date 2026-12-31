@@ -2,6 +2,7 @@ import type { Db } from "~/lib/db.server";
 import { CO_CREATION_TITLE } from "~/lib/co-creation";
 import { FIRST_VISIT_DAYS, VISIT_GAP_MINUTES, widgetOrder, type WidgetKey } from "~/lib/dashboard";
 import { isCurrentMember, joinedAt } from "~/lib/profiles.server";
+import { unseenPost } from "~/lib/updates.server";
 
 const name = (alias: string) => `coalesce(nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), ''), 'A member')`;
 
@@ -56,8 +57,8 @@ export type SoonSession = {
 export type Dashboard = {
   /** When the visit before this one ended; null on the first, when "since" is the past week. */
   since: Date | null;
-  /** The latest announcements, seen or not; `fresh` ones are new since then, by someone else. */
-  announcements: (DashboardItem & { fresh: boolean })[];
+  /** Others' announcements since the member last opened that page, however many visits ago that was. */
+  announcements: { items: DashboardItem[]; total: number };
   newSessions: { items: DashboardItem[]; total: number };
   joined: { items: DashboardItem[]; total: number };
   soon: SoonSession[];
@@ -83,10 +84,10 @@ export async function getDashboard(sql: Db, userId: string, editionId: number | 
   const counted = <T extends { total: number }>(rows: T[]) => ({ items: rows.map(({ total: _, ...item }) => item), total: rows[0]?.total ?? 0 });
 
   const [announcements, newSessions, joined, soon, meetings, [counts]] = await Promise.all([
-    sql<(DashboardItem & { fresh: boolean })[]>`
-      select p.id, p.title as text, p.created_at as at, '/members/updates#post-' || p.id as href,
-        p.created_at > ${since} and p.author_id is distinct from ${userId} as fresh
+    sql<Counted<DashboardItem>[]>`
+      select p.id, p.title as text, p.created_at as at, '/members/updates#post-' || p.id as href, count(*) over ()::int as total
       from public.update_posts p
+      where ${unseenPost(sql, userId)}
       order by p.created_at desc limit ${SHOWN}
     `,
     editionId === null ? [] : sql<Counted<DashboardItem & { hosts: string[] }>[]>`
@@ -128,7 +129,7 @@ export async function getDashboard(sql: Db, userId: string, editionId: number | 
   const sessions = counted(newSessions);
   return {
     since: previous,
-    announcements,
+    announcements: counted(announcements),
     newSessions: { ...sessions, items: sessions.items.map(({ hosts: with_, ...item }) => ({ ...item, who: with_.length ? `with ${with_.join(", ")}` : undefined })) },
     joined: counted(joined),
     soon,

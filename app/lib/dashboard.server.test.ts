@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Db } from "./db.server";
 import { getDashboard, getWidgetOrder, saveWidgetOrder, startHomeVisit } from "./dashboard.server";
 import { connectTestDb } from "./test-db";
+import { markUpdatesSeen } from "./updates.server";
 
 const { inRolledBackTransaction } = connectTestDb();
 
@@ -72,6 +73,31 @@ describe("the dashboard", () => {
       expect((await getDashboard(tx, grace, await editionId(tx), null)).counts.posts).toBe(before + 1);
       expect(dashboard.joined.items.map((p) => p.id)).toContain(grace);
       expect(dashboard.joined.items.map((p) => p.id)).not.toContain(ada);
+    });
+  });
+
+  test("lists others' announcements until the member opens that page, whatever visits come between", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const [ada, grace] = [await member(tx, "Ada"), await member(tx, "Grace")];
+      await markUpdatesSeen(tx, ada);
+      const announcements = async () => (await getDashboard(tx, ada, await editionId(tx), new Date())).announcements;
+      expect(await announcements()).toEqual({ items: [], total: 0 });
+
+      // now() is fixed within a transaction, so posts are dated after that visit by hand.
+      const post = (by: string, title: string, minutes: number) => tx`
+        insert into public.update_posts (author_id, title, body, created_at)
+        values (${by}, ${title}, '{"type":"doc","content":[]}', now() + make_interval(mins => ${minutes}))
+      `;
+      await post(ada, "Mine", 1);
+      for (const n of [1, 2, 3, 4]) await post(grace, `News ${n}`, n);
+      // The dashboard's last visit is later than every post.
+      await tx`update public.profiles set home_seen_at = now() + interval '1 hour', previous_visit_at = now() + interval '1 hour' where id = ${ada}`;
+      const { items, total } = await announcements();
+      expect(items.map((item) => item.text)).toEqual(["News 4", "News 3", "News 2"]);
+      expect(total).toBe(4);
+
+      await tx`update public.update_last_seen set seen_at = now() + interval '1 hour' where profile_id = ${ada}`;
+      expect(await announcements()).toEqual({ items: [], total: 0 });
     });
   });
 });

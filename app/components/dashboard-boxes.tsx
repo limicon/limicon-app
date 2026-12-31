@@ -22,11 +22,12 @@ type Counted = { items: Item[]; total: number };
 
 const newCount = (count: number) => (count > 0 ? `${count} new` : undefined);
 
-export function AnnouncementsBox({ items }: { items: (Item & { fresh: boolean })[] }) {
+/** Announcements the member hasn't read. Opening one opens the Announcements page, which counts them all as read. */
+export function AnnouncementsBox({ announcements: { items, total } }: { announcements: Counted }) {
   return (
-    <Widget {...ANNOUNCEMENTS} badge={newCount(items.filter((item) => item.fresh).length)}>
-      {items.length === 0 ? (
-        <p className="mem-w-empty">No announcements yet.</p>
+    <Widget {...ANNOUNCEMENTS} badge={newCount(total)}>
+      {total === 0 ? (
+        <p className="mem-w-empty">No new announcements.</p>
       ) : (
         <Columns>
           {items.map((item) => (
@@ -36,7 +37,7 @@ export function AnnouncementsBox({ items }: { items: (Item & { fresh: boolean })
           ))}
         </Columns>
       )}
-      <Link to="/members/updates" className="mem-w-more">See all announcements</Link>
+      <Link to="/members/updates" className="mem-w-more">{total > items.length ? `and ${total - items.length} more: ` : ""}See all announcements</Link>
     </Widget>
   );
 }

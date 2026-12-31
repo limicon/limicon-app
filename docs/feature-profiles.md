@@ -95,7 +95,7 @@ Members choose on a slider, "How would you like to experience the site?" (`app/c
 
 Members home is a stack of full-width boxes, straight on the sky rather than on a page sheet (`app/routes/members/home.tsx`, `app/components/dashboard-boxes.tsx`). A box with several items sets them side by side with a line down between them, or stacks them with a line across where it's narrow. In order:
 
-1. **Limicon Announcements:** the latest three, with how many are new. Always first.
+1. **Limicon Announcements:** announcements the member hasn't read, newest first: three, with how many there are in all, or "No new announcements." They stay, visit after visit, until the member opens Announcements, from the box or the menu, which counts them all as read. A member's own posts aren't listed. Always first.
 2. **What has happened since I last checked?** New sessions, new members and, for members at full AI integration, My matches, each headed by a link to its page. New members leads to the Members list by most recently joined.
 3. **What's happening at Limicon right now?** For someone with an hour free, such as a lunch break: sessions under way or starting within 60 minutes, or a line saying there are none. A card opens the session's page. Its button is **RSVP & Join**, **Join** for members already going, or **RSVP** until 15 minutes before the start, when joining opens, and for in-person sessions.
 4. **Help Shape Limicon:** the Choose Your Own Adventure form while admins show it, Host a session, and Co-Creation Meetings, which lists the next three. Those are ordinary sessions, known by "Co-Creation" in the title. **Submit suggestions** opens **Co-Creation Meeting Input**; what members send is in the console under Co-Creation Requests, with their name.

@@ -106,7 +106,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     zone: zone.zone,
     now,
     version,
-    announcements: dashboard.announcements.map((item) => ({ ...item, when: ago(item) })),
+    announcements: { ...dashboard.announcements, items: dashboard.announcements.items.map((item) => ({ ...item, when: ago(item) })) },
     newSessions: { ...dashboard.newSessions, items: dashboard.newSessions.items.map((item) => ({ ...item, when: starts(item) })) },
     joined: { ...dashboard.joined, items: dashboard.joined.items.map((item) => ({ ...item, when: `Joined ${ago(item).replace(/^(Just|Yesterday)/, (word) => word.toLowerCase())}` })) },
     /** Whether AI may match them, so whether they have matches to change. */
@@ -241,7 +241,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
         <DashboardEditor order={order} onChange={change} />
       ) : (
         <div className="mem-dash" data-tour="dashboard">
-          <AnnouncementsBox items={loaderData.announcements} />
+          <AnnouncementsBox announcements={loaderData.announcements} />
           {order.map((key) => <Fragment key={key}>{boxes[key]()}</Fragment>)}
           <NetworkMapBox />
         </div>

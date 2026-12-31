@@ -42,7 +42,7 @@ Templates are in `update_templates`. `update_posts.template` has the id of the o
 
 ## New updates
 
-Until a member opens Announcements, the Announcements link in the Members menu shows, in red, how many posts others have added since their last visit. The dashboard's Limicon Announcements box counts from the last dashboard visit instead ([`feature-profiles.md`](feature-profiles.md#dashboard)). `update_last_seen` keeps when each member last opened the page; the Members layout records the visit and counts.
+Until a member opens Announcements, the Announcements link in the Members menu shows, in red, how many posts others have added since their last visit. The dashboard's Limicon Announcements box lists the same unread posts ([`feature-profiles.md`](feature-profiles.md#dashboard)). `update_last_seen` keeps when each member last opened the page; the Members layout records the visit and counts.
 
 ## Reactions and comments
 

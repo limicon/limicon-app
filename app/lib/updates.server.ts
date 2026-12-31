@@ -227,15 +227,20 @@ export async function deleteComment(sql: Db, args: { commentId: string; userId: 
 }
 
 /**
- * How many posts the member hasn't seen: those others posted since they last opened Announcements, or
- * every post by others if they never have.
+ * Whether the member hasn't seen post `p`: someone else posted it since they last opened
+ * Announcements, or at any time if they never have.
  */
+export const unseenPost = (sql: Db, userId: string) => sql`
+  p.author_id is distinct from ${userId}
+    and p.created_at > coalesce((select seen_at from public.update_last_seen where profile_id = ${userId}), '-infinity')
+`;
+
+/** How many posts the member hasn't seen. */
 export async function countUnseenPosts(sql: Db, userId: string): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
     select count(*)::int as count
     from public.update_posts p
-    where p.author_id is distinct from ${userId}
-      and p.created_at > coalesce((select seen_at from public.update_last_seen where profile_id = ${userId}), '-infinity')
+    where ${unseenPost(sql, userId)}
   `;
   return row!.count;
 }
