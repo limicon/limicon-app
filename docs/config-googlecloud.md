@@ -12,7 +12,7 @@ The sign-in client lives in the Google Cloud project `limicon-app`, in Limicon's
 - **Branding:** app name Limicon, with team@limicon.org as the support and developer contact. The home page and privacy policy links point at limicon.org's current pages, which Google requires before publishing; they're shown on Google's sign-in screen and redirect nowhere. The authorized domains are `limicon.org` and `kgvkzvocadtlbntpmutq.supabase.co`. There's no logo: adding one sends the app to Google for review.
 - **The button:** `GOOGLE_SIGN_IN_ENABLED` in `cloudflare.config.ts` shows "Continue with Google" on the sign-in page.
 
-Google's sign-in screen names `kgvkzvocadtlbntpmutq.supabase.co`, the address that handles sign-in. Showing a Limicon address there needs a Supabase custom domain, a paid add-on.
+Google's sign-in screen names `kgvkzvocadtlbntpmutq.supabase.co`, the address that handles sign-in. Google's brand verification, which is free, may show the app's name there instead; it reviews the home page and privacy policy and needs proof of owning limicon.org, so ask for it once limicon.org points at the app. Showing a Limicon address, such as `auth.limicon.org`, needs a Supabase custom domain, a paid add-on.
 
 ## Calendar client
 

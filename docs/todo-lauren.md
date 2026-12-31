@@ -6,8 +6,8 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 
 - [ ] **Protect `main` on GitHub and require two-factor sign-in** for the organization.
 - [x] **Set up the human check on the contact form and mailing list.** Steps: [`config-cloudflare.md`](config-cloudflare.md#human-check-on-public-forms).
-- [ ] **Give the app its own Supabase sign-in key,** so nobody can go around the sign-in limits. Steps: [`config-supabase.md`](config-supabase.md#sign-in-key).
-- [ ] **Make sign-in codes 8 digits:** paste [`sign-in.html`](../supabase/templates/sign-in.html) into Supabase again, then set **Email OTP Length** to 8. Do both after the new sign-in is live. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [x] **Give the app its own Supabase sign-in key,** so nobody can go around the sign-in limits. Details: [`config-supabase.md`](config-supabase.md#sign-in-key).
+- [x] **Make sign-in codes 8 digits:** paste [`sign-in.html`](../supabase/templates/sign-in.html) into Supabase again, then set **Email OTP Length** to 8. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
 - [ ] **Set a monthly spend limit in the Claude Console** before AI search is turned on.
 
 ## Statistics
@@ -15,6 +15,10 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 - [ ] **Have the team's Privacy Policy cover usage statistics before registration opens.** Recording is already on. There's draft wording to start from: [`feature-analytics.md`](feature-analytics.md#privacy).
 - [ ] **Email the mailing list the day registration opens.** The site's "Registration hasn't opened yet" box promises to notify people who sign up, and nothing sends that email automatically.
 - [ ] **Look at each Insights tab on the live site,** and check that "Count my visits in Limicon's statistics" in the member Settings stays off when it's turned off.
+
+## Google sign-in
+
+- [ ] **After limicon.org switches to the new site (planned for the week of 2027-01-04), ask Google to verify the Limicon brand,** so its sign-in screen can say Limicon instead of a long supabase.co address. It's free. If the long address still shows afterward, a Supabase custom domain such as `auth.limicon.org` costs $10 a month. Details: [`config-googlecloud.md`](config-googlecloud.md#where-things-live).
 
 ## Google Calendar
 

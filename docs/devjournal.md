@@ -8,7 +8,7 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ## 2026-12-31 | Lauren (with Opus 5.6) | Sign-in, public forms and removed photos are locked down
 
-Sign-in emails, codes and public forms have hourly limits, links opened in another browser ask first, the session cookie is hidden from scripts, http goes to https, and removed photos open only for admins. The human check and private sign-in key wait for setup ([`strategy-security.md`](strategy-security.md#known-gaps)).
+Sign-in emails, codes and public forms have hourly limits, links opened in another browser ask first, the session cookie is hidden from scripts, http goes to https, and removed photos open only for admins. The app signs in to Supabase with a private key ([`config-supabase.md`](config-supabase.md#sign-in-key)).
 
 ## 2026-12-31 | Lauren (with Opus 5.6) | Admins can't close reports about themselves
 
