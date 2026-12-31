@@ -69,6 +69,8 @@ export default [
       route("feedback/:kind/:sessionId/view", "routes/members/feedback-view.tsx"),
       route("incident", "routes/members/incident.tsx"),
       route("forms/:slug", "routes/members/custom-form.tsx"),
+      route("stitchfest", "routes/members/stitchfest.tsx"),
+      route("stitchfest/apply", "routes/members/stitchfest-apply.tsx"),
       route("host", "routes/members/host.tsx"),
       route("host/guidelines", "routes/members/host-guidelines.tsx"),
       route("host/new", "routes/members/host-new.tsx"),
@@ -155,6 +157,9 @@ export default [
       route("forms", "routes/admin/forms.tsx"),
       route("forms/submissions", "routes/admin/form-submissions.tsx"),
       route("forms/submissions/:kind", "routes/admin/form-submissions-kind.tsx"),
+      // Stitchfest: when and what it is, and approving members' applications.
+      route("forms/stitchfest/event", "routes/admin/stitchfest-event.tsx"),
+      route("forms/stitchfest/applications", "routes/admin/stitchfest-applications.tsx"),
       route("forms/:form", "routes/admin/form-edit.tsx"),
       route("forms/custom/:slug", "routes/admin/custom-form-edit.tsx"),
       route("forms/custom/:slug/preview", "routes/admin/custom-form-preview.tsx"),

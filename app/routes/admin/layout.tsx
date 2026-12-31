@@ -12,6 +12,7 @@ import { countNewDiscussions } from "~/lib/discussions.server";
 import { countOpenIncidents } from "~/lib/incidents.server";
 import { countUnread } from "~/lib/inbox.server";
 import { countOpenReports } from "~/lib/reports.server";
+import { countStitchApplications } from "~/lib/stitchfest.server";
 import { taskAccess } from "~/lib/tasks";
 import { countMyOpenTasks } from "~/lib/tasks.server";
 import { requireAdmin } from "~/middleware/services.server";
@@ -24,15 +25,17 @@ export async function loader({ context }: Route.LoaderArgs) {
   const [{ edition }, privileges] = await Promise.all([services.membership(), services.privileges()]);
   const db = services.db();
   const viewer = services.viewer!.userId;
-  const [openReports, openIncidents, unread, tasks, talk] = await Promise.all([
+  const [openReports, openIncidents, unread, tasks, talk, stitches] = await Promise.all([
     privileges.has("admin") ? countOpenReports(db) : 0,
     privileges.has("admin") ? countOpenIncidents(db, viewer) : 0,
     privileges.has("admin") || privileges.has("inbox") ? countUnread(db, viewer) : 0,
     countMyOpenTasks(db, { id: viewer, ...taskAccess(privileges) }),
     privileges.has("organizing") ? countNewDiscussions(db, viewer) : 0,
+    // The only form whose submissions wait for an admin, so the only one Forms counts.
+    privileges.has("settings") && edition ? countStitchApplications(db, edition.id).then((count) => count.pending) : 0,
   ]);
   // How many each menu item has to address, shown as a bare number so the item stays on one line.
-  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks, "/admin/discussions": talk };
+  const toAddress: Record<string, number> = { "/admin/reports": openReports, "/admin/incidents": openIncidents, "/admin/emails": unread, "/admin/tasks": tasks, "/admin/discussions": talk, "/admin/forms": stitches };
   return { toAddress, emailsTo: firstEmailTab([...privileges]), editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, privileges: [...privileges] };
 }
 
@@ -103,7 +106,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
               {(loaderData.toAddress[section.to] ?? 0) > 0 && (
                 <span className="ml-2 inline-block rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">
                   {loaderData.toAddress[section.to]}
-                  <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : "to address"}</span>
+                  <span className="sr-only"> {section.to === "/admin/emails" ? "unread" : section.to === "/admin/tasks" ? "open" : section.to === "/admin/discussions" ? "new" : section.to === "/admin/forms" ? "to approve" : "to address"}</span>
                 </span>
               )}
             </NavLink>

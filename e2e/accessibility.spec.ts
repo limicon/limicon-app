@@ -145,7 +145,7 @@ for (const look of ["simple", "immersive"]) {
     await giveTicket(email);
     await openHostForm();
     await withDb((sql) => sql`update public.profiles set experience = ${look}, first_name = 'Ada' where id = (select id from auth.users where email = ${email})`);
-    for (const path of ["", "/updates", "/schedule", "/host", "/host/guidelines", "/community", "/people", "/content", "/settings", "/profile", "/incident", "/accessibility"]) {
+    for (const path of ["", "/updates", "/schedule", "/host", "/host/guidelines", "/community", "/people", "/content", "/settings", "/profile", "/incident", "/accessibility", "/stitchfest", "/stitchfest/apply"]) {
       await expectAccessible(page, `/members${path}`);
       await expectNoFaint(page, `/members${path}`, "hints");
     }
@@ -156,7 +156,7 @@ for (const look of ["simple", "immersive"]) {
 const consolePages = {
   "team's work": ["", "/schedule", "/tasks", "/tasks/new", "/discussions", "/settings", "/inbox", "/inbox/compose", "/inbox/settings", "/inbox/settings/groups"],
   "emails and people": ["/campaigns", "/automations", "/automations/host_reminder", "/automations/host_reminder/tracking", "/users", "/users/:me", "/mailing-list", "/team", "/sessions", "/sessions/:session"],
-  "website and forms": ["/website", "/faq", "/policies", "/policies/privacy", "/forms", "/forms/incident", "/forms/incident/preview", "/forms/submissions", "/forms/submissions/host", "/reports", "/incidents"],
+  "website and forms": ["/website", "/faq", "/policies", "/policies/privacy", "/forms", "/forms/incident", "/forms/incident/preview", "/forms/stitchfest", "/forms/stitchfest/event", "/forms/stitchfest/applications", "/forms/submissions", "/forms/submissions/host", "/reports", "/incidents"],
   "Limicon Events": ["/limicon", "/limicon/new", "/limicon/:year/overview", "/limicon/:year/guests", "/limicon/:year/sessions", "/limicon/:year/revenue", "/limicon/event", "/limicon/tickets", "/limicon/discounts", "/limicon/settings", "/limicon/links", "/limicon/form", "/limicon/registration"],
   "archive and insights": ["/archive", "/insights/summary", "/insights/features", "/insights/registration", "/insights/sessions", "/insights/community", "/insights/forms"],
 };

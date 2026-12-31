@@ -9,6 +9,8 @@ import { addCustomForm, listCustomForms } from "~/lib/custom-forms.server";
 import { countAdditions, CUSTOM } from "~/lib/form-builder";
 import { FORMS, isFormId } from "~/lib/form-wording";
 import { listFormEdits } from "~/lib/form-wording.server";
+import { STITCHFEST_APPLICATIONS_PATH, STITCHFEST_EVENT_PATH } from "~/lib/stitchfest";
+import { countStitchApplications } from "~/lib/stitchfest.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/forms";
 
@@ -21,12 +23,15 @@ export function meta({}: Route.MetaArgs) {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
-  const db = context.get(servicesContext).db();
-  const [forms, custom] = await Promise.all([listFormEdits(db), listCustomForms(db)]);
+  const services = context.get(servicesContext);
+  const db = services.db();
+  const [forms, custom, { edition }] = await Promise.all([listFormEdits(db), listCustomForms(db), services.membership()]);
+  const stitches = edition ? await countStitchApplications(db, edition.id) : { total: 0, pending: 0 };
   const saved = params.get("saved");
   const savedTitle = isFormId(saved) ? FORMS[saved].title : (custom.find((form) => form.slug === saved)?.title ?? null);
   return {
     forms,
+    stitches,
     custom: custom.map(({ slug, title, intro, additions, shown, updatedAt, updatedBy, responses }) => ({
       slug,
       title,
@@ -53,7 +58,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 
 /** The members' forms, each with View, Edit and Share, like the Policies page, and a window for adding more. */
 export default function AdminForms({ loaderData }: Route.ComponentProps) {
-  const { forms, custom, savedTitle, deleted } = loaderData;
+  const { forms, stitches, custom, savedTitle, deleted } = loaderData;
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-x-6">
@@ -96,6 +101,15 @@ export default function AdminForms({ loaderData }: Route.ComponentProps) {
                 <Link to={`/admin/forms/${id}/preview`} className={`${secondaryButton} py-2`}>View</Link>
                 <Link to={`/admin/forms/${id}`} className={primaryButton}>Edit</Link>
                 <ShareFormButton title={form.title} path={form.memberPath} />
+                {id === "stitchfest" && (
+                  <>
+                    <Link to={STITCHFEST_APPLICATIONS_PATH} className={`${secondaryButton} py-2`}>
+                      Applications ({stitches.total})
+                      {stitches.pending > 0 && <span className="ml-2 rounded-full bg-[#B3261E] px-2 py-0.5 text-xs font-bold text-white">{stitches.pending} to approve</span>}
+                    </Link>
+                    <Link to={STITCHFEST_EVENT_PATH} className={`${secondaryButton} py-2`}>Edit event</Link>
+                  </>
+                )}
               </div>
             </li>
           );

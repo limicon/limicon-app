@@ -26,6 +26,7 @@ const PLACE_BY_SECTION: Record<string, Place> = {
   feedback: "forms",
   forms: "forms",
   incident: "incident",
+  stitchfest: "community",
 };
 
 /** The place a Members page sits in, or null for Members home, which is the doorways. */

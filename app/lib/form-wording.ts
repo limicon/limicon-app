@@ -1,7 +1,7 @@
 /**
  * The members' forms that admins change in the console's Forms pages (docs/feature-admin-console.md
- * → Forms): Host a Session, Host Feedback, Session Harvest, Submit your session content and the
- * Incident Report. Each form lists
+ * → Forms): Host a Session, Host Feedback, Session Harvest, Submit your session content, the
+ * Incident Report and the Stitchfest Application. Each form lists
  * the text of its built-in questions, by a key that never changes, with the wording that ships with
  * the app. Admins reword them and hide the optional ones, or in the Incident Report delete them;
  * what each stores and what the app does with it stay in code. The questions and sections admins add are in app/lib/form-builder.ts.
@@ -23,6 +23,7 @@ import {
 } from "~/lib/incidents";
 import { CONTENT_QUESTIONS } from "~/lib/session-content";
 import { AI_PERMISSIONS, RECORDING_AUDIENCES } from "~/lib/session-form";
+import { LOOKING_FOR_OPTIONS, STITCHFEST_APPLY_PATH } from "~/lib/stitchfest";
 
 export type WordingItem = {
   key: string;
@@ -51,7 +52,7 @@ export type WordingSection = {
   untitled?: true;
 };
 
-export const FORM_IDS = ["host-session", "host-feedback", "harvest", "session-content", "incident"] as const;
+export const FORM_IDS = ["host-session", "host-feedback", "harvest", "session-content", "incident", "stitchfest"] as const;
 export type FormId = (typeof FORM_IDS)[number];
 
 export type FormInfo = {
@@ -457,6 +458,41 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("preferences", "Question", INCIDENT_QUESTIONS.preferences),
           ...choices("preferences", PREFERENCE_OPTIONS),
           item("comments", "Question", INCIDENT_QUESTIONS.comments),
+        ],
+      },
+    ],
+  },
+  stitchfest: {
+    id: "stitchfest",
+    title: "Stitchfest Application",
+    summary: "Members fill it in to present their work at Stitchfest. Each application waits for an admin to approve it, then shows on the Stitchfest page.",
+    memberPath: STITCHFEST_APPLY_PATH,
+    whenShown:
+      "Members open it from the Submit my application button on the Stitchfest page. Hide it to stop taking applications: the button goes, and the page and its approved applications stay.",
+    sections: [
+      {
+        heading: "Top of the page",
+        items: [item("intro", "Introduction", "Tell us about the work you'd like to present. Once the Organizing Team approves your application, it shows on the Stitchfest page.", true)],
+      },
+      {
+        heading: "Your stitch",
+        slot: "stitch",
+        items: [
+          item("title", "Question", "Stitch Title"),
+          item("title.help", "Hint", "Short and memorable. People will use it to cast their vote."),
+          optional(item("photo", "Question", "Photo")),
+          item("photo.help", "Hint", "Without one, the Stitchfest page shows your profile picture."),
+          item("description", "Question", "Stitch Description"),
+          item(
+            "description.help",
+            "Hint",
+            "Please describe in three sentences or less your work and/or the project, cause or effort you will be presenting.",
+            true,
+          ),
+          item("lookingFor", "Question", "Looking for…"),
+          item("lookingFor.help", "Hint", "Check all that apply."),
+          ...choices("lookingFor", LOOKING_FOR_OPTIONS),
+          optional(item("link", "Question", "Project link")),
         ],
       },
     ],

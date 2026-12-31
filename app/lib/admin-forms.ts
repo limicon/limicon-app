@@ -14,7 +14,7 @@ function text(form: FormLike, name: string) {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function isRealDate(value: string) {
+export function isRealDate(value: string) {
   if (!DATE.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
@@ -91,7 +91,7 @@ export type EventInput = {
   about: string;
 };
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** The event form as typed. */
 export function readEventInput(form: FormLike): EventInput {

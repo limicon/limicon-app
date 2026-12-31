@@ -8,6 +8,8 @@ import { FEEDBACK_KIND_LIST, FEEDBACK_KINDS } from "~/lib/feedback";
 import { countSubmissions } from "~/lib/feedback.server";
 import { FORMS } from "~/lib/form-wording";
 import { countOpenIncidents } from "~/lib/incidents.server";
+import { STITCHFEST_APPLICATIONS_PATH } from "~/lib/stitchfest";
+import { countStitchApplications } from "~/lib/stitchfest.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/form-submissions";
 
@@ -26,7 +28,9 @@ export async function loader({ context }: Route.LoaderArgs) {
   const [feedback, openIncidents] = isAdmin
     ? await Promise.all([edition ? countSubmissions(db, edition.id) : null, countOpenIncidents(db, services.viewer!.userId)])
     : [null, 0];
+  const stitches = edition ? await countStitchApplications(db, edition.id) : null;
   return {
+    stitches,
     isAdmin,
     feedback,
     openIncidents,
@@ -42,7 +46,7 @@ type Row = { title: string; to: string; summary: string; count?: string };
  * Host a Session form's submissions, so it opens Sessions.
  */
 export default function FormSubmissions({ loaderData }: Route.ComponentProps) {
-  const { isAdmin, feedback, openIncidents, custom } = loaderData;
+  const { isAdmin, feedback, openIncidents, stitches, custom } = loaderData;
   const rows: Row[] = [
     ...(isAdmin
       ? [
@@ -61,6 +65,12 @@ export default function FormSubmissions({ loaderData }: Route.ComponentProps) {
           })),
         ]
       : []),
+    {
+      title: FORMS.stitchfest.title,
+      to: STITCHFEST_APPLICATIONS_PATH,
+      summary: "Members' applications to present at Stitchfest, to approve or decline.",
+      count: !stitches ? "No event yet" : stitches.pending > 0 ? `${stitches.pending} to approve` : plural(stitches.total),
+    },
     ...custom.map((form) => ({ title: form.title, to: customFormAdminPath(form.slug, "responses"), summary: "A form made here.", count: plural(form.responses) })),
   ];
   return (
@@ -82,7 +92,7 @@ export default function FormSubmissions({ loaderData }: Route.ComponentProps) {
               </h2>
               <p className="text-sm">{row.summary}</p>
             </div>
-            {row.count && <span className={`text-sm font-medium ${row.count.endsWith("to address") ? "text-[#B3261E] dark:text-[#F2B8B5]" : ""}`}>{row.count}</span>}
+            {row.count && <span className={`text-sm font-medium ${/ to (address|approve)$/.test(row.count) ? "text-[#B3261E] dark:text-[#F2B8B5]" : ""}`}>{row.count}</span>}
             <Link to={row.to} className={`${secondaryButton} py-2`}>Open</Link>
           </li>
         ))}

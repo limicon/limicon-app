@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2026-12-30 | Lauren (with Opus 5.6) | Members apply to Stitchfest, and admins approve them
+
+Stitchfest is the last page in the Members area's menu: the event, an application form and the approved applications. The form is a built-in one under Forms, and a red number beside Forms in the console's menu counts its applications to approve; no other form adds to it ([`feature-stitchfest.md`](feature-stitchfest.md)).
+
 ## 2026-12-30 | Lauren (with Opus 5.6) | LIMICON goes on phones as an app, with notifications for everyone
 
 Members and admins can add LIMICON to their Home Screen; it opens the console for admins and the Members area for members. Settings has an Email and a Phone checkbox for each kind of notification. `queueAlert` now queues both ([`feature-phone-app.md`](feature-phone-app.md)).

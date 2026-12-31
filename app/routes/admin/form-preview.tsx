@@ -7,6 +7,7 @@ import { IncidentForm } from "~/components/incident-form";
 import { LinkedText } from "~/components/linked-text";
 import { ContentQuestions } from "~/components/session-content-questions";
 import { SessionEditor } from "~/components/session-editor";
+import { StitchFields } from "~/components/stitch-ui";
 import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
 import { zoneName } from "~/lib/format-time";
@@ -16,6 +17,7 @@ import { listTaggableAdmins } from "~/lib/incidents.server";
 import { FEEDBACK_FORM_IDS } from "~/lib/feedback";
 import { anyRequired } from "~/lib/form-required";
 import { getMemberForm } from "~/lib/form-wording.server";
+import { getOwnProfile } from "~/lib/profiles.server";
 import { BLANK_SESSION } from "~/lib/session-form";
 import { getSiteDocument, lastUpdatedLabel } from "~/lib/site-documents.server";
 import { getViewerZone } from "~/lib/viewer-zone.server";
@@ -35,11 +37,12 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   if (!isFormId(id)) throw data("Not found", { status: 404 });
   const services = context.get(servicesContext);
   const db = services.db();
-  const [{ wording, additions }, { edition }, conduct, { zone }] = await Promise.all([
+  const [{ wording, additions }, { edition }, conduct, { zone }, profile] = await Promise.all([
     getMemberForm(db, id),
     services.membership(),
     id === "incident" ? getSiteDocument(db, "conduct") : null,
     getViewerZone(db, services.viewer!.userId, request.headers.get("Cookie")),
+    id === "stitchfest" ? getOwnProfile(db, services.viewer!.userId) : null,
   ]);
   return {
     id,
@@ -51,6 +54,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     conduct: conduct?.body ?? null,
     conductUpdated: conduct?.body ? lastUpdatedLabel(conduct.updatedAt) : null,
     email: services.viewer!.email ?? null,
+    name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "Your name",
     zone: zoneName(zone),
     today: instantToZoned(new Date(), zone).date,
     admins: asksForAdmins(id, additions) ? await listTaggableAdmins(db) : [],
@@ -117,6 +121,17 @@ function FormBody({
     );
   }
   if (id === "incident") return <IncidentForm {...loaderData} wording={wording} additions={additions} errors={{}} preview />;
+  if (id === "stitchfest") {
+    return (
+      <form className="grid gap-6" noValidate onSubmit={(event) => event.preventDefault()}>
+        <StitchFields wording={wording} additions={additions} name={loaderData.name} email={loaderData.email} preview />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled className={`${primaryButton} opacity-60`}>Submit</button>
+          <span className="text-sm">This is a preview, so nothing here is saved.</span>
+        </div>
+      </form>
+    );
+  }
   return <FeedbackPreview kind={id === "host-feedback" ? "host" : id === "session-content" ? "content" : "harvest"} wording={wording} additions={additions} />;
 }
 

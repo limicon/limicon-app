@@ -111,6 +111,7 @@ const RECORDED: (FeatureText & { event: string; route?: string; view?: string; a
   { key: "profiles", label: "Other members' profiles", event: "page_viewed", route: "/members/people/:profileId", counts: "Opened a profile. Whose isn't recorded." },
   { key: "matches", label: "My matches", event: "page_viewed", route: "/members/people/matches", counts: "Opened the tab." },
   { key: "map", label: "Network map", event: "page_viewed", route: "/members/people/map", counts: "Opened the tab." },
+  { key: "stitchfest", label: "Stitchfest", event: "page_viewed", route: "/members/stitchfest", counts: "Opened the page." },
 ];
 
 /** People with a working account, without the team's unless asked. */

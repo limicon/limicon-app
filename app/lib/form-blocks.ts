@@ -92,6 +92,7 @@ const FORMATS: Partial<Record<FormId, Record<string, ResponseFormat>>> = {
   },
   harvest: { voiceNote: "voice", takeaway: "long", feedBack: "long", attractedRepelled: "long" },
   "session-content": { files: "files", recording: "one", linkLabel: "short", fileLabel: "files" },
+  stitchfest: { photo: "photo", description: "long", lookingFor: "many" },
 };
 
 /** Choices two questions share, by the question's key and the prefix of the choices' keys. */

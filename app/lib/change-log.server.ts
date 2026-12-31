@@ -70,6 +70,12 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
   host_feedback: { one: "host feedback form", many: "host feedback forms", label: (r, p) => person(r.profile_id, p) },
   session_harvests: { one: "session harvest", many: "session harvests", label: (r, p) => person(r.profile_id, p) },
   session_content: { one: "session content form", many: "session content forms", label: (r, p) => person(r.profile_id, p) },
+  stitchfest_events: { one: "Stitchfest details", many: "Stitchfest details", label: () => "Stitchfest" },
+  stitchfest_applications: {
+    one: "Stitchfest application",
+    many: "Stitchfest applications",
+    label: (r, p) => joined(text(r.title), person(r.profile_id, p)),
+  },
   registration_answers: {
     one: "registration answer",
     many: "registration answers",
@@ -86,7 +92,7 @@ const KINDS: Record<string, { one: string; many: string; label: (row: Row, peopl
  */
 const DEPENDENT = new Set([
   "session_rsvps", "host_feedback", "session_harvests", "session_content", "registration_answers", "update_post_likes", "update_comment_likes", "community_post_likes",
-  "community_comment_likes", "session_hosts", "session_attendance",
+  "community_comment_likes", "session_hosts", "session_attendance", "stitchfest_events", "stitchfest_applications",
 ]);
 
 /** Frequent, small changes, shown only when the page is filtered to them. */
@@ -105,6 +111,7 @@ const LISTS = new Set(["profile_links", "profile_keywords", "profile_projects"])
  */
 const WRITING = new Set([
   "community_posts", "community_comments", "update_comments", "host_feedback", "session_harvests", "registration_answers",
+  "stitchfest_applications",
 ]);
 
 const RESTORABLE = Object.keys(KINDS).filter((t) => !DEPENDENT.has(t) && !REPLACED.has(t) && !LISTS.has(t) && !WRITING.has(t));
@@ -134,7 +141,7 @@ export const ARCHIVE_KINDS = Object.entries(KINDS)
  */
 const WITHHELD = new Set(["session_content.recording_link", "session_content.recording_files"]);
 
-const NOISY = new Set(["updated_at", "updated_by", "edited_at", "mentions", "body_doc", "schedule_layout", "time_zone"]);
+const NOISY = new Set(["updated_at", "updated_by", "decided_at", "decided_by", "edited_at", "mentions", "body_doc", "schedule_layout", "time_zone"]);
 
 /** Columns that say which row it is or when it was written, shown apart from the writing itself. */
 const NOT_WRITING = new Set([

@@ -4,10 +4,11 @@ import { Form, Link } from "react-router";
 import { Avatar } from "~/components/profile-ui";
 import { openShare } from "~/components/share-limicon";
 import { usePopover } from "~/components/use-popover";
+import { STITCHFEST_PATH } from "~/lib/stitchfest";
 
 /**
  * The signed-in member's picture, top right of every Members page. Choosing it opens View Profile,
- * Edit Profile, Members (with `members`, for a look with no other steady way there), Settings,
+ * Edit Profile, Members and Stitchfest (with `members`, for a look with no other steady way there), Settings,
  * Get the phone app, Accessibility, Take the tour, Change my experience and Share Limicon, then the Incident Report when it's shown,
  * then Sign out; Escape, a click elsewhere or following a link closes it.
  */
@@ -39,6 +40,7 @@ export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, 
             <li><Link to={`/members/people/${me.id}`} className={item}>View Profile</Link></li>
             <li><Link to="/members/profile" className={item}>Edit Profile</Link></li>
             {members && <li><Link to="/members/people" className={item}>Members</Link></li>}
+            {members && <li><Link to={STITCHFEST_PATH} className={item}>Stitchfest</Link></li>}
             <li><Link to="/members/settings" className={item}>Settings</Link></li>
             <li><Link to="/members/settings#phone-app" className={item}>Get the phone app</Link></li>
             <li><Link to="/members/accessibility" className={item}>Accessibility</Link></li>

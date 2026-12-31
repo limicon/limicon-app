@@ -24,6 +24,7 @@ import { openChatWith } from "~/lib/chats";
 import { countUnreadMessages } from "~/lib/chats.server";
 import { countUnseenNotifications } from "~/lib/community.server";
 import { getOwnProfile } from "~/lib/profiles.server";
+import { STITCHFEST_PATH } from "~/lib/stitchfest";
 import { countUnseenPosts, markUpdatesSeen } from "~/lib/updates.server";
 import { PageImageLink, usePageImagePeek } from "~/components/page-image-peek";
 import { RegistrationProgressBar } from "~/components/registration-steps";
@@ -201,6 +202,15 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
             Share Limicon
           </button>
         </li>
+        {/* The menu's last page. Only the admins' way to the console comes after it. */}
+        <li>
+          <NavLink
+            to={STITCHFEST_PATH}
+            className={({ isActive }) => `block rounded-lg px-2 py-1.5 font-medium md:px-3 ${isActive ? "mem-current" : "hover:bg-white/15"}`}
+          >
+            Stitchfest
+          </NavLink>
+        </li>
         {loaderData.isAdmin && (
           <li className="md:mt-3">
             <Link
@@ -241,7 +251,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           tone="dark"
           onChangeExperience={experience.openPicker}
           incident={loaderData.forms.some((form) => form.to === "/members/incident")}
-          // Immersive has no doorway for Members and no side menu, so its way there is here.
+          // Immersive has no doorway for Members or Stitchfest and no side menu, so its way there is here.
           members={experience.immersive}
         />
       </div>

@@ -64,7 +64,7 @@ export const PAGE_ROUTES = [
   "/members/people", "/members/people/matches", "/members/people/map", "/members/people/:profileId",
   "/members/profile", "/members/settings", "/members/accessibility", "/members/content",
   "/members/feedback/:kind", "/members/feedback/:kind/:sessionId", "/members/feedback/:kind/:sessionId/view",
-  "/members/incident", "/members/forms/:slug",
+  "/members/incident", "/members/forms/:slug", "/members/stitchfest", "/members/stitchfest/apply",
   "/members/host", "/members/host/guidelines", "/members/host/new", "/members/host/:sessionId",
 ];
 
