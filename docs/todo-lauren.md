@@ -8,6 +8,7 @@ Decisions and follow-ups for Lauren. Tick an item when it's done. This repositor
 - [x] **Set up the human check on the contact form and mailing list.** Steps: [`config-cloudflare.md`](config-cloudflare.md#human-check-on-public-forms).
 - [x] **Give the app its own Supabase sign-in key,** so nobody can go around the sign-in limits. Details: [`config-supabase.md`](config-supabase.md#sign-in-key).
 - [x] **Make sign-in codes 8 digits:** paste [`sign-in.html`](../supabase/templates/sign-in.html) into Supabase again, then set **Email OTP Length** to 8. Details: [`config-supabase.md`](config-supabase.md#sign-in-email).
+- [ ] **Check that two-step sign-in is on for the accounts that run Limicon:** team@limicon.org's Google account first, then Cloudflare, Supabase, Stripe and Postmark, for everyone who can sign in to them.
 - [ ] **Set a monthly spend limit in the Claude Console** before AI search is turned on.
 
 ## Statistics

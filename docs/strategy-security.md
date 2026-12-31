@@ -96,8 +96,7 @@ Most pressing first.
 - **The production Google sign-in secret sits on developers' machines** for local Google sign-in. A separate development client would keep it off them.
 - **`calendar:connect` doesn't fully hide the client secret.** Its input hiding let the first characters, `GOCSPX-`, show in the terminal. That prefix is the same for every Google client secret, but the hiding can't be relied on until it's fixed. Run it where nobody else can see the screen, and don't share its output.
 - **The calendar refresh token expires after six months unused.** The sync calls Google only when something is queued, so a quiet off-season could break it until `calendar:connect` runs again.
-- **The contact form can show who's a member.** With A Concern or Tension picked and a current member's email address, it asks about an Incident Report instead (`app/routes/public/contact.ts`), so anyone can test an address that way. Asking only signed-in people would stop it.
-- **The contact form and mailing-list box aren't rate limited.** Only a hidden field stops bots, so a determined one could fill team@'s inbox, use up Postmark's monthly emails, or add strangers' addresses to the list, since joining sends no confirming email. Cloudflare Turnstile or a rate limit would stop that.
+- **Joining the mailing list sends no confirming email,** so someone can add another person's address by hand. The human check and hourly limit keep it to a few at a time.
 - **Member searches aren't rate limited,** by choice. Each one is a Claude API call paid by Limicon, so a member could run up the bill. Searches use a low-cost model, and only a spend limit set in the Claude Console caps the total.
 - **Postmark doesn't sign webhooks.** Each has a password in its address, checked by the Worker; anyone holding it could post made-up opens or unsubscribes.
 
