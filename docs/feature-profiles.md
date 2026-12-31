@@ -105,7 +105,7 @@ Members choose on a slider, "How would you like to experience the site?" (`app/c
 
 ## Dashboard
 
-Members home is a stack of full-width boxes, straight on the sky rather than on a page sheet (`app/routes/members/home.tsx`, `app/components/dashboard-boxes.tsx`). A box with several items sets them side by side with a line down between them, or stacks them with a line across where it's narrow. In order:
+Members home is a stack of boxes, straight on the sky rather than on a page sheet (`app/routes/members/home.tsx`, `app/components/dashboard-boxes.tsx`). A box with several items sets them side by side with a line down between them, or stacks them with a line across where it's narrow. With at least 720 pixels for the boxes, What's happening at Limicon right now? sits beside Limicon Announcements in two equal columns, wherever it comes in the member's order; narrower, as on phones and in Immersive's panel, every box is full width. In order:
 
 1. **Limicon Announcements:** announcements the member hasn't read, newest first: three, with how many there are in all, or "No new announcements." They stay, visit after visit, until the member opens Announcements, from the box or the menu, which counts them all as read. A member's own posts aren't listed. Always first.
 2. **What has happened since I last checked?** New sessions, new members and, for members at full AI integration, My matches, each headed by a link to its page. New members leads to the Members page, which has them at the top.

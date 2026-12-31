@@ -1,6 +1,7 @@
 /**
- * The boxes on Members home, each the full width of the page. Limicon Announcements is always first
- * and the network map always last; the ones between are the member's to reorder or hide.
+ * The boxes on Members home. Limicon Announcements is always first and the network map always last;
+ * the ones between are the member's to reorder or hide. Each is the full width of the page, except that
+ * `now` sits beside the announcements where there's room (app/components/members-sky.css).
  */
 export const WIDGET_KEYS = ["since", "now", "shape", "harvest", "stitchfest"] as const;
 export type WidgetKey = (typeof WIDGET_KEYS)[number];

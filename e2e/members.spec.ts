@@ -195,3 +195,30 @@ test("the dashboard opens a session from its card, and takes suggestions for a c
   await box.getByRole("button", { name: "Close" }).click();
   await expect(box).toBeHidden();
 });
+
+test("what's happening right now sits beside the announcements on a computer, and in the member's order on a phone", async ({ page, request }) => {
+  const email = newEmail();
+  await signIn(page, request, email);
+  await giveTicket(email);
+  const box = async (name: string) => (await page.getByRole("region", { name, exact: true }).boundingBox())!;
+  const boxes = async () => ({
+    news: await box("Limicon Announcements"),
+    since: await box("What has happened since I last checked?"),
+    now: await box("What’s happening at Limicon right now?"),
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/members");
+  const wide = await boxes();
+  expect(wide.now.y).toBeCloseTo(wide.news.y, 0);
+  expect(wide.now.x).toBeGreaterThan(wide.news.x + wide.news.width);
+  expect(wide.now.width).toBeCloseTo(wide.news.width, 0);
+  expect(wide.since.y).toBeGreaterThan(wide.news.y + wide.news.height);
+  expect(wide.since.width).toBeGreaterThan(wide.news.width * 2);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const phone = await boxes();
+  expect(phone.since.y).toBeGreaterThan(phone.news.y + phone.news.height);
+  expect(phone.now.y).toBeGreaterThan(phone.since.y + phone.since.height);
+  expect(phone.now.width).toBeCloseTo(phone.news.width, 0);
+});

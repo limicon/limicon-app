@@ -242,10 +242,12 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
       {editing ? (
         <DashboardEditor order={order} onChange={change} />
       ) : (
-        <div className="mem-dash" data-tour="dashboard">
-          <AnnouncementsBox announcements={loaderData.announcements} />
-          {order.map((key) => <Fragment key={key}>{boxes[key]()}</Fragment>)}
-          <NetworkMapBox />
+        <div className="mem-dash-room">
+          <div className="mem-dash" data-tour="dashboard">
+            <AnnouncementsBox announcements={loaderData.announcements} />
+            {order.map((key) => <Fragment key={key}>{boxes[key]()}</Fragment>)}
+            <NetworkMapBox />
+          </div>
         </div>
       )}
     </div>

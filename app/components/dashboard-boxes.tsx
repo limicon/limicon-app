@@ -119,7 +119,7 @@ export function NowBox({ sessions, serverNow, zone, closed }: { sessions: SoonSe
   const shown = happeningNow(sessions, now);
   const started = shown.filter((session) => new Date(session.startsAt).getTime() <= now).length;
   return (
-    <Widget {...WIDGETS.now} badge={closed || shown.length === 0 ? undefined : started > 0 ? `${started} on now` : "Starting soon"}>
+    <Widget {...WIDGETS.now} now badge={closed || shown.length === 0 ? undefined : started > 0 ? `${started} on now` : "Starting soon"}>
       {closed ? <p className="mem-w-empty">{closed}</p> : (
         <>
           {shown.length === 0 ? <p className="mem-w-empty">Nothing is on right now or starting in the next hour.</p> : (

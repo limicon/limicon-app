@@ -23,10 +23,9 @@ function Dot({ icon }: { icon: WidgetIcon }) {
 }
 
 /**
- * A box on the dashboard: glass, the full width of the page, with a colored icon, a title and
- * sometimes a count.
+ * A box on the dashboard: glass, with a colored icon, a title and sometimes a count.
  */
-export function Widget({ title, icon, color, badge, badgeSoft, invite, children }: {
+export function Widget({ title, icon, color, badge, badgeSoft, invite, now, children }: {
   title: string;
   icon: WidgetIcon;
   color: string;
@@ -34,10 +33,12 @@ export function Widget({ title, icon, color, badge, badgeSoft, invite, children 
   /** A label, such as Coming Soon, rather than a count of what's new. */
   badgeSoft?: boolean;
   invite?: boolean;
+  /** The box that sits beside Limicon Announcements where there's room. */
+  now?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <section className={`mem-w ${invite ? "mem-w-invite" : ""}`} style={{ "--k": color } as React.CSSProperties} aria-label={title}>
+    <section className={`mem-w ${invite ? "mem-w-invite" : ""} ${now ? "mem-w-now" : ""}`} style={{ "--k": color } as React.CSSProperties} aria-label={title}>
       <h2>
         <Dot icon={icon} />
         <span className="mem-w-t">{title}</span>
@@ -81,6 +82,9 @@ export function ItemLink({ to, when, children }: { to: string; when?: string; ch
   );
 }
 
+/** Why moving the right-now box changes nothing on a computer. */
+const BESIDE = "Beside Announcements on wide screens";
+
 /**
  * Edit dashboard: each box as a dashed title to drag (or move with the arrow keys) and hide, with
  * the hidden ones listed A to Z on the right to add back. Limicon Announcements and the network map
@@ -118,7 +122,7 @@ export function DashboardEditor({ order, onChange }: { order: WidgetKey[]; onCha
               data-w={key}
               className={`mem-wg ${dragging === key ? "mem-wg-dragging" : ""}`}
               style={{ "--k": WIDGETS[key].color } as React.CSSProperties}
-              aria-label={`${WIDGETS[key].title}. Drag, or use the arrow keys, to move it.`}
+              aria-label={`${WIDGETS[key].title}. Drag, or use the arrow keys, to move it.${key === "now" ? ` ${BESIDE}.` : ""}`}
               onKeyDown={onKey(key)}
               onPointerDown={(event) => {
                 if ((event.target as HTMLElement).closest("button")) return;
@@ -128,6 +132,7 @@ export function DashboardEditor({ order, onChange }: { order: WidgetKey[]; onCha
             >
               <Dot icon={WIDGETS[key].icon} />
               {WIDGETS[key].title}
+              {key === "now" && <small>{BESIDE}</small>}
               <button type="button" className="mem-wg-hide" aria-label={`Hide ${WIDGETS[key].title}`} onClick={() => onChange(order.filter((k) => k !== key))}>Hide</button>
             </div>
           ))}
