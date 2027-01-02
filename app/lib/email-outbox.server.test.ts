@@ -242,6 +242,32 @@ describe("automated emails", () => {
     });
   });
 
+  test("a report the reporter hid from an admin isn't mentioned to team@, unless no other admin would hear of it", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const [reporter, tagged, other, member] = await Promise.all(["Lin", "Sam", "Ada", "Bo"].map((n) => newAccount(tx, n)));
+      for (const { id } of [tagged, other]) await tx`insert into public.admin_permissions (profile_id, permission) values (${id}, 'full')`;
+      const file = (hiddenFrom: string[], hide = true) => submitIncident(tx, reporter.id, { ...INCIDENT, private: hide, hiddenFrom });
+      const send = () => sendDueEmails(tx, { token: "token", origin: ORIGIN });
+      const sent = fakePostmark();
+
+      await file([tagged.id]);
+      expect(await send()).toMatchObject({ sent: 0, failed: 0 });
+
+      // Tagged in a Tag admins question without the box ticked, or only members tagged: a bare notice.
+      await file([tagged.id], false);
+      await file([member.id]);
+      expect(await send()).toMatchObject({ sent: 2, failed: 0 });
+
+      const admins = await tx<{ id: string }[]>`select distinct profile_id::text as id from public.admin_permissions where permission = 'full'`;
+      await file(admins.map((a) => a.id));
+      expect(await send()).toMatchObject({ sent: 1, failed: 0 });
+      for (const notice of sent) {
+        expect(notice.TextBody).toContain("A member sent an incident report.");
+        expect(notice.TextBody).not.toContain("Lin");
+      }
+    });
+  });
+
   test("hosts get a reminder a day before a Limicon session and a thank-you with their feedback form after", async () => {
     await inRolledBackTransaction(async (tx) => {
       await clean(tx);

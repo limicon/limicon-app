@@ -21,7 +21,7 @@ import { getHostFeedback } from "./feedback.server";
 import { fullTime, fullTimeRange } from "./format-time";
 import { getMemberForm } from "./form-wording.server";
 import { incidentRows } from "./incident-answers";
-import { getIncident } from "./incidents.server";
+import { getIncident, mayTellTeam } from "./incidents.server";
 import { PostmarkError, type PostmarkStream } from "./postmark.server";
 import { choiceForNotification, firstNameOrThere, MAX_ATTEMPTS, retryDelayMinutes, wantsEmail } from "./email-outbox";
 
@@ -206,7 +206,7 @@ async function prepare(db: Db, row: OutboxRow, origin: string): Promise<Prepared
 
   if (row.automation === "incident_report") {
     const report = row.incidentId ? await getIncident(db, row.incidentId) : null;
-    if (!report) return null;
+    if (!report || !(await mayTellTeam(db, report.id))) return null;
     // Admins it's hidden from may read team@, so it then says only that a report came in.
     const hidden = report.hiddenFrom.length > 0;
     const values = { reporter: hidden ? "A member" : report.reporterName, "report link": `${origin}/admin/incidents` };

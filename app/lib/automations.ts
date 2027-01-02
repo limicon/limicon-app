@@ -324,7 +324,7 @@ export const AUTOMATIONS: Automation[] = [
     key: "incident_report",
     category: "Organizing Team",
     name: "Incident report filed",
-    when: "To team@limicon.org, when a member sends an incident report. Its answers are below the wording and attached as a file, unless the report is hidden from some admins: then the email only says one was filed.",
+    when: "To team@limicon.org, when a member sends an incident report. Its answers are below the wording and attached as a file, unless the report is hidden from someone: then the email only says one was filed. Nothing is sent when the reporter ticked the box to hide it from an admin they tagged, since every admin can open team@.",
     stream: "account-and-sessions",
     sending: true,
     fields: [

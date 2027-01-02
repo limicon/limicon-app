@@ -139,6 +139,27 @@ export async function getIncident(sql: Db, id: string): Promise<Incident | null>
   return row ? { ...row, added: storedAnswers(row.added) } : null;
 }
 
+/**
+ * Whether team@limicon.org may be told a report came in. Every admin can open team@, so a report the
+ * reporter asked to hide (`private`) from someone with a role isn't mentioned there. It still is when
+ * no other admin is left to hear of it on the bell, so no report goes unseen.
+ */
+export async function mayTellTeam(sql: Db, id: string): Promise<boolean> {
+  const [row] = await sql<{ may: boolean }[]>`
+    select not (
+      i.private
+      and exists (select 1 from public.admin_permissions h where h.profile_id = any(i.hidden_from))
+      and exists (
+        select 1 from public.profiles p
+        where p.deactivated_at is null and p.id is distinct from i.reporter_id and not (p.id = any(i.hidden_from))
+          and ${sql.unsafe(holdsAdminRole("p"))}
+      )
+    ) as may
+    from public.incident_reports i where i.id = ${id}
+  `;
+  return row?.may ?? false;
+}
+
 /** How many incident reports `viewer` may read that nobody has addressed yet. */
 export async function countOpenIncidents(sql: Db, viewer: string, since: Date | null = null): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
