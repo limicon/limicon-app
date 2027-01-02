@@ -232,7 +232,7 @@ describe("the Join link", () => {
 });
 
 describe("who RSVPed and who came", () => {
-  test("only the session's hosts see names and emails or tick people off, admins included", () => inApp(async (app) => {
+  test("only the session's hosts and admins see names and tick people off, and only its hosts see emails", () => inApp(async (app) => {
     const [host, coHost, going, admin] = [await app.member(), await app.member(), await app.member({ first: "Goa" }), await app.admin()];
     const id = await app.session({ host, coHosts: [coHost], startsAt: fromNow(-10 * MINUTE) });
     await app.rsvp(going, id);
@@ -240,15 +240,22 @@ describe("who RSVPed and who came", () => {
       expect((await app.as(who).get(`/members/schedule/${id}/rsvps`)).json()).toMatchObject({ attendees: [{ id: going.id, name: "Goa Example", attended: false }] });
       expect((await app.as(who).get(`/members/schedule/${id}/rsvps?emails=1`)).json()).toEqual({ emails: [going.email] });
     }
-    for (const who of [going, admin]) {
-      for (const query of ["", "?emails=1"]) {
-        const page = await app.as(who).get(`/members/schedule/${id}/rsvps${query}`);
-        expect(page.status).toBe(404);
-        expect(page.html).not.toContain(going.email);
-      }
-      expect((await app.as(who).post(`/members/schedule/${id}/rsvps`, { profileId: going.id, attended: "1" })).status).toBe(400);
+    for (const [who, query] of [[going, ""], [going, "?emails=1"], [admin, "?emails=1"]] as const) {
+      const page = await app.as(who).get(`/members/schedule/${id}/rsvps${query}`);
+      expect(page.status).toBe(404);
+      expect(page.html).not.toContain(going.email);
     }
-    expect((await app.db`select 1 from public.session_attendance where session_id = ${id}`).length).toBe(0);
+    const mark = async (who: Person, profileId: string, attended: string) => (await app.as(who).post(`/members/schedule/${id}/rsvps`, { profileId, attended })).status;
+    const came = async () => (await app.db`select profile_id from public.session_attendance where session_id = ${id}`).map((row) => row.profile_id);
+    expect(await mark(going, going.id, "1")).toBe(400);
+    // An admin marking themselves would open a participants-only recording they weren't at.
+    expect(await mark(admin, admin.id, "1")).toBe(400);
+    expect(await came()).toEqual([]);
+    expect((await app.as(admin).get(`/members/schedule/${id}/rsvps`)).json()).toMatchObject({ attendees: [{ id: going.id }], viewerId: admin.id });
+    expect(await mark(admin, going.id, "1")).toBe(200);
+    expect(await came()).toEqual([going.id]);
+    expect(await mark(admin, going.id, "0")).toBe(200);
+    expect(await came()).toEqual([]);
   }));
 
   test("a host ticks someone off and unticks them", () => inApp(async (app) => {

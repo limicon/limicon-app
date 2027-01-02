@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2027-01-02 | Lauren (with Opus 5.6) | Admins can tick off who came to a session
+
+Admins tick and untick people for members with View RSVPs on the console's Sessions page, but never themselves, which would open participants-only recordings. The checkboxes now appear once a session starts, and people who joined early are listed first with a note ([`feature-sessions.md`](feature-sessions.md#attendance)).
+
 ## 2027-01-02 | Lauren (with Opus 5.6) | Three contact subjects, and a contact form for members
 
 The contact form, team inbox and Tasks sort by General Questions, Tech & Accessibility, and Concern or Tension. Earlier emails, tasks and inbox settings moved to the closest one. Members open the same letter from Contact in their menu. Gmail filters on the old "Contact Form: …" subjects need updating ([`feature-admin-console.md`](feature-admin-console.md#the-footer)).

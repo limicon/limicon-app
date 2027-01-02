@@ -2,6 +2,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Badge, card, Notice, PageHeading, secondaryButton } from "~/components/admin-ui";
 import { ConfirmButton } from "~/components/confirm-button";
+import { HostRsvps } from "~/components/host-rsvps";
 import { servicesContext } from "~/context";
 import { listAllSessions, unpublishSession, type AdminSession } from "~/lib/admin.server";
 import { isUuid } from "~/lib/uuid";
@@ -78,7 +79,7 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
       <PageHeading title="Sessions">
         <p>
           Every Limicon {year} session, drafts included. Admins can edit, publish, take off the calendar or delete any
-          of them.
+          of them, and use View RSVPs to tick or untick who came.
         </p>
       </PageHeading>
       {done && doneMessages[done] && <Notice>{doneMessages[done]}</Notice>}
@@ -121,6 +122,9 @@ export default function AdminSessions({ loaderData }: Route.ComponentProps) {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Link to={`/admin/sessions/${session.id}`} className={secondaryButton}>Edit</Link>
+                  {session.published && session.startsAt && (
+                    <HostRsvps viewOnly sessionId={session.id} title={session.title} startsAt={session.startsAt} className={secondaryButton} />
+                  )}
                   <Form method="post" className="contents">
                     <input type="hidden" name="sessionId" value={session.id} />
                     {session.published && (
