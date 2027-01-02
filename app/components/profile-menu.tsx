@@ -9,8 +9,8 @@ import { STITCHFEST_PATH } from "~/lib/stitchfest";
 
 /**
  * The signed-in member's picture, top right of every Members page. It holds only what the side menu
- * doesn't, so nothing is listed twice: the member's profile, Settings, the phone app, Accessibility,
- * the tour, their experience, the Incident Report when it's shown, and Sign out. `noSideMenu` adds
+ * doesn't, so nothing is listed twice: the member's profile, Settings, Accessibility, the tour,
+ * their experience, the phone app, the Incident Report when it's shown, and Sign out. `noSideMenu` adds
  * the side menu's items that nothing else on the page leads to, for Immersive's home. Escape, a
  * click elsewhere or following a link closes it.
  */
@@ -44,7 +44,6 @@ export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, 
             {noSideMenu && <li><Link to="/members/people" className={item}>Members</Link></li>}
             {noSideMenu && <li><Link to={STITCHFEST_PATH} className={item}>Stitchfest</Link></li>}
             <li><Link to="/members/settings" className={item}>Settings</Link></li>
-            <li><Link to="/members/settings#phone-app" className={item}>Get the phone app</Link></li>
             <li><Link to="/members/accessibility" className={item}>Accessibility</Link></li>
             <li><Link to="/members?tour" className={item} onClick={() => setOpen(false)}>Take the tour</Link></li>
             {onChangeExperience && (
@@ -61,6 +60,7 @@ export function ProfileMenu({ me, tone = "light", onChangeExperience, incident, 
                 </button>
               </li>
             )}
+            <li><Link to="/members/settings#phone-app" className={item}>Get the phone app</Link></li>
             {noSideMenu && (
               <>
                 <li>
