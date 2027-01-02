@@ -103,7 +103,7 @@ function picture(src: string, tint?: [brightness: number, saturate: number]) {
 
 /**
  * The home page's welcome: the lake at night, filling the screen. The dock and its sign stand at
- * the left, with Learn More and Register on the planks under it, the moon over the water, and an
+ * the left, the moon over the water, and an
  * underwater cave at the right with a small knot glowing inside it. A screen held upright gets its
  * own photo, with the dock across its foot. Visitors carry a light that shows the photo as it really is, at full brightness and
  * colour; elsewhere it rests dim, while the moon, the cave's pulse, LIMICON and the bottles glow on
@@ -123,13 +123,11 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
   const tip = useRef<HTMLSpanElement>(null);
   const sign = useRef<HTMLDivElement>(null);
   const signBody = useRef<HTMLDivElement>(null);
-  const ctas = useRef<HTMLDivElement>(null);
   const [read, setRead] = useState<number[]>([]);
   const readRef = useRef(read);
   readRef.current = read;
   const [open, setOpen] = useState<number | null>(null);
   const asked = useRef(0);
-  const [hintGone, setHintGone] = useState(false);
   const ripples = useRef<{ x: number; y: number; t0: number }[]>([]);
   const clock = useRef(0);
   const frameRef = useRef<Frame | null>(null);
@@ -145,7 +143,6 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
 
   // The sign is the photo's own, at its own width, taller if the words need it. Its words take the
   // largest size that fits, never smaller than is comfortable to read; past that the sign scrolls.
-  // The buttons stand on the dock, centered under it.
   const fitSign = useCallback(() => {
     const sg = sign.current;
     const body = signBody.current;
@@ -175,12 +172,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       size -= 0.5;
       fit();
     }
-    const height = signHeight(place, need());
     sg.style.top = `${place.top}px`;
-    ctas.current?.style.setProperty("--cta-x", `${place.left + place.width / 2}px`);
-    // Upright, the dock is a short strip at the foot of the screen: midway down it.
-    const under = (wrap.current?.clientHeight ?? 0) - place.top - height;
-    ctas.current?.style.setProperty("--cta-bottom", place.mode === "tall" ? `${Math.max(10, (under - (ctas.current?.offsetHeight ?? 0)) / 2)}px` : "22px");
     sg.classList.toggle("lc-scrolls", body.scrollHeight > body.clientHeight + 1);
     sg.classList.toggle("lc-at-end", body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
   }, []);
@@ -572,13 +564,6 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
     };
   }, [fitSign]);
 
-  // The hint about the light fades a little after the visitor first moves it.
-  useEffect(() => {
-    const onMove = () => setTimeout(() => setHintGone(true), 2500);
-    addEventListener("pointermove", onMove, { once: true });
-    return () => removeEventListener("pointermove", onMove);
-  }, []);
-
   useEffect(() => {
     if (editing) return;
     readyEffects();
@@ -686,28 +671,7 @@ export function DockScene({ section, editing }: { section: DockSection; editing?
       ))}
       {read.length === 0 && section.bottles.length > 0 && <BottleTip ref={tip} className="lc-tip-title" />}
       {!editing && <LakeSoundButton className={`absolute top-16 right-3 z-[4] dockwide:top-24 transition-opacity duration-500 ${diving ? "pointer-events-none opacity-0" : ""}`} />}
-      <p className={`lc-hint ${hintGone ? "lc-gone" : ""}`} aria-hidden>Move your light to look around</p>
-      <div ref={ctas} className="lc-dock-ctas" data-no-light>
-        {section.bottles.length > 0 && (
-          <button type="button" className="lc-btn lc-btn-ghost lc-cta" onClick={() => void openBottle(0)}>
-            <span>Learn More</span>
-            <small>Read a message</small>
-          </button>
-        )}
-        <Link
-          to={REGISTER}
-          className="lc-btn lc-btn-gold lc-cta"
-          onClick={(e) => {
-            if (editing) return e.preventDefault();
-            if (!plainClick(e)) return;
-            e.preventDefault();
-            dive();
-          }}
-        >
-          <span>Register</span>
-          <small>Dive In</small>
-        </Link>
-      </div>
+      <p className="lc-hint" aria-hidden>Move your light to look around.</p>
       <div ref={sign} className="lc-sign" data-no-light>
         <div ref={signBody} className="lc-sign-body" onScroll={fitSignEnd(sign)}>
           {editing ? (

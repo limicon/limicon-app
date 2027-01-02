@@ -113,6 +113,8 @@ export function SessionEditor({
   hostId,
   sessionId = null,
   lastDay = null,
+  canRepeat = status === "new",
+  keepTimeZone = status !== "new",
   takeOff = { registered: 0, ended: false },
   deleteBy,
   wording: w = ORIGINAL_WORDING,
@@ -132,6 +134,10 @@ export function SessionEditor({
   sessionId?: string | null;
   /** The event's last day ("YYYY-MM-DD"), where weekly repeats stop unless the host says sooner. */
   lastDay?: string | null;
+  /** Whether it asks if the session repeats: a new session, or a saved one without other dates yet. */
+  canRepeat?: boolean;
+  /** Whether it keeps the time zone it's given, rather than start in the host's own. */
+  keepTimeZone?: boolean;
   /** For a published session, what the take-off warning describes. */
   takeOff?: TakeOffImpact;
   /** Who is editing a saved session, which shapes its Delete pop-up. A new session has no Delete. */
@@ -166,7 +172,7 @@ export function SessionEditor({
 
   // A new session starts in the host's own time zone, which only the browser knows.
   useEffect(() => {
-    if (status !== "new" || errors.timeZone) return;
+    if (keepTimeZone || errors.timeZone) return;
     const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (browserZone && timeZones.includes(browserZone)) setTimeZone(browserZone);
     // Only once, when the form first appears.
@@ -317,8 +323,8 @@ export function SessionEditor({
           </select>
           <FieldError id="timeZone-error" message={errors.timeZone} />
         </div>
-        {status === "new" && (
-          <RepeatFields initial={initial} errors={errors} lastDay={lastDay} first={{ title, date, start }} yearRound={yearRound} setYearRound={setYearRound} />
+        {canRepeat && (
+          <RepeatFields wording={w} initial={initial} errors={errors} lastDay={lastDay} first={{ title, date, start }} yearRound={yearRound} setYearRound={setYearRound} />
         )}
         <label className="flex items-start gap-3">
           <input
@@ -498,11 +504,12 @@ export function editorStart(value: string): RichDoc | null {
 }
 
 /**
- * Whether a new session repeats: weekly or every two weeks until a date, or on dates the host
+ * Whether a session repeats: weekly or every two weeks until a date, or on dates the host
  * lists. Each date becomes its own session with the same details, which the host can then edit
  * or cancel one at a time.
  */
 function RepeatFields({
+  wording: w,
   initial,
   errors,
   lastDay,
@@ -510,6 +517,7 @@ function RepeatFields({
   yearRound,
   setYearRound,
 }: {
+  wording: Wording;
   initial: SessionFormInput;
   errors: FieldErrors;
   lastDay: string | null;
@@ -554,17 +562,15 @@ function RepeatFields({
   return (
     <div className="grid gap-4">
       <div>
-        <label htmlFor="repeat" className="block font-medium">Does this session repeat?</label>
-        <p id="repeat-help" className="text-sm">
-          Each date becomes its own session on the calendar, with the same details and co-hosts. You can edit or cancel each one on its own later.
-        </p>
+        <label htmlFor="repeat" className="block font-medium">{w["repeat.label"]}</label>
+        <p id="repeat-help" className="text-sm whitespace-pre-line"><LinkedText text={w["repeat.help"]!} /></p>
         <select
           id="repeat" name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)}
           className={`mt-1 sm:max-w-80 ${input}`}
           aria-describedby={errors.repeat ? "repeat-help repeat-error" : "repeat-help"}
           aria-invalid={errors.repeat ? true : undefined}
         >
-          {REPEATS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {REPEATS.map((option) => <option key={option.value} value={option.value}>{w[`repeat.${option.value || "none"}`]}</option>)}
         </select>
         <FieldError id="repeat-error" message={errors.repeat} />
       </div>

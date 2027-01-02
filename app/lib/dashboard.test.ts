@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agoText, DEFAULT_WIDGETS, happeningNow, hiddenWidgets, moveWidget, namesText, onNowText, sinceText, startsText, widgetOrder } from "./dashboard";
+import { agoText, DEFAULT_WIDGETS, happeningNow, hiddenWidgets, moveWidget, namesText, onNowText, startsText, visitText, widgetOrder } from "./dashboard";
 
 describe("widgetOrder", () => {
   it("starts with every box in the default order", () => {
@@ -81,9 +81,8 @@ describe("times on the dashboard", () => {
   });
 
   it("names the last visit like a person would", () => {
-    expect(sinceText(null, now, zone)).toBe("New this past week");
-    expect(sinceText(new Date("2026-12-15T14:00:00Z"), now, zone)).toBe("New since your last visit, this morning");
-    expect(sinceText(new Date("2026-12-14T01:00:00Z"), now, zone)).toBe("New since your last visit, Sunday evening");
-    expect(sinceText(new Date("2026-12-15T00:00:00Z"), now, zone)).toBe("New since your last visit, yesterday evening");
+    expect(visitText(new Date("2026-12-15T14:00:00Z"), now, zone)).toBe("this morning");
+    expect(visitText(new Date("2026-12-14T01:00:00Z"), now, zone)).toBe("Sunday evening");
+    expect(visitText(new Date("2026-12-15T00:00:00Z"), now, zone)).toBe("yesterday evening");
   });
 });

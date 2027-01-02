@@ -74,8 +74,8 @@ export const SIGN_EDGE = [38, 38, 35, 44] as const;
 export const SIGN_PAD = [22, 30, 24, 30] as const;
 /** The wide photo's sign grows downward, never wider, up to this much taller than the photo's. */
 const SIGN_GROWS = 1.45;
-/** Room kept for Learn More and Register on the dock, with a gap above and below them, on screen. */
-const CTA_ROOM = 88;
+/** Dock kept in view under the sign, on screen, clear of what floats at the foot of the page. */
+const FOOT_ROOM = 88;
 
 /** One of the two photos of the lake, and where everything is in it. Which one shows goes by the screen's shape. */
 export type LakeScene = {
@@ -208,7 +208,7 @@ export function homeCamera(w: number, h: number): Camera {
  * The lake at rest. The upright photo covers the screen unless that would crop its sign: a long,
  * narrow phone shows it whole across, standing on the screen's foot, with sky above it (`y` is
  * then past 0, and the scene carries the sky up over the gap). A squarer screen crops it, from
- * the top as little as keeps the sign and the buttons under it in view.
+ * the top as little as keeps the sign and some dock under it in view.
  */
 export function homeFrame(mode: SignMode, w: number, h: number): Frame {
   if (mode === "photo") return frameOf(w, h, homeCamera(w, h));
@@ -218,7 +218,7 @@ export function homeFrame(mode: SignMode, w: number, h: number): Frame {
   return {
     scale,
     x: w / 2 - (sign.cut[0] + sign.cut[2] / 2) * scale,
-    y: foot >= 0 ? foot : Math.max(foot, Math.min(0, h - CTA_ROOM - (sign.cut[1] + sign.cut[3]) * scale)),
+    y: foot >= 0 ? foot : Math.max(foot, Math.min(0, h - FOOT_ROOM - (sign.cut[1] + sign.cut[3]) * scale)),
   };
 }
 
@@ -232,7 +232,7 @@ export function signPlace(frame: Frame, mode: SignMode, h: number): SignPlace {
   const { cut } = lakeScene(mode).sign;
   const k = frame.scale;
   const [left, top] = onScreen(frame, cut[0], cut[1]);
-  const room = h - top - CTA_ROOM;
+  const room = h - top - FOOT_ROOM;
   return { mode, left, width: cut[2] * k, top, k, maxHeight: mode === "photo" ? Math.min(room, cut[3] * k * SIGN_GROWS) : room };
 }
 

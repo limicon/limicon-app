@@ -17,7 +17,7 @@ async function member(tx: Db, edit: Partial<ProfileEdit>) {
   await tx`insert into public.tickets (profile_id, edition_id, status) select ${user!.id}, id, 'paid' from public.editions order by year desc limit 1`;
   await saveProfile(tx, user!.id, {
     firstName: "A", lastName: "Member", avatarKey: null, headline: null, bio: null, location: null, businessName: null, titles: [],
-    showEmail: false, showRsvps: false, showActivity: true, musicKey: null, background: null, links: [], skills: [], interests: [], projects: [],
+    showEmail: false, showRsvps: false, showActivity: true, musicKey: null, links: [], skills: [], interests: [], projects: [],
     ...edit,
   });
   return user!.id;

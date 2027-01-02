@@ -6,8 +6,8 @@ import { servicesContext } from "~/context";
 import { getMemberForm } from "~/lib/form-wording.server";
 import { getAdminSessionMeta } from "~/lib/admin.server";
 import { isUuid } from "~/lib/uuid";
-import { saveSessionForm, type SessionPaths } from "~/lib/session-actions.server";
-import { sessionToFormInput } from "~/lib/session-form";
+import { canStartRepeating, saveSessionForm, type SessionPaths } from "~/lib/session-actions.server";
+import { repeatsMade, sessionToFormInput } from "~/lib/session-form";
 import { getEditableSession, getTakeOffImpact } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
 import { requirePrivilege } from "~/middleware/services.server";
@@ -50,6 +50,9 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     meta,
     takeOff: await getTakeOffImpact(services.db(), session.id),
     year: edition.year,
+    lastDay: edition.lastDay,
+    canRepeat: canStartRepeating(session),
+    repeats: Number(query.get("repeats")) || 0,
     timeZones: timeZoneNames(),
     saved: query.get("saved"),
     warning: query.get("warning"),
@@ -80,7 +83,7 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
       </div>
       {saved && savedMessages[saved] && !actionData && (
         <Notice>
-          <p className="font-semibold">{savedMessages[saved]}</p>
+          <p className="font-semibold">{savedMessages[saved]}{loaderData.repeats > 0 && ` ${repeatsMade(loaderData.repeats)}.`}</p>
           {warning && <p className="mt-1">{warning}</p>}
         </Notice>
       )}
@@ -121,6 +124,8 @@ export default function AdminSessionEdit({ loaderData, actionData }: Route.Compo
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
+        lastDay={loaderData.lastDay}
+        canRepeat={loaderData.canRepeat}
         takeOff={loaderData.takeOff}
         deleteBy="admin"
         wording={loaderData.wording}

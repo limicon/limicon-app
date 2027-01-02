@@ -1,6 +1,7 @@
 /**
  * The host guidelines members accept before hosting (SES-2, MEM-3), from limicon.org's Host a
- * Session page. `year` is the current edition's, so the text needs no yearly edit.
+ * Session page, shown until an admin edits them on the console's Policies page (site_documents).
+ * `year` is the current edition's, so the text needs no yearly edit.
  */
 const CONTACT = "https://www.limicon.org/contact";
 

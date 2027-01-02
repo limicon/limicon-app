@@ -1,12 +1,12 @@
 /**
- * Site documents admins edit without code (PUB-2): the Privacy Policy, the Code of Conduct and
- * any policies admins add. A built-in policy nobody has edited yet has no body, and its page
+ * Site documents admins edit without code (PUB-2): the Privacy Policy, the Code of Conduct, the
+ * Host Guidelines and any policies admins add. A built-in policy nobody has edited yet has no body, and its page
  * shows the text that ships with the app; an added policy always has one. Nothing here checks
  * who is saving: callers check the `website` privilege first.
  */
 import type { Db } from "~/lib/db.server";
 import { cleanRichText, type RichDoc } from "~/lib/rich-text";
-import { BUILT_IN_POLICIES, policySlug } from "~/lib/site-documents";
+import { BUILT_IN_POLICIES, MEMBERS_ONLY_POLICIES, policySlug } from "~/lib/site-documents";
 
 export type SiteDocument = {
   slug: string;
@@ -29,16 +29,26 @@ export async function listSiteDocuments(sql: Db): Promise<SiteDocument[]> {
   return rows.map((row) => ({ ...row, body: cleanRichText(row.body) }));
 }
 
-/** Every policy's address and title, in the same order, for the site map. */
+/** Every public policy's address and title, in the same order, for the site map. */
 export async function listPolicyLinks(sql: Db): Promise<{ slug: string; title: string }[]> {
   return sql<{ slug: string; title: string }[]>`
     select slug, title from public.site_documents
+    where slug <> all(${[...MEMBERS_ONLY_POLICIES]}::text[])
     order by array_position(${[...BUILT_IN_POLICIES]}::text[], slug), lower(title), slug
   `;
 }
 
 export async function getSiteDocument(sql: Db, slug: string): Promise<SiteDocument | null> {
   return (await listSiteDocuments(sql)).find((d) => d.slug === slug) ?? null;
+}
+
+/** A built-in document's text once an admin has edited it, with the date for its foot. */
+export type EditedText = { body: RichDoc; updated: string };
+
+/** The text admins gave a built-in document, or null while its page shows the text that ships with the app. */
+export async function getEditedText(sql: Db, slug: string): Promise<EditedText | null> {
+  const doc = await getSiteDocument(sql, slug);
+  return doc?.body ? { body: doc.body, updated: lastUpdatedLabel(doc.updatedAt) } : null;
 }
 
 /**

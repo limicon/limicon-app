@@ -89,7 +89,7 @@ describe("a session's attendees", () => {
         await tx`update public.session_rsvps set created_at = now() + ${`${i} seconds`}::interval where profile_id = ${userId}`;
       }
 
-      const attendees = await listAttendees(tx, { sessionId, userId: host, isAdmin: false });
+      const attendees = await listAttendees(tx, { sessionId, userId: host });
       expect(attendees?.map((person) => [person.id, person.status])).toEqual([
         [going, "registered"],
         [deactivated, "registered"],
@@ -105,7 +105,7 @@ describe("a session's attendees", () => {
       const [sessionId, going] = [await session(tx), await account(tx)];
       await rsvp(tx, { sessionId, userId: going });
       for (const args of [{ sessionId, userId: going }, { sessionId: "not-a-session", userId: going }]) {
-        expect(await listAttendees(tx, { ...args, isAdmin: false })).toBeNull();
+        expect(await listAttendees(tx, args)).toBeNull();
         expect(await listAttendeeEmails(tx, args)).toBeNull();
       }
     });

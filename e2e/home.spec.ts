@@ -26,7 +26,7 @@ test("tapping Register before the page is ready still dives in, on the same page
     await route.continue();
   });
   await page.goto("/", { waitUntil: "commit" });
-  await page.getByRole("region", { name: "Welcome to Limicon" }).getByRole("link", { name: /^Register/ }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Register" }).click();
   await expect(page.locator("html")).toHaveClass(/lc-diving/);
   await expect(page).toHaveURL("/");
   await page.evaluate(() => (document.documentElement.dataset.samePage = ""));

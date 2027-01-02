@@ -6,9 +6,13 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
-## 2027-01-02 | Lauren (with Opus 5.6) | Admins can tick off who came to a session
+## 2027-01-02 | Lauren (with Opus 5.6) | Hosts can duplicate an ended session
 
-Admins tick and untick people for members with View RSVPs on the console's Sessions page, but never themselves, which would open participants-only recordings. The checkboxes now appear once a session starts, and people who joined early are listed first with a note ([`feature-sessions.md`](feature-sessions.md#attendance)).
+Duplicate opens a new session's form filled in from one that has ended, for hosts who want to hold it again. Only the date is left to choose ([`feature-sessions.md`](feature-sessions.md#repeating-sessions)).
+
+## 2027-01-02 | Lauren (with Opus 5.6) | Host guidelines are editable, and saved sessions can repeat
+
+Admins edit the Host Guidelines under Policies. Hosts can set "Does this session repeat?" on a saved session, and admins can reword it. Profiles have no banner; the database keeps the ones members chose. Register is in the public menu instead of on the dock ([`feature-sessions.md`](feature-sessions.md#repeating-sessions)).
 
 ## 2027-01-02 | Lauren (with Opus 5.6) | Three contact subjects, and a contact form for members
 

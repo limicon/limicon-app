@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect, useNavigation, useSearchParams, useSubmit } from "react-router";
 
 import { NewToLimicon } from "~/components/calendar-subscribe";
+import { DuplicateSession } from "~/components/duplicate-session";
 import { HostClosed, LIMICON_ENDED } from "~/components/host-closed";
 import { DoubleBooked } from "~/components/double-booked";
 import { HostRsvps } from "~/components/host-rsvps";
@@ -232,7 +233,7 @@ export default function Schedule({ loaderData, actionData }: Route.ComponentProp
               <ul className="mt-2 grid gap-3">
                 {daySessions.map((session) => (
                   <li key={session.id}>
-                    <SessionCard session={session} zone={zone} canRsvp={!filters.past} hosting={filters.view === "hosting"} now={now} />
+                    <SessionCard session={session} zone={zone} canRsvp={!filters.past} hosting={filters.view === "hosting"} canHost={canHost} now={now} />
                   </li>
                 ))}
               </ul>
@@ -305,7 +306,7 @@ function groupByDay(sessions: ScheduledSession[], zone: string): [string, Schedu
   return [...days];
 }
 
-function SessionCard({ session, zone, canRsvp, hosting, now }: { session: ScheduledSession; zone: string; canRsvp: boolean; hosting: boolean; now: Date }) {
+function SessionCard({ session, zone, canRsvp, hosting, canHost, now }: { session: ScheduledSession; zone: string; canRsvp: boolean; hosting: boolean; canHost: boolean; now: Date }) {
   return (
     // The title's link stretches over the whole card, so a click anywhere opens the session; the
     // RSVP and Edit controls sit above it and keep their own clicks.
@@ -343,7 +344,7 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
         {hosting ? (
           <div className="relative z-10 mt-2 flex flex-wrap gap-2 @xl:mt-0 @xl:flex-col @xl:text-center">
             <HostRsvps sessionId={session.id} title={session.title} startsAt={session.startsAt} />
-            <EditSession session={session} now={now} />
+            <EditSession session={session} canHost={canHost} now={now} />
           </div>
         ) : session.meeting ? (
           session.meeting.link && canRsvp && (
@@ -360,12 +361,12 @@ function SessionCard({ session, zone, canRsvp, hosting, now }: { session: Schedu
 }
 
 /**
- * The Edit button, until the session ends. A component of its own, so keeping the time current
- * redraws only the button and not the whole schedule.
+ * The Edit button until the session ends, then Duplicate while the member can host. A component of
+ * its own, so keeping the time current redraws only the button and not the whole schedule.
  */
-function EditSession({ session, now }: { session: ScheduledSession; now: Date }) {
+function EditSession({ session, canHost, now }: { session: ScheduledSession; canHost: boolean; now: Date }) {
   const currentTime = useNow(now);
-  if (new Date(session.endsAt).getTime() <= currentTime) return null;
+  if (new Date(session.endsAt).getTime() <= currentTime) return canHost ? <DuplicateSession sessionId={session.id} title={session.title} /> : null;
   return (
     <Link
       to={`/members/host/${session.id}`}

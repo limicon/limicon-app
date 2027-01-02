@@ -47,8 +47,13 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
     .find((d) => d?.look);
   const night = !!look;
   const nav = night ? "lc-navlink" : "font-medium";
+  // For anyone without a ticket, except while they're registering.
+  const showRegister = look?.look !== "tunnel" && membership.status !== "member";
+  const registerButton = "lc-btn lc-btn-gold min-h-9 px-4 py-1.5 text-sm";
   // Below lg the pages fold into a Menu button, so the menu fits on one line however many pages
-  // admins add; Register stays beside it. It folds again on each new page and on Escape.
+  // admins add; Register stays beside it, and from lg it's between Contact and Members. The menu
+  // folds again on each new page and on Escape. Each Register sits in a span that hides it, since
+  // lc-btn sets its own display.
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const { pathname } = useLocation();
@@ -103,14 +108,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
           ) : (
             <Link to="/" className="mr-auto text-xl font-semibold">Limicon</Link>
           )}
-          {night && look?.look !== "tunnel" && membership.status !== "member" && (
-            <Link
-              to="/tickets"
-              className="lc-btn lc-btn-gold ml-1 min-h-9 px-4 py-1.5 text-sm lg:order-1"
-            >
-              Register
-            </Link>
-          )}
+          {showRegister && <span className="ml-1 lg:hidden"><Link to={REGISTER_PATH} className={registerButton}>Register</Link></span>}
           <button
             type="button"
             aria-expanded={menuOpen}
@@ -146,6 +144,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
             >
               Contact
             </a>
+            {showRegister && <span className="mx-1 max-lg:hidden"><Link to={REGISTER_PATH} className={registerButton}>Register</Link></span>}
             <MembersLink membership={membership} className={nav} />
             {!signedIn && (
               <NavLink to="/sign-in" className={nav}>

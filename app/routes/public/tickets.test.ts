@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const CONTACT = { intent: "contact", firstName: "Ada", lastName: "Lovelace", city: "Toronto", country: "Canada" };
 const QUESTIONS = { intent: "questions", heard_about: "A friend", contribution: "Songs" };
-const AGREED = { intent: "tickets", agree_code_of_conduct: true, agree_privacy_policy: true, confirm_contacts: true, confirm_faq: true };
+const AGREED = { intent: "tickets", agree_code_of_conduct: true, agree_privacy_policy: true, confirm_faq: true };
 
 /** A year before the test's own edition, unlikely to be another test's. */
 const earlierYear = () => 2200 + Math.floor(Math.random() * 700);
@@ -428,7 +428,7 @@ describe("registering without an account", () => {
     expect(await ticketOf(app, account)).toEqual({ status: "paid", cents: 5000 });
     expect(await app.db`select first_name, last_name from public.profiles where id = ${account.id}`).toEqual([{ first_name: "Ada", last_name: "Lovelace" }]);
     const answers = await app.db`select question from public.registration_answers where profile_id = ${account.id} order by 1`;
-    expect(answers.map((a) => a.question)).toEqual(["agree_code_of_conduct", "agree_privacy_policy", "city", "confirm_contacts", "confirm_faq", "contribution", "country", "heard_about"]);
+    expect(answers.map((a) => a.question)).toEqual(["agree_code_of_conduct", "agree_privacy_policy", "city", "confirm_faq", "contribution", "country", "heard_about"]);
     expect((await app.as(account).get("/members")).data("routes/members/home").tourStop).toBe(0);
     // Nothing's left behind, the emails to finish included.
     expect(await app.db`select 1 from public.guest_registrations where edition_id = ${editionId}`).toHaveLength(0);

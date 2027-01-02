@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect } from "react-router";
 
+import { DuplicateSession } from "~/components/duplicate-session";
 import { HOST_FORM_CLOSED, HostClosed, LIMICON_ENDED } from "~/components/host-closed";
-import { HostGuidelines } from "~/content/host-guidelines";
+import { HostGuidelinesText } from "~/components/host-guidelines-text";
 import { servicesContext } from "~/context";
 import { plainGmt } from "~/lib/format-time";
 import { acceptGuidelines, hasAcceptedGuidelines, listHostedSessions } from "~/lib/sessions.server";
+import { getEditedText, type EditedText } from "~/lib/site-documents.server";
 import type { Route } from "./+types/host";
 
 export function meta({}: Route.MetaArgs) {
@@ -18,13 +20,14 @@ export async function loader({ context }: Route.LoaderArgs) {
   const userId = services.viewer!.userId;
   // Once Limicon has ended, the closed form says so and points to Liminal Calendar instead.
   const closed = { ended, liminalUrl: services.settings.liminalUrl };
-  if (!edition) return { year: null, canHost, closed, accepted: false, sessions: [] };
+  if (!edition) return { year: null, canHost, closed, accepted: false, guidelines: null, sessions: [] };
   const accepted = await hasAcceptedGuidelines(services.db(), userId, edition.id);
   return {
     year: edition.year,
     canHost,
     closed,
     accepted,
+    guidelines: accepted ? null : await getEditedText(services.db(), "host-guidelines"),
     sessions: accepted
       ? (await listHostedSessions(services.db(), userId, edition.id)).map((session) => ({
           ...session,
@@ -43,7 +46,7 @@ export async function action({ context }: Route.ActionArgs) {
 }
 
 export default function Host({ loaderData }: Route.ComponentProps) {
-  if (!loaderData.accepted) return loaderData.canHost ? <AcceptGuidelines year={loaderData.year} /> : <FormClosed {...loaderData.closed} />;
+  if (!loaderData.accepted) return loaderData.canHost ? <AcceptGuidelines year={loaderData.year} guidelines={loaderData.guidelines} /> : <FormClosed {...loaderData.closed} />;
   return <YourSessions sessions={loaderData.sessions} canHost={loaderData.canHost} ended={loaderData.closed.ended} />;
 }
 
@@ -74,7 +77,7 @@ function FormClosed({ ended, liminalUrl }: { ended: boolean; liminalUrl: string 
 }
 
 /** The guidelines, with an Accept button that unlocks once the member has scrolled to the end. */
-function AcceptGuidelines({ year }: { year: number | null }) {
+function AcceptGuidelines({ year, guidelines }: { year: number | null; guidelines: EditedText | null }) {
   const end = useRef<HTMLDivElement>(null);
   // Enabled in the server-rendered page, so it works without JavaScript; with it, waits for the end.
   const [reachedEnd, setReachedEnd] = useState(true);
@@ -100,7 +103,7 @@ function AcceptGuidelines({ year }: { year: number | null }) {
         {year ? ` of Limicon ${year}` : ""}, please read the host guidelines to the end and accept them.
       </p>
       <div className="mt-6 max-h-[60vh] overflow-y-auto rounded-lg border border-brand-c9dadc bg-white p-6 dark:border-brand-24363b dark:bg-brand-12201f">
-        <HostGuidelines year={year} />
+        <HostGuidelinesText edited={guidelines} year={year} />
         <div ref={end} aria-hidden="true" className="h-px" />
       </div>
       <Form method="post" className="mt-6 flex flex-wrap items-center gap-4">
@@ -140,11 +143,11 @@ function YourSessions({ sessions, canHost, ended }: { sessions: Route.ComponentP
       ) : (
         <ul className="mt-4 grid gap-3">
           {sessions.map((session) => (
-            <li key={session.id}>
+            <li key={session.id} className="flex flex-wrap items-center gap-3">
               <Link
                 // An ended session can't be edited, so its link opens its page.
                 to={session.ended ? `/members/schedule/${session.id}` : `/members/host/${session.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-brand-c9dadc bg-white p-4 hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
+                className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-brand-c9dadc bg-white p-4 hover:border-brand-15383f dark:border-brand-24363b dark:bg-brand-12201f dark:hover:border-brand-8cc7d3"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{session.title}</span>
@@ -161,6 +164,7 @@ function YourSessions({ sessions, canHost, ended }: { sessions: Route.ComponentP
                   {session.ended ? "Finished" : session.published ? "On the calendar" : "Draft"}
                 </span>
               </Link>
+              {session.ended && canHost && <DuplicateSession sessionId={session.id} title={session.title} />}
             </li>
           ))}
         </ul>

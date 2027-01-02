@@ -64,13 +64,18 @@ export const REPEATS_MAX = 30;
 /** How far ahead a series with no end date keeps its dates created (LIM-2a). */
 export const OPEN_SERIES_WEEKS = 12;
 
-/** How a new session can repeat. Each date becomes its own session. */
+/** How a session can repeat. Each date becomes its own session. */
 export const REPEATS = [
   { value: "", label: "No, just once" },
   { value: "weekly", label: "Weekly" },
   { value: "biweekly", label: "Every two weeks" },
   { value: "custom", label: "On other dates I choose" },
 ] as const;
+
+/** What the save notice says once a session's further dates are made. */
+export const repeatsMade = (count: number) =>
+  `We also made ${count === 1 ? "a session" : `${count} sessions`} for the other ${count === 1 ? "date" : "dates"}`;
+
 export const DESCRIPTION_MAX = 10_000;
 export const LENGTH_MIN = 15;
 export const LENGTH_MAX = 12 * 60;
@@ -566,6 +571,16 @@ export function sessionToFormInput(session: Omit<SessionValues, "repeats" | "aft
     repeatDescriptions: [],
     yearRound: session.yearRound,
   };
+}
+
+/**
+ * Fills a new session's form from an earlier one that `hostId` will host: everything but the date
+ * and how it repeated. The earlier session's other hosts become co-hosts.
+ */
+export function duplicateFormInput(session: Parameters<typeof sessionToFormInput>[0], hostId: string, host: Person | null): SessionFormInput {
+  const input = sessionToFormInput(session);
+  const others = [...(host ? [host] : []), ...input.coHosts].filter((person) => person.id !== hostId);
+  return { ...input, date: "", lengthMinutes: input.lengthMinutes || BLANK_SESSION.lengthMinutes, coHosts: others.slice(0, CO_HOSTS_MAX) };
 }
 
 /** The description as a cleaned document: the editor posts JSON; anything else is plain text. */

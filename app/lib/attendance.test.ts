@@ -10,10 +10,10 @@ describe("Join links", () => {
     expect(joinUrl("https://app.example.org/", ID)).toBe(`https://app.example.org/members/schedule/${ID}/join`);
   });
 
-  test("who came can be ticked off once the session starts", () => {
+  test("count from 15 minutes before the start", () => {
     const startsAt = new Date("2027-03-14T17:00:00Z");
-    expect(attendanceOpen({ startsAt }, Date.parse("2027-03-14T16:59:59Z"))).toBe(false);
-    expect(attendanceOpen({ startsAt }, Date.parse("2027-03-14T17:00:00Z"))).toBe(true);
+    expect(attendanceOpen({ startsAt }, Date.parse("2027-03-14T16:44:59Z"))).toBe(false);
+    expect(attendanceOpen({ startsAt }, Date.parse("2027-03-14T16:45:00Z"))).toBe(true);
     expect(attendanceOpen({ startsAt: startsAt.toISOString() }, Date.parse("2027-03-15T00:00:00Z"))).toBe(true);
   });
 });

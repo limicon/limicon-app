@@ -2,6 +2,7 @@ import { boxLegend } from "~/components/admin-ui";
 import { LinkedText } from "~/components/linked-text";
 import {
   LONG_MAX,
+  marksOptional,
   NAME_MAX,
   SHORT_MAX,
   type RegistrationErrors,
@@ -88,7 +89,7 @@ export function RegistrationFields({
               {...err(f.key)}
             />
             <span>
-              {f.label} {!f.required && <span className="opacity-80">(optional)</span>}
+              {f.label} {marksOptional(f) && <span className="opacity-80">(optional)</span>}
             </span>
           </label>
           {f.help && <p className="ml-7 text-sm">{f.help}</p>}
@@ -115,7 +116,7 @@ export function RegistrationFields({
     return (
       <div key={f.key}>
         <label htmlFor={id(f.key)} className="block font-medium">
-          {f.label} {!f.required && <span className="font-normal">(optional)</span>}
+          {f.label} {marksOptional(f) && <span className="font-normal">(optional)</span>}
         </label>
         {f.help && <p className="text-sm">{f.help}</p>}
         {f.kind === "short" ? (

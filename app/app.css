@@ -400,27 +400,13 @@ body {
 @media (max-aspect-ratio: 115/100) { .lc-tip-over { display: none; } }
 @media (min-aspect-ratio: 115/100) { .lc-tip-title { display: none; } }
 .lc-bottle:is(:hover, :focus-visible) .lc-tip { opacity: 0; }
+/* Only where there's a mouse to move it with. */
 .lc-hint {
-  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 0.88rem; opacity: 0.85;
-  transition: opacity 1s; pointer-events: none; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 10, 40, 0.9);
+  position: absolute; z-index: 2; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 1rem;
+  pointer-events: none; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 10, 40, 0.9);
 }
-.lc-hint.lc-gone { opacity: 0; }
 @media (pointer: coarse) { .lc-hint { display: none; } }
-/* Learn More (the first bottle) and Register (dive in), on the dock, centered under the sign (dock-scene.tsx places them). */
-.lc-dock-ctas { position: absolute; z-index: 4; left: var(--cta-x, 50%); bottom: var(--cta-bottom, 22px); transform: translateX(-50%); display: flex; gap: 12px; }
-.lc-cta { flex-direction: column; min-width: 8.6em; line-height: 1.15; padding: 0.55em 1.4em; font-family: var(--lc-display); font-size: 1.05rem; }
-.lc-cta small { font-family: var(--lc-body); font-size: 0.72rem; font-weight: 500; opacity: 0.85; letter-spacing: 0.02em; }
-@media (max-aspect-ratio: 115/100) {
-  .lc-cta { padding: 0.4em 0.8em; font-size: 0.98rem; }
-  /* Clear of the admins' Edit this page button. */
-  body:has(.lc-edit-page) .lc-dock-ctas { bottom: max(76px, var(--cta-bottom, 0px)); }
-}
-/* On a phone that button is only a pencil, so they stay where visitors see them, a little to its left. */
-@media (max-aspect-ratio: 115/100) and (min-width: 360px) and (max-width: 767.98px) {
-  body:has(.lc-edit-page) .lc-dock-ctas { bottom: var(--cta-bottom, 22px); margin-left: -20px; }
-}
 @media (min-width: 1024px) and (min-aspect-ratio: 115/100) { body:has(.lc-edit-page) .lc-mailing-box { bottom: 76px; } }
-:is(.lc-dock-diving, .lc-diving) .lc-dock-ctas { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 
 /*
  * The sign: the photo's own, cut out of it (home-sign.webp) and laid over it, growing downward as far

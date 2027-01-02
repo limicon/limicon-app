@@ -11,7 +11,7 @@ Stitchfest is an event at Limicon where members present their work, each piece a
 - When it is, in the member's own time zone, and its description. Until admins set a date it says the date and time are still to come.
 - **Submit my application**, which opens the form. It goes while the form is hidden.
 - The member's own applications still waiting for approval, by title.
-- Every approved application, newest submission first, so people see new ones as they come in, one to a row: its photo, or the member's profile picture without one, then the title, the member's name (a link to their profile), the description, what they're looking for, which helps people connect, and a link to the project. Applications from deactivated accounts are left out.
+- **Presenting at this year's Stitchfest:** every approved application, newest submission first, so people see new ones as they come in, one to a row: its photo, or the member's profile picture without one, then the title, the member's name (a link to their profile), the description, what they're looking for, which helps people connect, and a link to the project. Applications from deactivated accounts are left out.
 
 Members never see each other's email addresses there.
 

@@ -4,7 +4,6 @@ import { Form, Link, useNavigation } from "react-router";
 import { boxLegend, card, dangerButton, FieldError, inputClass, Notice, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { ImageUploadField } from "~/components/image-upload-field";
 import { KeywordInput } from "~/components/keyword-input";
-import { ProfileBackgroundField } from "~/components/profile-background-field";
 import { ProfileMusicField } from "~/components/profile-music";
 import { Icon } from "~/components/profile-ui";
 import { GripDots, useReorder } from "~/components/use-reorder";
@@ -62,7 +61,7 @@ export function ProfileForm({ profile, email, userId, errors = {} }: { profile: 
 
       <Form method="post" className="grid gap-8" noValidate>
         <fieldset className={fieldset}>
-          <legend className={legend}>Picture, background and music</legend>
+          <legend className={legend}>Picture and music</legend>
           <div>
             <p className={label}>Profile picture</p>
             <ImageUploadField
@@ -76,13 +75,6 @@ export function ProfileForm({ profile, email, userId, errors = {} }: { profile: 
               crop="circle"
             />
             <FieldError id="avatarKey-error" message={errors.avatarKey} />
-          </div>
-          <div>
-            <p className={label}>Background</p>
-            <p className={help}>A banner across the top of your profile, behind your picture: a photo of your own, a solid color or a gradient.</p>
-            <div className="mt-2">
-              <ProfileBackgroundField initial={profile.background} error={errors.background} />
-            </div>
           </div>
           <div>
             <p className={label}>Music</p>

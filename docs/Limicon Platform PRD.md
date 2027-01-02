@@ -128,11 +128,10 @@ During the event, admins add relevant Liminal Calendar events to the Limicon cal
 - **REG-1** A visitor registers and pays without an account, then connects an email; verifying it creates the account and gives the ticket. The steps are: contact info; two required questions; the ticket and agreements; payment; connecting an email; a welcome and choosing an experience; and a welcome tour that includes features hidden until they're needed. The profile comes afterwards, from the Members home. Returning members can sign in first to have their details filled in; from 2028, visitors are asked whether they're new or returning. Anyone who stops partway returns to their step.
 - **REG-2** The registration form collects:
   - first and last name (the email comes after paying)
-  - address
+  - mailing address, optional
   - location (city, state or province, country)
   - how they heard about Limicon, and what they can contribute, both required
   - agreement to the Code of Conduct and the Privacy Policy
-  - a confirmation that they will add team@limicon.org to their contacts
   - a confirmation that they will check the website and FAQ before emailing questions
 
   Agreements store a timestamp. Admins can reword, reorder and remove these questions, and add short answers, long answers, checkboxes, headlines and paragraph text. The name always comes first.
@@ -185,8 +184,8 @@ Happy Money pays admins and volunteers for the work of running Limicon, so the c
 ### Session submission (Host a Session)
 
 - **SES-1** Registered members open the Host a Session form from the Members area.
-- **SES-2** Before the form unlocks, the host must open the host guidelines, scroll to the end and click to accept them. The acceptance is stored with a timestamp. Hosts accept once per edition.
-- **SES-3** Hosts can save a draft, publish, edit and delete their own sessions, until a published session ends. There is no approval step and no limit on the number of sessions.
+- **SES-2** Before the form unlocks, the host must open the host guidelines, scroll to the end and click to accept them. The acceptance is stored with a timestamp. Hosts accept once per edition. Admins can edit the guidelines.
+- **SES-3** Hosts can save a draft, publish, edit and delete their own sessions, until a published session ends. They can duplicate an ended one to host it again. There is no approval step and no limit on the number of sessions.
 - **SES-4** Published sessions appear on the calendar immediately. Admins can unpublish or edit any session.
 - **SES-5** Hosts can add co-hosts who are registered members.
 - **SES-6** Publishing requires a title, at least one session type besides In-Person, a date, start time and length, and whether the host will record. A session can be published without a meeting link. The session page then shows "Link coming soon", and the host gets a reminder to add the link.

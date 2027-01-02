@@ -84,6 +84,25 @@ describe("listOverlappingSessions", () => {
   });
 });
 
+describe("making a saved session repeat", () => {
+  test("with no end date starts a series that keeps going", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { host, editionId } = await setUp(tx);
+      const editor = { userId: host, isAdmin: false };
+      const id = await createSession(tx, { userId: host, editionId, values: values(), publish: true });
+      expect(await isOpenSeries(tx, id)).toBe(false);
+      const weekly = values({ repeat: "weekly", repeatNoEnd: true, yearRound: true });
+      expect(await updateSession(tx, id, weekly, true, editionId, editor)).toBe(weekly.repeats.length);
+      expect(weekly.repeats.length).toBeGreaterThan(1);
+      expect(await isOpenSeries(tx, id)).toBe(true);
+      expect(await listOtherDates(tx, id, true)).toHaveLength(weekly.repeats.length);
+      expect((await getEditableSession(tx, id, editor))?.inSeries).toBe(true);
+      // A second save with the same dates adds none.
+      expect(await updateSession(tx, id, weekly, true, editionId, editor)).toBe(0);
+    });
+  });
+});
+
 describe("host guidelines", () => {
   test("are accepted once per edition", async () => {
     await inRolledBackTransaction(async (tx) => {
@@ -107,7 +126,7 @@ describe("sessions", () => {
       ]);
       const saved = await getEditableSession(tx, id, { userId: host, isAdmin: false });
       const { repeats: _, afterEvent: _a, openSeries: _o, ...saveable } = values();
-      expect(saved).toEqual({ id, published: true, hostId: host, coHosts: [], added: [], ...saveable });
+      expect(saved).toEqual({ id, published: true, inSeries: false, hostId: host, coHosts: [], added: [], ...saveable });
     });
   });
 

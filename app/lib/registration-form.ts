@@ -43,7 +43,7 @@ const field = (key: string, kind: FieldKind, label: string, extra: Partial<Regis
 
 /** The form an edition starts with until admins change it. The first migration seeds the same. */
 export const DEFAULT_FIELDS: RegistrationField[] = [
-  field("address", "long", "Address", { help: "Your mailing address." }),
+  field("address", "long", "Your mailing address (optional, but we have been known to mail out surprises)"),
   field("location_heading", "headline", "Location"),
   field("location_note", "paragraph", "Where you'll mostly be during Limicon."),
   field("city", "short", "City", { required: true }),
@@ -55,7 +55,6 @@ export const DEFAULT_FIELDS: RegistrationField[] = [
   field("agreements_heading", "headline", "Agreements"),
   field("agree_code_of_conduct", "checkbox", "I agree to the Limicon Code of Conduct.", { required: true, linkUrl: "/conduct", linkText: "Read the Code of Conduct" }),
   field("agree_privacy_policy", "checkbox", "I agree to the Limicon Privacy Policy.", { required: true, linkUrl: "/privacy", linkText: "Read the Privacy Policy" }),
-  field("confirm_contacts", "checkbox", "I'll add team@limicon.org to my contacts so Limicon emails reach me.", { required: true }),
   field("confirm_faq", "checkbox", "I'll check the website and FAQ before emailing questions.", { required: true }),
 ];
 
@@ -122,6 +121,11 @@ export function stepToShow(asked: string | null, next: RegistrationStep): Regist
 
 export function isAnswered(kind: FieldKind) {
   return kind === "short" || kind === "long" || kind === "checkbox";
+}
+
+/** Whether the form adds "(optional)" after a field's label: it can be skipped, and the label doesn't already say so. */
+export function marksOptional(f: Pick<RegistrationField, "label" | "required">) {
+  return !f.required && !/\(optional\b/i.test(f.label);
 }
 
 /** What the form posts: names, text answers as strings, and checkboxes as ticked or not. */

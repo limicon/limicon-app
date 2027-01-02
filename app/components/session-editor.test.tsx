@@ -3,6 +3,7 @@ import { fireEvent } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { NO_ADDITIONS } from "~/lib/form-builder";
+import { wordingFor } from "~/lib/form-wording";
 import { BLANK_SESSION, type SessionFormInput } from "~/lib/session-form";
 import { show } from "../test/dom";
 import { SessionEditor } from "./session-editor";
@@ -33,7 +34,11 @@ test("a new session starts in the host's own time zone, and an existing one keep
   const fresh = await editor();
   expect(fresh.posted("timeZone")).toEqual(["Europe/Paris"]);
   fresh.unmount();
-  expect((await editor({}, { status: "draft" })).posted("timeZone")).toEqual(["UTC"]);
+  const draft = await editor({}, { status: "draft" });
+  expect(draft.posted("timeZone")).toEqual(["UTC"]);
+  draft.unmount();
+  // So does a copy of an earlier session.
+  expect((await editor({}, { keepTimeZone: true })).posted("timeZone")).toEqual(["UTC"]);
 });
 
 test("session types are chosen by their words or their boxes, and the list stays open for more", async () => {
@@ -91,6 +96,16 @@ test("a repeat with no end date needs the session to continue beyond Limicon, an
   await user.click(getByRole("checkbox", { name: /beyond/i }));
   expect(posted("repeatNoEnd")).toEqual([]);
   expect(posted("repeatUntil")).toEqual(["2030-05-31"]);
+});
+
+test("a saved session asks whether it repeats unless it has other dates, in the admins' words", async () => {
+  const wording = { ...wordingFor("host-session", null), "repeat.label": "Will it happen again?", "repeat.weekly": "Each week" };
+  const single = await editor({}, { status: "published", canRepeat: true, wording });
+  single.set("Will it happen again?", "weekly");
+  single.getByRole("option", { name: "Each week" });
+  expect(single.posted("repeat")).toEqual(["weekly"]);
+  single.unmount();
+  expect((await editor({}, { status: "published", canRepeat: false })).posted("repeat")).toEqual([]);
 });
 
 test("other dates are added and removed by the host, each keeping its own date and time", async () => {

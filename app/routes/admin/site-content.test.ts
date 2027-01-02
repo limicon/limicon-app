@@ -70,6 +70,25 @@ describe("policies", () => {
     expect((await app.visitor.get(`/policies/${slug}`)).text).toContain("Ask twice.");
   }));
 
+  test("the host guidelines are edited here, and members read the new text before hosting", () => inApp(async (app) => {
+    const [editor, member] = [await app.helper(["website"]), await app.member()];
+    await app.db`update public.editions set host_form_open = true where id = ${(await app.edition()).id}`;
+    await app.db`update public.site_documents set body = null where slug = 'host-guidelines'`;
+    const pages = ["/members/host", "/members/host/guidelines"];
+    for (const path of pages) expect((await app.as(member).get(path)).text).toContain("Tips for session hosts");
+
+    expect((await app.as(editor).get("/admin/policies")).text).toContain("Host Guidelines");
+    await app.as(editor).post("/admin/policies/host-guidelines", { body: doc("Bring snacks.") });
+    for (const path of pages) {
+      const { text } = await app.as(member).get(path);
+      expect(text).toContain("Bring snacks.");
+      expect(text).not.toContain("Tips for session hosts");
+    }
+    // Members only: the public site neither lists nor shows them.
+    expect((await app.visitor.get("/policies/host-guidelines")).location).toBe("/members/host/guidelines");
+    expect((await app.visitor.get("/privacy")).text).not.toContain("Host Guidelines");
+  }));
+
   test("one without a title or text isn't added, and one can't be emptied", () => inApp(async (app) => {
     const editor = await app.helper(["website"]);
     const add = async (title: string, body: string) => {

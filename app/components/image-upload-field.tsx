@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { secondaryButton, dangerButton } from "~/components/admin-ui";
 import { PhotoCropper } from "~/components/photo-cropper";
@@ -23,7 +23,6 @@ export function ImageUploadField({
   previewClassName = "max-h-64 w-full max-w-xl object-cover",
   describedBy,
   crop,
-  renderPreview,
   onUploaded,
 }: {
   name: string;
@@ -39,8 +38,6 @@ export function ImageUploadField({
   describedBy?: string;
   /** Opens the photo cropper before uploading, with a square or circular frame. */
   crop?: "square" | "circle";
-  /** Draws the stored image in place of the plain preview, such as the profile banner to drag. */
-  renderPreview?: (key: string) => ReactNode;
   /** Hears the new image's key once it's uploaded, or null once it's deleted. */
   onUploaded?: (key: string | null) => void;
 }) {
@@ -93,9 +90,7 @@ export function ImageUploadField({
       <input type="hidden" name={name} value={key} />
       {key ? (
         <div className="grid gap-3">
-          {renderPreview ? renderPreview(key) : (
-            <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded-lg border border-brand-c9dadc object-cover dark:border-brand-24363b`} />
-          )}
+          <img src={mediaUrl(key)} alt={label} className={`${previewClassName} rounded-lg border border-brand-c9dadc object-cover dark:border-brand-24363b`} />
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => input.current?.click()} className={secondaryButton} aria-describedby={helpId}>
               Change

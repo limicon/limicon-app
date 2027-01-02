@@ -9,21 +9,12 @@ const button = "rounded-lg border border-brand-15383f px-4 py-2 font-semibold di
 /**
  * A host's Email RSVPs and View RSVPs buttons for one of their sessions. Email RSVPs starts an
  * email in their own email app with everyone going in BCC. Some devices have no email app set up
- * and nothing opens, so it then also offers the addresses to copy. Once the session has
- * started, View RSVPs also lets them tick off who came (docs/feature-sessions.md → Attendance).
- * Admins get View RSVPs alone (`viewOnly`), since only hosts may have the addresses.
+ * and nothing opens, so it then also offers the addresses to copy. Once the session is about to
+ * start, View RSVPs also lets them tick off who came (docs/feature-sessions.md → Attendance).
  */
-export function HostRsvps({ sessionId, title, startsAt, viewOnly = false, className = button }: {
-  sessionId: string;
-  title: string;
-  startsAt: Date | string;
-  viewOnly?: boolean;
-  /** The buttons' look. */
-  className?: string;
-}) {
+export function HostRsvps({ sessionId, title, startsAt }: { sessionId: string; title: string; startsAt: Date | string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [attendees, setAttendees] = useState<Attendee[] | null>(null);
-  const [viewerId, setViewerId] = useState<string>();
   const [viewFailed, setViewFailed] = useState(false);
   const [marking, setMarking] = useState(false);
   const [markFailed, setMarkFailed] = useState(false);
@@ -45,9 +36,7 @@ export function HostRsvps({ sessionId, title, startsAt, viewOnly = false, classN
     setMarking(attendanceOpen({ startsAt }, Date.now()));
     dialog.current?.showModal();
     try {
-      const loaded = await load<{ attendees: Attendee[]; viewerId: string }>();
-      setAttendees(loaded.attendees);
-      setViewerId(loaded.viewerId);
+      setAttendees((await load<{ attendees: Attendee[] }>()).attendees);
     } catch {
       setViewFailed(true);
     }
@@ -79,8 +68,8 @@ export function HostRsvps({ sessionId, title, startsAt, viewOnly = false, classN
     setAttendees((list) => {
       const rest = list ?? [];
       return rest.some((p) => p.id === person.id)
-        ? rest.map((p) => (p.id === person.id ? { ...p, attended, minutesEarly: null } : p))
-        : [...rest, { id: person.id, name: person.name, status: null, attended, hasProfile: true, minutesEarly: null }];
+        ? rest.map((p) => (p.id === person.id ? { ...p, attended } : p))
+        : [...rest, { id: person.id, name: person.name, status: null, attended, hasProfile: true }];
     });
     try {
       const body = new FormData();
@@ -99,17 +88,15 @@ export function HostRsvps({ sessionId, title, startsAt, viewOnly = false, classN
   const walkIns = attendees?.filter((person) => person.status === null) ?? [];
   const came = attendees?.filter((person) => person.attended).length ?? 0;
   const list = (heading: string, people: Attendee[]) => (
-    <People heading={heading} people={people} onMark={marking ? mark : undefined} viewerId={viewerId} title={title} />
+    <People heading={heading} people={people} onMark={marking ? mark : undefined} title={title} />
   );
 
   return (
     <>
-      {!viewOnly && (
-        <button type="button" onClick={startEmail} disabled={emailing} className={className} aria-label={`Email RSVPs for ${title}`}>
-          Email RSVPs
-        </button>
-      )}
-      <button type="button" onClick={view} aria-haspopup="dialog" className={className} aria-label={`View RSVPs for ${title}`}>
+      <button type="button" onClick={startEmail} disabled={emailing} className={button} aria-label={`Email RSVPs for ${title}`}>
+        Email RSVPs
+      </button>
+      <button type="button" onClick={view} aria-haspopup="dialog" className={button} aria-label={`View RSVPs for ${title}`}>
         View RSVPs
       </button>
       {email && (
@@ -149,14 +136,13 @@ export function HostRsvps({ sessionId, title, startsAt, viewOnly = false, classN
                 <p className="mt-4 text-sm">
                   Tick who came ({came} so far). People who joined through the app's Join link are ticked already. A recording
                   for participants only opens for the people ticked.
-                  {attendees.some((person) => person.attended && person.minutesEarly) && " If someone who joined early isn't in the session, untick them."}
                 </p>
               )}
               {markFailed && <p role="alert" className="mt-2 text-sm font-medium">That didn't save. Please try again.</p>}
               {attendees.length === 0 && <p className="mt-4">No one has RSVPed yet.</p>}
               {going.length > 0 && list(`Going (${going.length})`, going)}
               {walkIns.length > 0 && list(`Came without an RSVP (${walkIns.length})`, walkIns)}
-              {marking && <AddSomeone sessionId={sessionId} known={attendees} viewerId={viewerId} onAdd={(person) => mark(person, true)} />}
+              {marking && <AddSomeone sessionId={sessionId} known={attendees} onAdd={(person) => mark(person, true)} />}
             </>
           )}
         </div>
@@ -165,13 +151,11 @@ export function HostRsvps({ sessionId, title, startsAt, viewOnly = false, classN
   );
 }
 
-function People({ heading, people, onMark, viewerId, title }: {
+function People({ heading, people, onMark, title }: {
   heading: string;
   people: Attendee[];
-  /** Set once the session has started, when hosts can tick off who came. */
+  /** Set once the session is about to start, when hosts can tick off who came. */
   onMark?: (person: Attendee, attended: boolean) => void;
-  /** Nobody marks themselves, so the viewer's own name has no checkbox. */
-  viewerId?: string;
   title: string;
 }) {
   return (
@@ -180,7 +164,7 @@ function People({ heading, people, onMark, viewerId, title }: {
       <ul className="mt-2 grid gap-2">
         {people.map((person) => (
           <li key={person.id} className="flex items-center gap-2">
-            {onMark && person.id !== viewerId && (
+            {onMark && (
               <input
                 type="checkbox"
                 checked={person.attended}
@@ -194,11 +178,6 @@ function People({ heading, people, onMark, viewerId, title }: {
             ) : (
               person.name
             )}
-            {onMark && person.attended && person.minutesEarly && (
-              <span className="text-sm opacity-80">
-                Joined {person.minutesEarly} {person.minutesEarly === 1 ? "minute" : "minutes"} early
-              </span>
-            )}
           </li>
         ))}
       </ul>
@@ -211,7 +190,7 @@ function People({ heading, people, onMark, viewerId, title }: {
  * meeting's address from elsewhere, to tick them off too. Uses the co-host search, which lists
  * the edition's members.
  */
-function AddSomeone({ sessionId, known, viewerId, onAdd }: { sessionId: string; known: Attendee[]; viewerId?: string; onAdd: (person: { id: string; name: string }) => void }) {
+function AddSomeone({ sessionId, known, onAdd }: { sessionId: string; known: Attendee[]; onAdd: (person: { id: string; name: string }) => void }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ id: string; name: string; hint: string }[]>([]);
   const latest = useRef("");
@@ -225,7 +204,7 @@ function AddSomeone({ sessionId, known, viewerId, onAdd }: { sessionId: string; 
       const response = await fetch(`/members/host/people?q=${encodeURIComponent(value)}`, { headers: { Accept: "application/json" } });
       if (!response.ok) return;
       const { people } = (await response.json()) as { people: { id: string; name: string; hint: string }[] };
-      if (latest.current === value) setFound(people.filter((person) => person.id !== viewerId));
+      if (latest.current === value) setFound(people);
     } catch {
       // Searching again is the way to retry.
     }

@@ -4,8 +4,8 @@ import { EndSeries } from "~/components/end-series";
 import { SessionEditor } from "~/components/session-editor";
 import { servicesContext } from "~/context";
 import { getMemberForm } from "~/lib/form-wording.server";
-import { saveSessionForm, sessionEditor } from "~/lib/session-actions.server";
-import { sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
+import { canStartRepeating, saveSessionForm, sessionEditor } from "~/lib/session-actions.server";
+import { repeatsMade, sessionHasEnded, sessionToFormInput } from "~/lib/session-form";
 import { fullTimeRange } from "~/lib/format-time";
 import { getEditableSession, getTakeOffImpact, isOpenSeries, listOtherDates, mayEndSeries } from "~/lib/sessions.server";
 import { timeZoneNames } from "~/lib/zoned-time";
@@ -41,6 +41,8 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     input: sessionToFormInput(session),
     added: session.added,
     year: edition?.year ?? null,
+    lastDay: edition?.lastDay ?? null,
+    canRepeat: canStartRepeating(session),
     timeZones: timeZoneNames(),
     otherDates: await listOtherDates(services.db(), session.id, false),
     openEnded: await isOpenSeries(services.db(), session.id),
@@ -76,7 +78,7 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         <div role="status" className="mb-6 rounded-lg border border-brand-8cc7d3 bg-brand-e6f5f6 p-4 text-brand-15383f">
           <p className="font-semibold">
             {saved === "published" ? "Saved, and on the calendar." : "Saved as a draft. Only you can see it."}
-            {repeats > 0 && ` We also made ${repeats === 1 ? "a session" : `${repeats} sessions`} for the other ${repeats === 1 ? "date" : "dates"}, listed below.`}
+            {repeats > 0 && ` ${repeatsMade(repeats)}, listed below.`}
           </p>
           {warning && <p className="mt-1">{warning}</p>}
         </div>
@@ -117,6 +119,8 @@ export default function HostEdit({ loaderData, actionData }: Route.ComponentProp
         year={loaderData.year}
         timeZones={loaderData.timeZones}
         hostId={loaderData.hostId}
+        lastDay={loaderData.lastDay}
+        canRepeat={loaderData.canRepeat}
         takeOff={loaderData.takeOff}
         deleteBy="host"
         wording={loaderData.wording}

@@ -3,6 +3,7 @@
  * (docs/feature-sessions.md → Attendance). Members get the Join link in place of the meeting's
  * own address, so the app knows who came before sending them on.
  */
+import { JOIN_WINDOW_MS } from "~/lib/rsvps";
 import { isUuid } from "~/lib/uuid";
 
 /** The app's Join link for a session, which records the member and opens the meeting. */
@@ -12,11 +13,11 @@ export const joinPath = (sessionId: string) => `/members/schedule/${sessionId}/j
 export const joinUrl = (appUrl: string, sessionId: string) => `${appUrl.replace(/\/$/, "")}${joinPath(sessionId)}`;
 
 /**
- * Whether a session's hosts and admins can tick off who came: once it has started. A click on its
- * Join link counts a little earlier (attendance.server.ts → joinSession), for people who arrive early.
+ * Whether a session's hosts can tick off who came, and a click on its Join link counts: from 15
+ * minutes before the start, when the RSVP button starts opening the meeting too.
  */
 export function attendanceOpen(session: { startsAt: Date | string }, now: number): boolean {
-  return now >= new Date(session.startsAt).getTime();
+  return now >= new Date(session.startsAt).getTime() - JOIN_WINDOW_MS;
 }
 
 /** Remembers, across signing in, which session's Join link to come back to. */

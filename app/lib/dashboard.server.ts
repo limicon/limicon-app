@@ -55,8 +55,6 @@ export type SoonSession = {
 };
 
 export type Dashboard = {
-  /** When the visit before this one ended; null on the first, when "since" is the past week. */
-  since: Date | null;
   /** Others' announcements since the member last opened that page, however many visits ago that was. */
   announcements: { items: DashboardItem[]; total: number };
   newSessions: { items: DashboardItem[]; total: number };
@@ -69,9 +67,9 @@ export type Dashboard = {
 };
 
 /**
- * What the dashboard shows the member, with what's new since `since`. Everything here is open to
- * every member: published sessions, announcements and Community posts, and current members listed on
- * the Members page.
+ * What the dashboard shows the member, with what's new since `previous`, when the visit before this
+ * one ended, or in the past week on a first visit. Everything here is open to every member: published
+ * sessions, announcements and Community posts, and current members listed on the Members page.
  */
 export async function getDashboard(sql: Db, userId: string, editionId: number | null, previous: Date | null, now = new Date()): Promise<Dashboard> {
   const since = previous ?? new Date(now.getTime() - FIRST_VISIT_DAYS * 864e5);
@@ -128,7 +126,6 @@ export async function getDashboard(sql: Db, userId: string, editionId: number | 
   ]);
   const sessions = counted(newSessions);
   return {
-    since: previous,
     announcements: counted(announcements),
     newSessions: { ...sessions, items: sessions.items.map(({ hosts: with_, ...item }) => ({ ...item, who: with_.length ? `with ${with_.join(", ")}` : undefined })) },
     joined: counted(joined),

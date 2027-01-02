@@ -73,7 +73,7 @@ export function namesText(names: readonly string[], total: number): string {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** How long a gap between page loads starts a new visit, for "new since your last visit". */
+/** How long a gap between page loads starts a new visit, for what counts as new since the last one. */
 export const VISIT_GAP_MINUTES = 60;
 
 /** With no earlier visit, the dashboard shows the past week. */
@@ -102,11 +102,6 @@ export function startsText(at: Date, now: Date, zone: string): string {
   const days = daysBetween(dayOf(now, zone), dayOf(at, zone));
   const day = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? weekday(at, zone) : date(at, zone);
   return `${day} at ${clock(at, zone)}`;
-}
-
-/** "New since your last visit, Tuesday evening", or the past week on a first visit. */
-export function sinceText(since: Date | null, now: Date, zone: string): string {
-  return since ? `New since your last visit, ${visitText(since, now, zone)}` : "New this past week";
 }
 
 /** When an earlier visit was: "this morning", "yesterday evening", "Tuesday evening", "December 2". */

@@ -5,8 +5,8 @@ import { refusedFields } from "~/lib/analytics";
 import { readAddedAnswers, valuesOf } from "~/lib/form-builder";
 import { missingSessionAnswers } from "~/lib/form-required";
 import { getMemberForm } from "~/lib/form-wording.server";
-import { checkSessionForm, readSessionForm, sessionToFormInput, type SessionFormInput } from "~/lib/session-form";
-import { createSession, deleteSession, endSeries, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession } from "~/lib/sessions.server";
+import { checkSessionForm, readSessionForm, sessionHasEnded, sessionToFormInput, type SessionFormInput } from "~/lib/session-form";
+import { createSession, deleteSession, endSeries, getEditableSession, hostIsDeactivated, ineligibleCoHosts, updateSession, type EditableSession } from "~/lib/sessions.server";
 
 const HOST_DEACTIVATED =
   "This session's host has a deactivated account, so it can't go on the calendar. To run it without them, host it as a new session.";
@@ -17,6 +17,11 @@ const HOST_DEACTIVATED =
  */
 export async function sessionEditor(services: RequestServices) {
   return { userId: services.viewer!.userId, isAdmin: (await services.privileges()).has("admin") };
+}
+
+/** Whether a saved session can be made to repeat: it has no other dates and hasn't ended. */
+export function canStartRepeating(session: EditableSession) {
+  return !session.inSeries && !sessionHasEnded(session);
 }
 
 /** Whether publishing would put a deactivated member's session that hasn't ended on the calendar. */
@@ -105,6 +110,8 @@ export async function saveSessionForm(
   // A published session may keep its saved start, which admins may edit after it happens; any
   // other start must be in the future.
   const saved = sessionId ? await getEditableSession(services.db(), sessionId, await sessionEditor(services)) : null;
+  // The form asks about repeating only when the session has no other dates and hasn't ended.
+  if (saved && !canStartRepeating(saved)) input.repeat = "";
   const result = checkSessionForm(input, {
     publish,
     eventWindow: { first: edition.firstDay, last: edition.lastDay },
@@ -138,13 +145,13 @@ export async function saveSessionForm(
     return data({ input: { ...input, coHosts }, errors, addedErrors }, { status: 400 });
   }
 
-  const id =
-    sessionId ??
-    (await createSession(db, { userId: services.viewer!.userId, editionId: edition.id, values: result.values, publish }));
-  if (sessionId) await updateSession(db, sessionId, result.values, publish, edition.id, await sessionEditor(services));
+  let id = sessionId;
+  let repeats = result.values.repeats.length;
+  if (id) repeats = await updateSession(db, id, result.values, publish, edition.id, await sessionEditor(services));
+  else id = await createSession(db, { userId: services.viewer!.userId, editionId: edition.id, values: result.values, publish });
 
   const params = new URLSearchParams({ saved: publish ? "published" : "draft" });
-  if (!sessionId && result.values.repeats.length) params.set("repeats", String(result.values.repeats.length));
+  if (repeats) params.set("repeats", String(repeats));
   if (result.warnings.length) params.set("warning", result.warnings[0]!);
   throw redirect(`${paths.session(id)}?${params}`);
 }

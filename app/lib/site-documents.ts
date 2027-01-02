@@ -1,7 +1,10 @@
 /** What the policies' pages and the server share. The database side is site-documents.server.ts. */
 
-/** The policies registrants agree to, which have fixed addresses and text that ships with the app. */
-export const BUILT_IN_POLICIES = ["privacy", "conduct"] as const;
+/**
+ * The documents with fixed addresses and text that ships with the app: the policies registrants
+ * agree to, and the guidelines hosts do.
+ */
+export const BUILT_IN_POLICIES = ["privacy", "conduct", "host-guidelines"] as const;
 export type BuiltInPolicy = (typeof BUILT_IN_POLICIES)[number];
 
 export const POLICY_TITLE_MAX = 120;
@@ -10,11 +13,15 @@ export function isBuiltInPolicy(slug: string): slug is BuiltInPolicy {
   return (BUILT_IN_POLICIES as readonly string[]).includes(slug);
 }
 
+/** The built-in documents only members can open, which the public site doesn't list. */
+export const MEMBERS_ONLY_POLICIES: readonly string[] = ["host-guidelines"];
+
 /**
- * A policy's public address. Policies admins add sit under /policies/, so they never take the
+ * A policy's address. Policies admins add sit under /policies/, so they never take the
  * address of a page from the website builder.
  */
 export function policyPath(slug: string) {
+  if (slug === "host-guidelines") return "/members/host/guidelines";
   return isBuiltInPolicy(slug) ? `/${slug}` : `/policies/${slug}`;
 }
 

@@ -1,7 +1,8 @@
 import { Link } from "react-router";
 
-import { HostGuidelines } from "~/content/host-guidelines";
+import { HostGuidelinesText } from "~/components/host-guidelines-text";
 import { servicesContext } from "~/context";
+import { getEditedText } from "~/lib/site-documents.server";
 import type { Route } from "./+types/host-guidelines";
 
 export function meta({}: Route.MetaArgs) {
@@ -9,8 +10,9 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { edition } = await context.get(servicesContext).membership();
-  return { year: edition?.year ?? null };
+  const services = context.get(servicesContext);
+  const { edition } = await services.membership();
+  return { year: edition?.year ?? null, guidelines: await getEditedText(services.db(), "host-guidelines") };
 }
 
 export default function HostGuidelinesPage({ loaderData }: Route.ComponentProps) {
@@ -22,7 +24,7 @@ export default function HostGuidelinesPage({ loaderData }: Route.ComponentProps)
         </Link>
       </p>
       <h1 className="mt-4 mb-6 text-3xl font-semibold">Host guidelines</h1>
-      <HostGuidelines year={loaderData.year} />
+      <HostGuidelinesText edited={loaderData.guidelines} year={loaderData.year} />
     </>
   );
 }

@@ -7,7 +7,6 @@ import type { EmailChoice } from "~/lib/email-choices";
 import { wholeWordPatterns } from "~/lib/member-search";
 import type { PeopleSort } from "~/lib/people-sort";
 import { IMAGE_KEY } from "~/lib/media";
-import { backgroundColumns, backgroundFromColumns, type ProfileBackground } from "~/lib/profile-background";
 import type { Experience } from "~/lib/experience";
 import type { ProfileEdit, ProfileLink, ProfileProject } from "~/lib/profile-form";
 import { isUuid } from "~/lib/uuid";
@@ -93,7 +92,6 @@ export type ProfileView = {
   showActivity: boolean;
   /** The song that plays when their profile opens. */
   musicKey: string | null;
-  background: ProfileBackground;
   allowMessages: boolean;
   links: ProfileLink[];
   skills: ProfileKeyword[];
@@ -101,20 +99,16 @@ export type ProfileView = {
   projects: ProfileProject[];
 };
 
-type BackgroundColumns = { backgroundPhotoKey: string | null; backgroundColors: string[] | null; backgroundPhotoX: number | null; backgroundPhotoY: number | null };
-
 const fullName = (alias: string) => `nullif(trim(concat_ws(' ', ${alias}.first_name, ${alias}.last_name)), '')`;
 
 /** A current member's profile, or null for anyone else. Any member may see it. */
 export async function getProfileView(sql: Db, profileId: string): Promise<ProfileView | null> {
   if (!isUuid(profileId)) return null;
-  const [row] = await sql<(Omit<ProfileView, "skills" | "interests" | "background"> & BackgroundColumns & { keywords: (ProfileKeyword & { kind: string })[] })[]>`
+  const [row] = await sql<(Omit<ProfileView, "skills" | "interests"> & { keywords: (ProfileKeyword & { kind: string })[] })[]>`
     select p.id, coalesce(${sql.unsafe(fullName("p"))}, 'A member') as name, p.avatar_key as "avatarKey", ${sql.unsafe(holdsAdminRole("p"))} as "isAdmin",
            p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
            case when p.show_email then u.email end as email, p.show_rsvps as "showRsvps",
            p.show_activity as "showActivity", p.music_key as "musicKey", p.allow_messages as "allowMessages",
-           p.background_photo_key as "backgroundPhotoKey", p.background_colors as "backgroundColors",
-           p.background_photo_x as "backgroundPhotoX", p.background_photo_y as "backgroundPhotoY",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword, 'key', k.key) order by k.position)
@@ -126,10 +120,9 @@ export async function getProfileView(sql: Db, profileId: string): Promise<Profil
     where p.id = ${profileId} and ${sql.unsafe(isCurrentMember("p"))}
   `;
   if (!row) return null;
-  const { keywords, backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY, ...rest } = row;
-  const background = backgroundFromColumns(backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY);
+  const { keywords, ...rest } = row;
   const pick = (kind: string) => keywords.filter((k) => k.kind === kind).map(({ keyword, key }) => ({ keyword, key }));
-  return { ...rest, background, skills: pick("skill"), interests: pick("interest") };
+  return { ...rest, skills: pick("skill"), interests: pick("interest") };
 }
 
 /** Whether a member has introduced themselves: until they do, their Members home asks them to. */
@@ -140,13 +133,11 @@ export async function hasBio(sql: Db, userId: string): Promise<boolean> {
 
 /** The member's own profile as the editor fills it in. */
 export async function getProfileForEdit(sql: Db, userId: string): Promise<ProfileEdit | null> {
-  const [row] = await sql<(Omit<ProfileEdit, "skills" | "interests" | "background"> & BackgroundColumns & { keywords: { kind: string; keyword: string }[] })[]>`
+  const [row] = await sql<(Omit<ProfileEdit, "skills" | "interests"> & { keywords: { kind: string; keyword: string }[] })[]>`
     select coalesce(p.first_name, '') as "firstName", coalesce(p.last_name, '') as "lastName",
            p.avatar_key as "avatarKey", p.headline, p.bio, p.location, p.business_name as "businessName", p.titles,
            p.show_email as "showEmail", p.show_rsvps as "showRsvps",
            p.show_activity as "showActivity", p.music_key as "musicKey",
-           p.background_photo_key as "backgroundPhotoKey", p.background_colors as "backgroundColors",
-           p.background_photo_x as "backgroundPhotoX", p.background_photo_y as "backgroundPhotoY",
            coalesce((select json_agg(json_build_object('platform', l.platform, 'value', l.value) order by l.position)
                      from public.profile_links l where l.profile_id = p.id), '[]') as links,
            coalesce((select json_agg(json_build_object('kind', k.kind, 'keyword', k.keyword) order by k.position)
@@ -157,10 +148,9 @@ export async function getProfileForEdit(sql: Db, userId: string): Promise<Profil
     where p.id = ${userId}
   `;
   if (!row) return null;
-  const { keywords, backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY, ...rest } = row;
-  const background = backgroundFromColumns(backgroundPhotoKey, backgroundColors, backgroundPhotoX, backgroundPhotoY);
+  const { keywords, ...rest } = row;
   const pick = (kind: string) => keywords.filter((k) => k.kind === kind).map((k) => k.keyword);
-  return { ...rest, background, skills: pick("skill"), interests: pick("interest") };
+  return { ...rest, skills: pick("skill"), interests: pick("interest") };
 }
 
 /** Saves the member's whole profile. Callers pass the signed-in member's id and a checked edit. */
@@ -172,15 +162,13 @@ export async function saveProfile(sql: Db, userId: string, edit: ProfileEdit): P
     const newLinks = changed((p) => p.links.map((l) => [l.platform, l.value]));
     const newKeywords = changed((p) => [p.skills, p.interests]);
     const newProjects = changed((p) => p.projects.map((r) => [r.keywords, r.description, r.link]));
-    const background = backgroundColumns(edit.background);
     await tx`
       update public.profiles set
         first_name = ${edit.firstName}, last_name = ${edit.lastName || null}, avatar_key = ${edit.avatarKey},
         headline = ${edit.headline}, bio = ${edit.bio}, location = ${edit.location}, business_name = ${edit.businessName},
         titles = ${edit.titles}, show_email = ${edit.showEmail}, show_rsvps = ${edit.showRsvps},
         show_activity = ${edit.showActivity}, music_key = ${edit.musicKey},
-        background_photo_key = ${background.photoKey}, background_photo_x = ${background.photoX}, background_photo_y = ${background.photoY},
-        background_colors = ${background.colors}, updated_at = now(), profile_edited_at = now()
+        updated_at = now(), profile_edited_at = now()
       where id = ${userId}
     `;
     if (newLinks) await tx`delete from public.profile_links where profile_id = ${userId}`;

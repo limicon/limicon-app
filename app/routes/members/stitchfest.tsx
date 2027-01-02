@@ -68,10 +68,10 @@ export default function Stitchfest({ loaderData }: Route.ComponentProps) {
       )}
       <section aria-labelledby="stitches-heading" className="mt-8">
         <h2 id="stitches-heading" className="text-xl font-semibold">
-          Applications<span className="ml-2 text-base font-normal opacity-75">{stitches.length}</span>
+          Presenting at this year's Stitchfest<span className="ml-2 text-base font-normal opacity-75">{stitches.length}</span>
         </h2>
         {stitches.length === 0 ? (
-          <p className="mt-4">No applications are up yet.</p>
+          <p className="mt-4">Nobody is presenting yet.</p>
         ) : (
           <ul className="mt-4 grid gap-3">
             {stitches.map((stitch) => <StitchCard key={stitch.id} stitch={stitch} />)}

@@ -73,23 +73,19 @@ async function isHost(sql: Db, sessionId: string, userId: string): Promise<boole
 }
 
 /**
- * Everyone who RSVPed to a session, those who joined early first, for the host to check, and each
- * group by when they RSVPed, then anyone who came without an RSVP, for
- * its hosts and co-hosts and for admins; null for anyone else. Never includes emails.
+ * Everyone who RSVPed to a session, earliest first, then anyone who came without an RSVP, for
+ * its hosts and co-hosts; null for anyone else. Never includes emails.
  */
-export async function listAttendees(sql: Db, args: { sessionId: string; userId: string; isAdmin: boolean }): Promise<Attendee[] | null> {
-  const { sessionId, userId, isAdmin } = args;
-  if (!isUuid(sessionId) || !(isAdmin || (await isHost(sql, sessionId, userId)))) return null;
+export async function listAttendees(sql: Db, args: { sessionId: string; userId: string }): Promise<Attendee[] | null> {
+  const { sessionId, userId } = args;
+  if (!(await isHost(sql, sessionId, userId))) return null;
   return sql<Attendee[]>`
     select p.id, coalesce(nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'A Limicon member') as name,
-           r.status, a.profile_id is not null as attended,
-           case when a.marked_by is null and a.joined_at < s.starts_at then ceil(extract(epoch from s.starts_at - a.joined_at) / 60)::int end as "minutesEarly",
-           (${sql.unsafe(isCurrentMember("p"))}) as "hasProfile"
+           r.status, a.profile_id is not null as attended, (${sql.unsafe(isCurrentMember("p"))}) as "hasProfile"
     from (select * from public.session_rsvps where session_id = ${sessionId}) r
     full join (select * from public.session_attendance where session_id = ${sessionId}) a on a.profile_id = r.profile_id
     join public.profiles p on p.id = coalesce(r.profile_id, a.profile_id)
-    join public.sessions s on s.id = ${sessionId}
-    order by (a.marked_by is null and a.joined_at < s.starts_at) is true desc, r.created_at nulls last, a.joined_at, name
+    order by r.created_at nulls last, a.joined_at, name
   `;
 }
 

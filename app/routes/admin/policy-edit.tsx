@@ -3,10 +3,11 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import { Notice, PageHeading, primaryButton, secondaryButton } from "~/components/admin-ui";
 import { RichTextEditor } from "~/components/rich-text-editor";
+import { HostGuidelines } from "~/content/host-guidelines";
 import { CodeOfConduct, PrivacyPolicy } from "~/content/policies";
 import { servicesContext } from "~/context";
 import { readRichText, type RichDoc } from "~/lib/rich-text";
-import { policyPath } from "~/lib/site-documents";
+import { MEMBERS_ONLY_POLICIES, policyPath } from "~/lib/site-documents";
 import { getSiteDocument, saveSiteDocument } from "~/lib/site-documents.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/policy-edit";
@@ -38,12 +39,14 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   throw redirect(`/admin/policies?saved=${slug}`);
 }
 
-const original = { privacy: PrivacyPolicy, conduct: CodeOfConduct } as const;
+/** The built-in text each editor starts from. The guidelines' names no year, so a saved copy never goes out of date. */
+const original = { privacy: PrivacyPolicy, conduct: CodeOfConduct, "host-guidelines": () => <HostGuidelines year={null} /> } as const;
 
 /** A policy in the rich text editor, starting from the text that ships with the app until edited. */
 export default function AdminPolicyEdit({ loaderData, actionData }: Route.ComponentProps) {
   const { slug, title, body } = loaderData;
   const busy = useNavigation().state !== "idle";
+  const membersOnly = MEMBERS_ONLY_POLICIES.includes(slug);
   return (
     <>
       <p>
@@ -53,8 +56,9 @@ export default function AdminPolicyEdit({ loaderData, actionData }: Route.Compon
         <PageHeading title={`Edit ${title}`}>
           <p>
             Change the text as you would in a document. The "Last updated" date at the foot of the page changes to today by itself when you save.{" "}
-            <a href={policyPath(slug)} className="underline" target="_blank" rel="noopener">See the public page</a> (opens in a new tab).
+            <a href={policyPath(slug)} className="underline" target="_blank" rel="noopener">{membersOnly ? "See the members' page" : "See the public page"}</a> (opens in a new tab).
           </p>
+          {slug === "host-guidelines" && <p>Members accept these before hosting their first session. Anyone who has already accepted them this year isn't asked again when you change them.</p>}
         </PageHeading>
       </div>
       {actionData?.error && <Notice tone="problem">{actionData.error}</Notice>}

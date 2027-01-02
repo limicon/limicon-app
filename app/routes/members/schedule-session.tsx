@@ -17,6 +17,7 @@ import { listCommitments } from "~/lib/admin-events.server";
 import { joinPath } from "~/lib/attendance";
 import { canJoinNow } from "~/lib/rsvps";
 import { cancelRsvp, getRsvpSummary, rsvp, type RsvpSummary } from "~/lib/rsvps.server";
+import { DuplicateSession } from "~/components/duplicate-session";
 import { getSessionDetails, scheduleVersion, type SessionDetails } from "~/lib/schedule.server";
 import { listOtherDates } from "~/lib/sessions.server";
 import { EXPERIENCE, notRecordedByHost, RECORDING_AUDIENCES } from "~/lib/session-form";
@@ -30,7 +31,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   const services = context.get(servicesContext);
-  const { edition } = await services.membership();
+  const { edition, canHost } = await services.membership();
   if (!edition) throw data("Session not found", { status: 404 });
   const db = services.db();
   const userId = services.viewer!.userId;
@@ -52,7 +53,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   const joinUrl = session.canJoin ? new URL(joinPath(session.id), request.url).toString() : null;
   return {
     session, clashes, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl,
-    canEdit: session.viewerHosts || isAdmin, year: edition.year, now: new Date(),
+    canEdit: session.viewerHosts || isAdmin, canDuplicate: (session.viewerHosts || isAdmin) && canHost, year: edition.year, now: new Date(),
   };
 }
 
@@ -82,7 +83,7 @@ const label = <T extends { value: string; label: string }>(options: readonly T[]
   options.find((option) => option.value === value)?.label ?? value;
 
 export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
-  const { session, clashes, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl, canEdit, year } = loaderData;
+  const { session, clashes, version, viewerZone, rsvps, otherDates, feedbackForm, joinUrl, canEdit, canDuplicate, year } = loaderData;
   const now = useNow(loaderData.now);
   const finished = new Date(session.endsAt).getTime() <= now;
   useScheduleRefresh(version);
@@ -204,6 +205,12 @@ export default function ScheduleSession({ loaderData }: Route.ComponentProps) {
         </ul>
       </section>
 
+      {canDuplicate && finished && (
+        <div className="mt-8">
+          <DuplicateSession sessionId={session.id} title={session.title} />
+          <p className="mt-2 text-sm">Host it again: opens a new session with everything filled in.</p>
+        </div>
+      )}
       {canEdit && !finished && (
         <p className="mt-8">
           <Link to={`/members/host/${session.id}`} className="rounded-lg border border-brand-15383f px-4 py-2 font-semibold dark:border-brand-8cc7d3">

@@ -72,6 +72,7 @@ const FORMATS: Partial<Record<FormId, Record<string, ResponseFormat>>> = {
     "start.label": "time",
     "length.label": "number",
     "timeZone.label": "dropdown",
+    "repeat.label": "dropdown",
     "yearRound.label": "checkbox",
     "venue.label": "long",
     "recorded.label": "one",

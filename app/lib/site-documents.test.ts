@@ -14,5 +14,6 @@ test("policySlug makes an address the table accepts from any title", () => {
 test("policyPath keeps the built-in policies' addresses", () => {
   expect(policyPath("privacy")).toBe("/privacy");
   expect(policyPath("conduct")).toBe("/conduct");
+  expect(policyPath("host-guidelines")).toBe("/members/host/guidelines");
   expect(policyPath("refund-policy")).toBe("/policies/refund-policy");
 });

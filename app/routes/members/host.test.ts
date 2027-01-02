@@ -79,6 +79,37 @@ describe("opening Host a Session", () => {
   }));
 });
 
+describe("duplicating an ended session", () => {
+  test("opens a new form with everything but the date, and saves a session of its own", () => inApp(async (app) => {
+    const [ada, grace, bo] = [await app.member({ first: "Ada" }), await app.member({ first: "Grace" }), await app.member()];
+    for (const who of [ada, grace, bo]) await accept(app, who);
+    const id = idIn((await app.as(ada).post("/members/host/new", await complete(app, {
+      intention: "To be heard", timeZone: "Europe/Paris", lengthMinutes: "75", coHosts: [asCoHost(grace)],
+    }))).location);
+    await app.db`update public.sessions set starts_at = now() - interval '3 hours', ends_at = now() - interval '105 minutes' where id = ${id}`;
+    const link = `/members/host/new?from=${id}`;
+    for (const path of ["/members/host", `/members/schedule/${id}`, "/members/schedule?view=hosting&when=past"]) expect((await app.as(ada).get(path)).html, path).toContain(`href="${link}"`);
+
+    const page = await app.as(ada).get(link);
+    expect(page.text).toContain("This is a copy of “Listening circle”.");
+    expect(page.data("routes/members/host-new").original.input).toMatchObject({
+      title: "Listening circle", intention: "To be heard", sessionTypes: ["dialog"], date: "", lengthMinutes: "75", timeZone: "Europe/Paris",
+      meetingLink: "https://meet.example.org/circle", recorded: "no", repeat: "", coHosts: [{ id: grace.id }],
+    });
+    // A co-host's copy is theirs to host, with the first host beside them.
+    expect((await app.as(grace).get(link)).data("routes/members/host-new").original.input.coHosts).toMatchObject([{ id: ada.id }]);
+    // Nobody else can copy it, or sees the button.
+    expect((await app.as(bo).get(link)).status).toBe(404);
+    expect((await app.as(bo).get(`/members/schedule/${id}`)).html).not.toContain(link);
+
+    const copy = idIn((await app.as(ada).post(link, await complete(app))).location);
+    expect(copy).not.toBe(id);
+    expect(await rowsOf(app, ada)).toHaveLength(2);
+    await openForm(app, false);
+    expect((await app.as(ada).get("/members/host")).html).not.toContain(link);
+  }));
+});
+
 describe("saving a new session", () => {
   test("publishing puts it on this Limicon's calendar with the member as host", () => inApp(async (app) => {
     const ada = await app.member({ first: "Ada" });
@@ -153,6 +184,29 @@ describe("saving a new session", () => {
     expect(page.status).toBe(400);
     expect(Object.keys(page.actionData.errors)).toEqual([field]);
     expect(await rowsOf(app, ada)).toEqual([]);
+  }));
+
+  test("a saved session can be made to repeat once, by a co-host too, and its dates keep its host", () => inApp(async (app) => {
+    const [ada, grace] = [await app.member({ first: "Ada" }), await app.member({ first: "Grace" })];
+    await accept(app, ada);
+    const id = idIn((await app.as(ada).post("/members/host/new", await complete(app, { coHosts: [asCoHost(grace)] }))).location);
+    expect((await app.as(grace).get(`/members/host/${id}`)).text).toContain("Does this session repeat?");
+
+    const { year } = await app.edition();
+    const again = await complete(app, { repeat: "custom", extraDates: [`${year}-03-23`, `${year}-03-24`], extraStarts: ["12:00", "12:00"], sameDetails: true, coHosts: [asCoHost(grace)] });
+    const page = await app.as(grace).post(`/members/host/${id}`, again);
+    expect(page.location).toBe(`/members/host/${id}?saved=published&repeats=2`);
+    const dates = await rowsOf(app, ada);
+    expect(dates.map((d) => d.startsAt.toISOString().slice(5, 10))).toEqual(["03-21", "03-23", "03-24"]);
+    for (const date of dates) {
+      const hosts = await app.db`select profile_id, role from public.session_hosts where session_id = ${date.id} order by role desc`;
+      expect(hosts.map((h) => [h.profile_id, h.role])).toEqual([[ada.id, "host"], [grace.id, "co-host"]]);
+    }
+
+    // With other dates, it isn't asked again, and a form that still says so adds none.
+    expect((await app.as(ada).get(`/members/host/${id}`)).text).not.toContain("Does this session repeat?");
+    expect((await app.as(ada).post(`/members/host/${id}`, again)).location).toBe(`/members/host/${id}?saved=published`);
+    expect(await rowsOf(app, ada)).toHaveLength(3);
   }));
 
   test("a repeating session makes one for each date, all with the co-hosts, and says how many", () => inApp(async (app) => {

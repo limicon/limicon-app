@@ -13,7 +13,7 @@ import { servicesContext } from "~/context";
 import { readsProfile } from "~/lib/ai-integration";
 import { ADVENTURE_SLUG, customFormPath } from "~/lib/custom-forms";
 import { DEFAULT_EXPERIENCE, EXPERIENCE_LABELS } from "~/lib/experience";
-import { agoText, sinceText, startsText, type WidgetKey } from "~/lib/dashboard";
+import { agoText, startsText, type WidgetKey } from "~/lib/dashboard";
 import { getDashboard, getWidgetOrder, startHomeVisit, type DashboardItem } from "~/lib/dashboard.server";
 import { listCustomForms } from "~/lib/custom-forms.server";
 import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS, type FeedbackKind } from "~/lib/feedback";
@@ -97,7 +97,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     liminalUrl: services.settings.liminalUrl,
     closedTitle: isFormId(closed) ? FORMS[closed].title : (custom.find((form) => form.slug === closed)?.title ?? null),
     tourStop: welcome?.step === "tour" ? welcome.tourStop : null,
-    since: sinceText(dashboard.since, now, zone.zone),
     order,
     harvest,
     adventure: adventure ? { title: adventure.title, to: customFormPath(adventure.slug) } : null,
@@ -202,7 +201,7 @@ export default function MembersHome({ loaderData }: Route.ComponentProps) {
           {editing ? "Done" : "Edit dashboard"}
         </button>
       </div>
-      <p className="mem-lead">{editing ? "Drag a box to move it. Hide takes it off your dashboard; add it back from the list on the right." : loaderData.since}</p>
+      {editing && <p className="mem-lead">Drag a box to move it. Hide takes it off your dashboard; add it back from the list on the right.</p>}
       {loaderData.ended && !editing && (
         <section className="mem-w mt-5">
           <h2>For year-round events, visit Liminal Calendar</h2>

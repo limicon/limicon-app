@@ -2,7 +2,7 @@ import { parseDate } from "~/lib/calendar";
 import type { Db } from "~/lib/db.server";
 import { storedAnswers } from "~/lib/form-builder";
 import { describeError } from "~/lib/log-error";
-import { nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
+import { duplicateFormInput, nextSeriesDate, OPEN_SERIES_WEEKS, type Person, type RepeatDate, type SessionValues } from "~/lib/session-form";
 import type { OverlappingSession } from "~/lib/session-overlap";
 import { instantToZoned } from "~/lib/zoned-time";
 import type { TakeOffImpact } from "~/lib/take-off";
@@ -15,6 +15,8 @@ export type EditableSession = Omit<SessionValues, "repeats" | "afterEvent" | "op
   /** The member who created it, who can't be added again as a co-host. */
   hostId: string | null;
   coHosts: Person[];
+  /** Whether it has a series already, so it can't be given another. */
+  inSeries: boolean;
 };
 
 /** A member found by the co-host search, with a masked email to tell apart people of the same name. */
@@ -90,7 +92,7 @@ export async function getEditableSession(
            s.starts_at as "startsAt", s.ends_at as "endsAt", s.time_zone as "timeZone",
            s.meeting_link as "meetingLink", s.city, s.venue_note as "venueNote",
            s.privacy, s.ai_assistant_allowed as "aiAssistantAllowed", s.ai_permissions as "aiPermissions",
-           s.added_answers as added, s.year_round as "yearRound",
+           s.added_answers as added, s.year_round as "yearRound", s.series_id is not null as "inSeries",
            (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1) as "hostId",
            array(
              select h.profile_id::text from public.session_hosts h join public.profiles p on p.id = h.profile_id
@@ -111,6 +113,16 @@ export async function getEditableSession(
   return row ?? null;
 }
 
+/** An earlier session's answers for a new one `viewer` will host, or null unless they may edit the earlier one. */
+export async function getSessionToDuplicate(sql: Db, sessionId: string, viewer: SessionEditor) {
+  const session = await getEditableSession(sql, sessionId, viewer);
+  if (!session) return null;
+  const [host] = session.hostId
+    ? await sql<Person[]>`select p.id, ${sql.unsafe(DISPLAY_NAME)} as name from public.profiles p where p.id = ${session.hostId}`
+    : [];
+  return { id: session.id, title: session.title, input: duplicateFormInput(session, viewer.userId, host ?? null), added: session.added };
+}
+
 /** Creates a session with the member as its host, and returns its id. */
 export async function createSession(
   sql: Db,
@@ -120,7 +132,7 @@ export async function createSession(
   const { userId, editionId, values: v, publish } = args;
   // A repeating session is one session per date, linked by a series id (docs/feature-sessions.md).
   const seriesId = v.repeats.length ? crypto.randomUUID() : null;
-  const dates: (Omit<RepeatDate, "startsAt" | "endsAt"> & { startsAt: Date | null; endsAt: Date | null })[] = [
+  const dates: SessionDate[] = [
     { startsAt: v.startsAt, endsAt: v.endsAt, afterEvent: v.afterEvent },
     ...v.repeats,
   ];
@@ -128,34 +140,63 @@ export async function createSession(
     const ids: string[] = [];
     if (seriesId && v.openSeries) await tx`insert into public.session_series (id, repeat) values (${seriesId}, ${v.openSeries})`;
     for (const date of dates) {
-      const { startsAt, endsAt } = date;
-      // A date the host gave its own title or description; the rest share the first one's.
-      const title = date.title ?? v.title;
-      const description = date.descriptionDoc !== undefined ? (date.description ?? null) : v.description;
-      const doc = date.descriptionDoc !== undefined ? (date.descriptionDoc ? sql.json(date.descriptionDoc as never) : null) : descriptionJson(sql, v);
-      const [row] = await tx<{ id: string }[]>`
-        insert into public.sessions (
-          edition_id, created_by, published, title, description, description_doc, intention, image_key, session_types,
-          experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
-          privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
-        ) values (
-          ${date.afterEvent ? null : editionId}, ${userId}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey},
-          ${v.sessionTypes}::text[], ${v.experience}::text[], ${startsAt}, ${endsAt},
-          ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
-          ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}, ${v.yearRound}
-        )
-        returning id
-      `;
-      await tx`insert into public.session_hosts (session_id, profile_id, role) values (${row!.id}, ${userId}, 'host')`;
-      await saveCoHosts(tx as unknown as Db, row!.id, v.coHostIds);
-      ids.push(row!.id);
+      ids.push(await insertDate(tx as unknown as Db, date, { values: v, publish, editionId, seriesId, createdBy: userId, hostId: userId }));
     }
     if (publish) await makeLiminalHosts(tx as unknown as Db, ids[0]!);
     return ids[0]!;
   }) as Promise<string>;
 }
 
-/** A date of a repeating session, for listing a session's other dates. */
+type SessionDate = Omit<RepeatDate, "startsAt" | "endsAt"> & { startsAt: Date | null; endsAt: Date | null };
+
+/** Adds a session on one date, with its host and co-hosts, and returns its id. */
+async function insertDate(
+  sql: Db,
+  date: SessionDate,
+  { values: v, publish, editionId, seriesId, createdBy, hostId }: {
+    values: SessionValues; publish: boolean; editionId: number | null; seriesId: string | null; createdBy: string | null; hostId: string | null;
+  },
+): Promise<string> {
+  // A date the host gave its own title or description; the rest share the first one's.
+  const title = date.title ?? v.title;
+  const description = date.descriptionDoc !== undefined ? (date.description ?? null) : v.description;
+  const doc = date.descriptionDoc !== undefined ? (date.descriptionDoc ? sql.json(date.descriptionDoc as never) : null) : descriptionJson(sql, v);
+  const [row] = await sql<{ id: string }[]>`
+    insert into public.sessions (
+      edition_id, created_by, published, title, description, description_doc, intention, image_key, session_types,
+      experience, starts_at, ends_at, time_zone, meeting_link, city, venue_note,
+      privacy, ai_assistant_allowed, ai_permissions, series_id, added_answers, year_round
+    ) values (
+      ${date.afterEvent ? null : editionId}, ${createdBy}, ${publish}, ${title}, ${description}, ${doc}, ${v.intention}, ${v.imageKey},
+      ${v.sessionTypes}::text[], ${v.experience}::text[], ${date.startsAt}, ${date.endsAt},
+      ${v.timeZone}, ${v.meetingLink}, ${v.city}, ${v.venueNote},
+      ${v.privacy}, ${v.aiAssistantAllowed}, ${v.aiPermissions}::text[], ${seriesId}, ${sql.json((v.added ?? []) as never)}, ${v.yearRound}
+    )
+    returning id
+  `;
+  if (hostId) await sql`insert into public.session_hosts (session_id, profile_id, role) values (${row!.id}, ${hostId}, 'host')`;
+  await saveCoHosts(sql, row!.id, v.coHostIds);
+  return row!.id;
+}
+
+/**
+ * Makes a saved session the first date of a series and adds its further dates, for the same host
+ * whoever is editing. Returns how many it added: none if the session already has a series.
+ */
+async function startSeries(sql: Db, sessionId: string, v: SessionValues, publish: boolean, editionId: number | null): Promise<number> {
+  const [own] = await sql<{ createdBy: string | null; hostId: string | null }[]>`
+    select created_by as "createdBy",
+      (select h.profile_id from public.session_hosts h where h.session_id = s.id and h.role = 'host' limit 1) as "hostId"
+    from public.sessions s where id = ${sessionId} and series_id is null for update
+  `;
+  if (!own) return 0;
+  const seriesId = crypto.randomUUID();
+  if (v.openSeries) await sql`insert into public.session_series (id, repeat) values (${seriesId}, ${v.openSeries})`;
+  await sql`update public.sessions set series_id = ${seriesId} where id = ${sessionId}`;
+  for (const date of v.repeats) await insertDate(sql, date, { values: v, publish, editionId, seriesId, ...own });
+  return v.repeats.length;
+}
+
 /** The edition's published sessions running at any point in the window, but `exceptId`, soonest first. */
 export async function listOverlappingSessions(
   sql: Db, editionId: number, window: { startsAt: Date; endsAt: Date }, exceptId: string | null, limit = 5,
@@ -171,6 +212,7 @@ export async function listOverlappingSessions(
   return rows.map((r) => ({ ...r, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString() }));
 }
 
+/** A date of a repeating session, for listing a session's other dates. */
 export type SeriesDate = { id: string; startsAt: Date | null; endsAt: Date | null; timeZone: string; published: boolean };
 
 /**
@@ -191,17 +233,20 @@ export async function listOtherDates(sql: Db, sessionId: string, publishedOnly: 
 /**
  * Saves a session's fields and whether it's published. A year-round date moved past the event's last day leaves the edition, and one moved back into it joins `editionId`. Callers
  * check permission first. Liminal Calendar passes a null `editionId`, so its events never join one.
- * What it changes on the series' other dates reaches only those `editor` may change.
+ * What it changes on the series' other dates reaches only those `editor` may change. Further dates to
+ * repeat on (`values.repeats`) start a series; returns how many were added.
  */
-export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number | null, editor: SessionEditor) {
+export async function updateSession(sql: Db, sessionId: string, values: SessionValues, publish: boolean, editionId: number | null, editor: SessionEditor): Promise<number> {
   const v = values;
-  await sql.begin(async (tx) => {
+  return sql.begin(async (tx) => {
     if (!publish) await uninviteOnTakeOff(tx as unknown as Db, sessionId);
     await updateColumns(tx as unknown as Db, sessionId, v, publish, editionId);
     await saveCoHosts(tx as unknown as Db, sessionId, v.coHostIds);
     await saveYearRound(tx as unknown as Db, sessionId, v.yearRound, editor);
+    const added = v.repeats.length ? await startSeries(tx as unknown as Db, sessionId, v, publish, editionId) : 0;
     if (publish) await makeLiminalHosts(tx as unknown as Db, sessionId);
-  });
+    return added;
+  }) as Promise<number>;
 }
 
 /**

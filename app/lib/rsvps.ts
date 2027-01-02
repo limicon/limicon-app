@@ -8,8 +8,6 @@ export type Attendee = {
   attended: boolean;
   /** Whether their profile page opens: not for deactivated accounts or people without a ticket now. */
   hasProfile: boolean;
-  /** How many minutes before the start they followed the Join link, or null if they came later or were ticked off by hand. */
-  minutesEarly: number | null;
 };
 
 /** How long before a session starts its RSVP button also opens the meeting. */

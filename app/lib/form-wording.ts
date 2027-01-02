@@ -22,7 +22,7 @@ import {
   type Option,
 } from "~/lib/incidents";
 import { CONTENT_QUESTIONS } from "~/lib/session-content";
-import { AI_PERMISSIONS, RECORDING_AUDIENCES } from "~/lib/session-form";
+import { AI_PERMISSIONS, RECORDING_AUDIENCES, REPEATS } from "~/lib/session-form";
 import { LOOKING_FOR_OPTIONS, STITCHFEST_APPLY_PATH } from "~/lib/stitchfest";
 
 export type WordingItem = {
@@ -164,6 +164,9 @@ export const FORMS: Record<FormId, FormInfo> = {
           item("length.label", "Question", "Length in minutes"),
           item("timeZone.label", "Question", "Time zone"),
           item("timeZone.help", "Hint", "Enter the date and times as they are in this zone. Everyone else sees them in their own.", true),
+          item("repeat.label", "Question", "Does this session repeat?"),
+          item("repeat.help", "Hint", "Each date becomes its own session on the calendar, with the same details and co-hosts. You can edit or cancel each one on its own later.", true),
+          ...choices("repeat", REPEATS.map((option) => ({ key: option.value || "none", label: option.label }))),
           item("yearRound.label", "Checkbox", "This event will continue beyond Limicon"),
           item("yearRound.help", "Hint", "Liminal Calendar offers sessions year-round. Checking this box adds your event to Liminal Calendar.", true),
         ],

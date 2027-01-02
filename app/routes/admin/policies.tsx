@@ -5,7 +5,7 @@ import { card, formatWhen, Notice, PageHeading, primaryButton, secondaryButton }
 import { ShareFormButton } from "~/components/share-form-button";
 import { servicesContext } from "~/context";
 import { readRichText } from "~/lib/rich-text";
-import { POLICY_TITLE_MAX, policyPath } from "~/lib/site-documents";
+import { MEMBERS_ONLY_POLICIES, POLICY_TITLE_MAX, policyPath } from "~/lib/site-documents";
 import { addSiteDocument, listSiteDocuments } from "~/lib/site-documents.server";
 import { requirePrivilege } from "~/middleware/services.server";
 import type { Route } from "./+types/policies";
@@ -40,7 +40,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   throw redirect(`/admin/policies?saved=${slug}`);
 }
 
-/** Every policy on the public site, each with View, Edit and Share like the Forms page, and a window for adding more. */
+/** Every policy, each with View, Edit and Share like the Forms page, and a window for adding more. */
 export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
   const { documents, saved } = loaderData;
   const savedTitle = documents.find((d) => d.slug === saved)?.title;
@@ -50,9 +50,9 @@ export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
         <div className="min-w-0 flex-1 basis-80">
           <PageHeading title="Policies">
             <p>
-              The policies on the public site. Registrants agree to the Privacy Policy and the Code of Conduct, so a
-              change to either applies to everyone who registers after it. Edit any policy here like a document: no code
-              needed.
+              The policies on the public site, and the Host Guidelines members accept before hosting a session.
+              Registrants agree to the Privacy Policy and the Code of Conduct, so a change to either applies to everyone
+              who registers after it. Edit any of them here like a document: no code needed.
             </p>
           </PageHeading>
         </div>
@@ -61,7 +61,7 @@ export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
           <AddPolicyDialog key={documents.length} />
         </div>
       </div>
-      {savedTitle && <Notice>{savedTitle} saved. The public page shows it now.</Notice>}
+      {savedTitle && <Notice>{savedTitle} saved. Its page shows it now.</Notice>}
       <ul className="grid gap-3">
         {documents.map((d) => (
           <li key={d.slug} className={`${card} flex flex-wrap items-center gap-4`}>
@@ -73,12 +73,13 @@ export default function AdminPolicies({ loaderData }: Route.ComponentProps) {
                 {d.edited
                   ? `Last edited ${formatWhen(d.updatedAt)}${d.updatedBy ? ` by ${d.updatedBy}` : ""}`
                   : "Not edited here yet: the page shows the original text."}
+                {MEMBERS_ONLY_POLICIES.includes(d.slug) && " Only members can open it."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <a href={policyPath(d.slug)} className={`${secondaryButton} py-2`}>View</a>
               <Link to={`/admin/policies/${d.slug}`} className={primaryButton}>Edit</Link>
-              <ShareFormButton title={d.title} path={policyPath(d.slug)} kind="policy" />
+              <ShareFormButton title={d.title} path={policyPath(d.slug)} kind={MEMBERS_ONLY_POLICIES.includes(d.slug) ? "members" : "policy"} />
             </div>
           </li>
         ))}
