@@ -1,4 +1,4 @@
-import { CONTACT_EVENT } from "~/components/site-footer";
+import { openContact } from "~/components/contact-letter";
 import { AccessibilityGuide } from "~/content/accessibility";
 import type { Route } from "./+types/accessibility";
 
@@ -22,7 +22,7 @@ export default function Accessibility() {
         {/* The scroll's layout without its paper: a plain sheet, for people who find texture hard to read on. */}
         <div className="lc-scroll lc-guide">
           <h1>Accessibility</h1>
-          <AccessibilityGuide onContact={() => dispatchEvent(new Event(CONTACT_EVENT))} />
+          <AccessibilityGuide onContact={openContact} />
         </div>
       </div>
     </main>

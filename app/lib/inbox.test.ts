@@ -41,7 +41,7 @@ describe("a thread's status", () => {
 
 describe("topics and folders", () => {
   test("name the contact form's subjects and everything else", () => {
-    expect(topicLabel("tech")).toBe("Tech Questions");
+    expect(topicLabel("tech")).toBe("Tech & Accessibility");
     expect(topicLabel("other")).toBe("Other emails");
     expect(topicLabel("nonsense")).toBe("Other emails");
     expect(parseFolder("sent")).toBe("sent");
@@ -52,7 +52,7 @@ describe("topics and folders", () => {
 
 describe("replies", () => {
   test("add Re: once, start with the signature and quote the message", () => {
-    expect(replySubject("Contact Form: Tech Questions")).toBe("Re: Contact Form: Tech Questions");
+    expect(replySubject("Contact Form: Tech & Accessibility")).toBe("Re: Contact Form: Tech & Accessibility");
     expect(replySubject("RE: hello")).toBe("RE: hello");
     expect(startingBody("Lauren\nLimicon")).toBe("\n\nLauren\nLimicon");
     expect(startingBody("  ")).toBe("");

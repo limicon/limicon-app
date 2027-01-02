@@ -33,12 +33,12 @@ describe("adding a task", () => {
 
   test("keeps its subject until it's changed or taken off", () => inApp(async (app) => {
     const writer = await app.helper(["website"]);
-    const task = await add(app, writer, { topic: "hosting" });
+    const task = await add(app, writer, { topic: "concern" });
     const subject = async () => (await list(app, writer)).open[0].topic;
     const update = (fields: Record<string, string>) => app.as(writer).post(task.path, { intent: "update", taskId: task.id, title: task.title, ...fields });
-    expect(await subject()).toBe("hosting");
+    expect(await subject()).toBe("concern");
     await update({});
-    expect(await subject()).toBe("hosting");
+    expect(await subject()).toBe("concern");
     await update({ topic: "tech" });
     expect(await subject()).toBe("tech");
     await update({ topic: "" });

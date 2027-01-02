@@ -198,12 +198,12 @@ describe("groups", () => {
 
 test("Inbox settings saves who watches each subject, ignoring people without the inbox and subjects that can't be watched", () => inApp(async (app) => {
   const [helper, second, member] = [await app.helper(["inbox"]), await app.helper(["inbox"]), await app.member()];
-  const watch = [`tech:${helper.id}`, `tickets:${helper.id}`, `tickets:${second.id}`, `tech:${member.id}`, `admin:${helper.id}`, "junk"];
+  const watch = [`tech:${helper.id}`, `general:${helper.id}`, `general:${second.id}`, `tech:${member.id}`, `admin:${helper.id}`, "junk"];
   const saved = await app.as(helper).post("/admin/inbox/settings", { intent: "watchers", watch });
   expect(saved.actionData).toEqual({ saved: "watchers" });
   const { watchers } = (await app.as(helper).get("/admin/inbox/settings")).data("routes/admin/inbox-settings");
-  expect(Object.keys(watchers).sort()).toEqual(["tech", "tickets"]);
+  expect(Object.keys(watchers).sort()).toEqual(["general", "tech"]);
   expect(watchers.tech).toEqual([helper.id]);
-  expect([...watchers.tickets].sort()).toEqual([helper.id, second.id].sort());
+  expect([...watchers.general].sort()).toEqual([helper.id, second.id].sort());
   expect((await app.as(helper).post("/admin/inbox/settings", { intent: "burn" })).status).toBe(400);
 }));

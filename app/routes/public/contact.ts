@@ -16,7 +16,7 @@ import type { Route } from "./+types/contact";
 
 const NOT_SENT = `We couldn't send your message. Please email us at ${TEAM_EMAIL} instead.`;
 
-/** limicon.org's old contact page: the home page, with the footer's contact pop-up open. */
+/** limicon.org's old contact page: the home page, with the contact pop-up open. */
 export function loader() {
   throw redirect("/#contact");
 }
@@ -38,7 +38,7 @@ async function mayReport({ db, viewer, membership }: RequestServices): Promise<b
 }
 
 /**
- * The footer's Contact us form: files the message in the admin console's team inbox and emails the
+ * The contact form, on the public website and in the Members area: files the message in the admin console's team inbox and emails the
  * team at team@ with "Contact Form: <subject>" as its subject, replying to the sender. Anyone can
  * send, signed in or not. It counts as sent when either worked, and the human check and an hourly
  * limit keep bots out. Someone writing about a tension is first asked whether they'd rather submit an Incident Report: the page checks as soon as they pick

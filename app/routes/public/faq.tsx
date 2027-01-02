@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import { FaqAnswer } from "~/components/faq-answer";
 import { PaperScroll } from "~/components/paper-scroll";
-import { CONTACT_EVENT } from "~/components/site-footer";
+import { openContact } from "~/components/contact-letter";
 import { servicesContext } from "~/context";
 import { groupFaq } from "~/lib/faq";
 import { listPublishedFaq } from "~/lib/faq.server";
@@ -53,7 +53,7 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
               className="lc-btn lc-btn-gold"
               onClick={(e) => {
                 e.preventDefault();
-                dispatchEvent(new Event(CONTACT_EVENT));
+                openContact();
               }}
             >
               Contact us

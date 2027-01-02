@@ -125,7 +125,7 @@ describe("replying", () => {
     expect(done.location).toBe(`${path}?done=sent`);
 
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ To: "vera@example.org", Subject: "Re: Contact Form: Tech Questions", ReplyTo: expect.stringContaining(replyToken) });
+    expect(sent[0]).toMatchObject({ To: "vera@example.org", Subject: "Re: Contact Form: Tech & Accessibility", ReplyTo: expect.stringContaining(replyToken) });
     expect(sent[0]!.TextBody).toMatch(/^Try again\n\n[\s\S]*> The page is blank/);
     expect(sent[0]!.HtmlBody).toContain("The page is blank");
     expect(await row(app, id)).toMatchObject({ assigned_to: helper.id, replied_by: helper.id });
@@ -218,7 +218,7 @@ describe("forwarding", () => {
     const { id, path, replyToken } = await email(app);
     await app.as(helper).post(path, { intent: "forward", toEmail: "Expert@Example.org", note: "Any idea?" });
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ To: "expert@example.org", Subject: "Fwd: Contact Form: Tech Questions" });
+    expect(sent[0]).toMatchObject({ To: "expert@example.org", Subject: "Fwd: Contact Form: Tech & Accessibility" });
     expect(sent[0]!.TextBody).toMatch(/^Any idea\?[\s\S]*The page is blank/);
     expect(JSON.stringify(sent[0])).not.toContain(replyToken);
     expect(await forwards(app, id)).toEqual([expect.objectContaining({ to_email: "expert@example.org", seen_at: expect.any(Date) })]);

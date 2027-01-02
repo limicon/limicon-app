@@ -35,7 +35,7 @@ describe("tasks", () => {
       const checked = checkTaskForm(form([["title", "Book"], ...fields]), allowed, "me");
       return checked.ok && checked.task.topic;
     };
-    expect([topic(["topic", "hosting"]), topic(["topic", ""]), topic(["topic", "made-up"]), topic()]).toEqual(["hosting", null, undefined, undefined]);
+    expect([topic(["topic", "concern"]), topic(["topic", ""]), topic(["topic", "made-up"]), topic()]).toEqual(["concern", null, undefined, undefined]);
   });
 
   test("a task needs a name of reasonable length and a real due date", () => {

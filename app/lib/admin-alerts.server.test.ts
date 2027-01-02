@@ -126,7 +126,7 @@ describe("emails as things happen", () => {
       const [ada, bo, cy] = [await person(tx, "Ada"), await person(tx, "Bo"), await person(tx, "Cy", "mail_test")];
       const every: AlertKey[] = ["inbox_new", "inbox_handed", "incident_new", "host_support"];
       for (const p of [ada, bo, cy]) await wants(tx, p.id, ...every);
-      await saveTopicWatchers(tx, [{ topic: "tech", profileId: bo.id }, { topic: "tech", profileId: cy.id }, { topic: "tickets", profileId: ada.id }]);
+      await saveTopicWatchers(tx, [{ topic: "tech", profileId: bo.id }, { topic: "tech", profileId: cy.id }, { topic: "general", profileId: ada.id }]);
 
       const { id } = await createContactThread(tx, { name: "Dee", email: "dee@example.org", subject: "tech", message: "Help" }, null);
       expect(subjects(await deliver(tx))).toEqual(["bo: New email from Dee", "cy: New email from Dee"]);

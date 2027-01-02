@@ -6,6 +6,10 @@ Each entry: **Date** | **Author** | **Title**, followed by at most 360 character
 
 ---
 
+## 2027-01-02 | Lauren (with Opus 5.6) | Three contact subjects, and a contact form for members
+
+The contact form, team inbox and Tasks sort by General Questions, Tech & Accessibility, and Concern or Tension. Earlier emails, tasks and inbox settings moved to the closest one. Members open the same letter from Contact in their menu. Gmail filters on the old "Contact Form: …" subjects need updating ([`feature-admin-console.md`](feature-admin-console.md#the-footer)).
+
 ## 2026-12-31 | Lauren (with Opus 5.6) | Sign-in, public forms and removed photos are locked down
 
 Sign-in emails, codes and public forms have hourly limits, links opened in another browser ask first, the session cookie is hidden from scripts, http goes to https, and removed photos open only for admins. The app signs in to Supabase with a private key ([`config-supabase.md`](config-supabase.md#sign-in-key)).

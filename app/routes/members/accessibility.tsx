@@ -1,3 +1,4 @@
+import { openContact } from "~/components/contact-letter";
 import { AccessibilityGuide } from "~/content/accessibility";
 import type { Route } from "./+types/accessibility";
 
@@ -10,7 +11,7 @@ export default function MembersAccessibility() {
   return (
     <div className="mem-guide">
       <h1 className="mb-6 text-3xl font-semibold">Accessibility</h1>
-      <AccessibilityGuide />
+      <AccessibilityGuide onContact={openContact} />
     </div>
   );
 }

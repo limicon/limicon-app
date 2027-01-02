@@ -27,12 +27,14 @@ function load(): Promise<void> {
 }
 
 /**
- * Cloudflare's "Verify you are human" checkbox, inside a public page's form, which it adds its answer
+ * Cloudflare's "Verify you are human" checkbox, inside a form anyone can post, which it adds its answer
  * to. Nothing shows until its keys are set. An answer works once, so `spent` changing to something
  * new asks again: pass the server's refusal.
  */
 export function HumanCheck({ action, theme, spent }: { action: HumanCheckAction; theme: "light" | "dark"; spent?: unknown }) {
-  const siteKey = useRouteLoaderData<{ humanCheckKey?: string | null }>("routes/public/layout")?.humanCheckKey;
+  const onPublic = useRouteLoaderData<{ humanCheckKey?: string | null }>("routes/public/layout");
+  const inMembers = useRouteLoaderData<{ humanCheckKey?: string | null }>("routes/members/layout");
+  const siteKey = (onPublic ?? inMembers)?.humanCheckKey;
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
 

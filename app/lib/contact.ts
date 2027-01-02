@@ -1,23 +1,17 @@
 import type { AddedAnswer } from "./form-builder";
 import { normalizeEmail } from "./validation";
 
-/** Where the footer's Contact us form sends, and who it comes from: Postmark has limicon.org verified. */
+/** Where the contact form sends, and who it comes from: Postmark has limicon.org verified. */
 export const TEAM_EMAIL = "team@limicon.org";
 
 /**
  * The Subject dropdown's choices. Each becomes the email's subject line, "Contact Form: <label>",
- * so the team can sort and filter them in Gmail.
+ * so the team can sort and filter them in Gmail. The team inbox and Tasks sort by them too.
  */
 export const CONTACT_SUBJECTS = [
   { value: "general", label: "General Questions" },
-  { value: "tech", label: "Tech Questions" },
-  { value: "tickets", label: "Registration & Tickets" },
-  { value: "hosting", label: "Hosting a Session" },
-  { value: "accessibility", label: "Accessibility" },
-  { value: "involved", label: "Getting Involved" },
-  { value: "feedback", label: "Suggestions & Feedback" },
-  { value: "press", label: "Press & Partnerships" },
-  { value: "concern", label: "A Concern or Tension" },
+  { value: "tech", label: "Tech & Accessibility" },
+  { value: "concern", label: "Concern or Tension" },
 ] as const;
 
 export type ContactSubject = (typeof CONTACT_SUBJECTS)[number]["value"];

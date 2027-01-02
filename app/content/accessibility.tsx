@@ -147,16 +147,16 @@ function Device({ title, path, tips }: { title: string; path: ReactNode; tips: T
   );
 }
 
-/** `onContact` opens the Contact the Organizing Team letter where the page has it; without it, the link opens it on the home page. */
-export function AccessibilityGuide({ onContact }: { onContact?: () => void }) {
+/** `onContact` opens the Contact the Organizing Team letter in place; without JavaScript, the link opens it on the home page. */
+export function AccessibilityGuide({ onContact }: { onContact: () => void }) {
   const contact = (words: string) => (
     <a
       href="/#contact"
       className={link}
-      onClick={onContact && ((event) => {
+      onClick={(event) => {
         event.preventDefault();
         onContact();
-      })}
+      }}
     >
       {words}
     </a>

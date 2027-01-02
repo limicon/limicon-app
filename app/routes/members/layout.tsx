@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "r
 import { Link, NavLink, Outlet, redirect, useLocation, useMatches, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import "~/components/members-sky.css";
+import { ContactLetter, openContact } from "~/components/contact-letter";
 import { DropMenu } from "~/components/drop-menu";
 import { ExperienceContext, ExperiencePicker, saveExperience, usePhone, type ExperienceControls } from "~/components/experience-picker";
 import { ChatMenu, NotificationBell, useAlertCounts } from "~/components/header-alerts";
@@ -18,7 +19,8 @@ import { customFormPath } from "~/lib/custom-forms";
 import { listCustomForms } from "~/lib/custom-forms.server";
 import { FEEDBACK_FORM_IDS, FEEDBACK_KIND_LIST, FEEDBACK_KINDS } from "~/lib/feedback";
 import { countFeedback } from "~/lib/feedback.server";
-import { hiddenForms } from "~/lib/form-wording.server";
+import { getMemberForm, hiddenForms } from "~/lib/form-wording.server";
+import { humanCheckKey } from "~/lib/human-check.server";
 import { placeFor } from "~/lib/immersive";
 import { openChatWith } from "~/lib/chats";
 import { countUnreadMessages } from "~/lib/chats.server";
@@ -52,10 +54,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
   // After the counts rather than alongside them: a Worker invocation can hold only a few database
   // connections at once, and the page's own loader is querying too.
-  const [feedback, hidden, custom] = await Promise.all([
+  const [feedback, hidden, custom, contactForm] = await Promise.all([
     edition ? countFeedback(db, userId, edition.id) : Promise.resolve(null),
     hiddenForms(db),
     listCustomForms(db),
+    getMemberForm(db, "contact"),
   ]);
   // The menu lists each form a member can fill in: a feedback form once a session they could answer
   // it for has ended, the shown forms admins added, and the Incident Report. Admins can hide any.
@@ -65,8 +68,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ...custom.filter((form) => form.shown).map((form) => ({ to: customFormPath(form.slug), label: form.title, pending: 0 })),
     ...(hidden.includes("incident") ? [] : [{ to: "/members/incident", label: "Incident Report", pending: 0 }]),
   ];
+  const contact = {
+    wording: contactForm.wording,
+    additions: contactForm.additions,
+    member: { name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" "), email: services.viewer?.email ?? "" },
+  };
   const me = { id: userId, name: [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") || "You", avatarKey: profile?.avatarKey ?? null };
-  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, experience: profile?.experience ?? null, forms, feedback };
+  return { editionYear: edition?.year ?? null, email: services.viewer?.email ?? null, isAdmin, canHost, scheduleClosed: ended && !isAdmin, roleNames, unseenUpdates, alerts: { notifications, messages }, me, experience: profile?.experience ?? null, forms, feedback, contact, humanCheckKey: humanCheckKey(services.settings) };
 }
 
 /** Recounts unseen updates, notifications and messages on every move between pages, besides the usual reloads. */
@@ -144,7 +152,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
   // Dreamy is Simple's layout over the photo; Immersive has a shell of its own below.
   const photoOpacity = experience.shown === 1 ? 1 : 0;
   const place = placeFor(useLocation().pathname);
-  // The Incident Report is in the profile menu, on every page, so the menu leaves it out.
+  // Nothing is in both this menu and the profile menu. The Incident Report is in that one.
   const menuForms = withStitchfest(
     loaderData.forms.filter((form) => form.to !== "/members/incident"),
     { to: STITCHFEST_PATH, label: "Stitchfest", pending: 0 },
@@ -189,6 +197,11 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           </li>
         ))}
         <li className="md:mt-3 md:border-t md:border-white/15 md:pt-3">
+          <button type="button" aria-haspopup="dialog" onClick={openContact} className="block rounded-lg px-2 py-1.5 text-left font-medium hover:bg-white/15 md:w-full md:px-3">
+            Contact
+          </button>
+        </li>
+        <li>
           <button type="button" aria-haspopup="dialog" onClick={openShare} className="block rounded-lg px-2 py-1.5 text-left font-medium hover:bg-white/15 md:w-full md:px-3">
             Share Limicon
           </button>
@@ -233,8 +246,8 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           tone="dark"
           onChangeExperience={experience.openPicker}
           incident={loaderData.forms.some((form) => form.to === "/members/incident")}
-          // Immersive has no doorway for Members or Stitchfest and no side menu, so its way there is here.
-          members={experience.immersive}
+          // Immersive's home has doorways instead of a menu, and none for these.
+          noSideMenu={experience.immersive && !place}
         />
       </div>
     </>
@@ -274,6 +287,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
           {place && (peek.exit ?? <PageImageLink className="mem-peek-open" onClick={peek.show} />)}
           {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
           <ShareLimicon />
+          <ContactLetter {...loaderData.contact} />
         </div>
       </ExperienceContext.Provider>
     );
@@ -338,6 +352,7 @@ export default function MembersLayout({ loaderData }: Route.ComponentProps) {
       {peek.exit}
       {experience.picker && <ExperiencePicker first={false} onClose={experience.closePicker} />}
       <ShareLimicon />
+      <ContactLetter {...loaderData.contact} />
     </div>
     </ExperienceContext.Provider>
   );

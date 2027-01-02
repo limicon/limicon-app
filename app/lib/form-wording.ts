@@ -501,7 +501,7 @@ export const FORMS: Record<FormId, FormInfo> = {
   contact: {
     id: "contact",
     title: "Contact the Organizing Team",
-    summary: "Anyone can write to the team with it, from the foot of the public website. Letters go to the team inbox.",
+    summary: "Anyone can write to the team with it, from the foot of the public website, and members from their menu. Letters go to the team inbox.",
     memberPath: "/contact",
     sections: [
       {
@@ -509,7 +509,7 @@ export const FORMS: Record<FormId, FormInfo> = {
         slot: "letter",
         items: [
           item("eyebrow", "Line above the title", "A letter to the Organizing Team"),
-          item("title", "Title, also on the button that opens the letter", "Contact the Organizing Team"),
+          item("title", "Title, also on the button at the foot of the public website", "Contact the Organizing Team"),
           item("name", "Question", "From"),
           item("name.hint", "Hint", "your name"),
           item("email", "Question", "Write back to"),

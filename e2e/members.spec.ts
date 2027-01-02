@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { giveTicket, newEmail, openHostForm, publishSession, setName, signIn, withDb } from "./support";
 
@@ -81,13 +81,34 @@ test("a member who chooses Immersive walks through doorways, and finds every pag
   await expect(doorways.getByRole("link", { name: /^Community Discussions/ })).toBeVisible();
 
   // Content has a doorway; Members is in the picture menu instead. Only admins get an Admin button.
+  const picture = page.getByRole("button", { name: /^Your account/ });
   await expect(doorways.getByRole("link", { name: /^All members/ })).toHaveCount(0);
   await expect(page.getByRole("banner").getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
-  await doorways.getByRole("link", { name: /^Content/ }).click();
-  await expect(page).toHaveURL("/members/content");
-  await page.getByRole("button", { name: /^Your account/ }).click();
+  await picture.click();
+  for (const name of ["Contact", "Share Limicon"]) await expect(page.getByRole("banner").getByRole("button", { name })).toBeVisible();
   await page.getByRole("banner").getByRole("link", { name: "Members", exact: true }).click();
   await expect(page).toHaveURL("/members/people");
+
+  // Here the Doorways menu lists them, so the picture menu doesn't.
+  await picture.click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "View Profile" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Members", exact: true })).toHaveCount(0);
+});
+
+test("nothing is in both the side menu and the picture menu", async ({ page, request }) => {
+  const ada = newEmail();
+  await signIn(page, request, ada);
+  await giveTicket(ada);
+  await page.request.post("/members/experience", { form: { experience: "simple" } });
+  await page.goto("/members/people");
+  await page.getByRole("button", { name: /^Your account/ }).click();
+
+  const items = async (list: Locator) => (await list.locator("a, button").allInnerTexts()).map((text) => text.trim());
+  const side = await items(page.getByRole("navigation", { name: "Members" }));
+  const picture = await items(page.getByRole("list").filter({ has: page.getByRole("link", { name: "View Profile" }) }));
+  expect(side).toContain("Contact");
+  expect(picture).toContain("Sign out");
+  expect(picture.filter((item) => side.includes(item))).toEqual([]);
 });
 
 test("an admin in Immersive opens the console from the top bar", async ({ page, request }) => {

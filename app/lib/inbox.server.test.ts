@@ -50,7 +50,7 @@ async function account(tx: Db, first: string) {
   return user!.id;
 }
 
-const contact = (subject: "tech" | "tickets", email = "ada@example.org") => ({ name: "Ada", email, subject, message: "Can you help?" });
+const contact = (subject: "tech" | "general", email = "ada@example.org") => ({ name: "Ada", email, subject, message: "Can you help?" });
 
 describe("the team inbox", () => {
   test("lists Admins and inbox roles; shows unowned email to its subject's watchers and owned email to its people", async () => {
@@ -69,13 +69,13 @@ describe("the team inbox", () => {
       expect(admins).toEqual(expect.arrayContaining([ada, bo, cy]));
 
       const tech = (await createContactThread(tx, contact("tech"), null)).id;
-      const tickets = (await createContactThread(tx, contact("tickets"), "other@example.org")).id;
+      const tickets = (await createContactThread(tx, contact("general"), "other@example.org")).id;
       expect((await listMessages(tx, tickets))[0]!.body).toContain("signed in as other@example.org");
       const mine = async (who: string) => (await listThreads(tx, { viewer: who, folder: "inbox", all: false })).map((t) => t.id);
 
       // Nobody watches anything yet, so everyone sees every unowned email.
       expect(await mine(bo)).toEqual([tickets, tech]);
-      await saveTopicWatchers(tx, [{ topic: "tickets", profileId: bo }, { topic: "tickets", profileId: cy }, { topic: "tech", profileId: ada }]);
+      await saveTopicWatchers(tx, [{ topic: "general", profileId: bo }, { topic: "general", profileId: cy }, { topic: "tech", profileId: ada }]);
       // Tech has one watcher, so its emails are Ada's, waiting for her to open them.
       expect(await getThread(tx, tech, ada)).toMatchObject({ assignedTo: ada, readAt: null });
       expect(await mine(bo)).toEqual([tickets]);
@@ -135,10 +135,10 @@ describe("the team inbox", () => {
       expect((await getThread(tx, id, bo))!.readAt).toBeNull();
 
       // A reply draft or ticking Replied takes an email nobody owns.
-      const second = (await createContactThread(tx, contact("tickets"), null)).id;
+      const second = (await createContactThread(tx, contact("general"), null)).id;
       await saveReplyDraft(tx, second, ada, { body: "Draft", bodyRich: null });
       expect(await getThread(tx, second, ada)).toMatchObject({ assignedTo: ada });
-      const third = (await createContactThread(tx, contact("tickets"), null)).id;
+      const third = (await createContactThread(tx, contact("general"), null)).id;
       await setReplied(tx, third, bo, true);
       expect(await getThread(tx, third, bo)).toMatchObject({ assignedTo: bo });
 
@@ -269,20 +269,20 @@ describe("the team inbox", () => {
 
   test("a watcher who can no longer open the inbox isn't given new emails, and leaves the other watcher as the only one", async () => {
     await inRolledBackTransaction(async (tx) => {
-      await tx`delete from public.inbox_topic_watchers where topic in ('tech', 'tickets', 'other')`;
+      await tx`delete from public.inbox_topic_watchers where topic in ('tech', 'general', 'other')`;
       const [ada, bo, cy] = [await account(tx, "Ada"), await account(tx, "Bo"), await account(tx, "Cy")];
       const role = `mail_${crypto.randomUUID().slice(0, 8)}`;
       await tx`insert into public.admin_roles (key, name, privileges) values (${role}, ${role}, '{inbox}')`;
       for (const who of [ada, bo, cy]) await setUserRoles(tx, who, [role], ada);
-      await tx`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${bo}), ('tickets', ${bo}), ('tickets', ${cy}), ('other', ${cy})`;
+      await tx`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${bo}), ('general', ${bo}), ('general', ${cy}), ('other', ${cy})`;
       const owner = async (id: string) => (await getThread(tx, id, ada))!.assignedTo;
       expect(await owner((await createContactThread(tx, contact("tech"), null)).id)).toBe(bo);
-      expect(await owner((await createContactThread(tx, contact("tickets"), null)).id)).toBeNull();
+      expect(await owner((await createContactThread(tx, contact("general"), null)).id)).toBeNull();
 
       // Bo loses the role, and Cy's account is deactivated.
       expect(await setUserRoles(tx, bo, [], ada, "Stepped down")).toEqual({ ok: true });
       expect(await owner((await createContactThread(tx, contact("tech"), null)).id)).toBeNull();
-      expect(await owner((await createContactThread(tx, contact("tickets"), null)).id)).toBe(cy);
+      expect(await owner((await createContactThread(tx, contact("general"), null)).id)).toBe(cy);
       await tx`update public.profiles set deactivated_at = now() where id = ${cy}`;
       const mail = parseInbound({ MessageID: `pm-${crypto.randomUUID()}`, From: "dee@example.org", TextBody: "Hello" })!;
       expect(await owner((await receiveInbound(tx, mail)).threadId)).toBeNull();

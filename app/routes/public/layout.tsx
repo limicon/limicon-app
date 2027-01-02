@@ -7,7 +7,8 @@ import { EARLY_DIVE_SCRIPT } from "~/lib/early-dive";
 import { canRegister } from "~/lib/membership";
 import { isRegisterLink, REGISTER_PATH } from "~/lib/register-link";
 import { MembersMessage } from "~/components/members-message";
-import { CONTACT_EVENT, SiteFooter } from "~/components/site-footer";
+import { openContact } from "~/components/contact-letter";
+import { SiteFooter } from "~/components/site-footer";
 import { ShareLimicon } from "~/components/share-limicon";
 import { wakeSound } from "~/components/site-sound";
 import { servicesContext } from "~/context";
@@ -140,7 +141,7 @@ export default function PublicLayout({ loaderData }: Route.ComponentProps) {
               aria-haspopup="dialog"
               onClick={(event) => {
                 event.preventDefault();
-                dispatchEvent(new Event(CONTACT_EVENT));
+                openContact();
               }}
             >
               Contact

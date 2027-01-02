@@ -45,7 +45,7 @@ describe("contactEmail", () => {
   const message = { name: 'Ada "the Countess" Lovelace', email: "ada@example.com", subject: "tech" as const, message: "Hello" };
 
   it("puts the chosen subject in the subject line", () => {
-    expect(contactEmail(message, null).Subject).toBe("Contact Form: Tech Questions");
+    expect(contactEmail(message, null).Subject).toBe("Contact Form: Tech & Accessibility");
   });
 
   it("goes to the team and replies to the sender", () => {

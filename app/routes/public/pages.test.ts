@@ -116,7 +116,7 @@ describe("the home page's Join the Mailing List box", () => {
 });
 
 describe("the Contact us form", () => {
-  const MESSAGE = { name: "Grace", email: "grace@example.org", subject: "tickets", message: "Is there parking?" };
+  const MESSAGE = { name: "Grace", email: "grace@example.org", subject: "general", message: "Is there parking?" };
   const threads = (app: TestApp, email: string) => app.db`
     select t.topic, m.body from public.inbox_threads t join public.inbox_messages m on m.thread_id = t.id where t.correspondent_email = ${email}
   `;
@@ -133,12 +133,22 @@ describe("the Contact us form", () => {
     const email = address();
     const ada = await app.member();
     expect((await app.as(ada).post("/contact", { ...MESSAGE, email })).actionData).toEqual({ sent: true });
-    expect([...(await threads(app, email))]).toEqual([{ topic: "tickets", body: expect.stringContaining("Is there parking?") }]);
+    expect([...(await threads(app, email))]).toEqual([{ topic: "general", body: expect.stringContaining("Is there parking?") }]);
     const [{ token }] = await app.db<[{ token: string }]>`select reply_token as token from public.inbox_threads where correspondent_email = ${email}`;
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ To: "team@limicon.org", Subject: "Contact Form: Registration & Tickets", ReplyTo: `"Grace" <${email}>, abc+${token}@inbound.example` });
+    expect(sent[0]).toMatchObject({ To: "team@limicon.org", Subject: "Contact Form: General Questions", ReplyTo: `"Grace" <${email}>, abc+${token}@inbound.example` });
     // Someone signed in under another address can't pass for a stranger.
     expect(sent[0].TextBody).toContain(`Signed in as: ${ada.email}`);
+  }));
+
+  test("members have it in the Members area too, with their name and email filled in", () => inApp(async (app) => {
+    const ada = await app.member();
+    app.env.TURNSTILE_SITE_KEY = "site";
+    app.env.TURNSTILE_SECRET = "secret";
+    const { contact, humanCheckKey, me } = (await app.as(ada).get("/members/people")).data("routes/members/layout");
+    expect(contact.member).toEqual({ name: me.name, email: ada.email });
+    expect(contact.wording.title).toBe("Contact the Organizing Team");
+    expect(humanCheckKey).toBe("site");
   }));
 
   test("counts as sent when only the inbox or only the email worked", () => inApp(async (app) => {

@@ -6,7 +6,7 @@ import type { Person } from "../../test/factories";
 
 const { inApp } = connectTestApp();
 
-type Subject = "tech" | "tickets";
+type Subject = "tech" | "general";
 
 /** An email from the contact form that nobody owns, whoever watches its subject in the local database. */
 async function email(app: TestApp, { subject = "tech" as Subject, name = "Vera Visitor", message = "Can you help?" } = {}) {
@@ -29,7 +29,7 @@ const lists = async (app: TestApp, who: Person, id: string, query = "") =>
 describe("whose inbox an email shows in", () => {
   test("nobody's email shows to those watching its subject, or watching nothing; View all shows it to everyone", () => inApp(async (app) => {
     const [watcher, elsewhere, newcomer] = [await app.helper(["inbox"]), await app.helper(["inbox"]), await app.helper(["inbox"])];
-    await app.db`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${watcher.id}), ('tickets', ${elsewhere.id})`;
+    await app.db`insert into public.inbox_topic_watchers (topic, profile_id) values ('tech', ${watcher.id}), ('general', ${elsewhere.id})`;
     const id = await email(app);
 
     expect([await lists(app, watcher, id), await lists(app, elsewhere, id), await lists(app, newcomer, id)]).toEqual([true, false, true]);
