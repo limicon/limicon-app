@@ -68,6 +68,31 @@ describe("joinSession", () => {
     });
   });
 
+  test("says how early someone joined, until they join again once it's started", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const { editionId, sessionId, host, guest, second } = await setUp(tx, "-10 minutes");
+      // Both clicked 8 minutes before the start; a host ticked the second off by hand.
+      for (const [who, by] of [[guest, null], [second, host]] as const) {
+        await tx`
+          insert into public.session_attendance (session_id, profile_id, joined_at, marked_by)
+          select id, ${who}, starts_at - interval '8 minutes', ${by} from public.sessions where id = ${sessionId}
+        `;
+      }
+      const early = async () => {
+        const list = await listAttendees(tx, { sessionId, userId: host, isAdmin: false });
+        return [guest, second].map((who) => list!.find((person) => person.id === who)!.minutesEarly);
+      };
+      expect(await early()).toEqual([8, null]);
+      // Early joiners come first, whenever they RSVPed.
+      await tx`update public.session_rsvps set created_at = now() + interval '1 minute' where session_id = ${sessionId} and profile_id = ${guest}`;
+      const order = async () => (await listAttendees(tx, { sessionId, userId: host, isAdmin: false }))!.map((person) => person.id);
+      expect(await order()).toEqual([guest, second]);
+      await joinSession(tx, { sessionId, userId: guest, editionId });
+      expect(await early()).toEqual([null, null]);
+      expect(await order()).toEqual([second, guest]);
+    });
+  });
+
   test("doesn't count a join after the session ends", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, sessionId, guest } = await setUp(tx, "-2 hours");
@@ -78,21 +103,21 @@ describe("joinSession", () => {
 });
 
 describe("setAttendance", () => {
-  test("lets hosts tick off who came, RSVP or not, once the session is about to start", async () => {
+  test("lets hosts tick off who came, RSVP or not, once the session has started", async () => {
     await inRolledBackTransaction(async (tx) => {
       const { editionId, sessionId, host, guest, second, stranger } = await setUp(tx, "-10 minutes");
       await tx`insert into public.tickets (profile_id, edition_id, status) values (${stranger}, ${editionId}, 'comp')`;
 
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: second, attended: true })).toBe(true);
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: stranger, attended: true })).toBe(true);
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: stranger, attended: true })).toBe(true);
+      expect(await setAttendance(tx, { sessionId, markerId: host, isAdmin: false, profileId: second, attended: true })).toBe(true);
+      expect(await setAttendance(tx, { sessionId, markerId: host, isAdmin: false, profileId: stranger, attended: true })).toBe(true);
+      expect(await setAttendance(tx, { sessionId, markerId: host, isAdmin: false, profileId: stranger, attended: true })).toBe(true);
       // Hosts are there already; non-hosts can't mark anyone.
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: host, attended: true })).toBe(false);
-      expect(await setAttendance(tx, { sessionId, hostId: guest, profileId: guest, attended: true })).toBe(false);
+      expect(await setAttendance(tx, { sessionId, markerId: host, isAdmin: false, profileId: host, attended: true })).toBe(false);
+      expect(await setAttendance(tx, { sessionId, markerId: guest, isAdmin: false, profileId: guest, attended: true })).toBe(false);
       expect((await attended(tx, sessionId)).sort()).toEqual([stranger, second].sort());
 
       // RSVPs made in one transaction share a time, so their order isn't fixed here.
-      const list = await listAttendees(tx, { sessionId, userId: host });
+      const list = await listAttendees(tx, { sessionId, userId: host, isAdmin: false });
       expect(list).toHaveLength(3);
       expect(list).toEqual(expect.arrayContaining([
         expect.objectContaining({ id: guest, status: "registered", attended: false }),
@@ -100,17 +125,31 @@ describe("setAttendance", () => {
       ]));
       expect(list![2]).toMatchObject({ id: stranger, status: null, attended: true });
 
-      expect(await setAttendance(tx, { sessionId, hostId: host, profileId: second, attended: false })).toBe(true);
+      expect(await setAttendance(tx, { sessionId, markerId: host, isAdmin: false, profileId: second, attended: false })).toBe(true);
       expect(await attended(tx, sessionId)).toEqual([stranger]);
     });
   });
 
-  test("refuses before the session is about to start, and people without a ticket or RSVP", async () => {
+  test("lets an admin who doesn't host untick and tick others, but never themselves", async () => {
     await inRolledBackTransaction(async (tx) => {
-      const later = await setUp(tx, "1 day");
-      expect(await setAttendance(tx, { sessionId: later.sessionId, hostId: later.host, profileId: later.guest, attended: true })).toBe(false);
+      const { editionId, sessionId, guest, stranger: admin } = await setUp(tx, "-2 hours");
+      await tx`insert into public.tickets (profile_id, edition_id, status) values (${admin}, ${editionId}, 'comp')`;
+      const mark = (profileId: string, on: boolean) => setAttendance(tx, { sessionId, markerId: admin, isAdmin: true, profileId, attended: on });
+      expect(await mark(guest, true)).toBe(true);
+      expect(await attended(tx, sessionId)).toEqual([guest]);
+      expect(await mark(guest, false)).toBe(true);
+      expect(await mark(admin, true)).toBe(false);
+      expect(await mark(admin.toUpperCase(), true)).toBe(false);
+      expect(await attended(tx, sessionId)).toEqual([]);
+    });
+  });
+
+  test("refuses before the session starts, and people without a ticket or RSVP", async () => {
+    await inRolledBackTransaction(async (tx) => {
+      const later = await setUp(tx, "10 minutes");
+      expect(await setAttendance(tx, { sessionId: later.sessionId, markerId: later.host, isAdmin: false, profileId: later.guest, attended: true })).toBe(false);
       const now = await setUp(tx, "-10 minutes");
-      expect(await setAttendance(tx, { sessionId: now.sessionId, hostId: now.host, profileId: now.stranger, attended: true })).toBe(false);
+      expect(await setAttendance(tx, { sessionId: now.sessionId, markerId: now.host, isAdmin: false, profileId: now.stranger, attended: true })).toBe(false);
       expect(await attended(tx, later.sessionId)).toEqual([]);
       expect(await attended(tx, now.sessionId)).toEqual([]);
     });

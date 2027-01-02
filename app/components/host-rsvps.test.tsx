@@ -72,6 +72,33 @@ test("someone who came without an RSVP is found by name and added as having come
   expect(posted).toEqual([["c", "1"], ["c", "1"]]);
 });
 
+test("an admin gets View RSVPs alone, and can't mark themselves", async () => {
+  stub({
+    GET: () => Response.json({ attendees: [person("a", "Ada", "registered"), person("me", "Mo", "registered")], viewerId: "me" }),
+    "GET /members/host/people": () => Response.json({ people: [{ id: "me", name: "Mo", hint: "" }, { id: "c", name: "Cy", hint: "" }] }),
+  });
+  const { user, getByRole, findByRole, findAllByRole, queryByRole } = await show(<HostRsvps viewOnly sessionId="s1" title="Dreaming" startsAt={new Date(Date.now() - HOUR)} />);
+  expect(queryByRole("button", { name: /Email RSVPs/ })).toBeNull();
+  await user.click(getByRole("button", { name: /View RSVPs/ }));
+  await findByRole("checkbox", { name: "Ada came to Dreaming" });
+  expect(queryByRole("checkbox", { name: "Mo came to Dreaming" })).toBeNull();
+  await user.type(getByRole("searchbox"), "o");
+  expect(await findAllByRole("button", { name: "Add" })).toHaveLength(1);
+});
+
+test("notes who joined early until they're unticked", async () => {
+  stub({
+    GET: () => Response.json({ attendees: [{ ...person("a", "Ada", "registered", true), minutesEarly: 8 }, { ...person("b", "Bo", "registered", true), minutesEarly: null }] }),
+    POST: () => Response.json({ ok: true }),
+  });
+  const { user, getByRole, findByText, getAllByText, queryByText } = await buttons(new Date(Date.now() - HOUR));
+  await user.click(getByRole("button", { name: /View RSVPs/ }));
+  await findByText("Joined 8 minutes early");
+  expect(getAllByText(/^Joined \d/)).toHaveLength(1);
+  await user.click(getByRole("checkbox", { name: "Ada came to Dreaming" }));
+  expect(queryByText("Joined 8 minutes early")).toBeNull();
+});
+
 test("a search answered late doesn't replace the results for what's typed now", async () => {
   const slow: Record<string, (r: Response) => void> = {};
   const fetch = stub({ GET: () => Response.json({ attendees: [] }) });
